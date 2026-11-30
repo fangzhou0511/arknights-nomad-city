@@ -1,4 +1,4 @@
-/* A cut folder cover carries the sheet. The event encounter has its own printed card. */
+/* A stamped metal binding holds the printed field sheets. */
 .modal:is(
   .dossier-window,
   .enterprise-window,
@@ -6,25 +6,29 @@
   .entrepreneur-window
 ) {
   --folio-paper: #ede3cc;
-  --folio-cover: #36352f;
+  --folio-cover: #273235;
   --folio-rust: #863f31;
   --folio-rule: #b9a784;
   --fibre: url("./art/paper-fibre.svg");
   color: #372e24;
   border: 0;
-  border-left: 6px solid var(--folio-rust);
-  border-bottom: 3px double #977e58;
+  border-inline: 2px solid #706752;
+  border-bottom: 3px double #8e7b58;
   border-radius: 0;
-  background: var(--fibre), var(--folio-paper);
+  background:
+    linear-gradient(135deg, transparent 49%, #8a7450 50% 54%, #344043 55%) right
+      bottom / 24px 24px no-repeat,
+    var(--fibre),
+    var(--folio-paper);
   clip-path: polygon(
-    0 7px,
-    18px 7px,
-    25px 0,
-    min(34%, 211px) 0,
-    calc(min(34%, 211px) + 8px) 7px,
-    calc(100% - 10px) 7px,
-    100% 17px,
-    100% 100%,
+    0 14px,
+    14px 0,
+    calc(100% - 78px) 0,
+    calc(100% - 73px) 5px,
+    calc(100% - 10px) 5px,
+    100% 15px,
+    100% calc(100% - 14px),
+    calc(100% - 14px) 100%,
     0 100%
   );
   scrollbar-color: #978264 #d3c5a9;
@@ -37,16 +41,36 @@
     top: 0;
     isolation: isolate;
     margin: 0;
-    padding: 13px 18px 8px;
+    padding: 8px 14px 6px 16px;
     min-height: 57px;
     border: 0;
-    border-bottom: 3px double #b8a179;
+    border-bottom: 2px solid #a39270;
     background:
-      url("./art/folio-engraving.svg") right 56px center / auto 110% no-repeat,
+      linear-gradient(90deg, var(--folio-cover) 24%, transparent 64%),
+      url("./art/folio-engraving.svg") right 60px bottom / auto 100% no-repeat,
+      repeating-linear-gradient(90deg, transparent 0 21px, #e2d2ac0d 21px 22px),
       var(--fibre),
       var(--folio-cover);
     color: #f8ebd2;
     box-shadow: none;
+  }
+  & .modal-heading::after {
+    content: "";
+    position: absolute;
+    inset: auto auto -2px 0;
+    width: min(32%, 165px);
+    height: 3px;
+    pointer-events: none;
+    background: linear-gradient(
+      110deg,
+      #c8a768 0 78%,
+      transparent 78% 81%,
+      #c8a768 81% 85%,
+      transparent 85% 88%,
+      #c8a768 88% 92%,
+      transparent 92%
+    );
+    transform-origin: left;
   }
   & .modal-heading h2 {
     font: 700 clamp(18px, 2.1vw, 26px)/1.25 var(--print-serif);
@@ -64,16 +88,19 @@
     box-shadow: none;
   }
   & .modal-heading .modal-back {
-    border-inline-end: 1px solid #95836b;
-    padding-inline: 3px 12px;
+    border-inline-end: 1px solid #96866b;
+    min-height: 42px;
+    padding-inline: 8px 14px;
   }
   & .modal-heading .icon-button {
     font-size: 25px;
     margin-left: auto;
+    width: 44px;
+    height: 42px;
   }
   & .modal-heading :is(.modal-back, .icon-button):hover {
     color: #fff5d8;
-    background: #514738;
+    background: #455051;
   }
   & .modal-heading :focus-visible {
     outline: 2px solid #f5d89c;
@@ -92,17 +119,41 @@
       .city-window,
       .entrepreneur-window
     )[open][data-window-motion="enter"] {
-    transform-origin: 18% 70%;
-    animation: folio-land 225ms cubic-bezier(0.16, 0.78, 0.25, 1) both;
+    animation: folio-draw 205ms cubic-bezier(0.18, 0.8, 0.25, 1) both;
+    & .modal-heading::after {
+      animation: folio-register 260ms cubic-bezier(0.18, 0.8, 0.25, 1) both;
+    }
   }
-  @keyframes folio-land {
+  .modal:is(
+      .dossier-window,
+      .enterprise-window,
+      .city-window,
+      .entrepreneur-window
+    )[open][data-window-motion="leave"] {
+    animation: folio-return 150ms ease-in both;
+  }
+  @keyframes folio-draw {
     from {
       opacity: 0;
-      transform: translateY(9px) rotate(-0.65deg);
+      transform: translate(14px, 5px);
     }
     to {
       opacity: 1;
       transform: none;
+    }
+  }
+  @keyframes folio-return {
+    to {
+      opacity: 0;
+      transform: translate(9px, 3px);
+    }
+  }
+  @keyframes folio-register {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
     }
   }
 }

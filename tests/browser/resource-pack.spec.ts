@@ -79,6 +79,7 @@ test("资源包窗口可以选择外部下载来源并返回导入页面", async
   await expect(pack).toBeFocused();
   await expect(page.getByText("本机还未安装资源包")).toBeVisible();
   const pick = page.getByRole("button", { name: /下载资源包/ });
+  await expect(pick).toHaveClass(/primary-button/);
   await pick.press("Enter");
   const chooser = page.getByRole("dialog", { name: "资源包下载" });
   await expect(chooser).toBeVisible();
@@ -101,6 +102,9 @@ test("资源包窗口可以选择外部下载来源并返回导入页面", async
   await page.screenshot({ path: info.outputPath("resource-pack-sources.png") });
   await page.keyboard.press("Escape");
   await expect(pick).toBeFocused();
+  await expect(page.getByRole("button", { name: "导入 ZIP" })).toHaveClass(
+    /primary-button/,
+  );
   expect(
     (await page.request.head("/resource-packs/" + generated.filename)).status(),
   ).toBe(404);
@@ -164,4 +168,32 @@ test("资源包窗口可以选择外部下载来源并返回导入页面", async
   await expect(founders).toBeVisible({ timeout: 20000 });
   expect(networkMedia).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test("拖动文字到窗口外会保留弹窗，单击遮罩返回并恢复键盘焦点", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**" + RESOURCE_PACK_MANIFEST, (route) =>
+    route.fulfill({
+      json: { version: "1".repeat(64), bytes: 100, downloads: {} },
+    }),
+  );
+  await page.goto("/");
+  const opener = page.getByRole("button", { name: /下载资源包/ });
+  await opener.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "资源包下载" });
+  await expect(dialog).toHaveCSS("animation-name", "none");
+  const body = (await dialog.locator(".pack-download-body > p").boundingBox())!;
+  const bounds = (await dialog.boundingBox())!;
+  const y = body.y + body.height / 2;
+  const outside = Math.max(1, bounds.x - 4);
+  await page.mouse.move(body.x + 5, y);
+  await page.mouse.down();
+  await page.mouse.move(outside, y, { steps: 4 });
+  await page.mouse.up();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(outside, y);
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
 });

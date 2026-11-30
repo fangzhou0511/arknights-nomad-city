@@ -2,6 +2,7 @@ import { openHomeLobby } from "./fixtures/rooms.ts";
 import { test, expect, type Page } from "./fixtures/test.ts";
 import { fixture } from "./fixtures/table.ts";
 import { clickRoomButton } from "./fixtures/rooms.ts";
+import { GUIDE_FEATURES } from "../../apps/web/src/components/guide-content.ts";
 
 async function roomVersion(page: Page) {
   return page.locator(".room-toolbar").getAttribute("data-revision");
@@ -116,12 +117,15 @@ test("手牌悬停放大且离开自动收回，保留选牌并连贯移动到�
 
 test("新手教程可独立练习，查询操作和牌面不提交对局指令", async ({
   page,
+  baseURL,
 }, info) => {
   const errors: string[] = [];
   const posts: string[] = [];
+  const gameOrigin = new URL(baseURL!).origin;
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("request", (r) => {
-    if (r.method() === "POST") posts.push(r.url());
+    if (r.method() === "POST" && new URL(r.url()).origin === gameOrigin)
+      posts.push(r.url());
   });
   await page.goto("/");
   await page.getByRole("button", { name: "拓荒指南", exact: false }).click();
@@ -201,8 +205,11 @@ test("新手教程可独立练习，查询操作和牌面不提交对局指令",
   );
   await guide.getByRole("button", { name: "查看全部操作" }).click();
   await expect(
-    guide.getByRole("navigation", { name: "查询结果" }).getByRole("button"),
-  ).toHaveCount(15);
+    guide
+      .getByRole("navigation", { name: "查询结果" })
+      .getByRole("button")
+      .locator("span"),
+  ).toHaveText(GUIDE_FEATURES.map((topic) => topic.title));
   await guide.getByRole("button", { name: /直接点击地图放置影响力/ }).click();
   await expect(guide.locator(".guide-result")).toContainText("确认放置");
   await page.keyboard.press("Escape");

@@ -22,53 +22,55 @@ export function BatchChoices({
     batch = decision.batch!;
   return (
     <section className="batch-choices" aria-label={batch.label}>
-      <div className="batch-heading">
-        <span className="eyebrow">EXPEDITION SUPPLIES</span>
-        <h3>{batch.label}</h3>
-        <p>搭配好数量，再一起确认。</p>
-      </div>
-      <div className="batch-resource-grid">
-        {decision.options.map((option) => {
-          const amount = selected.filter((id) => id === option.id).length;
-          const name = RESOURCE_NAMES[option.id as Resource] ?? option.label;
-          return (
-            <article key={option.id} className={amount ? "is-picked" : ""}>
-              <img
-                src={assetUrl(`/assets/table-resource-${option.id}.webp`)}
-                alt=""
-              />
-              <strong>{name}</strong>
-              <div className="batch-stepper">
-                <button
-                  aria-label={`减少 1 ${name}`}
-                  disabled={disabled || !amount}
-                  onClick={() => {
-                    const ids = [...selected];
-                    ids.splice(ids.indexOf(option.id), 1);
-                    onChange(ids);
-                  }}
-                >
-                  −
-                </button>
-                <output aria-label={`已选${name}`}>{amount}</output>
-                <button
-                  aria-label={`增加 1 ${name}`}
-                  disabled={
-                    disabled ||
-                    amount >= batch.limits[option.id] ||
-                    selected.length >= batch.count
-                  }
-                  onClick={() => onChange([...selected, option.id])}
-                >
-                  ＋
-                </button>
-              </div>
-              {decision.kind === "pay-basic" && (
-                <small>可支付 {batch.limits[option.id]} 个</small>
-              )}
-            </article>
-          );
-        })}
+      <div className="batch-options">
+        <div className="batch-heading">
+          <span className="eyebrow">EXPEDITION SUPPLIES</span>
+          <h3>{batch.label}</h3>
+          <p>搭配好数量，再一起确认。</p>
+        </div>
+        <div className="batch-resource-grid">
+          {decision.options.map((option) => {
+            const amount = selected.filter((id) => id === option.id).length;
+            const name = RESOURCE_NAMES[option.id as Resource] ?? option.label;
+            return (
+              <article key={option.id} className={amount ? "is-picked" : ""}>
+                <img
+                  src={assetUrl(`/assets/table-resource-${option.id}.webp`)}
+                  alt=""
+                />
+                <strong>{name}</strong>
+                <div className="batch-stepper">
+                  <button
+                    aria-label={`减少 1 ${name}`}
+                    disabled={disabled || !amount}
+                    onClick={() => {
+                      const ids = [...selected];
+                      ids.splice(ids.indexOf(option.id), 1);
+                      onChange(ids);
+                    }}
+                  >
+                    −
+                  </button>
+                  <output aria-label={`已选${name}`}>{amount}</output>
+                  <button
+                    aria-label={`增加 1 ${name}`}
+                    disabled={
+                      disabled ||
+                      amount >= batch.limits[option.id] ||
+                      selected.length >= batch.count
+                    }
+                    onClick={() => onChange([...selected, option.id])}
+                  >
+                    ＋
+                  </button>
+                </div>
+                {decision.kind === "pay-basic" && (
+                  <small>可支付 {batch.limits[option.id]} 个</small>
+                )}
+              </article>
+            );
+          })}
+        </div>
       </div>
       <div className="batch-confirm">
         <span role="status">

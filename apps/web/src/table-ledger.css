@@ -579,7 +579,11 @@
 .game-sidebar .stock-cell strong,
 .game-sidebar .stock-cell .flip-before {
   font-family: inherit;
-  font-size: clamp(14px, calc(60px / var(--value-length)), 24px);
+  font-size: clamp(
+    14px,
+    calc(60px / var(--value-length)),
+    clamp(24px, 2vw, 27px)
+  );
   font-weight: 650;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;

@@ -10,27 +10,102 @@
   color: var(--entry-muted);
 }
 
+.entry-bootstrap.boot-pack:has(.boot-pack-panel) {
+  background:
+    radial-gradient(ellipse at 50% 55%, transparent 12%, #141b1c99 100%),
+    repeating-linear-gradient(90deg, transparent 0 63px, #adbdba09 63px 64px),
+    repeating-linear-gradient(0deg, transparent 0 63px, #adbdba09 63px 64px),
+    #242c2c;
+}
+.boot-pack:has(.boot-pack-panel) > .boot-emblem {
+  visibility: hidden;
+}
 .boot-pack-layout {
   position: relative;
   min-height: 100dvh;
   display: grid;
   align-items: center;
   justify-items: center;
-  padding: 2rem 1rem;
-  background: #242321ed;
+  padding: max(2rem, 7dvh) max(1rem, env(safe-area-inset-left));
 }
 
 .boot-pack-panel {
-  width: min(100%, 32rem);
-  padding: clamp(1rem, 4vw, 2rem);
-  border: 1px solid var(--entry-line);
-  background: var(--entry-ink);
-  box-shadow: 6px 6px 0 #17161480;
+  --pack-ink: #293438;
+  --pack-gold: #c2a36b;
+  display: grid;
+  grid-template-columns: minmax(150px, 0.7fr) minmax(0, 1.3fr);
+  width: min(100%, 47rem);
+  border: 2px solid #9d9278;
+  color: #332e27;
+  background: url("./art/paper-fibre.svg"), #f1e8d3;
+  clip-path: polygon(
+    0 20px,
+    20px 0,
+    calc(100% - 10px) 0,
+    100% 10px,
+    100% calc(100% - 18px),
+    calc(100% - 18px) 100%,
+    0 100%
+  );
 }
-
+.pack-cover {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: start;
+  padding: clamp(20px, 4vw, 36px) 12%;
+  border-inline-end: 3px double #b3a383;
+  background:
+    url("./art/folio-engraving.svg") center 65% / 155% auto no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 23px, #ddd1b318 23px 24px),
+    repeating-linear-gradient(0deg, transparent 0 23px, #ddd1b318 23px 24px),
+    var(--pack-ink);
+  color: #ebddba;
+}
+.pack-cover::before {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  pointer-events: none;
+  border-block: 1px solid #cdba8f64;
+}
+.pack-cover::after {
+  content: "";
+  position: absolute;
+  inset: auto 12% 10%;
+  height: 6px;
+  background: repeating-linear-gradient(
+      112deg,
+      var(--pack-gold) 0 3px,
+      transparent 3px 7px
+    )
+    left / 38px 100% no-repeat;
+  border-bottom: 1px solid #b9a17066;
+}
+.pack-cover span {
+  font: 700 clamp(18px, 2.2vw, 28px)/1.2 var(--print-serif);
+  letter-spacing: 0.12em;
+}
+.pack-receipt {
+  padding: clamp(20px, 4vw, 36px);
+}
+.pack-document-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #754832;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+.pack-document-title::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid #ab9871;
+}
 .boot-pack-panel h1 {
-  font-size: 1.5rem;
-  margin: 0 0 1rem;
+  font: 700 clamp(28px, 3vw, 40px)/1.2 var(--print-serif);
+  margin: 10px 0 14px;
 }
 
 .boot-pack-panel h1:focus {
@@ -39,12 +114,14 @@
 
 .boot-pack-panel p {
   line-height: 1.55;
-  font-size: 0.95rem;
-  margin: 0 0 1rem;
+  font-size: 14px;
+  margin: 0 0 18px;
+  color: #5a5041;
 }
 
 .boot-pack-panel .boot-pack-notice {
-  color: #ffc7af;
+  color: #843327;
+  margin: 6px 0 0;
 }
 
 .boot-pack-actions {
@@ -52,20 +129,68 @@
   flex-wrap: wrap;
   gap: 0.5rem;
 }
-
-.entry-bootstrap .modal.pack-download-window {
-  width: min(26rem, calc(100vw - 2rem));
-  height: auto;
-  max-height: calc(100dvh - 1.5rem);
-  border: 1px solid #8d7656;
+.boot-pack-actions button {
+  min-height: 44px;
+  padding: 8px 14px;
   border-radius: 0;
-  color: #312b24;
-  background: url("./art/paper-fibre.svg"), #f2e6cc;
+  font-size: 14px;
+}
+.boot-pack-actions .primary-button {
+  background: #8e402e;
+  border: 1px solid #783523;
+  color: #fff4dc;
+}
+.boot-pack-actions .secondary-button {
+  color: #3d382e;
+  background: #f9f2e2;
+  border: 1px solid #9c8967;
+}
+.boot-pack-actions .primary-button:hover:enabled {
+  background: #743526;
+}
+.boot-pack-actions .secondary-button:hover:enabled {
+  background: #e1d2b6;
+}
+.pack-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px dashed #ac9b7d;
+  margin-top: 18px;
+  color: #5f5140;
+  font-size: 13px;
+}
+.pack-status [role="status"] {
+  flex: 1;
+}
+.pack-status [role="status"]::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  transform: rotate(45deg);
+  background: #916625;
+}
+.pack-status[data-error="true"] [role="status"]::before {
+  background: #983727;
+}
+.pack-recheck {
+  min-height: 42px;
+  color: inherit;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.boot-pack-panel button:focus-visible {
+  outline: 2px solid #753a24;
+  outline-offset: 2px;
 }
 
-.pack-download-window .modal-heading {
-  background: #e1d2b4;
-  border-bottom: 1px solid #a38a61;
+.entry-bootstrap .modal.pack-download-window {
+  width: min(29rem, calc(100vw - 2rem));
+  height: auto;
+  max-height: calc(100dvh - 1.5rem);
 }
 
 .pack-download-body {
@@ -98,7 +223,8 @@
 }
 
 .pack-download-sources a {
-  background: #fffaec;
+  border-inline-start: 4px solid #985039;
+  background: url("./art/paper-fibre.svg"), #fff7e7;
 }
 
 .pack-download-sources a:hover {
@@ -122,6 +248,7 @@
 
 .pack-download-sources li > div {
   border-style: dashed;
+  color: #655d50;
 }
 
 .pack-download-sources li > div small {
@@ -135,4 +262,48 @@
 
 .pack-download-window .phone-page-viewport {
   flex-basis: auto;
+}
+@media (max-width: 580px) and (orientation: portrait) {
+  .boot-pack-panel {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(100%, 26rem);
+  }
+  .pack-cover {
+    min-height: 86px;
+    align-items: center;
+    padding: 16px 24px;
+    border-inline-end: 0;
+    border-bottom: 3px double #b3a383;
+    background-position:
+      right -20px center,
+      0 0,
+      0 0,
+      0 0;
+    background-size:
+      auto 100%,
+      auto,
+      auto,
+      auto;
+  }
+  .pack-cover::after {
+    display: none;
+  }
+}
+@media (max-height: 450px) and (orientation: landscape) {
+  .boot-pack-layout {
+    padding: 12px max(18px, 5vw);
+  }
+  .pack-receipt {
+    padding: 14px 18px 6px;
+  }
+  .boot-pack-panel h1 {
+    font-size: 26px;
+    margin: 6px 0 8px;
+  }
+  .boot-pack-panel p {
+    margin-bottom: 10px;
+  }
+  .pack-status {
+    margin-top: 10px;
+  }
 }

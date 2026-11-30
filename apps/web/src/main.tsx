@@ -101,6 +101,7 @@ import "./table-folio.css";
 import "./phone-screen.css";
 import "./table-copy.css";
 import "./feedback-desk.css";
+import "./field-station.css";
 import { PhonePages } from "./components/PhonePages.tsx";
 import { EntrepreneurPortrait } from "./components/EntrepreneurPortrait.tsx";
 import {
@@ -511,7 +512,7 @@ function App() {
       )}
       {guide && (
         <Modal
-          className="guide-window"
+          className="dossier-window guide-window"
           title="拓荒指南"
           onClose={() => setGuide(null)}
         >
@@ -1660,6 +1661,7 @@ function GameRoom({
           </aside>
           {interaction && (
             <Modal
+              paged={interaction !== "action"}
               className={
                 interaction === "event"
                   ? "event-window event-card-window"

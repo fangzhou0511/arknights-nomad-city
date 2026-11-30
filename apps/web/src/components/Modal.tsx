@@ -1,18 +1,38 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useId,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { gameAudio } from "../audio.ts";
 import { PhonePages } from "./PhonePages.tsx";
+
+function onBackdrop(event: MouseEvent<HTMLDialogElement>) {
+  if (event.target !== event.currentTarget) return false;
+  const box = event.currentTarget.getBoundingClientRect();
+  return (
+    event.clientX < box.left ||
+    event.clientX > box.right ||
+    event.clientY < box.top ||
+    event.clientY > box.bottom
+  );
+}
 
 export function Modal({
   title,
   children,
   onClose,
   className = "",
+  paged = true,
   beforeClose,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
   className?: string;
+  paged?: boolean;
   beforeClose?: () => Promise<boolean>;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -21,8 +41,9 @@ export function Modal({
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeAction = useRef(onClose);
   const checkingClose = useRef(false);
+  const pressedBackdrop = useRef(false);
   closeAction.current = onClose;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current;
     void gameAudio.play("open");
     const opener = document.activeElement;
@@ -69,16 +90,19 @@ export function Modal({
         event.preventDefault();
         back();
       }}
+      onPointerDown={(event) => {
+        pressedBackdrop.current = onBackdrop(event);
+        if (pressedBackdrop.current) event.preventDefault();
+      }}
+      onPointerCancel={() => {
+        pressedBackdrop.current = false;
+      }}
       onClick={(event) => {
-        if (event.target !== ref.current) return;
-        const box = event.currentTarget.getBoundingClientRect();
-        if (
-          event.clientX < box.left ||
-          event.clientX > box.right ||
-          event.clientY < box.top ||
-          event.clientY > box.bottom
-        )
-          back();
+        if (pressedBackdrop.current && onBackdrop(event)) {
+          event.preventDefault();
+          void back();
+        }
+        pressedBackdrop.current = false;
       }}
     >
       <div className="modal-heading">
@@ -90,9 +114,13 @@ export function Modal({
           ×
         </button>
       </div>
-      <PhonePages label={title} pageKey={title}>
-        {children}
-      </PhonePages>
+      {paged ? (
+        <PhonePages label={title} pageKey={title}>
+          {children}
+        </PhonePages>
+      ) : (
+        children
+      )}
     </dialog>
   );
 }

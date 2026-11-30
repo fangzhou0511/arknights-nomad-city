@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   resourcePackSourceIds,
   resourcePackSources,
@@ -20,6 +20,7 @@ export function ResourcePackGate({ onReady }: { onReady: () => void }) {
   const [busy, setBusy] = useState(true);
   const [showActions, setShowActions] = useState(false);
   const [showDownloads, setShowDownloads] = useState(false);
+  const [visitedSource, setVisitedSource] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
 
@@ -52,7 +53,7 @@ export function ResourcePackGate({ onReady }: { onReady: () => void }) {
     };
   }, [attempt, onReady]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (showActions) title.current?.focus();
   }, [showActions]);
 
@@ -84,74 +85,87 @@ export function ResourcePackGate({ onReady }: { onReady: () => void }) {
         {status}
       </p>
     );
+  const offerDownload =
+    !visitedSource && resourcePackSourceIds.some((id) => pack?.downloads[id]);
   return (
     <main className="boot-pack-layout">
       <section
         className="boot-pack-panel"
         aria-labelledby="resource-pack-title"
       >
-        <h1 id="resource-pack-title" tabIndex={-1} ref={title}>
-          游戏资源包
-        </h1>
-        <p role="status">{status}</p>
-        {pack && (
-          <p>
-            下载 ZIP
-            后直接导入。图片和音频保存在这个浏览器，下次可以直接进入游戏。
-          </p>
-        )}
-        {notice && (
-          <p className="boot-pack-notice" role="alert">
-            {notice}
-          </p>
-        )}
-        <div className="boot-pack-actions">
+        <div className="pack-cover" aria-hidden="true">
+          <span>游城拓荒</span>
+        </div>
+        <div className="pack-receipt">
+          <header>
+            <span className="pack-document-title">拓荒物资签收单</span>
+            <h1 id="resource-pack-title" tabIndex={-1} ref={title}>
+              游戏资源包
+            </h1>
+          </header>
           {pack && (
-            <>
-              <button
-                type="button"
-                className="secondary-button"
-                aria-haspopup="dialog"
-                onClick={(event) => {
-                  event.currentTarget.focus();
-                  setShowDownloads(true);
-                }}
-              >
-                下载资源包 · {(pack.bytes / 1024 ** 2).toFixed(1)} MiB
-              </button>
-              <input
-                ref={input}
-                type="file"
-                accept=".zip,application/zip"
-                hidden
-                onChange={(event) => {
-                  const file = event.currentTarget.files?.[0];
-                  event.currentTarget.value = "";
-                  if (file) void importZip(file);
-                }}
-              />
-              <button
-                className="primary-button"
-                disabled={busy}
-                onClick={() => input.current?.click()}
-              >
-                导入 ZIP
-              </button>
-            </>
+            <p>
+              下载 ZIP
+              后在此导入。图片和音频会保存在这个浏览器，下次可以直接进入游戏。
+            </p>
           )}
-          <button
-            className="secondary-button"
-            disabled={busy}
-            onClick={recheck}
-          >
-            重新检查
-          </button>
+          <div className="boot-pack-actions">
+            {pack && (
+              <>
+                <button
+                  type="button"
+                  className={
+                    offerDownload ? "primary-button" : "secondary-button"
+                  }
+                  disabled={busy}
+                  aria-haspopup="dialog"
+                  onClick={(event) => {
+                    event.currentTarget.focus();
+                    setShowDownloads(true);
+                  }}
+                >
+                  下载资源包 · {(pack.bytes / 1024 ** 2).toFixed(1)} MiB
+                </button>
+                <input
+                  ref={input}
+                  type="file"
+                  accept=".zip,application/zip"
+                  hidden
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = "";
+                    if (file) void importZip(file);
+                  }}
+                />
+                <button
+                  className={
+                    offerDownload ? "secondary-button" : "primary-button"
+                  }
+                  disabled={busy}
+                  onClick={() => input.current?.click()}
+                >
+                  导入 ZIP
+                </button>
+              </>
+            )}
+          </div>
+          <div className="pack-status" data-busy={busy} data-error={!!notice}>
+            <span role="status">{status}</span>
+            <button className="pack-recheck" disabled={busy} onClick={recheck}>
+              重新检查
+            </button>
+          </div>
+          {notice && (
+            <p className="boot-pack-notice" role="alert">
+              {notice}
+            </p>
+          )}
         </div>
       </section>
       {showDownloads && pack && (
         <Modal
           title="资源包下载"
-          className="pack-download-window"
+          className="dossier-window pack-download-window"
           onClose={() => setShowDownloads(false)}
         >
           <div className="pack-download-body">
@@ -167,6 +181,7 @@ export function ResourcePackGate({ onReady }: { onReady: () => void }) {
                         href={entry.url}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() => setVisitedSource(true)}
                       >
                         <strong>{label}</strong>
                         {entry.code && <small>提取码 {entry.code}</small>}

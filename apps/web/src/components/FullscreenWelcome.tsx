@@ -65,7 +65,7 @@ export function FullscreenWelcome({
         if (!busy) close();
       }}
     >
-      <span className="eyebrow">THE FRONTIER AWAITS</span>
+      <span className="eyebrow">棋桌显示</span>
       <h2 id="fullscreen-welcome-title">全屏体验更佳</h2>
       <p>
         {phone

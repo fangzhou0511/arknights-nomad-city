@@ -1,15 +1,20 @@
-import { test, expect, type Page } from "./fixtures/test.ts";
+import { test, expect, type Locator, type Page } from "./fixtures/test.ts";
 import { fixture, clickHandCard } from "./fixtures/table.ts";
-import { RoomStore } from "../../apps/server/src/store.ts";
+import { DatabaseSync } from "node:sqlite";
+import { RoomStore, type Room } from "../../apps/server/src/store.ts";
 import { applyCommand, createGame } from "../../packages/rules/src/engine.ts";
 import { ROLE_BY_ID } from "../../packages/rules/src/data.ts";
 
 function read(id: string) {
-  const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  const db = new DatabaseSync(process.env.E2E_DATABASE_PATH!, {
+    readOnly: true,
+    timeout: 5000,
+  });
   try {
-    return store.get(id)!;
+    const row = db.prepare("SELECT body FROM rooms WHERE id = ?").get(id)!;
+    return JSON.parse(row.body as string) as Room;
   } finally {
-    store.close();
+    db.close();
   }
 }
 async function setup(page: Page, kind: "initial-node" | "trim" | "allocate") {
@@ -77,6 +82,98 @@ async function double(page: Page, selector: string, touch: boolean) {
     await page.touchscreen.tap(x, y);
   } else await el.dblclick({ delay: 85 });
 }
+
+/** A locator click auto-scrolls, hiding regressions where the footer is offscreen. */
+async function reachablePoint(control: Locator) {
+  const measure = () =>
+    control.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      const hit = document.elementFromPoint(x, y);
+      return {
+        x,
+        y,
+        reachable:
+          box.width > 0 &&
+          box.height > 0 &&
+          box.left >= 0 &&
+          box.top >= 0 &&
+          box.right <= innerWidth &&
+          box.bottom <= innerHeight &&
+          (hit === el || el.contains(hit)),
+      };
+    });
+  await expect.poll(async () => (await measure()).reachable).toBe(true);
+  return measure();
+}
+
+async function clickWithoutScroll(
+  page: Page,
+  control: Locator,
+  touch: boolean,
+) {
+  await expect(control).toBeEnabled();
+  const { x, y } = await reachablePoint(control);
+  if (touch) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
+}
+
+test("主要行动确认无需滚动或翻页，末项可达，取消不提交，重选部署只执行一次", async ({
+  page,
+}, info) => {
+  const touch = !!info.project.use.hasTouch;
+  const { id } = await fixture(page);
+  const before = read(id);
+  await page.getByRole("button", { name: "进行行动", exact: true }).click();
+  const modal = page.getByRole("dialog", { name: "行动安排", exact: true });
+  const deploy = modal.getByRole("button", {
+    name: "部署 · 放置一次影响力",
+    exact: true,
+  });
+  const commit = modal.getByRole("button", { name: "执行行动 →", exact: true });
+  const cancel = modal.getByRole("button", { name: "取消选择", exact: true });
+  await deploy.click();
+  await expect(deploy).toHaveAttribute("aria-pressed", "true");
+  await reachablePoint(commit);
+  expect(read(id).game).toEqual(before.game);
+  await page.screenshot({ path: info.outputPath("main-action-ready.png") });
+  await clickWithoutScroll(page, cancel, touch);
+  await expect(deploy).toHaveAttribute("aria-pressed", "false");
+  await expect(
+    modal.getByRole("button", { name: "确认选择 →", exact: true }),
+  ).toBeDisabled();
+  expect(read(id).game).toEqual(before.game);
+
+  const last = modal.locator(".action-list .action-button").last();
+  // Scroll the actual content container to its end, without scrolling the
+  // document or using locator.click's automatic reveal of a clipped target.
+  const scrolled = await last.evaluate((el) => {
+    for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+      if (
+        /auto|scroll/.test(getComputedStyle(parent).overflowY) &&
+        parent.scrollHeight > parent.clientHeight + 1
+      ) {
+        parent.scrollTo({ top: parent.scrollHeight, behavior: "instant" });
+        return true;
+      }
+    }
+    return false;
+  });
+  if (touch && page.viewportSize()!.height <= 390) expect(scrolled).toBe(true);
+  await reachablePoint(last);
+  await clickWithoutScroll(page, last, touch);
+  await expect(last).toHaveAttribute("aria-pressed", "true");
+  await clickWithoutScroll(page, cancel, touch);
+  expect(read(id).game).toEqual(before.game);
+
+  await deploy.click();
+  await clickWithoutScroll(page, commit, touch);
+  await expect.poll(() => read(id).game!.decision?.kind).toBe("place");
+  expect(read(id).revision).toBe(before.revision + 1);
+  expect(read(id).game!.revision).toBe(before.game!.revision + 1);
+  await expect(modal).toHaveCount(0);
+});
 
 test("起始城市单击预选、双击落城一次，落地先于事件窗口", async ({
   page,
@@ -163,6 +260,7 @@ test("重复资源一次搭配提交，关闭窗口后保留未提交选择", as
     .click({ clickCount: 2, delay: 90 });
   await modal.getByRole("button", { name: "增加 1 异铁", exact: true }).click();
   await expect(commit).toBeEnabled();
+  await reachablePoint(commit);
   expect(read(id).game).toEqual(before.game);
   await modal.getByRole("button", { name: "返回上一级", exact: true }).click();
   await expect(modal).toHaveCount(0);
@@ -171,7 +269,7 @@ test("重复资源一次搭配提交，关闭窗口后保留未提交选择", as
     "已选 3 / 3",
   );
   await page.screenshot({ path: info.outputPath("batch-resources.png") });
-  await commit.click();
+  await clickWithoutScroll(page, commit, !!info.project.use.hasTouch);
   await expect.poll(() => read(id).revision).toBe(before.revision + 1);
   expect(read(id).game!.players[0].wallet.rock).toBe(
     before.game!.players[0].wallet.rock + 2,
