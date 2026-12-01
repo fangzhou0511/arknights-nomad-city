@@ -32,6 +32,7 @@ const paths = [
   "tools/backup.ts",
   "tools/package-deploy.ts",
   "tools/render-prime-piece.ts",
+  "tools/render-president.ts",
   "tools/resource-pack.ts",
   "tools/restore-assets.ts",
   "THIRD_PARTY_NOTICES.md",
