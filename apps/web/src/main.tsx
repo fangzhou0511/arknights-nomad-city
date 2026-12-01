@@ -50,6 +50,7 @@ import { SceneMotion, buttonFeedback } from "./components/SceneMotion.tsx";
 import { EntryBootstrap } from "./components/EntryBootstrap.tsx";
 import { AudioSettings } from "./components/AudioSettings.tsx";
 import { GameSoundFeedback } from "./components/GameSoundFeedback.tsx";
+import { RoleSkillReveal } from "./components/RoleSkillReveal.tsx";
 import { gameAudio } from "./audio.ts";
 import { GameBrand } from "./components/GameBrand.tsx";
 import {
@@ -102,6 +103,7 @@ import "./phone-screen.css";
 import "./table-copy.css";
 import "./feedback-desk.css";
 import "./field-station.css";
+import "./role-skill-reveal.css";
 import { PhonePages } from "./components/PhonePages.tsx";
 import { EntrepreneurPortrait } from "./components/EntrepreneurPortrait.tsx";
 import {
@@ -1503,6 +1505,7 @@ function GameRoom({
             )}
             <TurnAnnouncement game={game} />
             <GameSoundFeedback game={game} error={net.error} />
+            <RoleSkillReveal game={game} />
             <RoleHand
               game={game}
               selected={confirm}

@@ -1,0 +1,231 @@
+.role-skill-layer {
+  position: fixed;
+  inset: 9vh auto auto 50%;
+  margin: 0;
+  padding: 0;
+  width: min(680px, calc(100vw - 36px));
+  max-width: none;
+  border: 0;
+  background: transparent;
+  color: #f1e6cb;
+  overflow: visible;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 80;
+}
+.role-skill-layer::backdrop {
+  background: transparent;
+  pointer-events: none;
+}
+.role-skill-reveal {
+  position: relative;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  min-height: 160px;
+  isolation: isolate;
+  filter: drop-shadow(0 12px 16px #0009);
+  animation: skill-banner-arrive 3200ms both;
+}
+.role-skill-reveal::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: polygon(
+    0 0,
+    calc(100% - 24px) 0,
+    100% 24px,
+    100% 100%,
+    20px 100%,
+    0 calc(100% - 20px)
+  );
+  border-block: 1px solid #c4a46b;
+  background:
+    repeating-linear-gradient(135deg, #e6d3a905 0 1px, transparent 1px 6px),
+    linear-gradient(110deg, #273234fa, #151e22fc 66%, #332c20fc);
+}
+.role-skill-portrait {
+  position: relative;
+  width: 220px;
+  height: 216px;
+  align-self: end;
+  margin-top: -56px;
+  overflow: hidden;
+  clip-path: polygon(
+    16px 0,
+    100% 0,
+    100% 100%,
+    20px 100%,
+    0 calc(100% - 20px),
+    0 16px
+  );
+  mask-image: linear-gradient(90deg, #000 68%, transparent 100%);
+}
+.role-skill-portrait img {
+  position: absolute;
+  width: 306px;
+  max-width: none;
+  height: auto;
+  left: -39px;
+  top: -33px;
+  mask-image: linear-gradient(transparent 6%, #000 15% 43%, transparent 51%);
+  animation: skill-portrait-arrive 450ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.role-skill-portrait.portrait-dorothy img {
+  left: -64px;
+}
+.role-skill-body {
+  padding: 18px 26px 22px 0;
+  min-width: 0;
+  align-self: center;
+}
+.role-skill-player {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #c8c0ad;
+}
+.role-skill-player > span {
+  color: var(--skill-seat);
+  font-size: 16px;
+}
+.role-skill-player > i {
+  margin-left: auto;
+  font-style: normal;
+  color: #b59a66;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  font-size: 10px;
+}
+.role-skill-name {
+  display: block;
+  font-family: var(--font-heading, serif);
+  font-size: 30px;
+  line-height: 1.4;
+  letter-spacing: 0.1em;
+  color: #f6ebd4;
+}
+.role-skill-titles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.role-skill-title {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.role-skill-title small {
+  font-size: 11px;
+  padding: 1px 5px;
+  background: #414a48;
+  color: #e7dec8;
+}
+.role-skill-title.tactic small {
+  background: #814539;
+}
+.role-skill-title b {
+  color: #e0c48a;
+  font-size: 19px;
+  font-weight: 500;
+}
+.skill-chain {
+  color: #9d926e;
+}
+.role-skill-rule {
+  display: block;
+  margin-top: 12px;
+  height: 2px;
+  transform-origin: left;
+  background: linear-gradient(
+    90deg,
+    var(--skill-seat),
+    #cbb076 65%,
+    transparent
+  );
+  animation: skill-line 3200ms linear both;
+}
+@keyframes skill-banner-arrive {
+  0% {
+    opacity: 0;
+    transform: translateX(-34px);
+  }
+  12%,
+  85% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+@keyframes skill-portrait-arrive {
+  from {
+    transform: translateX(-18px) scale(1.04);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes skill-line {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+@media (max-width: 900px), (max-height: 560px) {
+  .role-skill-layer {
+    inset-block-start: max(48px, env(safe-area-inset-top));
+    width: min(500px, calc(100vw - 20px));
+  }
+  .role-skill-reveal {
+    grid-template-columns: 116px minmax(0, 1fr);
+    min-height: 96px;
+  }
+  .role-skill-portrait {
+    width: 116px;
+    height: 126px;
+    margin-top: -30px;
+  }
+  .role-skill-portrait img {
+    width: 180px;
+    left: -32px;
+    top: -22px;
+  }
+  .role-skill-portrait.portrait-dorothy img {
+    left: -48px;
+  }
+  .role-skill-body {
+    padding: 10px 16px 10px 0;
+  }
+  .role-skill-name {
+    font-size: 23px;
+  }
+  .role-skill-title b {
+    font-size: 15px;
+  }
+  .role-skill-title {
+    gap: 5px;
+  }
+  .role-skill-player {
+    font-size: 10px;
+  }
+  .role-skill-player > i {
+    display: none;
+  }
+  .role-skill-rule {
+    margin-top: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .role-skill-reveal,
+  .role-skill-portrait img,
+  .role-skill-rule {
+    animation: none;
+  }
+}

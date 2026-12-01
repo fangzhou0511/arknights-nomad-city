@@ -15,6 +15,7 @@ import {
 import type { PlayerView } from "../../../../packages/rules/src/types.ts";
 import { entrepreneurPresentation } from "../entrepreneur.ts";
 import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
+import presidentPiece from "virtual:president-piece";
 
 function counterDigits(value: number) {
   const digits = String(value);
@@ -76,24 +77,13 @@ export function PresidentBadge({ compact = false }: { compact?: boolean }) {
       title="大总统 · 本回合起始玩家"
     >
       <span className="president-model">
-        {!compact && (
-          <span className="president-depth" aria-hidden="true">
-            {Array.from({ length: 7 }, (_, i) => (
-              <img
-                src={assetUrl("/assets/president.webp")}
-                alt=""
-                key={i}
-                style={{ transform: `translateZ(${-i}px)` }}
-              />
-            ))}
-          </span>
-        )}
         <img
           className="president-face"
-          src={assetUrl("/assets/president.webp")}
-          alt="大总统"
+          src={presidentPiece}
+          alt="大总统立体雕像 · 本回合起始玩家"
+          width="360"
+          height="520"
         />
-        {!compact && <span className="president-plinth" aria-hidden="true" />}
       </span>
       {!compact && <b>大总统</b>}
     </span>

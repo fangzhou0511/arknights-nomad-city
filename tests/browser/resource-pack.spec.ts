@@ -59,7 +59,7 @@ test("资源包窗口可以选择外部下载来源并返回导入页面", async
     const path = new URL(request.url()).pathname;
     if (
       /^\/audio\//.test(path) ||
-      /^\/assets\/(?!originium-prime-)[^/]+\.(webp|svg|png)$/.test(path)
+      /^\/assets\/(?!(?:originium-prime|president-sculpture)-)[^/]+\.(webp|svg|png)$/.test(path)
     )
       networkMedia.push(path);
   });

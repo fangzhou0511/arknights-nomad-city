@@ -1,8 +1,9 @@
-import { ROLE_BY_ID, ROLES } from "../../../packages/rules/src/data.ts";
+import { ROLE_BY_ID } from "../../../packages/rules/src/data.ts";
 import type { PlayerView } from "../../../packages/rules/src/types.ts";
 import type { AudioPreferences, AudioCue } from "./audio-config.ts";
 import { readVoiceCatalog, type VoiceClip } from "./voice-catalog.ts";
 import { assetFetch, assetUrl } from "./resource-media.ts";
+import { roleActivationsForTransition } from "./role-skills.ts";
 export type RoleVoice = {
   roleId: string;
   kind: "cover" | "strategy" | "tactic";
@@ -37,24 +38,8 @@ export function voicesForTransition(
     )
   )
     result.push({ roleId: me.selected, kind: "cover" });
-  for (const event of added) {
-    // A public use log is authoritative even if the effect transfers the card
-    // or leaves a different card covered (Ceobe, Hellagur, and Flow cards).
-    if (!next.players.some((p) => p.id === event.actor)) continue;
-    const role = ROLES.find((r) => event.text.startsWith(`使用 ${r.name} · `));
-    if (!role) continue;
-    const mode = event.text.slice(`使用 ${role.name} · `.length);
-    for (const kind of mode === "策略后计谋"
-      ? ["strategy", "tactic"]
-      : mode === "计谋后策略"
-        ? ["tactic", "strategy"]
-        : mode === "策略"
-          ? ["strategy"]
-          : mode === "计谋"
-            ? ["tactic"]
-            : [])
-      result.push({ roleId: role.id, kind: kind as RoleVoice["kind"] });
-  }
+  for (const event of roleActivationsForTransition(before, next))
+    for (const kind of event.kinds) result.push({ roleId: event.roleId, kind });
   return result;
 }
 

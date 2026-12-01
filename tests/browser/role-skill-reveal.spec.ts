@@ -1,0 +1,150 @@
+import { test, expect, type Page } from "./fixtures/test.ts";
+import { fixture } from "./fixtures/table.ts";
+import { observeSocket } from "./fixtures/state-observer.ts";
+import { DatabaseSync } from "node:sqlite";
+import type { Room } from "../../apps/server/src/store.ts";
+import type { RoomView } from "../../apps/web/src/network.ts";
+
+async function prepare(page: Page) {
+  await page.addInitScript(observeSocket);
+  const result = await fixture(page);
+  const db = new DatabaseSync(process.env.E2E_DATABASE_PATH!, {
+    timeout: 5000,
+  });
+  try {
+    const row = db
+      .prepare("SELECT body FROM rooms WHERE id = ?")
+      .get(result.id)!;
+    const room = JSON.parse(row.body as string) as Room;
+    room.game!.active = room.game!.first = 0;
+    room.game!.players[0].selected = "liskarm";
+    room.game!.players[0].roleUsedThisTurn = false;
+    room.revision++;
+    db.prepare("UPDATE rooms SET revision = ?, body = ? WHERE id = ?").run(
+      room.revision,
+      JSON.stringify(room),
+      result.id,
+    );
+  } finally {
+    db.close();
+  }
+  await page.reload();
+  await expect(page.locator(".connection")).toContainText("已连接");
+  return result;
+}
+async function cast(page: Page) {
+  await page.evaluate(() => {
+    const observed = window as unknown as {
+      __gameSocket: WebSocket;
+      __gameRoom: RoomView;
+    };
+    const socket = observed.__gameSocket;
+    const room = observed.__gameRoom;
+    socket.send(
+      JSON.stringify({
+        type: "command",
+        requestId: crypto.randomUUID(),
+        revision: room.revision,
+        command: { type: "role", mode: "strategy-tactic" },
+      }),
+    );
+  });
+}
+
+test("公开技能展示半身与技能名，保留焦点和地图交互，刷新不重播", async ({
+  page,
+}, info) => {
+  await prepare(page);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const marker = page.locator(".active-entrepreneur .president-face");
+  await expect(marker).toHaveAttribute("src", /president-sculpture/);
+  await expect(marker).toHaveJSProperty("naturalWidth", 360);
+  const isPhone =
+    info.project.name.startsWith("android") ||
+    info.project.name.startsWith("iphone");
+  if (!isPhone) {
+    const size = await marker.boundingBox();
+    expect(size!.height).toBeGreaterThan(170);
+    await page.screenshot({ path: info.outputPath("president-table.png") });
+  }
+  // An open modal must remain focused while the presentation uses the top layer.
+  await page.getByRole("button", { name: "进行行动", exact: true }).click();
+  await page.getByRole("button", { name: "关闭弹窗" }).focus();
+  await cast(page);
+  const reveal = page.locator(".role-skill-layer");
+  await expect(reveal).toBeVisible();
+  await expect(reveal.locator(".role-skill-name")).toHaveText("雷蛇");
+  await expect(reveal).toContainText("安保协议");
+  await expect(reveal).toContainText("控制阵地");
+  await expect(reveal).toBeInViewport({ ratio: 0.99 });
+  expect(
+    await reveal.evaluate((el) => getComputedStyle(el).pointerEvents),
+  ).toBe("none");
+  expect(await reveal.evaluate((el) => el.matches(":popover-open"))).toBe(true);
+  expect(
+    await page.evaluate(
+      () => document.activeElement?.closest(".role-skill-layer") !== null,
+    ),
+  ).toBe(false);
+  await expect(reveal.locator("img")).toHaveJSProperty("complete", true);
+  await page.screenshot({ path: info.outputPath("role-skill-banner.png") });
+  // Clicking a visible control while the banner is present still works.
+  const close = page.getByRole("button", { name: "关闭弹窗" });
+  if (await close.isVisible()) await close.click();
+  await expect(reveal).toHaveCount(0, { timeout: 5000 });
+  await page.reload();
+  await expect(page.locator(".connection")).toContainText("已连接");
+  await expect(reveal).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("减少动态效果时保留技能信息且不播放横移或缩放", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await prepare(page);
+  await cast(page);
+  const reveal = page.locator(".role-skill-reveal");
+  await expect(reveal).toBeVisible();
+  expect(
+    await reveal.evaluate((el) => getComputedStyle(el).animationName),
+  ).toBe("none");
+  await expect(reveal).toContainText("安保协议");
+});
+
+test("另一席公开发动时展示一致，已打开的窗口保留键盘焦点", async ({
+  page,
+  browser,
+}, info) => {
+  test.skip(
+    !/^(chrome|edge|firefox)/.test(info.project.name),
+    "跨席焦点在桌面浏览器验证",
+  );
+  const { id, friendToken } = await prepare(page);
+  const context = await browser.newContext({ viewport: page.viewportSize()! });
+  try {
+    await context.addInitScript(
+      ({ id, token }) => localStorage.setItem(`nomad:seat:${id}`, token),
+      { id, token: friendToken },
+    );
+    const friend = await context.newPage();
+    await friend.goto(page.url());
+    await expect(friend.locator(".connection")).toContainText("已连接");
+    await friend
+      .getByRole("button", { name: "设施供应与城市样式", exact: true })
+      .click();
+    const close = friend.getByRole("button", { name: "关闭弹窗" });
+    await close.focus();
+    await cast(page);
+    for (const tab of [page, friend]) {
+      const banner = tab.locator(".role-skill-layer");
+      await expect(banner).toBeVisible();
+      await expect(banner).toContainText("安保协议");
+      await expect(banner).toContainText("控制阵地");
+    }
+    await expect(close).toBeFocused();
+    await close.click();
+    await expect(friend.getByRole("dialog")).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});

@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { primePieceAsset } from "../../tools/render-prime-piece.ts";
+import { presidentPieceAsset } from "../../tools/render-president.ts";
 import { resourcePackPlugin } from "../../tools/resource-pack.ts";
 import { readResourcePackDownloads } from "../../packages/shared/resource-pack.ts";
 const { version } = JSON.parse(
@@ -28,7 +29,12 @@ export default defineConfig(({ mode }) => {
   return {
     define: { "import.meta.env.VITE_APP_VERSION": JSON.stringify(version) },
     root: fileURLToPath(new URL(".", import.meta.url)),
-    plugins: [react(), primePieceAsset(), resourcePackPlugin(downloads)],
+    plugins: [
+      react(),
+      primePieceAsset(),
+      presidentPieceAsset(),
+      resourcePackPlugin(downloads),
+    ],
     server: {
       host: "0.0.0.0",
       port: 5173,

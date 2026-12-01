@@ -313,8 +313,9 @@
   display: none;
 }
 .phone-layout .president-model {
-  transform: scale(0.48);
-  transform-origin: bottom left;
+  width: 62px;
+  height: 90px;
+  transform: none;
 }
 .phone-layout .president-badge > b {
   font-size: 10px;

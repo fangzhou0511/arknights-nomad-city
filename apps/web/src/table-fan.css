@@ -224,50 +224,23 @@ body:has(.game-layout) {
   display: grid;
   justify-items: center;
   gap: 0;
-  perspective: 550px;
+  pointer-events: none;
 }
 .president-model {
   position: relative;
   display: block;
-  width: 78px;
-  height: 132px;
-  transform-style: preserve-3d;
-  transform: rotateY(-12deg) rotateX(4deg);
+  width: 132px;
+  height: 190px;
+  transform-origin: 50% 92%;
+  animation: president-settle 700ms ease-out both;
 }
-.president-model > .president-face,
-.president-depth img {
+.president-model > .president-face {
   position: absolute;
   inset: 0;
   width: 100%;
-  height: 122px;
+  height: 100%;
   object-fit: contain;
-  filter: drop-shadow(2px 3px 2px #120d07);
-}
-.president-depth {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-}
-.president-depth img {
-  filter: brightness(0.55) sepia(0.7);
-}
-.president-model > .president-face {
-  transform: translateZ(1px);
-}
-.president-plinth {
-  position: absolute;
-  bottom: 0;
-  left: -2px;
-  width: 82px;
-  height: 19px;
-  background: #bba061;
-  border: 2px solid #ebd59c;
-  border-radius: 50%;
-  box-shadow:
-    0 5px 0 #675035,
-    0 9px 8px #0008,
-    inset 0 0 0 5px #8b7047;
-  transform: rotateX(32deg);
+  filter: drop-shadow(2px 7px 5px #120d0799);
 }
 .president-badge > b {
   z-index: 1;
@@ -282,13 +255,19 @@ body:has(.game-layout) {
   top: -12px;
 }
 .president-badge.compact .president-model {
-  width: 32px;
-  height: 47px;
+  width: 40px;
+  height: 58px;
   animation: none;
 }
 .president-badge.compact .president-face {
-  width: 32px;
-  height: 47px;
+  width: 100%;
+  height: 100%;
+}
+@keyframes president-settle {
+  0% { opacity: 0; transform: translateY(-10px) rotate(-5deg); }
+  45% { opacity: 1; transform: rotate(3deg); }
+  75% { transform: rotate(-1.2deg); }
+  100% { opacity: 1; transform: none; }
 }
 .fan-hand {
   --hand-width: clamp(190px, min(15vw, 28vh), 242px);
@@ -780,15 +759,8 @@ body:has(.game-layout) {
     right: 18px;
   }
   .president-model {
-    width: 95px;
-    height: 155px;
-  }
-  .president-model > .president-face,
-  .president-depth img {
-    height: 145px;
-  }
-  .president-plinth {
-    width: 98px;
+    width: 164px;
+    height: 236px;
   }
 }
 @media (max-width: 1100px) {
