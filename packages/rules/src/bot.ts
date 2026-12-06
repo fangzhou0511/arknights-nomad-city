@@ -1,14 +1,60 @@
 import { FACILITY_BY_ID, PATTERN_BY_ID, ROLE_BY_ID } from "./data.ts";
-import type { Command, LegalAction, PlayerView, Resource } from "./types.ts";
+import type {
+  Command,
+  GameState,
+  LegalAction,
+  PlayerView,
+  Resource,
+} from "./types.ts";
+import { canLookAhead, lookahead } from "./bot-lookahead.ts";
+import { scoreChoice } from "./bot-choices.ts";
+import {
+  DEFAULT_WEIGHTS,
+  PERSONA_WEIGHTS,
+  type BotWeights,
+} from "./bot-weights.ts";
+import {
+  budgetScale,
+  flavorBonus,
+  humanSlip,
+  observe,
+  openingRemark,
+  startFlavor,
+  type FlavorState,
+} from "./bot-flavor.ts";
+import {
+  DEFAULT_BOT_PROFILE,
+  personaBonus,
+  personaCurves,
+  type PersonaCurves,
+  reviewPlan,
+  startMemory,
+  type BotMemory,
+  type BotPersona,
+  type BotProfile,
+  type BotSwitch,
+} from "./bot-personas.ts";
 
-const value: Record<Resource, number> = {
-  rock: 1.1,
-  ore: 1.5,
-  iron: 1.7,
-  cash: 0.4,
-  prime: 6,
-  score: 7,
+/**
+ * How a bot plays: its persona, whether it uses the measured Oripathy tables,
+ * and optionally its own weights (self-play tuning passes candidates here).
+ */
+export type BotStyle = {
+  persona: BotPersona;
+  insight: boolean;
+  weights?: BotWeights;
+  /** Quirk and grudges of a seat played through planBotTurn. */
+  flavor?: FlavorState;
+  /** Shifts of the main-action curves' turning points for a persona. */
+  curves?: PersonaCurves;
+  /** How tightly this seat holds each resource (1 = as weighted). */
+  budget?: Partial<Record<Resource, number>>;
 };
+const STANDARD: BotStyle = { persona: "balanced", insight: true };
+const PERSONA_WINDOW = 6;
+/** Main actions are ranked on a coarser scale, so a persona may reach further. */
+const MAIN_WINDOW = 10;
+
 const resourceNames: Record<string, Resource> = {
   源岩: "rock",
   源石: "ore",
@@ -17,17 +63,21 @@ const resourceNames: Record<string, Resource> = {
   至纯源石: "prime",
   分: "score",
 };
-const roleValue: Record<string, number> = {
-  texas: 8,
-  elysium: 7,
-  liskarm: 6,
-  tinman: 7,
-  mountain: 7,
-  mlynar: 9,
-  cannott: 5,
-};
+const lookup = (w: BotWeights, key: string): number | undefined =>
+  (w as Record<string, number>)[key];
+const valueOf = (
+  w: BotWeights,
+  budget: Partial<Record<Resource, number>> = {},
+): Record<Resource, number> => ({
+  rock: w.res_rock * (budget.rock ?? 1),
+  ore: w.res_ore * (budget.ore ?? 1),
+  iron: w.res_iron * (budget.iron ?? 1),
+  cash: w.res_cash * (budget.cash ?? 1),
+  prime: w.res_prime * (budget.prime ?? 1),
+  score: w.res_score,
+});
 
-function income(text: string) {
+function income(text: string, value: Record<Resource, number>) {
   let result = 0;
   for (const m of text.matchAll(
     /(获得|支付|失去)?\s*(\d+) (至纯源石|源岩|源石|异铁|金券|分)/g,
@@ -38,7 +88,12 @@ function income(text: string) {
       (["支付", "失去"].includes(m[1]) ? -1 : 1);
   return result;
 }
-function siteValue(view: PlayerView, target: string | undefined) {
+function siteValue(
+  view: PlayerView,
+  target: string | undefined,
+  w: BotWeights,
+  value: Record<Resource, number>,
+) {
   if (!target) return 0;
   const site = view.sites[target];
   const region = [...view.board.nodes, ...view.board.roads].find(
@@ -60,25 +115,53 @@ function siteValue(view: PlayerView, target: string | undefined) {
   const strongest = Math.max(...counts.filter((_, i) => i !== me.seat));
   const control =
     mine <= strongest && mine + 1 >= strongest
-      ? 4
+      ? w.site_contest
       : mine > strongest + 1
-        ? 0
-        : 1;
+        ? w.site_ahead
+        : w.site_behind;
   return (
     control +
     (site?.resource ? site.amount * value[site.resource] : 0) -
-    (site?.slots.includes(view.me) ? 2 : 0)
+    (site?.slots.includes(view.me) ? w.site_own : 0)
   );
 }
 
-/** A deterministic heuristic that reads only this seat's normal player view. */
-export function chooseBotAction(view: PlayerView): LegalAction | null {
+/** Legal actions ranked best first by a deterministic heuristic over this seat's view. */
+export function rankBotActions(
+  view: PlayerView,
+  style: BotStyle = STANDARD,
+): { action: LegalAction; index: number; score: number }[] {
   const me = view.players.find((p) => p.id === view.me)!;
   const kind = view.decision?.kind;
   const options = view.decision?.options ?? [];
-  const score = (action: LegalAction) => {
-    const id = action.command.optionId ?? action.id;
+  const w = style.weights
+    ? { ...DEFAULT_WEIGHTS, ...style.weights }
+    : DEFAULT_WEIGHTS;
+  const value = valueOf(w, style.budget);
+  const curve = style.curves ?? {};
+  /**
+   * Response curve from low to high as x crosses zero. Far from the turning
+   * point it returns the exact end value, so equal ranks still tie.
+   */
+  const blend = (low: number, high: number, x: number) => {
+    const t = x * w.main_curve;
+    if (t >= 20) return high;
+    if (t <= -20) return low;
+    return low + (high - low) / (1 + Math.exp(-t));
+  };
+  const baseScore = (action: LegalAction, id: string) => {
     const option = options.find((o) => o.id === id);
+    const special = style.insight
+      ? scoreChoice({
+          view,
+          action,
+          kind: kind ?? "",
+          id,
+          value,
+          siteValue: (target) => siteValue(view, target, w, value),
+        })
+      : undefined;
+    if (special !== undefined) return special;
     if (kind === "harvest") {
       if (id === "done") return 0;
       if (id.startsWith("unselect:") || id === "reset") return -1000;
@@ -90,7 +173,7 @@ export function chooseBotAction(view: PlayerView): LegalAction | null {
       return site?.resource
         ? site.amount * value[site.resource] -
             (cost - previousCost) * value.cash
-        : -10;
+        : w.harvest_empty;
     }
     if (
       [
@@ -110,18 +193,20 @@ export function chooseBotAction(view: PlayerView): LegalAction | null {
     ) {
       const role = ROLE_BY_ID[id];
       const worth = role
-        ? (roleValue[id] ?? 5) +
-          (view.expansion && ["mlynar", "mountain"].includes(id) ? 4 : 0)
+        ? (lookup(w, `role_${id}`) ?? w.role_other) +
+          (view.expansion && ["mlynar", "mountain"].includes(id)
+            ? w.role_expansion
+            : 0)
         : 0;
       return ["trim", "operative-retire"].includes(kind!) ? -worth : worth;
     }
     if (kind === "place" || kind === "shift-to")
-      return siteValue(view, action.target);
-    if (kind === "shift-from") return -siteValue(view, action.target);
+      return siteValue(view, action.target, w, value);
+    if (kind === "shift-from") return -siteValue(view, action.target, w, value);
     if (kind === "city" || kind === "explore" || kind === "starting-city")
       return (
-        siteValue(view, action.target) +
-        (!view.sites[action.target!]?.resource ? 5 : 0) -
+        siteValue(view, action.target, w, value) +
+        (!view.sites[action.target!]?.resource ? w.site_unexplored : 0) -
         Number(/路费 (\d+)/.exec(action.label)?.[1] ?? 0) * value.cash
       );
     if (kind === "build") {
@@ -137,9 +222,9 @@ export function chooseBotAction(view: PlayerView): LegalAction | null {
         ...action.label.matchAll(/(\d+) (源岩|源石|异铁|金券|至纯源石)/g),
       ].reduce((n, m) => n + Number(m[1]) * value[resourceNames[m[2]]], 0);
       return card
-        ? card.points * 6 +
-            (card.effect === "none" ? 0 : 5) +
-            builtNeighbors * 1.5 -
+        ? card.points * w.build_points +
+            (card.effect === "none" ? 0 : w.build_effect) +
+            builtNeighbors * w.build_neighbour -
             cost
         : 0;
     }
@@ -156,15 +241,13 @@ export function chooseBotAction(view: PlayerView): LegalAction | null {
     ) {
       const company = id.split(":")[0];
       return (
-        (me.enterprise[company] ?? 0) * 2 +
-        ({ bank: 7, heide: 6, rhine: 6, rhodes: 6, raythean: 5, mama: 5 }[
-          company
-        ] ?? 4)
+        (me.enterprise[company] ?? 0) * w.ent_level +
+        (lookup(w, `ent_${company}`) ?? w.ent_other)
       );
     }
     if (kind === "toll")
       return id === view.me
-        ? 20
+        ? w.toll_self
         : -(view.players.find((p) => p.id === id)?.wallet.score ?? 0);
     if (
       kind === "event" ||
@@ -172,7 +255,7 @@ export function chooseBotAction(view: PlayerView): LegalAction | null {
       kind === "rhine-defense" ||
       kind === "commercial"
     )
-      return income(action.label);
+      return income(action.label, value);
     if (
       ["remove", "replace", "opponent", "forced-loss", "forced-take"].includes(
         kind ?? "",
@@ -181,38 +264,181 @@ export function chooseBotAction(view: PlayerView): LegalAction | null {
       const owner = action.target
         ? view.sites[action.target]?.slots[Number(id.split(":").at(-1))]
         : null;
-      return (owner && owner !== view.me ? 6 : -3) + income(action.label);
+      return (
+        (owner && owner !== view.me ? w.remove_opponent : w.remove_own) +
+        income(action.label, value)
+      );
     }
     if (action.command.type === "declare")
-      return 80 + (PATTERN_BY_ID[action.command.patternId!]?.score ?? 0);
+      return (
+        w.main_declare + (PATTERN_BY_ID[action.command.patternId!]?.score ?? 0)
+      );
     if (action.command.type === "role")
       return action.command.mode === "strategy"
-        ? 65
+        ? w.role_strategy
         : action.command.mode === "strategy-tactic"
-          ? 64
-          : 60;
+          ? w.role_both
+          : w.role_tactic;
     if (action.command.type === "main") {
       const ranks: Record<string, number> = {
-        build: 45 + (Object.keys(me.built).length < 9 ? 5 : -15),
-        explore: view.round <= 4 ? 50 : 35,
-        deploy: me.availableMarkers > 4 ? 42 : 22,
-        city: me.wallet.ore >= 6 ? 31 : 18,
-        shift: 20,
+        build:
+          w.main_build +
+          blend(
+            w.main_build_full,
+            w.main_build_room,
+            8.5 - Object.keys(me.built).length,
+          ),
+        explore: blend(
+          w.main_explore_late,
+          w.main_explore_early,
+          w.main_explore_until + (curve.explore ?? 0) + 0.5 - view.round,
+        ),
+        deploy:
+          blend(
+            w.main_deploy_few,
+            w.main_deploy_many,
+            me.availableMarkers -
+              (w.main_deploy_markers + (curve.deploy ?? 0)) -
+              0.5,
+          ) + (view.round > 3 ? (curve.deployRank ?? 0) : 0),
+        city: blend(
+          w.main_city_poor,
+          w.main_city_rich,
+          me.wallet.ore - (w.main_city_ore + (curve.city ?? 0)) + 0.5,
+        ),
+        shift: w.main_shift + (curve.shift ?? 0),
       };
       return ranks[action.command.action!] ?? 0;
     }
-    if (action.command.type === "special") return 46;
+    if (action.command.type === "special") return w.main_special;
     if (action.command.type === "end") return -100;
     if (["done", "skip", "no", "cancel"].includes(id)) return 0;
-    return income(action.label);
+    return income(action.label, value);
   };
-  return (
-    view.actions
-      .map((action, index) => ({ action, index, score: score(action) }))
-      .sort((a, b) => b.score - a.score || a.index - b.index)[0]?.action ?? null
+  const base = view.actions.map((action) =>
+    baseScore(action, action.command.optionId ?? action.id),
   );
+  const top = base.indexOf(Math.max(...base));
+  const best = base[top];
+  const bestType = view.actions[top]?.command.type;
+  // A persona only chooses among actions of the same kind that are close to
+  // the best; it never turns a clearly worse action, or a main action over a
+  // special action, declaration or role, into the pick.
+  return view.actions
+    .map((action, index) => ({
+      action,
+      index,
+      score:
+        base[index] +
+        (base[index] >=
+          best - (bestType === "main" ? MAIN_WINDOW : PERSONA_WINDOW) &&
+        action.command.type === bestType
+          ? personaBonus(
+              style.persona,
+              view,
+              action,
+              kind ?? "",
+              action.command.optionId ?? action.id,
+            ) +
+            flavorBonus(
+              style.flavor,
+              view,
+              action,
+              kind ?? "",
+              action.command.optionId ?? action.id,
+            )
+          : 0),
+    }))
+    .sort((a, b) => b.score - a.score || a.index - b.index);
+}
+
+/** A deterministic heuristic that reads only this seat's normal player view. */
+export function chooseBotAction(
+  view: PlayerView,
+  style: BotStyle = STANDARD,
+): LegalAction | null {
+  return rankBotActions(view, style)[0]?.action ?? null;
 }
 
 export function chooseBotCommand(view: PlayerView): Command | null {
   return chooseBotAction(view)?.command ?? null;
+}
+
+function slipRoll(view: PlayerView, seed: string) {
+  return (salt: string) => {
+    const text = `${seed}:${view.me}:${view.revision}:${view.actions.length}:${salt}`;
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * One decision for a bot seat with a persona and difficulty. Pass back the
+ * returned memory with the next view; it records the plan, stalls, switches,
+ * quirk and grudges. `seed` (such as the room id) fixes random personas,
+ * quirks and slips, so a restored room repeats the same choice. `remarks`
+ * are short public lines for the game log, spoken by this seat. Pass the full
+ * game state to let hard seats look ahead; the search redraws every hidden
+ * card before using it (see bot-lookahead.ts).
+ */
+export function planBotTurn(
+  view: PlayerView,
+  profile: BotProfile = DEFAULT_BOT_PROFILE,
+  memory?: BotMemory,
+  seed = "",
+  state?: GameState,
+  /** Weight overrides, used by self-play tuning. */
+  weights?: Partial<BotWeights>,
+): {
+  action: LegalAction | null;
+  memory: BotMemory;
+  switched?: BotSwitch;
+  remarks: string[];
+} {
+  const start = memory ?? startMemory(view, profile, seed);
+  const remarks: string[] = [];
+  if (!memory && profile.persona !== "random")
+    remarks.push(openingRemark(start.persona));
+  const seen = observe(view, start.flavor ?? startFlavor(view, seed));
+  if (seen.remark) remarks.push(seen.remark);
+  const next = { ...reviewPlan(view, start), flavor: seen.state };
+  const switched =
+    next.switches.length > start.switches.length
+      ? next.switches.at(-1)
+      : undefined;
+  const style: BotStyle = {
+    persona: next.persona,
+    insight: next.difficulty !== "easy",
+    flavor: seen.state,
+    curves: personaCurves(next.persona, !!view.oripathy),
+    budget: budgetScale(next.persona, seen.state.quirk),
+    weights: {
+      ...DEFAULT_WEIGHTS,
+      ...PERSONA_WEIGHTS[next.persona],
+      ...weights,
+    },
+  };
+  const ranked = rankBotActions(view, style);
+  const roll = slipRoll(view, seed);
+  if (next.difficulty === "hard" && state && canLookAhead(state)) {
+    const action = lookahead(
+      state,
+      view,
+      ranked,
+      style,
+      chooseBotAction,
+      Math.floor(roll("lookahead") * 4294967295),
+      undefined,
+      // A persona keeps more of its own preference so the search does not
+      // turn every hard seat into the same balanced player.
+      next.persona === "balanced" ? 0.15 : 0.5,
+    );
+    return { action, memory: next, switched, remarks };
+  }
+  const pick = humanSlip(ranked, next.difficulty, roll);
+  return { action: pick?.action ?? null, memory: next, switched, remarks };
 }

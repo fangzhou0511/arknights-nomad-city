@@ -1,0 +1,105 @@
+/**
+ * Every number the bot heuristic weighs, in one flat table so self-play tuning
+ * can vary them. Keys are grouped by prefix: res_ resource worth, role_ card
+ * worth, site_ influence targets, build_ facilities, main_ main-action ranks,
+ * ent_ enterprises. See tools/tune-bot.ts for how the values are measured.
+ */
+export const DEFAULT_WEIGHTS = {
+  res_rock: 1.1,
+  res_ore: 1.5,
+  res_iron: 1.7,
+  res_cash: 0.4,
+  res_prime: 6,
+  res_score: 7,
+
+  role_texas: 7,
+  role_elysium: 7,
+  role_liskarm: 6,
+  role_tinman: 7,
+  role_mountain: 7,
+  role_mlynar: 9,
+  role_cannott: 5,
+  role_other: 5,
+  /** Extra worth of Mlynar and Mountain once enterprises are in play. */
+  role_expansion: 4,
+  "role_o-amiya": 6.55,
+  "role_o-ceobe": 8,
+  "role_o-muelsyse": 7,
+  "role_o-swire": 6,
+  "role_o-hellagur": 6,
+  "role_o-jessica": 6,
+  "role_o-gavial": 6,
+  "role_o-lin": 5,
+  "role_o-silence": 5,
+  "role_o-flow-a": 5,
+  "role_o-flow-b": 4,
+  "role_o-flow-c": 5,
+
+  /** Region where this seat ties or trails by one. */
+  site_contest: 4,
+  /** Region where this seat trails by two or more. */
+  site_behind: 1,
+  /** Region where this seat already leads by two or more. */
+  site_ahead: 0,
+  /** Penalty for a site that already holds this seat's influence. */
+  site_own: 2,
+  /** City move or exploration to a site without a resource yet. */
+  site_unexplored: 5,
+  harvest_empty: -10,
+
+  build_points: 6,
+  build_effect: 5,
+  build_neighbour: 1.45,
+
+  main_build: 45,
+  main_build_room: 8.19,
+  main_build_full: -15,
+  main_explore_early: 50,
+  main_explore_late: 35,
+  /** Last round that counts as early for exploration. */
+  main_explore_until: 4,
+  main_deploy_many: 30.46,
+  main_deploy_few: 22,
+  /** Markers above which deployment ranks high. */
+  main_deploy_markers: 4,
+  main_city_rich: 31,
+  main_city_poor: 16.66,
+  /** Ore needed for a city move to rank high. */
+  main_city_ore: 6,
+  main_shift: 20,
+  /**
+   * Steepness of the main-action response curves. A large value reproduces
+   * a hard step at each threshold; smaller values blend gradually.
+   */
+  main_curve: 50,
+  main_special: 46,
+  main_declare: 80,
+  role_strategy: 65,
+  role_both: 81.39,
+  role_tactic: 60,
+
+  remove_opponent: 6,
+  remove_own: -3,
+  toll_self: 20,
+
+  ent_level: 2,
+  ent_bank: 7,
+  ent_heide: 6,
+  ent_rhine: 6,
+  ent_rhodes: 6,
+  ent_raythean: 5,
+  ent_mama: 5,
+  ent_other: 4,
+};
+export type BotWeights = typeof DEFAULT_WEIGHTS;
+export type WeightKey = keyof BotWeights;
+
+/**
+ * Per-persona adjustments on top of DEFAULT_WEIGHTS, measured with
+ * `node tools/tune-bot.ts --persona <name>`. Empty means the shared weights.
+ */
+export const PERSONA_WEIGHTS: Record<string, Partial<BotWeights>> = {
+  // 180 held-out games: 0.636 → 0.596. Builder, company and conservative
+  // runs found nothing that held up on held-out seeds.
+  aggressive: { role_mountain: 6.64 },
+};
