@@ -1,5 +1,6 @@
 import { redZoneOpensAt } from "./data.ts";
 import { regionCounts } from "./bot-choices.ts";
+import { outlook } from "./bot-map.ts";
 import type { BotPersona, PersonaCurves } from "./bot-personas.ts";
 import type { LegalAction, PlayerView } from "./types.ts";
 
@@ -55,13 +56,26 @@ export function startPlan(
   persona: BotPersona,
   roll: number,
 ): PlanState | undefined {
-  const odds = PLAN_ODDS[persona];
+  const base = PLAN_ODDS[persona];
+  const total = BOT_PLANS.reduce((n, p) => n + base[p], 0);
+  if (!total) return undefined;
+  // The core rush pays off most with four players (three veins, red zone
+  // from round 4) and least with two (two veins, red zone only from round 6).
+  const rush = { 2: 0.3, 3: 0.8, 4: 1.25 }[view.players.length] ?? 1;
+  const weights = BOT_PLANS.map((p) =>
+    p === "prime" ? base[p] * rush : base[p],
+  );
+  const sum = weights.reduce((a, b) => a + b, 0);
   let acc = 0;
-  for (const plan of BOT_PLANS) {
-    acc += odds[plan];
+  for (const [i, plan] of BOT_PLANS.entries()) {
+    acc += weights[i] / sum;
     if (roll < acc) return { plan, cities: cityMap(view), vacated: {} };
   }
-  return undefined;
+  return {
+    plan: BOT_PLANS[BOT_PLANS.length - 1],
+    cities: cityMap(view),
+    vacated: {},
+  };
 }
 
 const red = (view: PlayerView, node: string | null | undefined) =>
@@ -74,6 +88,13 @@ function neighbours(view: PlayerView, node: string) {
     .flatMap((r) => r.nodes)
     .filter((n) => n !== node);
 }
+/** 1 on a revealed vein, the hidden-vein odds on an unexplored red site. */
+const veinChance = (view: PlayerView, node: string) =>
+  isPrime(view, node)
+    ? 1
+    : red(view, node) && !view.sites[node]?.resource
+      ? outlook(view, "red").primeChance
+      : 0;
 const nextToRed = (view: PlayerView, node: string | null) =>
   !!node &&
   (red(view, node) || neighbours(view, node).some((n) => red(view, n)));
@@ -98,6 +119,28 @@ export function reviewPlanState(
     if (Object.values(cities).includes(site) || view.round - vacated[site] > 2)
       delete vacated[site];
   let next: PlanState = { ...state, cities, vacated };
+  if (state.plan === "prime") {
+    const me = view.players.find((p) => p.id === view.me)!;
+    // Veins still worth racing for: revealed ones without another city on
+    // them, or hidden ones under unexplored red sites.
+    const takenByOthers = (node: string) =>
+      view.players.some((p) => p.id !== view.me && p.city === node);
+    const veinsLeft =
+      view.board.nodes.some(
+        (n) => isPrime(view, n.id) && !takenByOthers(n.id),
+      ) ||
+      (outlook(view, "red").primeChance > 0 &&
+        view.board.nodes.some(
+          (n) =>
+            n.tier === "red" &&
+            !view.sites[n.id]?.resource &&
+            !takenByOthers(n.id),
+        ));
+    if (!veinsLeft && !isPrime(view, me.city)) {
+      next = { ...next, plan: "perimeter", abandoned: true };
+      return { state: next, remark: "矿脉都被占了，转去外围打区控" };
+    }
+  }
   if (state.plan === "prime" && redOpen(view)) {
     const opened = redZoneOpensAt(view.players.length);
     const me = view.players.find((p) => p.id === view.me)!;
@@ -166,11 +209,13 @@ export function planBonus(
     case "prime":
       if (["city", "starting-city", "initial-node"].includes(kind))
         return (
-          (isPrime(view, site) ? 12 : 0) +
+          12 * veinChance(view, site) +
           (red(view, site) ? 6 : 0) +
           (nextToRed(view, site) ? 3 : 0)
         );
-      if (kind === "explore") return red(view, site) ? 6 : 0;
+      // Exploring red sites pays while veins may still be hidden there.
+      if (kind === "explore")
+        return red(view, site) ? 2 + 10 * veinChance(view, site) : 0;
       if (["place", "shift-to", "o:normal-place"].includes(kind))
         return (isPrime(view, site) ? 8 : 0) + (red(view, site) ? 2 : 0);
       return 0;

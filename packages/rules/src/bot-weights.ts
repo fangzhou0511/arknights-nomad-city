@@ -45,6 +45,11 @@ export const DEFAULT_WEIGHTS = {
   site_own: 2,
   /** City move or exploration to a site without a resource yet. */
   site_unexplored: 5,
+  /**
+   * Weight of what is still hidden in the explored tier for this player
+   * count (see bot-map.ts), relative to an average basic resource.
+   */
+  explore_outlook: 2,
   harvest_empty: -10,
 
   build_points: 6,

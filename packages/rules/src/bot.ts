@@ -7,6 +7,7 @@ import type {
   Resource,
 } from "./types.ts";
 import { canLookAhead, lookahead } from "./bot-lookahead.ts";
+import { expectedFind } from "./bot-map.ts";
 import {
   planBonus,
   planCurves,
@@ -225,7 +226,17 @@ export function rankBotActions(
     if (kind === "city" || kind === "explore" || kind === "starting-city")
       return (
         siteValue(view, action.target, w, value) +
-        (!view.sites[action.target!]?.resource ? w.site_unexplored : 0) -
+        (!view.sites[action.target!]?.resource
+          ? w.site_unexplored +
+            w.explore_outlook *
+              (expectedFind(
+                view,
+                view.board.nodes.find((n) => n.id === action.target)?.tier ??
+                  "green",
+                value,
+              ) -
+                1.5)
+          : 0) -
         Number(/路费 (\d+)/.exec(action.label)?.[1] ?? 0) * value.cash
       );
     if (kind === "build") {
