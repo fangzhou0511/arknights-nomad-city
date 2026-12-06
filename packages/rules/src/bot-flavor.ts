@@ -218,8 +218,14 @@ export function humanSlip(
   const sensible = ranked.filter((r) => r.score > -50);
   if (!best || sensible.length < 2) return best;
   if (difficulty === "hard") return best;
-  const chance = difficulty === "easy" ? 0.3 : 0.12;
+  const chance =
+    difficulty === "beginner" ? 0.45 : difficulty === "easy" ? 0.3 : 0.12;
   if (roll("slip") >= chance) return best;
+  // A beginner seat simply picks among its first few sensible options.
+  if (difficulty === "beginner") {
+    const options = sensible.slice(0, 4);
+    return options[Math.floor(roll("pick") * options.length)];
+  }
   const close =
     sensible[1].score >= best.score - Math.max(2, Math.abs(best.score) * 0.1);
   if (difficulty === "normal") return close ? sensible[1] : best;

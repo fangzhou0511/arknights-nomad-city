@@ -8,6 +8,7 @@ import type {
 } from "./types.ts";
 import { canLookAhead, lookahead } from "./bot-lookahead.ts";
 import { expectedFind } from "./bot-map.ts";
+import { explainChoice } from "./bot-teach.ts";
 import {
   planBonus,
   planBudget,
@@ -69,12 +70,28 @@ export type BotStyle = {
   curves?: PersonaCurves;
   /** Secret strategic plan steering map targets (see bot-plans.ts). */
   plan?: PlanState | null;
+  /** Beginner tier: avoid taking other players' influence where possible. */
+  gentle?: boolean;
   /** How tightly this seat holds each resource (1 = as weighted). */
   budget?: Partial<Record<Resource, number>>;
 };
 const STANDARD: BotStyle = { persona: "balanced", insight: true };
 const PERSONA_WINDOW = 6;
 const MAP_TARGET_KINDS = ["city", "starting-city", "initial-node"];
+
+/** Whether a choice removes, replaces or takes another player's influence. */
+function takesOpponent(view: PlayerView, action: LegalAction, kind: string) {
+  if (
+    !["remove", "replace", "opponent", "forced-loss", "forced-take"].includes(
+      kind,
+    ) ||
+    !action.target
+  )
+    return false;
+  const id = action.command.optionId ?? action.id;
+  const owner = view.sites[action.target]?.slots[Number(id.split(":").at(-1))];
+  return !!owner && owner !== view.me;
+}
 /** Main actions are ranked on a coarser scale, so a persona may reach further. */
 const MAIN_WINDOW = 10;
 
@@ -369,6 +386,7 @@ export function rankBotActions(
       index,
       score:
         base[index] +
+        (style.gentle && takesOpponent(view, action, kind ?? "") ? -20 : 0) +
         // Where the city goes is the plan's call, so that bonus is not limited.
         (MAP_TARGET_KINDS.includes(kind ?? "")
           ? planBonus(style.plan ?? undefined, view, action, kind ?? "")
@@ -465,8 +483,10 @@ export function planBotTurn(
 } {
   const start = memory ?? startMemory(view, profile, seed);
   const remarks: string[] = [];
+  const beginner = start.difficulty === "beginner";
   const seen = observe(view, start.flavor ?? startFlavor(view, seed));
-  if (seen.remark) remarks.push(seen.remark);
+  // The teaching tier holds no grudges in public.
+  if (seen.remark && !beginner) remarks.push(seen.remark);
   // A plan is drawn once, from the persona the seat starts with. With
   // entrepreneurs it waits until this seat has one, since some of them keep
   // many markers off the map and favour other plans.
@@ -477,16 +497,18 @@ export function planBotTurn(
   const drawn =
     start.plan !== undefined
       ? start.plan
-      : waiting
-        ? undefined
-        : (startPlan(view, start.persona, slipRoll(view, seed)("plan")) ??
-          null);
+      : beginner
+        ? null
+        : waiting
+          ? undefined
+          : (startPlan(view, start.persona, slipRoll(view, seed)("plan")) ??
+            null);
   const planned = drawn ? reviewPlanState(view, drawn) : undefined;
   if (planned?.remark) remarks.push(planned.remark);
   const next = {
     ...reviewPlan(view, start),
     flavor: seen.state,
-    plan: waiting ? undefined : (planned?.state ?? null),
+    plan: waiting && !beginner ? undefined : (planned?.state ?? null),
   };
   const switched =
     next.switches.length > start.switches.length
@@ -497,7 +519,10 @@ export function planBotTurn(
     remarks.unshift(openingRemark(start.persona));
   const style: BotStyle = {
     persona: next.persona,
-    insight: next.difficulty !== "easy",
+    // Easy seats keep the measured Oripathy choices; without them easy fell
+    // to the beginner level in Oripathy games (-32.7 against -34.6).
+    insight: !beginner,
+    gentle: beginner,
     flavor: seen.state,
     curves: addCurves(
       personaCurves(next.persona, !!view.oripathy),
@@ -530,5 +555,13 @@ export function planBotTurn(
     return { action, memory: next, switched, remarks };
   }
   const pick = humanSlip(ranked, next.difficulty, roll);
+  // The teaching tier explains one of its choices each round.
+  if (beginner && pick && !next.taught?.includes(view.round)) {
+    const line = explainChoice(view, pick.action, view.decision?.kind ?? "");
+    if (line) {
+      remarks.push(line);
+      next.taught = [...(next.taught ?? []), view.round];
+    }
+  }
   return { action: pick?.action ?? null, memory: next, switched, remarks };
 }

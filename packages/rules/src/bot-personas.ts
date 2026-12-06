@@ -18,7 +18,7 @@ export const BOT_PERSONAS = [
   "company",
 ] as const;
 export type BotPersona = (typeof BOT_PERSONAS)[number];
-export const BOT_DIFFICULTIES = ["easy", "normal", "hard"] as const;
+export const BOT_DIFFICULTIES = ["beginner", "easy", "normal", "hard"] as const;
 export type BotDifficulty = (typeof BOT_DIFFICULTIES)[number];
 export type BotProfile = {
   persona: BotPersona | "random";
@@ -63,6 +63,10 @@ export const DIFFICULTY_INFO: Record<
   BotDifficulty,
   { name: string; motto: string }
 > = {
+  beginner: {
+    name: "新手",
+    motto: "不针对真人，出手随意，每回合讲解一次自己的选择",
+  },
   easy: { name: "简单", motto: "会忘用特殊行动、贪眼前收益，换路线较慢" },
   normal: { name: "普通", motto: "完整策略，势均力敌时偶尔选错" },
   hard: { name: "困难", motto: "推演本回合后续再出手，不留破绽" },
@@ -113,6 +117,8 @@ export type BotMemory = {
   flavor?: FlavorState;
   /** Secret strategic plan, drawn once; null when the seat plays without one. */
   plan?: PlanState | null;
+  /** Rounds in which a beginner seat already explained a choice. */
+  taught?: number[];
 };
 
 const WORTH: Record<Resource, number> = {
@@ -303,7 +309,8 @@ export function startMemory(
       : profile.persona;
   const difficulty =
     profile.difficulty === "random"
-      ? BOT_DIFFICULTIES[Math.floor(fnv(`${seed}:${view.me}:level`) * 3)]
+      ? // Random play is a contest: the teaching tier is only chosen on purpose.
+        BOT_DIFFICULTIES[1 + Math.floor(fnv(`${seed}:${view.me}:level`) * 3)]
       : profile.difficulty;
   return {
     persona,
@@ -361,7 +368,8 @@ export function reviewPlan(view: PlayerView, memory: BotMemory): BotMemory {
     const losing = finished >= 3 && now.gap > 6 && now.gap >= next.mark.gap + 5;
     const strikes = stalled || losing ? next.strikes + 1 : 0;
     next = { ...next, strikes };
-    const limit = next.difficulty === "easy" ? 3 : 2;
+    const limit =
+      next.difficulty === "easy" || next.difficulty === "beginner" ? 3 : 2;
     // From round 7 there is too little game left for a new plan to pay off.
     if (strikes >= limit && view.round <= 6)
       next = switchTo(
