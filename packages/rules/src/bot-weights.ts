@@ -102,6 +102,15 @@ export const DEFAULT_WEIGHTS = {
   role_strategy: 65,
   role_both: 81.39,
   role_tactic: 60,
+  /**
+   * Crowded-map foresight (see bot-crowd.ts): keeping and recruiting roles
+   * that remove influence, and raising companies that do, scaled by how
+   * much this seat lacks them; and playing a removal side when a region is
+   * one removal from flipping.
+   */
+  removal_role: 4,
+  removal_company: 4,
+  removal_use: 10,
 
   remove_opponent: 6,
   remove_own: -3,

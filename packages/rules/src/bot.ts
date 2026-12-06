@@ -40,6 +40,12 @@ function addCurves(a: PersonaCurves, b: PersonaCurves): PersonaCurves {
 }
 import { scoreChoice } from "./bot-choices.ts";
 import {
+  flipTargets,
+  REMOVAL_COMPANIES,
+  REMOVAL_ROLES,
+  removalNeed,
+} from "./bot-crowd.ts";
+import {
   DEFAULT_WEIGHTS,
   PERSONA_WEIGHTS,
   type BotWeights,
@@ -308,7 +314,8 @@ export function rankBotActions(
         ? (lookup(w, `role_${id}`) ?? w.role_other) +
           (view.expansion && ["mlynar", "mountain"].includes(id)
             ? w.role_expansion
-            : 0)
+            : 0) +
+          (id in REMOVAL_ROLES ? w.removal_role * removalNeed(view) : 0)
         : 0;
       return ["trim", "operative-retire"].includes(kind!) ? -worth : worth;
     }
@@ -386,7 +393,10 @@ export function rankBotActions(
       const company = id.split(":")[0];
       return (
         (me.enterprise[company] ?? 0) * w.ent_level +
-        (lookup(w, `ent_${company}`) ?? w.ent_other)
+        (lookup(w, `ent_${company}`) ?? w.ent_other) +
+        (REMOVAL_COMPANIES.includes(company)
+          ? w.removal_company * removalNeed(view)
+          : 0)
       );
     }
     if (kind === "toll")
@@ -422,12 +432,20 @@ export function rankBotActions(
         ? w.declare_hold
         : w.main_declare +
             (PATTERN_BY_ID[action.command.patternId!]?.score ?? 0);
-    if (action.command.type === "role")
-      return action.command.mode === "strategy"
-        ? w.role_strategy
-        : action.command.mode === "strategy-tactic"
-          ? w.role_both
-          : w.role_tactic;
+    if (action.command.type === "role") {
+      const mode = action.command.mode ?? "";
+      const side = me.selected ? REMOVAL_ROLES[me.selected] : undefined;
+      return (
+        (mode === "strategy"
+          ? w.role_strategy
+          : mode === "strategy-tactic"
+            ? w.role_both
+            : w.role_tactic) +
+        (side && !mode.startsWith("flow") && mode.includes(side)
+          ? w.removal_use * Math.min(2, flipTargets(view))
+          : 0)
+      );
+    }
     if (action.command.type === "main") {
       const ranks: Record<string, number> = {
         build:
