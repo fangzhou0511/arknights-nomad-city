@@ -315,3 +315,64 @@ export function drawPatternPlan(
     ? { target, holdFrom: 1, fillFrom: 1 }
     : { target, holdFrom: 1, fillFrom: LATE_FILL };
 }
+
+/**
+ * Empty slots this seat could place influence on now, as the rules allow
+ * (resource sites without a rival city, outside a locked region and the
+ * Stonehoove security), capped by the markers it has left. With `sites`,
+ * only those sites count.
+ */
+export function placementRoom(view: PlayerView, sites?: string[]) {
+  const me = view.players.find((p) => p.id === view.me);
+  if (!me) return 0;
+  const gang =
+    me.oripathy?.entrepreneur === "paul"
+      ? Math.max(0, 4 - me.oripathy.gangSlots.length)
+      : 0;
+  const markers = me.availableMarkers + gang;
+  if (markers <= 0) return 0;
+  const lock = view.oripathy?.lock?.region;
+  const security = view.oripathy?.security ?? [];
+  let free = 0;
+  for (const [siteId, site] of Object.entries(view.sites)) {
+    if (sites && !sites.includes(siteId)) continue;
+    const at = [...view.board.nodes, ...view.board.roads].find(
+      (n) => n.id === siteId,
+    );
+    if (lock && at?.region === lock) continue;
+    const node = view.board.nodes.find((n) => n.id === siteId);
+    if (
+      site.publicRoad ||
+      (node &&
+        (!site.resource ||
+          view.players.some((p) => p.id !== view.me && p.city === siteId)))
+    )
+      continue;
+    site.slots.forEach((owner, i) => {
+      if (owner === null && !security.includes(`${siteId}:${i}`)) free++;
+    });
+  }
+  return Math.min(free, markers);
+}
+
+/**
+ * Share of a pattern special action that can still be carried out: the
+ * placing ones (military, mobilize, outpost) are worth little on a full map
+ * or without markers. Outpost keeps part of its worth for its move.
+ */
+export function specialYield(view: PlayerView, patternId: string) {
+  const me = view.players.find((p) => p.id === view.me);
+  const marks = me?.claims.filter((c) => c.patternId === patternId).length ?? 0;
+  const effect = PATTERN_BY_ID[patternId]?.effect;
+  if (effect === "military") {
+    const wanted = Math.min(3, Math.max(1, marks));
+    return Math.min(wanted, placementRoom(view)) / wanted;
+  }
+  if (effect === "mobilize") return Math.min(1, placementRoom(view));
+  if (effect === "outpost")
+    return (
+      0.4 +
+      (0.6 * Math.min(2, placementRoom(view, me?.city ? [me.city] : []))) / 2
+    );
+  return 1;
+}

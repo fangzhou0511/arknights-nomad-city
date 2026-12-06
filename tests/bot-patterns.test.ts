@@ -6,7 +6,9 @@ import {
   facilityAppeal,
   layoutFit,
   patternProgress,
+  placementRoom,
   reservedLayout,
+  specialYield,
 } from "../packages/rules/src/bot-patterns.ts";
 import type { GameState } from "../packages/rules/src/types.ts";
 
@@ -123,5 +125,31 @@ describe("人机的城市样式路线", () => {
     ).toBeGreaterThan(0);
     const outside = [...Array(12).keys()].find((c) => !layout.has(String(c)))!;
     expect(layoutFit(layout, "efficient", "logistics", outside)).toBe(0);
+  });
+});
+
+describe("地图摆满时的样式特殊行动", () => {
+  it("没有空位或标记时，放影响力的特殊行动不再有价值", () => {
+    const state = game(["military", "mobilize"]);
+    state.players[0].claims = [
+      { patternId: "military", cooldown: 0, uses: -1 },
+      { patternId: "military", cooldown: 0, uses: -1 },
+    ];
+    const open = projectView(state, "p0");
+    expect(placementRoom(open)).toBeGreaterThan(0);
+    expect(specialYield(open, "military")).toBe(1);
+    // Fill every slot on the map with a rival's influence.
+    for (const site of Object.values(state.sites))
+      site.slots = site.slots.map(() => "p1");
+    const full = projectView(state, "p0");
+    expect(placementRoom(full)).toBe(0);
+    expect(specialYield(full, "military")).toBe(0);
+    expect(specialYield(full, "mobilize")).toBe(0);
+  });
+
+  it("标记用完时同样不放", () => {
+    const state = game(["military"]);
+    state.players[0].tokenLimit = 0;
+    expect(placementRoom(projectView(state, "p0"))).toBe(0);
   });
 });

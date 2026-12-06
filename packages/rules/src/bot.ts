@@ -16,6 +16,7 @@ import {
   layoutOverlap,
   patternProgress,
   reservedLayout,
+  specialYield,
   type PatternPlan,
 } from "./bot-patterns.ts";
 import {
@@ -460,7 +461,8 @@ export function rankBotActions(
       };
       return ranks[action.command.action!] ?? 0;
     }
-    if (action.command.type === "special") return w.main_special;
+    if (action.command.type === "special")
+      return w.main_special * specialYield(view, action.command.patternId!);
     if (action.command.type === "end") return -100;
     if (["done", "skip", "no", "cancel"].includes(id)) return 0;
     return income(action.label, value);
