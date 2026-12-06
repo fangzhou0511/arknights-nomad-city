@@ -5,6 +5,7 @@ import {
   PLAYER_SYMBOLS,
 } from "../../../../packages/rules/src/data.ts";
 import type { RoomView } from "../network.ts";
+import { botStyleLabel } from "../../../../packages/rules/src/bot-personas.ts";
 import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
 import {
   capacity,
@@ -157,7 +158,7 @@ export function RoomLobby({
                       >
                         <i />
                         {seat.bot
-                          ? "人机 · 自动行动"
+                          ? `人机 · ${botStyleLabel(seat.botStyle)}`
                           : seat.connected
                             ? "在线"
                             : "离线 · 保留席位"}

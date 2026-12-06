@@ -20,7 +20,16 @@ import {
   RuleError,
 } from "../../../packages/rules/src/engine.ts";
 import { RULES_VERSION } from "../../../packages/rules/src/data.ts";
-import { chooseBotCommand } from "../../../packages/rules/src/bot.ts";
+import { planBotTurn } from "../../../packages/rules/src/bot.ts";
+import {
+  BOT_DIFFICULTIES,
+  BOT_PERSONAS,
+  DEFAULT_BOT_PROFILE,
+  switchNotice,
+  type BotMemory,
+  type BotPersona,
+  type BotProfile,
+} from "../../../packages/rules/src/bot-personas.ts";
 import type { Command } from "../../../packages/rules/src/types.ts";
 import { RoomStore } from "./store.ts";
 import type { Room, Seat } from "./store.ts";
@@ -212,8 +221,11 @@ export function createGameServer(options: ServerOptions = {}) {
       rulesVersion:
         room.game?.rulesVersion ??
         (room.oripathy ? ORIPATHY_RULES_VERSION : RULES_VERSION),
-      seats: room.seats.map(({ tokenHash, ...seat }) => ({
+      seats: room.seats.map(({ tokenHash, botMemory, ...seat }) => ({
         ...seat,
+        ...(seat.bot
+          ? { botStyle: publicBotStyle(seat, botMemory, room) }
+          : {}),
         connected: seat.bot === true || online(room.id, seat.id),
       })),
       game: room.game && playerId ? projectView(room.game, playerId) : null,
@@ -291,6 +303,40 @@ export function createGameServer(options: ServerOptions = {}) {
         }),
       );
   }
+  /** Lobby choice for a new bot seat; anything unrecognised is refused. */
+  function botProfile(message: Record<string, unknown>): BotProfile {
+    const persona = message.persona ?? DEFAULT_BOT_PROFILE.persona;
+    const difficulty = message.difficulty ?? DEFAULT_BOT_PROFILE.difficulty;
+    if (
+      ![...BOT_PERSONAS, "random"].includes(persona as string) ||
+      ![...BOT_DIFFICULTIES, "random"].includes(difficulty as string)
+    )
+      throw new RuleError("人机风格无效");
+    return { persona, difficulty } as BotProfile;
+  }
+  /**
+   * The persona other players may see: a chosen persona and its public course
+   * changes; a random persona stays hidden until it changes course or the game ends.
+   */
+  function publicBotStyle(
+    seat: Pick<Seat, "botProfile">,
+    memory: BotMemory | undefined,
+    room: Room,
+  ): { persona: BotPersona | "random"; difficulty: string } {
+    const profile = seat.botProfile ?? DEFAULT_BOT_PROFILE;
+    const revealed =
+      !!memory &&
+      (profile.persona !== "random" ||
+        memory.switches.length > 0 ||
+        room.game?.phase === "finished");
+    return {
+      persona: revealed ? memory!.persona : profile.persona,
+      difficulty:
+        memory && room.game?.phase === "finished"
+          ? memory.difficulty
+          : profile.difficulty,
+    };
+  }
   function scheduleBot(roomId: string) {
     if (closing || botTimers.has(roomId)) return;
     const room = store.get(roomId);
@@ -319,10 +365,33 @@ export function createGameServer(options: ServerOptions = {}) {
             seat.bot && projectView(current.game!, seat.id).actions.length,
         );
         if (!bot) return;
-        const command = chooseBotCommand(projectView(current.game, bot.id));
+        const plan = planBotTurn(
+          projectView(current.game, bot.id),
+          bot.botProfile ?? DEFAULT_BOT_PROFILE,
+          bot.botMemory,
+          current.id,
+          // Hard bots search on copies with all hidden cards redrawn.
+          current.game,
+        );
+        const command = plan.action?.command;
         if (!command) return;
         const commandId = `bot-${current.game.revision}-${bot.id}`;
         current.game = applyCommand(current.game, bot.id, command);
+        bot.botMemory = plan.memory;
+        if (plan.switched)
+          current.game.log.push({
+            seq: current.game.log.length + 1,
+            round: current.game.round,
+            actor: bot.id,
+            text: switchNotice(bot.name, plan.switched),
+          });
+        for (const remark of plan.remarks)
+          current.game.log.push({
+            seq: current.game.log.length + 1,
+            round: current.game.round,
+            actor: bot.id,
+            text: `${bot.name}：${remark}`,
+          });
         current.revision++;
         current.updatedAt = new Date().toISOString();
         store.save(current, {
@@ -1025,7 +1094,12 @@ export function createGameServer(options: ServerOptions = {}) {
               while (room.seats.some((s) => s.name === `人机企业家 ${number}`))
                 number++;
               const { seat } = credential(`人机企业家 ${number}`);
-              room.seats.push({ ...seat, bot: true, ready: true });
+              room.seats.push({
+                ...seat,
+                bot: true,
+                ready: true,
+                botProfile: botProfile(message),
+              });
             } else {
               const seat = room.seats.find(
                 (s) => s.id === message.playerId && s.bot,
