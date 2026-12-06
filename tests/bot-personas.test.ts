@@ -1,0 +1,241 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyCommand,
+  createGame,
+  projectView,
+} from "../packages/rules/src/engine.ts";
+import {
+  chooseBotAction,
+  chooseBotCommand,
+  planBotTurn,
+} from "../packages/rules/src/bot.ts";
+import { DEFAULT_WEIGHTS } from "../packages/rules/src/bot-weights.ts";
+import {
+  measure,
+  reviewPlan,
+  startMemory,
+  switchNotice,
+  type BotMemory,
+  type BotProfile,
+} from "../packages/rules/src/bot-personas.ts";
+import type { GameState } from "../packages/rules/src/types.ts";
+
+type Config = { expansion?: boolean; oripathy?: boolean; expert?: boolean };
+
+/** One persona seat against standard bots; returns its main actions and memory. */
+function play(profile: BotProfile, config: Config, seed: number, count = 3) {
+  const players = Array.from({ length: count }, (_, i) => ({
+    id: `p${i}`,
+    name: `人机 ${i}`,
+  }));
+  let game: GameState = createGame(players, { ...config, seed });
+  let memory: BotMemory | undefined;
+  const mains: Record<string, number> = {};
+  for (let n = 0; game.phase !== "finished"; n++) {
+    expect(n).toBeLessThan(6000);
+    const view = players
+      .map((p) => projectView(game, p.id))
+      .find((v) => v.actions.length)!;
+    if (view.me === "p0") {
+      const plan = planBotTurn(view, profile, memory, `room-${seed}`);
+      memory = plan.memory;
+      expect(view.actions).toContainEqual(plan.action);
+      const command = plan.action!.command;
+      if (command.type === "main")
+        mains[command.action!] = (mains[command.action!] ?? 0) + 1;
+      game = applyCommand(game, view.me, command);
+    } else game = applyCommand(game, view.me, chooseBotCommand(view)!);
+  }
+  return { mains, memory: memory!, game };
+}
+const share = (mains: Record<string, number>, action: string) =>
+  (mains[action] ?? 0) / Object.values(mains).reduce((n, v) => n + v, 0);
+
+describe("人机风格与难度", () => {
+  // Every persona builds whenever it can afford to, so builders differ in
+  // what they build rather than how often; deployment shows the styles apart.
+  it("感染者局中侵略型比建设型更常部署", () => {
+    const total = (persona: BotProfile["persona"]) => {
+      const mains: Record<string, number> = {};
+      for (const seed of [3, 17])
+        for (const [k, v] of Object.entries(
+          play(
+            { persona, difficulty: "hard" },
+            { expansion: true, oripathy: true, expert: true },
+            seed,
+          ).mains,
+        ))
+          mains[k] = (mains[k] ?? 0) + v;
+      return mains;
+    };
+    const aggressive = total("aggressive");
+    const builder = total("builder");
+    expect(share(aggressive, "deploy")).toBeGreaterThan(
+      share(builder, "deploy"),
+    );
+  }, 60_000);
+
+  it("本体没有企业扩展时，企业型开局立即改走可行路线", () => {
+    const game = createGame(
+      [
+        { id: "p0", name: "人机" },
+        { id: "p1", name: "对手" },
+      ],
+      { seed: 9 },
+    );
+    const plan = planBotTurn(
+      projectView(game, "p0"),
+      { persona: "company", difficulty: "hard" },
+      undefined,
+      "room",
+    );
+    expect(plan.memory.persona).not.toBe("company");
+    expect(plan.switched).toMatchObject({
+      from: "company",
+      reason: "本局没有企业扩展",
+    });
+    expect(switchNotice("人机企业家 1", plan.switched!)).toContain("改走");
+  });
+
+  it("侵略型连续两回合失去阵地时改换路线，一回合受阻不切换", () => {
+    let game = createGame(
+      [
+        { id: "p0", name: "人机" },
+        { id: "p1", name: "对手" },
+      ],
+      { expansion: true, seed: 21 },
+    );
+    while (game.round < 3) {
+      const view = game.players
+        .map((p) => projectView(game, p.id))
+        .find((v) => v.actions.length)!;
+      game = applyCommand(game, view.me, chooseBotCommand(view)!);
+    }
+    const view = projectView(game, "p0");
+    const now = measure(view);
+    // Last round this seat held two more influence than it does now.
+    const stalled: BotMemory = {
+      ...startMemory(view, { persona: "aggressive", difficulty: "hard" }, "r"),
+      round: view.round - 1,
+      mark: { ...now, influence: now.influence + 2, gap: now.gap },
+    };
+    const once = reviewPlan(view, stalled);
+    expect(once.persona).toBe("aggressive");
+    expect(once.strikes).toBe(1);
+    const twice = reviewPlan(view, { ...once, ...stalled, strikes: 1 });
+    expect(twice.persona).not.toBe("aggressive");
+    expect(twice.switches).toHaveLength(1);
+    expect(twice.switches[0].reason).toContain("2 回合");
+    const held = reviewPlan(view, { ...stalled, strikes: 1, mark: now });
+    expect(held.persona).toBe("aggressive");
+    expect(held.strikes).toBe(0);
+  });
+
+  it("守住阵地但被领先者连续拉开差距时同样改换路线", () => {
+    let game = createGame(
+      [
+        { id: "p0", name: "人机" },
+        { id: "p1", name: "对手" },
+      ],
+      { expansion: true, seed: 21 },
+    );
+    while (game.round < 5) {
+      const view = game.players
+        .map((p) => projectView(game, p.id))
+        .find((v) => v.actions.length)!;
+      game = applyCommand(game, view.me, chooseBotCommand(view)!);
+    }
+    const view = projectView(game, "p0");
+    view.players.find((p) => p.id === "p1")!.wallet.score += 30;
+    const now = measure(view);
+    expect(now.gap).toBeGreaterThan(0);
+    const memory: BotMemory = {
+      ...startMemory(view, { persona: "builder", difficulty: "hard" }, "r"),
+      round: view.round - 1,
+      mark: { ...now, gap: now.gap - 5, built: now.built - 1 },
+      strikes: 1,
+    };
+    const next = reviewPlan(view, memory);
+    expect(next.persona).not.toBe("builder");
+    expect(next.switches[0].reason).toBe("连续被领先者拉开差距 2 回合");
+  });
+
+  it("随机风格按种子固定，恢复后重复同一选择", () => {
+    const game = createGame(
+      [
+        { id: "p0", name: "人机" },
+        { id: "p1", name: "对手" },
+      ],
+      { expansion: true, seed: 4 },
+    );
+    const view = projectView(game, "p0");
+    const random: BotProfile = { persona: "random", difficulty: "random" };
+    const first = planBotTurn(view, random, undefined, "ABC123");
+    const again = planBotTurn(
+      JSON.parse(JSON.stringify(view)),
+      random,
+      undefined,
+      "ABC123",
+    );
+    expect(again).toEqual(first);
+    expect(first.memory.persona).not.toBe("balanced");
+    const personas = new Set(
+      ["a", "b", "c", "d", "e", "f", "g", "h"].map(
+        (seed) => planBotTurn(view, random, undefined, seed).memory.persona,
+      ),
+    );
+    expect(personas.size).toBeGreaterThan(1);
+  });
+
+  it("各难度在感染者企业家局中都只做合法选择并完成整局", () => {
+    for (const difficulty of ["easy", "normal", "hard"] as const) {
+      const { game, memory } = play(
+        { persona: "random", difficulty },
+        { expansion: true, oripathy: true, expert: true },
+        31,
+        4,
+      );
+      expect(game.phase).toBe("finished");
+      expect(memory.difficulty).toBe(difficulty);
+    }
+  }, 60_000);
+});
+
+describe("人机权重表", () => {
+  it("全部为有限数值，并可替换单项权重改变选择", () => {
+    expect(
+      Object.values(DEFAULT_WEIGHTS).every((v) => Number.isFinite(v)),
+    ).toBe(true);
+    let game = createGame(
+      [
+        { id: "p0", name: "人机" },
+        { id: "p1", name: "对手" },
+      ],
+      { seed: 12 },
+    );
+    let checked = 0;
+    for (let n = 0; game.phase !== "finished" && checked < 5; n++) {
+      const view = game.players
+        .map((p) => projectView(game, p.id))
+        .find((v) => v.actions.length)!;
+      const explore = view.actions.find(
+        (a) => a.command.type === "main" && a.command.action === "explore",
+      );
+      if (explore) {
+        const picked = chooseBotAction(view, {
+          persona: "balanced",
+          insight: true,
+          weights: {
+            ...DEFAULT_WEIGHTS,
+            main_explore_early: 999,
+            main_explore_late: 999,
+          },
+        });
+        expect(picked).toEqual(explore);
+        checked++;
+      }
+      game = applyCommand(game, view.me, chooseBotCommand(view)!);
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+});
