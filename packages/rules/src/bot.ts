@@ -734,7 +734,7 @@ export function planBotTurn(
           PATTERN_ROUTES[view.oripathy ? "oripathy" : "base"][next.initial],
         ),
     budget: {
-      ...budgetScale(next.persona, seen.state.quirk),
+      ...budgetScale(next.persona, seen.state.quirk, !!view.expansion),
       ...planBudget(view, next.plan),
     },
     weights: {

@@ -485,6 +485,9 @@ export function personaBonus(
     const role = ROLE_BY_ID[id];
     const words = ROLE_WORDS[persona];
     if (!role || !words) return 0;
+    // Influence roles cost the aggressive seat 0.06 in the base game, where
+    // the strategy sides that place influence compete with richer ones.
+    if (persona === "aggressive" && !view.expansion) return 0;
     const bonus = words.test(role.strategy + role.tactic) ? 2 : 0;
     return ["trim", "operative-retire"].includes(kind) ? -bonus : bonus;
   }

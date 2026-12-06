@@ -75,7 +75,12 @@ export function startPlan(
   persona: BotPersona,
   roll: number,
 ): PlanState | undefined {
-  const base = PLAN_ODDS[persona];
+  // In the base game the aggressive seat rushing the veins half the time
+  // measured 0.54 against 0.59 with the base odds below (hard, 120 games).
+  const base =
+    persona === "aggressive" && !view.expansion
+      ? { prime: 0.15, perimeter: 0.6, squatter: 0.25 }
+      : PLAN_ODDS[persona];
   const total = BOT_PLANS.reduce((n, p) => n + base[p], 0);
   if (!total) return undefined;
   // The core rush pays off most with four players (three veins, red zone

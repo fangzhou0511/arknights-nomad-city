@@ -173,15 +173,17 @@ export function flavorBonus(
 /**
  * Spending budget: how much a persona or quirk holds on to each resource.
  * Conservative seats are stingy with coupons, aggressive ones pay tolls
- * freely, hoarders keep raw materials.
+ * freely (only with the expansion: in the base game it cost the aggressive
+ * seat 0.07 in finishing place), hoarders keep raw materials.
  */
 export function budgetScale(
   persona: BotPersona,
   quirk?: BotQuirk,
+  expansion = true,
 ): Partial<Record<Resource, number>> {
   const scale: Partial<Record<Resource, number>> = {};
   if (persona === "conservative") scale.cash = 1.3;
-  if (persona === "aggressive") scale.cash = 0.8;
+  if (persona === "aggressive" && expansion) scale.cash = 0.8;
   if (quirk === "hoarder") {
     scale.rock = 1.15;
     scale.ore = 1.15;
