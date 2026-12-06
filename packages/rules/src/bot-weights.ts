@@ -60,6 +60,11 @@ export const DEFAULT_WEIGHTS = {
   build_points: 6,
   build_effect: 5,
   build_neighbour: 1.45,
+  /**
+   * Pattern points a build completes among the patterns in play this game
+   * (see bot-patterns.ts). Held-out self-play: 0.424–0.430 from 6 to 15.
+   */
+  build_pattern: 8,
 
   main_build: 45,
   main_build_room: 8.19,

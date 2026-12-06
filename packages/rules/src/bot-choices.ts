@@ -1,4 +1,5 @@
 import { FACILITY_BY_ID, PATTERN_BY_ID } from "./data.ts";
+import { buryValue } from "./bot-patterns.ts";
 import type { LegalAction, PlayerView, Resource } from "./types.ts";
 
 /**
@@ -311,6 +312,9 @@ export function scoreChoice(c: ChoiceContext): number | undefined {
     // Two- and three-player supply removal: take away the richest card.
     case "market-remove":
       return FACILITY_BY_ID[id.split("@")[0]]?.points ?? 0;
+    // 流形乙: bury the cards rivals want most; skip when none is clearly theirs.
+    case "o:market-bottom":
+      return id === "skip" ? 0 : buryValue(view, id);
   }
   // Generic influence choices identified by slot ids such as "A-01:0".
   if (isSlot(id) && action.target) {

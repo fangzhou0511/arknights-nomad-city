@@ -9,6 +9,7 @@ import type {
 import { canLookAhead, lookahead } from "./bot-lookahead.ts";
 import { expectedFind } from "./bot-map.ts";
 import { explainChoice } from "./bot-teach.ts";
+import { patternProgress } from "./bot-patterns.ts";
 import {
   planBonus,
   planBudget,
@@ -331,7 +332,10 @@ export function rankBotActions(
       return card
         ? card.points * w.build_points +
             (card.effect === "none" ? 0 : w.build_effect) +
-            builtNeighbors * w.build_neighbour -
+            builtNeighbors * w.build_neighbour +
+            (w.build_pattern
+              ? w.build_pattern * patternProgress(view, card.id, cell)
+              : 0) -
             cost
         : 0;
     }
