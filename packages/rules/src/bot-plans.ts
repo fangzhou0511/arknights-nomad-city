@@ -39,7 +39,20 @@ export type PlanState = {
   vacated: Record<string, number>;
   /** Set when the prime rush was given up, so it is announced once. */
   abandoned?: boolean;
+  /**
+   * Set when markers ran short for a placement plan: from then on it only
+   * places where one piece wins a region.
+   */
+  tight?: boolean;
 };
+
+/**
+ * Entrepreneurs whose abilities hold the player's own markers on their card
+ * (Agnes' commands, Thiago's reputation, the pioneer's stored markers), so
+ * fewer reach the map. Measured: about 6–8 markers left by round 7 against
+ * 10–13 for the others.
+ */
+const MARKER_HUNGRY = ["agnes", "thiago", "pioneer"];
 
 /** Plan odds per persona; balanced bots keep the standard, plan-free play. */
 const PLAN_ODDS: Record<BotPersona, Record<BotPlan, number>> = {
@@ -69,8 +82,16 @@ export function startPlan(
   // from round 4) and least with two (two veins, red zone only from round 6,
   // where rushing measured well below the other plans).
   const rush = { 2: 0.1, 3: 0.8, 4: 1.25 }[view.players.length] ?? 1;
+  // Plans that spend many markers suit entrepreneurs that keep few on hand.
+  const entrepreneur = view.players.find((p) => p.id === view.me)?.oripathy
+    ?.entrepreneur;
+  const hungry = !!entrepreneur && MARKER_HUNGRY.includes(entrepreneur);
   const weights = BOT_PLANS.map((p) =>
-    p === "prime" ? base[p] * rush : base[p],
+    p === "prime"
+      ? base[p] * rush * (hungry ? 1.3 : 1)
+      : p === "perimeter"
+        ? base[p] * (hungry ? 0.6 : 1)
+        : base[p] * (hungry ? 0.8 : 1),
   );
   const sum = weights.reduce((a, b) => a + b, 0);
   let acc = 0;
@@ -180,6 +201,23 @@ export function reviewPlanState(
     if (Object.values(cities).includes(site) || view.round - vacated[site] > 2)
       delete vacated[site];
   let next: PlanState = { ...state, cities, vacated };
+  // Placement plans tighten when, at the pace markers have gone so far, they
+  // would run out before the end. Markers parked on patterns or on an
+  // entrepreneur card count as gone, since they are off the map.
+  if (
+    (state.plan === "perimeter" || state.plan === "squatter") &&
+    !state.tight &&
+    view.round >= 3
+  ) {
+    const me = view.players.find((p) => p.id === view.me)!;
+    const spent = Math.max(0, me.tokenLimit - me.availableMarkers);
+    const pace = spent / (view.round - 1);
+    const left = 9 - view.round;
+    if (me.availableMarkers < pace * left) {
+      next = { ...next, tight: true };
+      return { state: next, remark: "影响力吃紧，只守最有把握的区块" };
+    }
+  }
   if (state.plan === "prime") {
     const me = view.players.find((p) => p.id === view.me)!;
     // Veins still worth racing for: revealed ones without another city on
@@ -266,10 +304,10 @@ export function planCurves(
       return {
         // Below ending the turn (-100): the city moves only if nothing else can.
         cityRank: -150,
-        deployRank: Object.keys(state.vacated).length ? 8 : 0,
+        deployRank: Object.keys(state.vacated).length && !state.tight ? 8 : 0,
       };
     case "perimeter":
-      return view.round >= 5 ? { deployRank: 4 } : {};
+      return view.round >= 5 && !state.tight ? { deployRank: 4 } : {};
   }
 }
 
@@ -330,11 +368,12 @@ export function planBonus(
         return (isPrime(view, site) ? 8 : 0) + (red(view, site) ? 2 : 0);
       return 0;
     case "perimeter": {
-      if (["place", "shift-to", "o:normal-place"].includes(kind))
-        return (
-          Math.min(6, 1.5 * regionGain(view, regionOf(view, site), 1)) -
-          (node?.tier === "red" ? 2 : 0)
-        );
+      if (["place", "shift-to", "o:normal-place"].includes(kind)) {
+        const gain = regionGain(view, regionOf(view, site), 1);
+        // Short of markers: only a piece that wins a region is worth it.
+        if (state.tight) return gain >= 3 ? 6 : -3;
+        return Math.min(6, 1.5 * gain) - (node?.tier === "red" ? 2 : 0);
+      }
       // A parked city counts as two influence in its region.
       if (["city", "starting-city", "initial-node"].includes(kind))
         return node?.tier === "red"
@@ -346,7 +385,11 @@ export function planBonus(
       if (["place", "shift-to", "o:normal-place"].includes(kind))
         return (
           (state.vacated[site] !== undefined ? 7 : 0) +
-          Math.min(4, regionGain(view, regionOf(view, site), 1))
+          (state.tight
+            ? regionGain(view, regionOf(view, site), 1) >= 3
+              ? 4
+              : -3
+            : Math.min(4, regionGain(view, regionOf(view, site), 1)))
         );
       return 0;
   }

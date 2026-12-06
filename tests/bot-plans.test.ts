@@ -236,3 +236,61 @@ describe("外围区控的区域收益", () => {
     expect(regionGain(view, "F", 1)).toBe(4);
   });
 });
+
+describe("影响力标记有限时的战略判断", () => {
+  it("按消耗速度推算终局前会用光标记时，外围区控收缩并说明", () => {
+    const view = projectView(playTo(5), "p0") as PlayerView;
+    const me = view.players.find((p) => p.id === "p0")!;
+    me.availableMarkers = 4;
+    const next = reviewPlanState(view, plan("perimeter", view));
+    expect(next.state.tight).toBe(true);
+    expect(next.remark).toContain("吃紧");
+    me.availableMarkers = me.tokenLimit;
+    expect(
+      reviewPlanState(view, plan("perimeter", view)).state.tight,
+    ).toBeFalsy();
+  });
+
+  it("会占用标记的企业家降低外围区控的抽取概率", () => {
+    const view = projectView(playTo(1), "p0") as PlayerView;
+    const share = (entrepreneur: string | null) => {
+      const v = JSON.parse(JSON.stringify(view)) as PlayerView;
+      v.players.find((p) => p.id === "p0")!.oripathy = {
+        entrepreneur,
+        dilemmas: [],
+        markers: 0,
+        gangSlots: [],
+        awards: [],
+        blueprint: [],
+      };
+      let perimeter = 0;
+      for (let i = 0; i < 200; i++)
+        if (startPlan(v, "conservative", (i + 0.5) / 200)?.plan === "perimeter")
+          perimeter++;
+      return perimeter / 200;
+    };
+    expect(share("agnes")).toBeLessThan(share("martin"));
+  });
+
+  it("企业家选定之前不抽取战略意图", () => {
+    const game = createGame(
+      [
+        { id: "p0", name: "人机" },
+        { id: "p1", name: "对手" },
+        { id: "p2", name: "对手" },
+      ],
+      { expansion: true, oripathy: true, expert: true, seed: 5 },
+    );
+    const view = projectView(game, "p0");
+    expect(
+      view.players.find((p) => p.id === "p0")!.oripathy?.entrepreneur,
+    ).toBeFalsy();
+    const plan = planBotTurn(
+      view,
+      { persona: "conservative", difficulty: "hard" },
+      undefined,
+      "r",
+    );
+    expect(plan.memory.plan).toBeUndefined();
+  });
+});

@@ -449,17 +449,26 @@ export function planBotTurn(
   const remarks: string[] = [];
   const seen = observe(view, start.flavor ?? startFlavor(view, seed));
   if (seen.remark) remarks.push(seen.remark);
-  // A plan is drawn once, from the persona the seat starts with.
+  // A plan is drawn once, from the persona the seat starts with. With
+  // entrepreneurs it waits until this seat has one, since some of them keep
+  // many markers off the map and favour other plans.
+  const waiting =
+    start.plan === undefined &&
+    !!view.oripathy?.expert &&
+    !view.players.find((p) => p.id === view.me)?.oripathy?.entrepreneur;
   const drawn =
     start.plan !== undefined
       ? start.plan
-      : (startPlan(view, start.persona, slipRoll(view, seed)("plan")) ?? null);
+      : waiting
+        ? undefined
+        : (startPlan(view, start.persona, slipRoll(view, seed)("plan")) ??
+          null);
   const planned = drawn ? reviewPlanState(view, drawn) : undefined;
   if (planned?.remark) remarks.push(planned.remark);
   const next = {
     ...reviewPlan(view, start),
     flavor: seen.state,
-    plan: planned?.state ?? null,
+    plan: waiting ? undefined : (planned?.state ?? null),
   };
   const switched =
     next.switches.length > start.switches.length
