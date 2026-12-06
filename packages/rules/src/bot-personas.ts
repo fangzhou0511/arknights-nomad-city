@@ -403,10 +403,10 @@ export function personaCurves(
 ): PersonaCurves {
   switch (persona) {
     case "aggressive":
-      // Oripathy rewards wide deployment; elsewhere facilities decide the
-      // score, so the aggressive seat deploys over late exploration (35) but
-      // never over a build (about 53).
-      return { deploy: -3, shift: 8, deployRank: oripathy ? 20 : 8 };
+      // A light deploy lean keeps the style (about 14% of main actions are
+      // deployments, against 2% for the standard bot) without the cost of
+      // the earlier +8/+20, which measured 0.61–0.63 against 0.48–0.52.
+      return { deploy: -3, shift: 8, deployRank: 3 };
     case "conservative":
       return { explore: 1, city: -1, deploy: 2 };
     default:
