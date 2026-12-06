@@ -126,6 +126,12 @@ export const DEFAULT_WEIGHTS = {
 
   remove_opponent: 6,
   remove_own: -3,
+  /**
+   * Region points a removal or replacement moves (see removalSwing in
+   * bot-crowd.ts): own gain plus rivals' loss shared among them.
+   * Held-out self-play 0.455 at 2, 4 and 8 alike (432 games each).
+   */
+  remove_swing: 4,
   toll_self: 20,
 
   ent_level: 2,

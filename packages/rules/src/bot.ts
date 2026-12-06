@@ -45,6 +45,7 @@ import {
   REMOVAL_COMPANIES,
   REMOVAL_ROLES,
   removalNeed,
+  removalSwing,
 } from "./bot-crowd.ts";
 import {
   DEFAULT_WEIGHTS,
@@ -421,7 +422,16 @@ export function rankBotActions(
         : null;
       return (
         (owner && owner !== view.me ? w.remove_opponent : w.remove_own) +
-        income(action.label, value)
+        income(action.label, value) +
+        (w.remove_swing
+          ? w.remove_swing *
+            removalSwing(
+              view,
+              action.target,
+              Number(id.split(":").at(-1)),
+              kind === "replace",
+            )
+          : 0)
       );
     }
     if (action.command.type === "declare")

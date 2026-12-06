@@ -97,3 +97,47 @@ export function removalNeed(view: PlayerView) {
   ).length;
   return crowd / 2 ** Math.min(2, roles + companies);
 }
+
+/** End-game region points by player for given counts: a sole leader takes them. */
+function regionAward(counts: Map<string, number>, region: string) {
+  const max = Math.max(0, ...counts.values());
+  const leaders = [...counts].filter(([, n]) => n === max && max > 0);
+  const award = new Map<string, number>();
+  if (leaders.length === 1)
+    award.set(leaders[0][0], ["E", "F"].includes(region) ? 4 : 3);
+  return award;
+}
+
+/**
+ * Region points that taking the piece in a slot off the map (and, when
+ * replacing, putting this seat's own there) moves: what this seat gains,
+ * plus what its rivals lose shared out among them, as the rank sees it.
+ * Removing one of its own pieces gives the (negative) cost the same way.
+ */
+export function removalSwing(
+  view: PlayerView,
+  site: string | undefined,
+  slot: number,
+  replace: boolean,
+) {
+  if (!site) return 0;
+  const owner = view.sites[site]?.slots[slot];
+  const region = [...view.board.nodes, ...view.board.roads].find(
+    (s) => s.id === site,
+  )?.region;
+  if (!owner || !region) return 0;
+  const { counts } = regionCounts(view, region);
+  const before = regionAward(counts, region);
+  const after = new Map(counts);
+  after.set(owner, (after.get(owner) ?? 0) - 1);
+  if (replace && owner !== view.me)
+    after.set(view.me, (after.get(view.me) ?? 0) + 1);
+  const next = regionAward(after, region);
+  const rivals = view.players.filter((p) => p.id !== view.me);
+  const mine = (next.get(view.me) ?? 0) - (before.get(view.me) ?? 0);
+  const theirs = rivals.reduce(
+    (n, p) => n + (before.get(p.id) ?? 0) - (next.get(p.id) ?? 0),
+    0,
+  );
+  return mine + theirs / Math.max(1, rivals.length);
+}
