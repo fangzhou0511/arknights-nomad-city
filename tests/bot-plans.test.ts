@@ -11,6 +11,7 @@ import {
   effectAffinity,
   effectTags,
   planCurves,
+  regionGain,
   reviewPlanState,
   startPlan,
   type PlanState,
@@ -202,5 +203,36 @@ describe("战略意图对设施与样式效果的偏好", () => {
     expect(
       effectAffinity(view, plan("squatter", view), "放置影响力，最多 3 个。"),
     ).toBeGreaterThan(0);
+  });
+});
+
+describe("外围区控的区域收益", () => {
+  it("多放一个能拿下区域时收益为区域分；守住一子领先算四成；大幅领先或追不上为零", () => {
+    const view = projectView(playTo(1), "p0") as PlayerView;
+    for (const site of Object.values(view.sites))
+      site.slots = site.slots.map(() => null);
+    for (const p of view.players) p.city = null;
+    const slotsIn = (region: string) =>
+      [...view.board.nodes, ...view.board.roads]
+        .filter((s) => s.region === region)
+        .flatMap((s) =>
+          view.sites[s.id].slots.map((_, i) => [s.id, i] as const),
+        );
+    const put = (region: string, owner: string, count: number) => {
+      const free = slotsIn(region).filter(
+        ([id, i]) => !view.sites[id].slots[i],
+      );
+      for (const [id, i] of free.slice(0, count))
+        view.sites[id].slots[i] = owner;
+    };
+    expect(regionGain(view, "A", 1)).toBe(3);
+    put("A", "p1", 1);
+    expect(regionGain(view, "A", 1)).toBe(0);
+    expect(regionGain(view, "A", 2)).toBe(3);
+    put("A", "p0", 2);
+    expect(regionGain(view, "A", 1)).toBeCloseTo(1.2);
+    put("A", "p0", 1);
+    expect(regionGain(view, "A", 1)).toBe(0);
+    expect(regionGain(view, "F", 1)).toBe(4);
   });
 });

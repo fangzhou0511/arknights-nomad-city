@@ -126,8 +126,10 @@ export function coreDistance(view: PlayerView): Map<string, number> {
 }
 
 /**
- * Sites a rival city must pass through to reach a free vein two steps away.
- * Parking there first keeps the rival out of the core for a round or more.
+ * Doorways worth blocking: the one site a rival city must pass through to
+ * reach its only free vein two steps away. Parking there first keeps the
+ * rival out of the core; rivals with another route or another vein are left
+ * alone, since a block there would only cost this seat a move.
  */
 export function blockSpots(view: PlayerView): Set<string> {
   const spots = new Set<string>();
@@ -135,13 +137,21 @@ export function blockSpots(view: PlayerView): Set<string> {
     .filter((n) => isPrime(view, n.id) && !cityAt(view, n.id))
     .map((n) => n.id);
   for (const rival of view.players) {
-    if (rival.id === view.me || !rival.city) continue;
+    if (rival.id === view.me || !rival.city || isPrime(view, rival.city))
+      continue;
     const around = neighbours(view, rival.city);
-    for (const vein of veins) {
-      if (around.includes(vein)) continue;
-      for (const step of neighbours(view, vein))
-        if (around.includes(step) && !cityAt(view, step)) spots.add(step);
-    }
+    // A rival next to a free vein, or with two veins in reach, cannot be held.
+    if (veins.some((v) => around.includes(v))) continue;
+    const routes = veins.map((vein) => ({
+      vein,
+      steps: neighbours(view, vein).filter(
+        (step) => around.includes(step) && !cityAt(view, step),
+      ),
+    }));
+    const reachable = routes.filter((r) => r.steps.length);
+    if (reachable.length !== 1) continue;
+    // Only a single doorway can be shut.
+    if (reachable[0].steps.length === 1) spots.add(reachable[0].steps[0]);
   }
   return spots;
 }
@@ -320,33 +330,24 @@ export function planBonus(
         return (isPrime(view, site) ? 8 : 0) + (red(view, site) ? 2 : 0);
       return 0;
     case "perimeter": {
-      if (["place", "shift-to", "o:normal-place"].includes(kind)) {
-        if (node && node.tier === "red") return -3;
-        const { counts, security } = regionCounts(view, regionOf(view, site));
-        const mine = counts.get(view.me) ?? 0;
-        const strongest = Math.max(
-          security,
-          ...[...counts].filter(([id]) => id !== view.me).map(([, n]) => n),
+      if (["place", "shift-to", "o:normal-place"].includes(kind))
+        return (
+          Math.min(6, 1.5 * regionGain(view, regionOf(view, site), 1)) -
+          (node?.tier === "red" ? 2 : 0)
         );
-        const gap = strongest - mine;
-        return gap >= -1 && gap <= 1 ? 4 : gap < -1 ? -2 : 0;
-      }
-      if (["city", "starting-city", "initial-node"].includes(kind)) {
-        if (node?.tier === "red") return -4;
-        // A parked city counts as two influence in its region.
-        const { counts } = regionCounts(view, regionOf(view, site));
-        const mine = counts.get(view.me) ?? 0;
-        const strongest = Math.max(
-          0,
-          ...[...counts].filter(([id]) => id !== view.me).map(([, n]) => n),
-        );
-        return strongest - mine >= 0 && strongest - mine <= 2 ? 3 : 0;
-      }
+      // A parked city counts as two influence in its region.
+      if (["city", "starting-city", "initial-node"].includes(kind))
+        return node?.tier === "red"
+          ? -4
+          : Math.min(6, 1.5 * regionGain(view, regionOf(view, site), 2));
       return 0;
     }
     case "squatter":
       if (["place", "shift-to", "o:normal-place"].includes(kind))
-        return state.vacated[site] !== undefined ? 7 : 0;
+        return (
+          (state.vacated[site] !== undefined ? 7 : 0) +
+          Math.min(4, regionGain(view, regionOf(view, site), 1))
+        );
       return 0;
   }
 }
@@ -365,6 +366,31 @@ export function planBudget(
 }
 
 /** What an effect text offers, read from the printed card text. */
+/**
+ * End-of-game region points this seat gains by adding `extra` influence to a
+ * region: the region's value (4 in the core regions E and F, 3 elsewhere) if
+ * that turns a deficit or tie into a lead, and 40% of it for padding a lead
+ * of one that a single enemy piece would erase. Ties score nothing.
+ */
+export function regionGain(
+  view: PlayerView,
+  region: string | undefined,
+  extra: number,
+) {
+  if (!region) return 0;
+  const worth = ["E", "F"].includes(region) ? 4 : 3;
+  const { counts, security } = regionCounts(view, region);
+  const mine = counts.get(view.me) ?? 0;
+  const strongest = Math.max(
+    security,
+    ...[...counts].filter(([id]) => id !== view.me).map(([, n]) => n),
+  );
+  const lead = mine - strongest;
+  if (lead <= 0 && lead + extra > 0) return worth;
+  if (lead === 1) return worth * 0.4;
+  return 0;
+}
+
 export function effectTags(text: string) {
   return {
     move: /城市移动|移动城市/.test(text),

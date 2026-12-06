@@ -495,7 +495,11 @@ export function personaBonus(
         security,
         ...[...counts].filter(([o]) => o !== view.me).map(([, n]) => n),
       );
-      return strongest > 0 && strongest >= mine ? 3 : 0;
+      // Fight where one more piece takes or holds the region; a region the
+      // seat trails by two or more is not worth feeding.
+      return strongest > 0 && strongest - mine >= -1 && strongest - mine <= 0
+        ? 3
+        : 0;
     }
   }
   if (kind === "harvest" && persona === "conservative" && action.target) {
