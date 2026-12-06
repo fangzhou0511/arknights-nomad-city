@@ -410,6 +410,20 @@ export function chooseBotCommand(view: PlayerView): Command | null {
   return chooseBotAction(view)?.command ?? null;
 }
 
+/**
+ * How much of the heuristic's own ranking the search keeps. With Oripathy
+ * the many card effects make the scored outcome the better guide; in the
+ * base game the heuristic (with its region-gain sense) is already sound and
+ * the search should only overrule it on a clear difference. Personas keep
+ * more of their preference so hard seats do not all play alike. Measured
+ * with the balanced seat against the standard bot (162 games each): base
+ * 0.15/0.5/1/2 → -4.4/+3.6/+8.0/+10.9; Oripathy 0.15/1 → +33.3/+25.5.
+ */
+function lookaheadPrior(persona: BotPersona, oripathy: boolean) {
+  if (!oripathy) return 2;
+  return persona === "balanced" ? 0.15 : 0.5;
+}
+
 function slipRoll(view: PlayerView, seed: string) {
   return (salt: string) => {
     const text = `${seed}:${view.me}:${view.revision}:${view.actions.length}:${salt}`;
@@ -507,9 +521,7 @@ export function planBotTurn(
       chooseBotAction,
       Math.floor(roll("lookahead") * 4294967295),
       undefined,
-      // A persona keeps more of its own preference so the search does not
-      // turn every hard seat into the same balanced player.
-      next.persona === "balanced" ? 0.15 : 0.5,
+      lookaheadPrior(next.persona, !!view.oripathy),
     );
     return { action, memory: next, switched, remarks };
   }
