@@ -7,6 +7,23 @@ import type {
   Resource,
 } from "./types.ts";
 import { canLookAhead, lookahead } from "./bot-lookahead.ts";
+import {
+  planBonus,
+  planCurves,
+  reviewPlanState,
+  startPlan,
+  type PlanState,
+} from "./bot-plans.ts";
+
+function addCurves(a: PersonaCurves, b: PersonaCurves): PersonaCurves {
+  const sum: PersonaCurves = { ...a };
+  for (const [key, value] of Object.entries(b) as [
+    keyof PersonaCurves,
+    number,
+  ][])
+    sum[key] = (sum[key] ?? 0) + value;
+  return sum;
+}
 import { scoreChoice } from "./bot-choices.ts";
 import {
   DEFAULT_WEIGHTS,
@@ -47,6 +64,8 @@ export type BotStyle = {
   flavor?: FlavorState;
   /** Shifts of the main-action curves' turning points for a persona. */
   curves?: PersonaCurves;
+  /** Secret strategic plan steering map targets (see bot-plans.ts). */
+  plan?: PlanState | null;
   /** How tightly this seat holds each resource (1 = as weighted). */
   budget?: Partial<Record<Resource, number>>;
 };
@@ -301,11 +320,12 @@ export function rankBotActions(
               (w.main_deploy_markers + (curve.deploy ?? 0)) -
               0.5,
           ) + (view.round > 3 ? (curve.deployRank ?? 0) : 0),
-        city: blend(
-          w.main_city_poor,
-          w.main_city_rich,
-          me.wallet.ore - (w.main_city_ore + (curve.city ?? 0)) + 0.5,
-        ),
+        city:
+          blend(
+            w.main_city_poor,
+            w.main_city_rich,
+            me.wallet.ore - (w.main_city_ore + (curve.city ?? 0)) + 0.5,
+          ) + (curve.cityRank ?? 0),
         shift: w.main_shift + (curve.shift ?? 0),
       };
       return ranks[action.command.action!] ?? 0;
@@ -346,7 +366,8 @@ export function rankBotActions(
               action,
               kind ?? "",
               action.command.optionId ?? action.id,
-            )
+            ) +
+            planBonus(style.plan ?? undefined, view, action, kind ?? "")
           : 0),
     }))
     .sort((a, b) => b.score - a.score || a.index - b.index);
@@ -401,20 +422,36 @@ export function planBotTurn(
 } {
   const start = memory ?? startMemory(view, profile, seed);
   const remarks: string[] = [];
-  if (!memory && profile.persona !== "random")
-    remarks.push(openingRemark(start.persona));
   const seen = observe(view, start.flavor ?? startFlavor(view, seed));
   if (seen.remark) remarks.push(seen.remark);
-  const next = { ...reviewPlan(view, start), flavor: seen.state };
+  // A plan is drawn once, from the persona the seat starts with.
+  const drawn =
+    start.plan !== undefined
+      ? start.plan
+      : (startPlan(view, start.persona, slipRoll(view, seed)("plan")) ?? null);
+  const planned = drawn ? reviewPlanState(view, drawn) : undefined;
+  if (planned?.remark) remarks.push(planned.remark);
+  const next = {
+    ...reviewPlan(view, start),
+    flavor: seen.state,
+    plan: planned?.state ?? null,
+  };
   const switched =
     next.switches.length > start.switches.length
       ? next.switches.at(-1)
       : undefined;
+  // A chosen persona announces itself, unless it already had to change course.
+  if (!memory && profile.persona !== "random" && !switched)
+    remarks.unshift(openingRemark(start.persona));
   const style: BotStyle = {
     persona: next.persona,
     insight: next.difficulty !== "easy",
     flavor: seen.state,
-    curves: personaCurves(next.persona, !!view.oripathy),
+    curves: addCurves(
+      personaCurves(next.persona, !!view.oripathy),
+      planCurves(view, next.plan ?? undefined),
+    ),
+    plan: next.plan,
     budget: budgetScale(next.persona, seen.state.quirk),
     weights: {
       ...DEFAULT_WEIGHTS,

@@ -383,14 +383,14 @@ export function createGameServer(options: ServerOptions = {}) {
             seq: current.game.log.length + 1,
             round: current.game.round,
             actor: bot.id,
-            text: switchNotice(bot.name, plan.switched),
+            text: switchNotice(plan.switched),
           });
         for (const remark of plan.remarks)
           current.game.log.push({
             seq: current.game.log.length + 1,
             round: current.game.round,
             actor: bot.id,
-            text: `${bot.name}：${remark}`,
+            text: `「${remark}」`,
           });
         current.revision++;
         current.updatedAt = new Date().toISOString();

@@ -112,7 +112,7 @@ export function observe(
     state: { ...next, spoke: [...state.spoke, view.round] },
     remark: angry
       ? `记下了，${name}。这笔账迟早要算`
-      : `${name}拆了我的据点，下回合见`,
+      : `据点被 ${name} 拆了，下回合见`,
   };
 }
 

@@ -94,7 +94,10 @@ describe("人机风格与难度", () => {
       from: "company",
       reason: "本局没有企业扩展",
     });
-    expect(switchNotice("人机企业家 1", plan.switched!)).toContain("改走");
+    expect(switchNotice(plan.switched!)).toBe(
+      "本局没有企业扩展，由企业合作改走" +
+        switchNotice(plan.switched!).split("改走")[1],
+    );
   });
 
   it("侵略型连续两回合失去阵地时改换路线，一回合受阻不切换", () => {

@@ -2,6 +2,7 @@ import { FACILITY_BY_ID, ROLE_BY_ID } from "./data.ts";
 import { regionCounts } from "./bot-choices.ts";
 import type { LegalAction, PlayerView, Resource } from "./types.ts";
 import type { FlavorState } from "./bot-flavor.ts";
+import type { PlanState } from "./bot-plans.ts";
 
 /**
  * Bot personalities and difficulty. A persona adds preferences on top of the
@@ -110,6 +111,8 @@ export type BotMemory = {
   switches: BotSwitch[];
   /** Quirk, grudges and remarks; missing in memories saved before them. */
   flavor?: FlavorState;
+  /** Secret strategic plan, drawn once; null when the seat plays without one. */
+  plan?: PlanState | null;
 };
 
 const WORTH: Record<Resource, number> = {
@@ -370,9 +373,12 @@ export function reviewPlan(view: PlayerView, memory: BotMemory): BotMemory {
   return { ...next, round: view.round, mark: now };
 }
 
-/** Line for the public game log when a bot changes course. */
-export function switchNotice(name: string, change: BotSwitch) {
-  return `${name}：${change.reason}，由${PERSONA_INFO[change.from].path}改走${PERSONA_INFO[change.to].path}`;
+/**
+ * Line for the public game log when a bot changes course. The log already
+ * shows the acting seat's name in front of each entry.
+ */
+export function switchNotice(change: BotSwitch) {
+  return `${change.reason}，由${PERSONA_INFO[change.from].path}改走${PERSONA_INFO[change.to].path}`;
 }
 
 /**
@@ -386,6 +392,8 @@ export type PersonaCurves = {
   city?: number;
   shift?: number;
   deployRank?: number;
+  /** Rank points added to a city move (negative keeps the city still). */
+  cityRank?: number;
 };
 export function personaCurves(
   persona: BotPersona,
