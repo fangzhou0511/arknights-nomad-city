@@ -358,7 +358,9 @@ export function placementRoom(view: PlayerView, sites?: string[]) {
 /**
  * Share of a pattern special action that can still be carried out: the
  * placing ones (military, mobilize, outpost) are worth little on a full map
- * or without markers. Outpost keeps part of its worth for its move.
+ * or without markers, outpost keeping part of its worth for its move; the
+ * paid ones (industrial core, efficient production, composite power) do
+ * nothing at all without the payment.
  */
 export function specialYield(view: PlayerView, patternId: string) {
   const me = view.players.find((p) => p.id === view.me);
@@ -374,5 +376,48 @@ export function specialYield(view: PlayerView, patternId: string) {
       0.4 +
       (0.6 * Math.min(2, placementRoom(view, me?.city ? [me.city] : []))) / 2
     );
+  const wallet = me?.wallet;
+  if (wallet) {
+    if (effect === "industrial-core" && wallet.cash < 6) return 0;
+    if (effect === "efficient" && wallet.ore < 3) return 0;
+    if (
+      effect === "composite" &&
+      (wallet.ore < 1 || wallet.rock + wallet.iron < 3)
+    )
+      return 0;
+  }
   return 1;
+}
+
+/**
+ * What a pattern special action brings beyond the flat special-action rank:
+ * extra main actions, free city moves, the payment, and whether it shuts
+ * this seat's role for the round (level II patterns other than the command
+ * centre, while the seat still holds an unused role).
+ */
+export function specialGains(view: PlayerView, patternId: string) {
+  const me = view.players.find((p) => p.id === view.me);
+  const pattern = PATTERN_BY_ID[patternId];
+  const effect = pattern?.effect;
+  const extra =
+    effect === "industrial-core"
+      ? 2
+      : effect === "commercial" || effect === "command-center"
+        ? 1
+        : 0;
+  const moves = effect === "efficient" ? 2 : effect === "composite" ? 1 : 0;
+  const cost: Partial<Record<"cash" | "ore" | "rock" | "iron", number>> =
+    effect === "industrial-core"
+      ? { cash: 6 }
+      : effect === "efficient"
+        ? { ore: 3 }
+        : effect === "composite"
+          ? { ore: 1, rock: 3 }
+          : {};
+  const blocksRole =
+    pattern?.level === 2 &&
+    effect !== "command-center" &&
+    !!me?.selected &&
+    !me.roleUsedThisTurn;
+  return { extra, moves, cost, blocksRole };
 }

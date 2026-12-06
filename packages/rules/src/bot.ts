@@ -16,6 +16,7 @@ import {
   layoutOverlap,
   patternProgress,
   reservedLayout,
+  specialGains,
   specialYield,
   type PatternPlan,
 } from "./bot-patterns.ts";
@@ -479,8 +480,22 @@ export function rankBotActions(
       };
       return ranks[action.command.action!] ?? 0;
     }
-    if (action.command.type === "special")
-      return w.main_special * specialYield(view, action.command.patternId!);
+    if (action.command.type === "special") {
+      const yieldShare = specialYield(view, action.command.patternId!);
+      if (!yieldShare) return 0;
+      const gains = specialGains(view, action.command.patternId!);
+      return (
+        w.main_special * yieldShare +
+        w.special_extra * gains.extra +
+        w.special_move * gains.moves -
+        w.special_cost *
+          Object.entries(gains.cost).reduce(
+            (n, [r, amount]) => n + amount * value[r as Resource],
+            0,
+          ) -
+        (gains.blocksRole ? w.special_role_block : 0)
+      );
+    }
     if (action.command.type === "end") return -100;
     if (["done", "skip", "no", "cancel"].includes(id)) return 0;
     return income(action.label, value);

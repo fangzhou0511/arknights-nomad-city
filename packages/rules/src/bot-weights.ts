@@ -93,6 +93,18 @@ export const DEFAULT_WEIGHTS = {
    */
   main_curve: 50,
   main_special: 46,
+  /**
+   * Pattern special actions by effect (see specialGains in bot-patterns.ts):
+   * per extra main action, per free city move, per weighted resource paid,
+   * and for shutting this seat's role for the round. Held-out self-play
+   * (432 games): role block alone 0.466, extra actions with their cost
+   * 0.470; free moves added nothing. A 16-generation retune on top of these
+   * kept the rest of the weights (0.499 on 648 held-out games).
+   */
+  special_extra: 15,
+  special_move: 0,
+  special_cost: 1,
+  special_role_block: 15,
   main_declare: 80,
   /**
    * A smaller pattern every placement of which would eat the reserved

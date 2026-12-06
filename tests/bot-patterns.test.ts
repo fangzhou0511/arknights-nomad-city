@@ -8,6 +8,7 @@ import {
   patternProgress,
   placementRoom,
   reservedLayout,
+  specialGains,
   specialYield,
 } from "../packages/rules/src/bot-patterns.ts";
 import type { GameState } from "../packages/rules/src/types.ts";
@@ -151,5 +152,42 @@ describe("地图摆满时的样式特殊行动", () => {
     const state = game(["military"]);
     state.players[0].tokenLimit = 0;
     expect(placementRoom(projectView(state, "p0"))).toBe(0);
+  });
+});
+
+describe("样式特殊行动按效果估值", () => {
+  it("付不起费用的特殊行动不做", () => {
+    const state = game(["industrial-core", "efficient"]);
+    state.players[0].wallet.cash = 5;
+    state.players[0].wallet.ore = 2;
+    const view = projectView(state, "p0");
+    expect(specialYield(view, "industrial-core")).toBe(0);
+    expect(specialYield(view, "efficient")).toBe(0);
+    state.players[0].wallet.cash = 6;
+    state.players[0].wallet.ore = 3;
+    const rich = projectView(state, "p0");
+    expect(specialYield(rich, "industrial-core")).toBe(1);
+    expect(specialYield(rich, "efficient")).toBe(1);
+  });
+
+  it("额外主要行动、免费移动与本轮封住角色", () => {
+    const state = game(["industrial-core", "command-center", "efficient"]);
+    state.players[0].selected = "texas";
+    state.players[0].roleUsedThisTurn = false;
+    const view = projectView(state, "p0");
+    expect(specialGains(view, "industrial-core")).toMatchObject({
+      extra: 2,
+      cost: { cash: 6 },
+      blocksRole: true,
+    });
+    expect(specialGains(view, "command-center")).toMatchObject({
+      extra: 1,
+      blocksRole: false,
+    });
+    expect(specialGains(view, "efficient").moves).toBe(2);
+    state.players[0].roleUsedThisTurn = true;
+    expect(
+      specialGains(projectView(state, "p0"), "industrial-core").blocksRole,
+    ).toBe(false);
   });
 });
