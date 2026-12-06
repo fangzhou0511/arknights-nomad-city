@@ -427,7 +427,9 @@ const ROLE_WORDS: Record<BotPersona, RegExp | null> = {
   balanced: null,
   aggressive: /影响力|移除|替换|区块/,
   conservative: /源岩|源石|异铁|金券|资源/,
-  builder: /建设|设施|样式/,
+  // Measured: steering the builder towards building roles cost it about 0.06
+  // in average finishing place, so it picks roles like the standard bot.
+  builder: null,
   company: /企业|合作等级|特效/,
 };
 const ENTERPRISE_KINDS = [
@@ -483,8 +485,6 @@ export function personaBonus(
   }
   if (["place", "shift-to", "o:normal-place"].includes(kind) && action.target) {
     const site = view.sites[action.target];
-    if (persona === "conservative")
-      return site?.resource ? site.amount * WORTH[site.resource] * 0.5 : 0;
     if (persona === "aggressive") {
       const region = [...view.board.nodes, ...view.board.roads].find(
         (s) => s.id === action.target,

@@ -182,12 +182,6 @@ export function budgetScale(
   const scale: Partial<Record<Resource, number>> = {};
   if (persona === "conservative") scale.cash = 1.3;
   if (persona === "aggressive") scale.cash = 0.8;
-  // Builders hoard materials for facilities: they harvest and keep them.
-  if (persona === "builder") {
-    scale.rock = 1.2;
-    scale.ore = 1.2;
-    scale.iron = 1.2;
-  }
   if (quirk === "hoarder") {
     scale.rock = 1.15;
     scale.ore = 1.15;
