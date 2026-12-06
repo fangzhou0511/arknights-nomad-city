@@ -12,6 +12,7 @@ import {
   planBonus,
   planBudget,
   planCurves,
+  regionGain,
   reviewPlanState,
   startPlan,
   type PlanState,
@@ -115,6 +116,8 @@ function siteValue(
   target: string | undefined,
   w: BotWeights,
   value: Record<Resource, number>,
+  /** Influence the move adds to the region (a parked city counts as two). */
+  extra = 1,
 ) {
   if (!target) return 0;
   const site = view.sites[target];
@@ -143,6 +146,7 @@ function siteValue(
         : w.site_behind;
   return (
     control +
+    w.site_region_gain * regionGain(view, region, extra) +
     (site?.resource ? site.amount * value[site.resource] : 0) -
     (site?.slots.includes(view.me) ? w.site_own : 0)
   );
@@ -224,10 +228,11 @@ export function rankBotActions(
     }
     if (kind === "place" || kind === "shift-to")
       return siteValue(view, action.target, w, value);
-    if (kind === "shift-from") return -siteValue(view, action.target, w, value);
+    if (kind === "shift-from")
+      return -siteValue(view, action.target, w, value, 0);
     if (kind === "city" || kind === "explore" || kind === "starting-city")
       return (
-        siteValue(view, action.target, w, value) +
+        siteValue(view, action.target, w, value, kind === "explore" ? 1 : 2) +
         (!view.sites[action.target!]?.resource
           ? w.site_unexplored +
             w.explore_outlook *

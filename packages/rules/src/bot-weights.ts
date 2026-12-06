@@ -43,6 +43,11 @@ export const DEFAULT_WEIGHTS = {
   site_ahead: 0,
   /** Penalty for a site that already holds this seat's influence. */
   site_own: 2,
+  /**
+   * Weight of the end-of-game region points one more piece would win or
+   * secure there (see regionGain in bot-plans.ts).
+   */
+  site_region_gain: 2,
   /** City move or exploration to a site without a resource yet. */
   site_unexplored: 5,
   /**
