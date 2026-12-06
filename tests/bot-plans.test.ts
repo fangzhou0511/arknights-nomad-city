@@ -6,6 +6,10 @@ import {
 } from "../packages/rules/src/engine.ts";
 import { chooseBotCommand, planBotTurn } from "../packages/rules/src/bot.ts";
 import {
+  blockSpots,
+  coreDistance,
+  effectAffinity,
+  effectTags,
   planCurves,
   reviewPlanState,
   startPlan,
@@ -113,5 +117,90 @@ describe("人机战略意图", () => {
     expect(next.state.plan).toBe("perimeter");
     expect(next.state.abandoned).toBe(true);
     expect(next.remark).toContain("外围");
+  });
+});
+
+describe("矿脉冲刺的执行", () => {
+  it("到核心区的步数：红区为 0，越往外越大", () => {
+    const view = projectView(playTo(1), "p0");
+    const dist = coreDistance(view);
+    for (const n of view.board.nodes.filter((n) => n.tier === "red"))
+      expect(dist.get(n.id)).toBe(0);
+    const green = view.board.nodes.filter((n) => n.tier === "green");
+    expect(Math.min(...green.map((n) => dist.get(n.id)!))).toBeGreaterThan(0);
+  });
+
+  it("停上矿脉后城市不再移动，并优先继续探索核心区", () => {
+    const view = projectView(playTo(4), "p0") as PlayerView;
+    const red = view.board.nodes.filter((n) => n.tier === "red");
+    view.sites[red[0].id] = {
+      ...view.sites[red[0].id],
+      resource: "prime",
+      amount: 1,
+    };
+    for (const n of red.slice(1))
+      view.sites[n.id] = { ...view.sites[n.id], resource: null, amount: 0 };
+    for (const p of view.players) if (p.city === red[0].id) p.city = null;
+    view.players.find((p) => p.id === "p0")!.city = red[0].id;
+    const curves = planCurves(view, plan("prime", view));
+    expect(curves.cityRank).toBeLessThan(-100);
+    expect(curves.exploreRank).toBeGreaterThan(0);
+  });
+
+  it("对手城市离空矿脉还差两步时，识别它必经的卡位点", () => {
+    const view = projectView(playTo(4), "p0") as PlayerView;
+    const vein = view.board.nodes.find((n) => n.tier === "red")!;
+    for (const p of view.players) p.city = null;
+    view.sites[vein.id] = {
+      ...view.sites[vein.id],
+      resource: "prime",
+      amount: 1,
+    };
+    const road = view.board.roads.find((r) => r.nodes.includes(vein.id))!;
+    const step = road.nodes.find((n) => n !== vein.id)!;
+    const beyond = view.board.roads
+      .filter((r) => r.nodes.includes(step))
+      .flatMap((r) => r.nodes)
+      .find(
+        (n) =>
+          n !== step &&
+          n !== vein.id &&
+          !view.board.roads.some(
+            (r) => r.nodes.includes(n) && r.nodes.includes(vein.id),
+          ),
+      )!;
+    view.players.find((p) => p.id === "p1")!.city = beyond;
+    expect(blockSpots(view).has(step)).toBe(true);
+  });
+});
+
+describe("战略意图对设施与样式效果的偏好", () => {
+  it("从牌面文字识别移动城市、放置与一次放多个影响力", () => {
+    expect(
+      effectTags("入场：免费移动城市，并在经过的航道放置一个自己的影响力。"),
+    ).toMatchObject({ move: true, place: true });
+    expect(
+      effectTags("按自己在该样式上的标记数量放置影响力，最多 3 个。").multi,
+    ).toBe(true);
+    expect(effectTags("获得 2 分。")).toEqual({
+      move: false,
+      harvest: false,
+      place: false,
+      multi: false,
+      explore: false,
+      prime: false,
+    });
+  });
+
+  it("矿脉冲刺停上矿脉前看重移动城市，坐地捡漏排斥移动城市", () => {
+    const view = projectView(playTo(2), "p0");
+    const move = "入场：免费移动城市，并在经过的航道放置一个自己的影响力。";
+    expect(effectAffinity(view, plan("prime", view), move)).toBeGreaterThan(0);
+    expect(
+      effectAffinity(view, plan("squatter", view), "免费移动城市。"),
+    ).toBeLessThan(0);
+    expect(
+      effectAffinity(view, plan("squatter", view), "放置影响力，最多 3 个。"),
+    ).toBeGreaterThan(0);
   });
 });

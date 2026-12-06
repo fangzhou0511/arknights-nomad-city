@@ -1,4 +1,10 @@
-import { redZoneOpensAt } from "./data.ts";
+import {
+  FACILITY_BY_ID,
+  FACILITY_EFFECT_TEXT,
+  PATTERN_BY_ID,
+  ROLE_BY_ID,
+  redZoneOpensAt,
+} from "./data.ts";
 import { regionCounts } from "./bot-choices.ts";
 import { outlook } from "./bot-map.ts";
 import type { BotPersona, PersonaCurves } from "./bot-personas.ts";
@@ -60,8 +66,9 @@ export function startPlan(
   const total = BOT_PLANS.reduce((n, p) => n + base[p], 0);
   if (!total) return undefined;
   // The core rush pays off most with four players (three veins, red zone
-  // from round 4) and least with two (two veins, red zone only from round 6).
-  const rush = { 2: 0.3, 3: 0.8, 4: 1.25 }[view.players.length] ?? 1;
+  // from round 4) and least with two (two veins, red zone only from round 6,
+  // where rushing measured well below the other plans).
+  const rush = { 2: 0.1, 3: 0.8, 4: 1.25 }[view.players.length] ?? 1;
   const weights = BOT_PLANS.map((p) =>
     p === "prime" ? base[p] * rush : base[p],
   );
@@ -95,6 +102,50 @@ const veinChance = (view: PlayerView, node: string) =>
     : red(view, node) && !view.sites[node]?.resource
       ? outlook(view, "red").primeChance
       : 0;
+const cityAt = (view: PlayerView, node: string) =>
+  view.players.some((p) => p.city === node);
+
+/** Road steps from each site to the nearest red site. */
+export function coreDistance(view: PlayerView): Map<string, number> {
+  const dist = new Map<string, number>();
+  let frontier = view.board.nodes
+    .filter((n) => n.tier === "red")
+    .map((n) => n.id);
+  for (const id of frontier) dist.set(id, 0);
+  for (let d = 1; frontier.length; d++) {
+    const next: string[] = [];
+    for (const id of frontier)
+      for (const n of neighbours(view, id))
+        if (!dist.has(n)) {
+          dist.set(n, d);
+          next.push(n);
+        }
+    frontier = next;
+  }
+  return dist;
+}
+
+/**
+ * Sites a rival city must pass through to reach a free vein two steps away.
+ * Parking there first keeps the rival out of the core for a round or more.
+ */
+export function blockSpots(view: PlayerView): Set<string> {
+  const spots = new Set<string>();
+  const veins = view.board.nodes
+    .filter((n) => isPrime(view, n.id) && !cityAt(view, n.id))
+    .map((n) => n.id);
+  for (const rival of view.players) {
+    if (rival.id === view.me || !rival.city) continue;
+    const around = neighbours(view, rival.city);
+    for (const vein of veins) {
+      if (around.includes(vein)) continue;
+      for (const step of neighbours(view, vein))
+        if (around.includes(step) && !cityAt(view, step)) spots.add(step);
+    }
+  }
+  return spots;
+}
+
 const nextToRed = (view: PlayerView, node: string | null) =>
   !!node &&
   (red(view, node) || neighbours(view, node).some((n) => red(view, n)));
@@ -178,12 +229,29 @@ export function planCurves(
   if (!state) return {};
   const me = view.players.find((p) => p.id === view.me)!;
   switch (state.plan) {
-    case "prime":
-      if (redOpen(view))
-        return red(view, me.city) ? {} : { city: -3, cityRank: 25 };
-      return view.round >= 2 && !nextToRed(view, me.city)
-        ? { city: -2, cityRank: 12 }
+    case "prime": {
+      const hiddenRed = view.board.nodes.some(
+        (n) => n.tier === "red" && !view.sites[n.id]?.resource,
+      );
+      const scout = redOpen(view) && hiddenRed ? { exploreRank: 15 } : {};
+      // Parked on a vein: stay, harvest it every round and scout the core.
+      if (isPrime(view, me.city)) return { cityRank: -150, ...scout };
+      if (redOpen(view)) {
+        const step =
+          me.city !== null &&
+          neighbours(view, me.city).some(
+            (n) =>
+              (isPrime(view, n) && !cityAt(view, n)) || blockSpots(view).has(n),
+          );
+        if (red(view, me.city))
+          return { ...(step ? { city: -3, cityRank: 25 } : {}), ...scout };
+        return { city: -3, cityRank: 25 };
+      }
+      // Before it opens, walk the city to the edge of the core.
+      return (coreDistance(view).get(me.city ?? "") ?? 9) >= 2
+        ? { city: -3, cityRank: 20 }
         : {};
+    }
     case "squatter":
       return {
         // Below ending the turn (-100): the city moves only if nothing else can.
@@ -202,17 +270,49 @@ export function planBonus(
   action: LegalAction,
   kind: string,
 ): number {
-  if (!state || !action.target) return 0;
+  if (!state) return 0;
+  // On a vein, roles that harvest again turn it into points every round.
+  if (
+    state.plan === "prime" &&
+    ["select-role", "operative-draw"].includes(kind) &&
+    isPrime(view, view.players.find((p) => p.id === view.me)!.city)
+  ) {
+    const role = ROLE_BY_ID[action.command.optionId ?? action.id];
+    return role && /采集/.test(role.strategy + role.tactic) ? 3 : 0;
+  }
+  // Cards and abilities: weigh the printed effect against the plan.
+  const affinity = effectAffinity(
+    view,
+    state,
+    choiceText(action, kind, action.command.optionId ?? action.id),
+  );
+  if (!action.target) return affinity;
   const site = action.target;
   const node = view.board.nodes.find((n) => n.id === site);
   switch (state.plan) {
     case "prime":
-      if (["city", "starting-city", "initial-node"].includes(kind))
+      if (["city", "starting-city", "initial-node"].includes(kind)) {
+        const me = view.players.find((p) => p.id === view.me)!;
+        const dist = coreDistance(view);
+        const there = dist.get(site) ?? 9;
+        const closer = me.city ? (dist.get(me.city) ?? 9) - there : -there;
+        // Take a free vein before a rival city next to it can.
+        const contested =
+          isPrime(view, site) &&
+          view.players.some(
+            (p) =>
+              p.id !== view.me &&
+              p.city &&
+              neighbours(view, p.city).includes(site),
+          );
         return (
           12 * veinChance(view, site) +
           (red(view, site) ? 6 : 0) +
-          (nextToRed(view, site) ? 3 : 0)
+          4 * closer +
+          (contested ? 8 : 0) +
+          (blockSpots(view).has(site) && !isPrime(view, me.city) ? 12 : 0)
         );
+      }
       // Exploring red sites pays while veins may still be hidden there.
       if (kind === "explore")
         return red(view, site) ? 2 + 10 * veinChance(view, site) : 0;
@@ -249,4 +349,94 @@ export function planBonus(
         return state.vacated[site] !== undefined ? 7 : 0;
       return 0;
   }
+}
+
+/**
+ * Spending budget a plan adds: the prime rush hoards ore, the fuel for city
+ * moves (3 ore each), until its city sits on a vein.
+ */
+export function planBudget(
+  view: PlayerView,
+  state: PlanState | null | undefined,
+): Partial<Record<"ore", number>> {
+  if (state?.plan !== "prime") return {};
+  const me = view.players.find((p) => p.id === view.me)!;
+  return isPrime(view, me.city) ? {} : { ore: 1.5 };
+}
+
+/** What an effect text offers, read from the printed card text. */
+export function effectTags(text: string) {
+  return {
+    move: /城市移动|移动城市/.test(text),
+    harvest: /采集/.test(text),
+    place: /放置.{0,8}影响力|部署/.test(text),
+    multi:
+      /最多 ?3 ?个|(两|三|2|3)[次个][^，。；]{0,6}影响力|每个[^，。；]{0,10}放置/.test(
+        text,
+      ),
+    explore: /探索/.test(text),
+    prime: /至纯源石/.test(text),
+  };
+}
+
+/**
+ * How much a plan wants an effect right now: the rush wants city moves and
+ * exploration until it parks on a vein, then harvests and prime; the
+ * perimeter wants placements; the squatter wants several placements at once
+ * and no city moves. Capped so it only tips choices between similar cards.
+ */
+export function effectAffinity(
+  view: PlayerView,
+  state: PlanState | null | undefined,
+  text: string,
+): number {
+  if (!state || !text) return 0;
+  const t = effectTags(text);
+  const me = view.players.find((p) => p.id === view.me)!;
+  let score = 0;
+  switch (state.plan) {
+    case "prime": {
+      const parked = isPrime(view, me.city);
+      if (t.move) score += parked ? -2 : 4;
+      if (t.explore) score += outlook(view, "red").hidden ? 2 : 0;
+      if (t.harvest) score += parked ? 4 : 1;
+      if (t.prime) score += 3;
+      break;
+    }
+    case "perimeter":
+      if (t.place) score += 3;
+      if (t.multi) score += 1;
+      if (t.move) score += 1;
+      break;
+    case "squatter":
+      if (t.place) score += 2;
+      if (t.multi) score += 3;
+      if (t.move) score -= 3;
+      break;
+  }
+  return Math.max(-3, Math.min(3, score / 2));
+}
+
+/** Printed text behind a facility or pattern choice; empty for anything else. */
+export function choiceText(
+  action: LegalAction,
+  kind: string,
+  id: string,
+): string {
+  const command = action.command;
+  if (command.type === "declare" || kind === "pattern")
+    return (
+      PATTERN_BY_ID[command.patternId ?? ""]?.description ??
+      PATTERN_BY_ID[id]?.description ??
+      ""
+    );
+  if (command.type === "special")
+    return PATTERN_BY_ID[command.patternId ?? ""]?.description ?? action.label;
+  if (kind === "build") {
+    const card = FACILITY_BY_ID[id.split("@")[0]];
+    return card ? (FACILITY_EFFECT_TEXT[card.effect] ?? "") : "";
+  }
+  // Roles, enterprises and abilities were measured to play worse when the
+  // plan's taste overrode their finely spaced values, so they stay neutral.
+  return "";
 }

@@ -10,6 +10,7 @@ import { canLookAhead, lookahead } from "./bot-lookahead.ts";
 import { expectedFind } from "./bot-map.ts";
 import {
   planBonus,
+  planBudget,
   planCurves,
   reviewPlanState,
   startPlan,
@@ -72,6 +73,7 @@ export type BotStyle = {
 };
 const STANDARD: BotStyle = { persona: "balanced", insight: true };
 const PERSONA_WINDOW = 6;
+const MAP_TARGET_KINDS = ["city", "starting-city", "initial-node"];
 /** Main actions are ranked on a coarser scale, so a persona may reach further. */
 const MAIN_WINDOW = 10;
 
@@ -318,11 +320,12 @@ export function rankBotActions(
             w.main_build_room,
             8.5 - Object.keys(me.built).length,
           ),
-        explore: blend(
-          w.main_explore_late,
-          w.main_explore_early,
-          w.main_explore_until + (curve.explore ?? 0) + 0.5 - view.round,
-        ),
+        explore:
+          blend(
+            w.main_explore_late,
+            w.main_explore_early,
+            w.main_explore_until + (curve.explore ?? 0) + 0.5 - view.round,
+          ) + (curve.exploreRank ?? 0),
         deploy:
           blend(
             w.main_deploy_few,
@@ -361,6 +364,10 @@ export function rankBotActions(
       index,
       score:
         base[index] +
+        // Where the city goes is the plan's call, so that bonus is not limited.
+        (MAP_TARGET_KINDS.includes(kind ?? "")
+          ? planBonus(style.plan ?? undefined, view, action, kind ?? "")
+          : 0) +
         (base[index] >=
           best - (bestType === "main" ? MAIN_WINDOW : PERSONA_WINDOW) &&
         action.command.type === bestType
@@ -378,7 +385,9 @@ export function rankBotActions(
               kind ?? "",
               action.command.optionId ?? action.id,
             ) +
-            planBonus(style.plan ?? undefined, view, action, kind ?? "")
+            (MAP_TARGET_KINDS.includes(kind ?? "")
+              ? 0
+              : planBonus(style.plan ?? undefined, view, action, kind ?? ""))
           : 0),
     }))
     .sort((a, b) => b.score - a.score || a.index - b.index);
@@ -463,7 +472,10 @@ export function planBotTurn(
       planCurves(view, next.plan ?? undefined),
     ),
     plan: next.plan,
-    budget: budgetScale(next.persona, seen.state.quirk),
+    budget: {
+      ...budgetScale(next.persona, seen.state.quirk),
+      ...planBudget(view, next.plan),
+    },
     weights: {
       ...DEFAULT_WEIGHTS,
       ...PERSONA_WEIGHTS[next.persona],

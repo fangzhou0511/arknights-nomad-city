@@ -394,6 +394,8 @@ export type PersonaCurves = {
   deployRank?: number;
   /** Rank points added to a city move (negative keeps the city still). */
   cityRank?: number;
+  /** Rank points added to exploration. */
+  exploreRank?: number;
 };
 export function personaCurves(
   persona: BotPersona,
