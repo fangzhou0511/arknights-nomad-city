@@ -9,7 +9,15 @@ import type {
 import { canLookAhead, lookahead } from "./bot-lookahead.ts";
 import { expectedFind } from "./bot-map.ts";
 import { explainChoice } from "./bot-teach.ts";
-import { patternProgress } from "./bot-patterns.ts";
+import {
+  blocksLayout,
+  drawPatternPlan,
+  layoutFit,
+  layoutOverlap,
+  patternProgress,
+  reservedLayout,
+  type PatternPlan,
+} from "./bot-patterns.ts";
 import {
   planBonus,
   planBudget,
@@ -82,6 +90,8 @@ export type BotStyle = {
   taste?: { seed: string; amplitude: number; used: Record<string, number> };
   /** How tightly this seat holds each resource (1 = as weighted). */
   budget?: Partial<Record<Resource, number>>;
+  /** Level II pattern this seat saves panel cells for (see bot-patterns.ts). */
+  patternPlan?: PatternPlan;
 };
 const STANDARD: BotStyle = { persona: "balanced", insight: true };
 const PERSONA_WINDOW = 6;
@@ -236,6 +246,10 @@ export function rankBotActions(
     : DEFAULT_WEIGHTS;
   const value = valueOf(w, style.budget);
   const curve = style.curves ?? {};
+  const plan = style.patternPlan;
+  const layout = plan
+    ? reservedLayout(view, plan.target, style.taste?.seed ?? "")
+    : undefined;
   /**
    * Response curve from low to high as x crosses zero. Far from the turning
    * point it returns the exact end value, so equal ranks still tie.
@@ -335,12 +349,30 @@ export function rankBotActions(
             builtNeighbors * w.build_neighbour +
             (w.build_pattern
               ? w.build_pattern * patternProgress(view, card.id, cell)
+              : 0) +
+            (layout
+              ? w.build_target *
+                Math.min(
+                  view.round >= plan!.fillFrom ? Infinity : 0,
+                  layoutFit(layout, plan!.target, card.id, cell),
+                )
               : 0) -
             cost
         : 0;
     }
     if (kind === "pattern")
-      return PATTERN_BY_ID[option?.preview?.patternId ?? ""]?.score ?? 1;
+      return (
+        (PATTERN_BY_ID[option?.preview?.patternId ?? ""]?.score ?? 1) -
+        (layout
+          ? 5 *
+            layoutOverlap(
+              layout,
+              [...action.label.matchAll(/\d+/g)].map((m) =>
+                String(Number(m[0]) - 1),
+              ),
+            )
+          : 0)
+      );
     if (
       [
         "enterprise",
@@ -381,9 +413,14 @@ export function rankBotActions(
       );
     }
     if (action.command.type === "declare")
-      return (
-        w.main_declare + (PATTERN_BY_ID[action.command.patternId!]?.score ?? 0)
-      );
+      return layout &&
+        action.command.patternId !== plan!.target &&
+        view.round >= plan!.holdFrom &&
+        view.round < 7 &&
+        blocksLayout(view, action.command.patternId!, layout)
+        ? w.declare_hold
+        : w.main_declare +
+            (PATTERN_BY_ID[action.command.patternId!]?.score ?? 0);
     if (action.command.type === "role")
       return action.command.mode === "strategy"
         ? w.role_strategy
@@ -498,6 +535,34 @@ export function chooseBotCommand(view: PlayerView): Command | null {
  * 0.15/0.5/1/2 → -4.4/+3.6/+8.0/+10.9; Oripathy 0.15/1 → +33.3/+25.5.
  * Results of this size vary by about ±5 between seed sets.
  */
+/**
+ * Chances of the two level II pattern routes (see drawPatternPlan) by mode
+ * and starting persona; the rest repeat the small patterns. Against standard
+ * bots a route seat ranks about 0.79-0.83 in base games (the small patterns'
+ * special actions are worth more there) and 0.56-0.60 with Oripathy, where
+ * patterns matter less, so the routes stay a minority, likeliest for the
+ * builder. Measured over 120 games per route.
+ */
+const PATTERN_ROUTES: Record<
+  "base" | "oripathy",
+  Record<BotPersona, { late: number; early: number }>
+> = {
+  base: {
+    balanced: { late: 0.05, early: 0.03 },
+    aggressive: { late: 0.05, early: 0.03 },
+    conservative: { late: 0.05, early: 0.03 },
+    company: { late: 0.05, early: 0.03 },
+    builder: { late: 0.15, early: 0.1 },
+  },
+  oripathy: {
+    balanced: { late: 0.12, early: 0.08 },
+    aggressive: { late: 0.12, early: 0.08 },
+    conservative: { late: 0.12, early: 0.08 },
+    company: { late: 0.18, early: 0.12 },
+    builder: { late: 0.27, early: 0.18 },
+  },
+};
+
 function lookaheadPrior(persona: BotPersona, oripathy: boolean) {
   // The conservative seat explores and moves its city more, choices the
   // search judges better than the region sense: 0.5 measured +12.5 against
@@ -611,6 +676,13 @@ export function planBotTurn(
       planCurves(view, next.plan ?? undefined),
     ),
     plan: next.plan,
+    patternPlan: beginner
+      ? undefined
+      : drawPatternPlan(
+          view,
+          seed,
+          PATTERN_ROUTES[view.oripathy ? "oripathy" : "base"][next.initial],
+        ),
     budget: {
       ...budgetScale(next.persona, seen.state.quirk),
       ...planBudget(view, next.plan),

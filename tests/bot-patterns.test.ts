@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import { createGame, projectView } from "../packages/rules/src/engine.ts";
 import {
   buryValue,
+  drawPatternPlan,
   facilityAppeal,
+  layoutFit,
   patternProgress,
+  reservedLayout,
 } from "../packages/rules/src/bot-patterns.ts";
 import type { GameState } from "../packages/rules/src/types.ts";
 
@@ -65,5 +68,60 @@ describe("人机按场上城市样式建设", () => {
     expect(buryValue(view, "quarry-red@1")).toBeGreaterThan(0);
     // A plain card nobody needs is not worth burying.
     expect(buryValue(view, "extension-blue@1")).toBeLessThan(0);
+  });
+});
+
+describe("人机的城市样式路线", () => {
+  it("按种子抽取路线，本局没有Ⅱ级样式时不抽", () => {
+    const view = projectView(game(["military", "efficient"]), "p0");
+    expect(drawPatternPlan(view, "s", { late: 0, early: 1 })).toEqual({
+      target: "efficient",
+      holdFrom: 1,
+      fillFrom: 1,
+    });
+    expect(drawPatternPlan(view, "s", { late: 1, early: 0 })?.fillFrom).toBe(3);
+    expect(drawPatternPlan(view, "s", { late: 0, early: 0 })).toBeUndefined();
+    expect(
+      drawPatternPlan(projectView(game(["military"]), "p0"), "s", {
+        late: 0,
+        early: 1,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("为目标样式留出六格，避开已用过的设施，宣告后不再保留", () => {
+    const state = game(["military", "efficient"]);
+    state.players[0].built["0"] = { cardId: "logistics", used: true };
+    state.players[0].built["1"] = { cardId: "quarry-red", used: true };
+    const layout = reservedLayout(projectView(state, "p0"), "efficient", "s")!;
+    expect(layout.size).toBe(6);
+    expect(layout.has("0") || layout.has("1")).toBe(false);
+    state.players[0].claims = [
+      { patternId: "efficient", cooldown: 0, uses: 2 },
+    ];
+    expect(
+      reservedLayout(projectView(state, "p0"), "efficient", "s"),
+    ).toBeUndefined();
+  });
+
+  it("留出的格子只欢迎颜色相符的设施", () => {
+    const layout = reservedLayout(
+      projectView(game(["efficient"]), "p0"),
+      "efficient",
+      "s",
+    )!;
+    const [cell, color] = [...layout].find(([, c]) => c === "red")!;
+    expect(color).toBe("red");
+    expect(
+      layoutFit(layout, "efficient", "quarry-red", Number(cell)),
+    ).toBeGreaterThan(0);
+    expect(
+      layoutFit(layout, "efficient", "logistics", Number(cell)),
+    ).toBeLessThan(0);
+    expect(
+      layoutFit(layout, "efficient", "core", Number(cell)),
+    ).toBeGreaterThan(0);
+    const outside = [...Array(12).keys()].find((c) => !layout.has(String(c)))!;
+    expect(layoutFit(layout, "efficient", "logistics", outside)).toBe(0);
   });
 });

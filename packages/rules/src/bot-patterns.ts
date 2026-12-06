@@ -139,3 +139,179 @@ export function buryValue(view: PlayerView, instance: string): number {
   );
   return rival - facilityAppeal(view, cardId, view.me) - 2;
 }
+
+/**
+ * A seat's route through the city patterns: the level II pattern it lays
+ * part of its panel out for from the start, and the round from which it stops
+ * spending those cells on smaller patterns. Seats without one simply declare
+ * whatever completes, which in practice means repeating the two-cell
+ * patterns.
+ */
+export type PatternPlan = {
+  target: string;
+  holdFrom: number;
+  /** Round from which right-coloured builds on the layout earn credit. */
+  fillFrom: number;
+};
+
+/** Round from which a seat on the later route starts filling its layout. */
+export const LATE_FILL = 3;
+
+function hash(text: string) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967296;
+}
+
+/**
+ * The cells (and colours) set aside for the target: the placement on the
+ * panel that already holds the most matching fresh facilities and whose other
+ * cells are still empty, ties broken by the seat's seed so seats differ.
+ * Undefined once the target is declared or no longer fits.
+ */
+export function reservedLayout(
+  view: PlayerView,
+  target: string,
+  seed: string,
+): Map<string, string> | undefined {
+  const player = view.players.find((p) => p.id === view.me);
+  const pattern = PATTERN_BY_ID[target];
+  if (!player || !pattern) return undefined;
+  if (player.claims.some((c) => c.patternId === target)) return undefined;
+  let best: Map<string, string> | undefined;
+  let bestScore = -1;
+  for (let rotation = 0; rotation < 4; rotation++) {
+    const cells = pattern.shape.map(([r, c, color]) => {
+      for (let i = 0; i < rotation; i++) [r, c] = [c, -r];
+      return [r, c, color] as const;
+    });
+    for (let row = -3; row <= 6; row++)
+      for (let col = -3; col <= 5; col++) {
+        const layout = new Map<string, string>();
+        let filled = 0;
+        for (const [r, c, color] of cells) {
+          const rr = r + row;
+          const cc = c + col;
+          if (rr < 0 || rr > 3 || cc < 0 || cc > 2) break;
+          const cell = String(rr * 3 + cc);
+          const built = player.built[cell];
+          if (built) {
+            const card = FACILITY_BY_ID[built.cardId];
+            if (
+              !card ||
+              built.used ||
+              (card.color !== "wild" && !color.split("|").includes(card.color))
+            )
+              break;
+            filled++;
+          }
+          layout.set(cell, color);
+        }
+        if (layout.size !== cells.length) continue;
+        const key = [...layout.keys()].sort().join(",");
+        const score = filled + hash(`${seed}:${view.me}:${key}`) / 2;
+        if (score > bestScore) {
+          bestScore = score;
+          best = layout;
+        }
+      }
+  }
+  return best;
+}
+
+/**
+ * Value of building a card on a cell of the reserved layout: a share of the
+ * target's score for the right colour, the same share lost for a facility
+ * that would block it. Zero outside the layout.
+ */
+export function layoutFit(
+  layout: Map<string, string>,
+  target: string,
+  cardId: string,
+  cell: number,
+) {
+  const color = layout.get(String(cell));
+  const card = FACILITY_BY_ID[cardId];
+  const pattern = PATTERN_BY_ID[target];
+  if (!color || !card || !pattern) return 0;
+  const share = pattern.score / pattern.shape.length;
+  return card.color === "wild" || color.split("|").includes(card.color)
+    ? share
+    : -share;
+}
+
+/** Reserved cells among those a declaration would use. */
+export function layoutOverlap(layout: Map<string, string>, cells: string[]) {
+  return cells.filter((cell) => layout.has(cell)).length;
+}
+
+/** Whether every placement of a smaller pattern would eat reserved cells. */
+export function blocksLayout(
+  view: PlayerView,
+  patternId: string,
+  layout: Map<string, string>,
+) {
+  const options = matches(view, patternId);
+  return (
+    options.length > 0 &&
+    options.every((cells) => layoutOverlap(layout, cells) > 0)
+  );
+}
+
+/** Every placement of a pattern on fresh facilities, as cell lists. */
+function matches(view: PlayerView, patternId: string): string[][] {
+  const player = view.players.find((p) => p.id === view.me);
+  const pattern = PATTERN_BY_ID[patternId];
+  if (!player || !pattern) return [];
+  const found: string[][] = [];
+  for (let rotation = 0; rotation < 4; rotation++) {
+    const cells = pattern.shape.map(([r, c, color]) => {
+      for (let i = 0; i < rotation; i++) [r, c] = [c, -r];
+      return [r, c, color] as const;
+    });
+    for (let row = -3; row <= 6; row++)
+      for (let col = -3; col <= 5; col++) {
+        const picked: string[] = [];
+        for (const [r, c, color] of cells) {
+          const rr = r + row;
+          const cc = c + col;
+          if (rr < 0 || rr > 3 || cc < 0 || cc > 2) break;
+          const built = player.built[String(rr * 3 + cc)];
+          const card = built && FACILITY_BY_ID[built.cardId];
+          if (
+            !card ||
+            built.used ||
+            (card.color !== "wild" && !color.split("|").includes(card.color))
+          )
+            break;
+          picked.push(String(rr * 3 + cc));
+        }
+        if (picked.length === cells.length) found.push(picked);
+      }
+  }
+  return found;
+}
+
+/**
+ * Pattern route drawn from the seat's seed: no target (repeat the small
+ * patterns), a level II pattern finished after early small ones, or one built
+ * from the start. `mix` gives the chances of the last two routes.
+ */
+export function drawPatternPlan(
+  view: PlayerView,
+  seed: string,
+  mix: { late: number; early: number },
+): PatternPlan | undefined {
+  const open = view.patterns.filter((id) => PATTERN_BY_ID[id]?.level === 2);
+  if (!open.length) return undefined;
+  const roll = hash(`${seed}:${view.me}:pattern-route`);
+  if (roll >= mix.late + mix.early) return undefined;
+  const target =
+    open[Math.floor(hash(`${seed}:${view.me}:pattern-target`) * open.length)];
+  return roll < mix.early
+    ? { target, holdFrom: 1, fillFrom: 1 }
+    : { target, holdFrom: 1, fillFrom: LATE_FILL };
+}

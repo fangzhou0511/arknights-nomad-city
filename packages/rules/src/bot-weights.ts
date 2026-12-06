@@ -65,6 +65,11 @@ export const DEFAULT_WEIGHTS = {
    * (see bot-patterns.ts). Held-out self-play: 0.424–0.430 from 6 to 15.
    */
   build_pattern: 8,
+  /**
+   * Per cell of the reserved layout for a seat's level II pattern route
+   * (see reservedLayout in bot-patterns.ts), in shares of its score.
+   */
+  build_target: 6,
 
   main_build: 45,
   main_build_room: 8.19,
@@ -89,6 +94,11 @@ export const DEFAULT_WEIGHTS = {
   main_curve: 50,
   main_special: 46,
   main_declare: 80,
+  /**
+   * A smaller pattern every placement of which would eat the reserved
+   * layout; below ending the turn (-100) it waits for other cells.
+   */
+  declare_hold: -150,
   role_strategy: 65,
   role_both: 81.39,
   role_tactic: 60,
