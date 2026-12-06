@@ -325,16 +325,28 @@ export function startMemory(
   };
 }
 
+/**
+ * Where a company seat goes in a game without enterprises. Going by the
+ * opening position sent 49 of 56 to the aggressive path, the weakest one in
+ * the base game (0.59 against the standard bot at hard, conservative 0.40),
+ * so the seat draws from its seed instead, leaning conservative.
+ */
+function companyFallback(view: PlayerView): BotPersona {
+  const roll = fnv(`${view.me}:${view.players.length}:company-fallback`);
+  return roll < 0.5 ? "conservative" : roll < 0.8 ? "builder" : "aggressive";
+}
+
 function switchTo(
   view: PlayerView,
   memory: BotMemory,
   reason: string,
+  forced?: BotPersona,
 ): BotMemory {
   const options = BOT_PERSONAS.filter((p) => p !== memory.persona)
     .map((p) => ({ p, fit: personaFit(view, p) }))
     .filter((v) => v.fit > -Infinity)
     .sort((a, b) => b.fit - a.fit);
-  const to = options[0]?.p ?? "balanced";
+  const to = forced ?? options[0]?.p ?? "balanced";
   return {
     ...memory,
     persona: to,
@@ -356,7 +368,7 @@ export function reviewPlan(view: PlayerView, memory: BotMemory): BotMemory {
     personaFit(view, next.persona) === -Infinity &&
     next.persona === "company"
   )
-    return switchTo(view, next, "本局没有企业扩展");
+    return switchTo(view, next, "本局没有企业扩展", companyFallback(view));
   if (view.round <= next.round) return next;
   const plan = PLAN[next.persona];
   const now = measure(view);

@@ -597,7 +597,8 @@ const PATTERN_ROUTES: Record<
     aggressive: { late: 0.05, early: 0.03 },
     conservative: { late: 0.05, early: 0.03 },
     company: { late: 0.05, early: 0.03 },
-    builder: { late: 0.15, early: 0.1 },
+    // 0.15/0.10 left the builder at 0.56 against the standard bot at hard.
+    builder: { late: 0.06, early: 0.04 },
   },
   oripathy: {
     balanced: { late: 0.12, early: 0.08 },
@@ -613,7 +614,11 @@ function lookaheadPrior(persona: BotPersona, oripathy: boolean) {
   // search judges better than the region sense: 0.5 measured +12.5 against
   // +8.5 for 2 over two seed sets of 162 games.
   if (!oripathy) return persona === "conservative" ? 0.5 : 2;
-  return persona === "balanced" ? 0.15 : 0.5;
+  // With Oripathy the search flattened the personas: their main-action mixes
+  // differed by 0.173 (mean pairwise L1) without it and 0.102 at a prior of
+  // 0.5. At 1 they differ by 0.138 for a small cost (four personas against
+  // the standard bot, 120 games each: 0.306 → 0.319); at 2 by 0.168 but 0.365.
+  return persona === "balanced" ? 0.15 : 1;
 }
 
 /** Taste strength by difficulty: harder seats stay closer to the best pick. */
