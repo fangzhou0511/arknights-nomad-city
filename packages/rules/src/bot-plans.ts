@@ -40,7 +40,7 @@ export type PlanState = {
   /** Set when the prime rush was given up, so it is announced once. */
   abandoned?: boolean;
   /**
-   * Set when markers ran short for a placement plan: from then on it only
+   * Set when markers ran short for the perimeter plan: from then on it only
    * places where one piece wins a region.
    */
   tight?: boolean;
@@ -202,18 +202,18 @@ export function reviewPlanState(
       delete vacated[site];
   let next: PlanState = { ...state, cities, vacated };
   // Placement plans tighten when, at the pace markers have gone so far, they
-  // would run out before the end. Markers parked on patterns or on an
-  // entrepreneur card count as gone, since they are off the map.
-  if (
-    (state.plan === "perimeter" || state.plan === "squatter") &&
-    !state.tight &&
-    view.round >= 3
-  ) {
+  // would clearly run out before the end. Markers parked on patterns or on an
+  // entrepreneur card count as gone, since they are off the map. The opening
+  // rounds spend fast (first placements, commands, reputation), so judging
+  // starts in round 4 and needs a shortfall of a fifth: from round 3 it fired
+  // in almost every Oripathy game. The squatter never tightens: its points come
+  // from vacated sites, and tightening measured worse for it (0.560 → 0.572).
+  if (state.plan === "perimeter" && !state.tight && view.round >= 4) {
     const me = view.players.find((p) => p.id === view.me)!;
     const spent = Math.max(0, me.tokenLimit - me.availableMarkers);
     const pace = spent / (view.round - 1);
     const left = 9 - view.round;
-    if (me.availableMarkers < pace * left) {
+    if (me.availableMarkers < pace * left * 0.8) {
       next = { ...next, tight: true };
       return { state: next, remark: "影响力吃紧，只守最有把握的区块" };
     }
@@ -304,7 +304,7 @@ export function planCurves(
       return {
         // Below ending the turn (-100): the city moves only if nothing else can.
         cityRank: -150,
-        deployRank: Object.keys(state.vacated).length && !state.tight ? 8 : 0,
+        deployRank: Object.keys(state.vacated).length ? 8 : 0,
       };
     case "perimeter":
       return view.round >= 5 && !state.tight ? { deployRank: 4 } : {};
@@ -385,11 +385,7 @@ export function planBonus(
       if (["place", "shift-to", "o:normal-place"].includes(kind))
         return (
           (state.vacated[site] !== undefined ? 7 : 0) +
-          (state.tight
-            ? regionGain(view, regionOf(view, site), 1) >= 3
-              ? 4
-              : -3
-            : Math.min(4, regionGain(view, regionOf(view, site), 1)))
+          Math.min(4, regionGain(view, regionOf(view, site), 1))
         );
       return 0;
   }
