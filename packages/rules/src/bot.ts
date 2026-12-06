@@ -418,9 +418,13 @@ export function chooseBotCommand(view: PlayerView): Command | null {
  * more of their preference so hard seats do not all play alike. Measured
  * with the balanced seat against the standard bot (162 games each): base
  * 0.15/0.5/1/2 → -4.4/+3.6/+8.0/+10.9; Oripathy 0.15/1 → +33.3/+25.5.
+ * Results of this size vary by about ±5 between seed sets.
  */
 function lookaheadPrior(persona: BotPersona, oripathy: boolean) {
-  if (!oripathy) return 2;
+  // The conservative seat explores and moves its city more, choices the
+  // search judges better than the region sense: 0.5 measured +12.5 against
+  // +8.5 for 2 over two seed sets of 162 games.
+  if (!oripathy) return persona === "conservative" ? 0.5 : 2;
   return persona === "balanced" ? 0.15 : 0.5;
 }
 
