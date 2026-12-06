@@ -72,12 +72,65 @@ export type BotStyle = {
   plan?: PlanState | null;
   /** Beginner tier: avoid taking other players' influence where possible. */
   gentle?: boolean;
+  /**
+   * This seat's own taste in roles and enterprises: a fixed random lean per
+   * card (seeded, so a restored room repeats it) and a fatigue per earlier
+   * use of the same role, so bots rotate their hands instead of replaying
+   * one measured favourite.
+   */
+  taste?: { seed: string; amplitude: number; used: Record<string, number> };
   /** How tightly this seat holds each resource (1 = as weighted). */
   budget?: Partial<Record<Resource, number>>;
 };
 const STANDARD: BotStyle = { persona: "balanced", insight: true };
 const PERSONA_WINDOW = 6;
 const MAP_TARGET_KINDS = ["city", "starting-city", "initial-node"];
+
+/**
+ * Taste applies to the choices that shape a seat's game for the long run:
+ * which roles to keep when trimming, which operatives to recruit or retire,
+ * which enterprise to draft. Measured on the same seeds, this costs nothing
+ * (balanced seat 0.484/0.512 base, 0.486/0.511 Oripathy). Leaning on the
+ * round-by-round role choice itself cost 0.15–0.2, since when a role is
+ * played matters a great deal, so that choice only feels fatigue: each
+ * earlier use of the same role lowers it, which rotates the hand.
+ */
+const TASTE_KINDS = [
+  "operative-draw",
+  "company-draft",
+  "trim",
+  "operative-retire",
+];
+/** Fatigue per earlier use of a role; halved with Oripathy, where it cost 0.05. */
+const FATIGUE = { base: 3, oripathy: 1.5 };
+
+/** Lean of this seat towards a card, minus fatigue from reusing a role. */
+function tasteBonus(
+  taste: BotStyle["taste"],
+  view: PlayerView,
+  action: LegalAction,
+  kind: string,
+) {
+  if (!taste) return 0;
+  const id = action.command.optionId ?? action.id;
+  if (kind === "select-role")
+    return (
+      -(view.oripathy ? FATIGUE.oripathy : FATIGUE.base) * (taste.used[id] ?? 0)
+    );
+  if (!TASTE_KINDS.includes(kind)) return 0;
+  const text = `${taste.seed}:${view.me}:taste:${id}`;
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const lean = ((h >>> 0) / 4294967296) * 2 - 1;
+  // Trimming and retiring give a card up, so a liked card is kept.
+  return (
+    (kind === "trim" || kind === "operative-retire" ? -lean : lean) *
+    taste.amplitude
+  );
+}
 
 /** Whether a choice removes, replaces or takes another player's influence. */
 function takesOpponent(view: PlayerView, action: LegalAction, kind: string) {
@@ -410,7 +463,10 @@ export function rankBotActions(
             ) +
             (MAP_TARGET_KINDS.includes(kind ?? "")
               ? 0
-              : planBonus(style.plan ?? undefined, view, action, kind ?? ""))
+              : planBonus(style.plan ?? undefined, view, action, kind ?? "")) +
+            // Taste only tips choices that are close; measured unlimited it
+            // made base-game seats play roles at the wrong time (0.49 → 0.69).
+            tasteBonus(style.taste, view, action, kind ?? "")
           : 0),
     }))
     .sort((a, b) => b.score - a.score || a.index - b.index);
@@ -444,6 +500,23 @@ function lookaheadPrior(persona: BotPersona, oripathy: boolean) {
   // +8.5 for 2 over two seed sets of 162 games.
   if (!oripathy) return persona === "conservative" ? 0.5 : 2;
   return persona === "balanced" ? 0.15 : 0.5;
+}
+
+/** Taste strength by difficulty: harder seats stay closer to the best pick. */
+const TASTE_AMPLITUDE = { beginner: 6, easy: 6, normal: 5, hard: 4 } as const;
+
+/** Counts a chosen role, so the same card tires with each use. */
+function noteRole(
+  memory: BotMemory,
+  view: PlayerView,
+  action: LegalAction | undefined,
+) {
+  if (!action || view.decision?.kind !== "select-role") return;
+  const id = action.command.optionId ?? action.id;
+  memory.rolesUsed = {
+    ...memory.rolesUsed,
+    [id]: (memory.rolesUsed?.[id] ?? 0) + 1,
+  };
 }
 
 function slipRoll(view: PlayerView, seed: string) {
@@ -523,6 +596,11 @@ export function planBotTurn(
     // to the beginner level in Oripathy games (-32.7 against -34.6).
     insight: !beginner,
     gentle: beginner,
+    taste: {
+      seed,
+      amplitude: TASTE_AMPLITUDE[next.difficulty],
+      used: next.rolesUsed ?? {},
+    },
     flavor: seen.state,
     curves: addCurves(
       personaCurves(next.persona, !!view.oripathy),
@@ -552,9 +630,11 @@ export function planBotTurn(
       undefined,
       lookaheadPrior(next.persona, !!view.oripathy),
     );
+    noteRole(next, view, action ?? undefined);
     return { action, memory: next, switched, remarks };
   }
   const pick = humanSlip(ranked, next.difficulty, roll);
+  noteRole(next, view, pick?.action);
   // The teaching tier explains one of its choices each round.
   if (beginner && pick && !next.taught?.includes(view.round)) {
     const line = explainChoice(view, pick.action, view.decision?.kind ?? "");

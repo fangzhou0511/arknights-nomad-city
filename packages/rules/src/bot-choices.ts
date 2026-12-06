@@ -1,4 +1,4 @@
-import { FACILITY_BY_ID } from "./data.ts";
+import { FACILITY_BY_ID, PATTERN_BY_ID } from "./data.ts";
 import type { LegalAction, PlayerView, Resource } from "./types.ts";
 
 /**
@@ -52,6 +52,11 @@ const DILEMMA_SIDE: Record<string, Record<number, "A" | "B">> = {
   pioneer: { 1: "B", 3: "B", 5: "B", 7: "B" },
 };
 /** Starting partner companies in the Oripathy draft. */
+/** Worth of an enterprise to this seat: its draft value plus levels reached. */
+function companyWorth(view: PlayerView, company: string) {
+  const me = view.players.find((p) => p.id === view.me)!;
+  return (COMPANY_DRAFT[company] ?? 5) + 1.5 * (me.enterprise[company] ?? 0);
+}
 const COMPANY_DRAFT: Record<string, number> = {
   bank: 9,
   raythean: 8.5,
@@ -268,6 +273,44 @@ export function scoreChoice(c: ChoiceContext): number | undefined {
       return undefined;
     case "optional":
       return id === "yes" ? 1 : 0;
+    // Enterprise picks made by role and enterprise effects.
+    case "o:low-trigger":
+    case "o:swire-company":
+    case "o:distinct-upgrade": {
+      const [company, level] = id.split(":");
+      return companyWorth(view, company) + Number(level ?? 0);
+    }
+    case "o:borrow-company": {
+      const [, company, level] = id.split(":");
+      return companyWorth(view, company) + 2 * Number(level ?? 0);
+    }
+    // Hand a benefit or a shared bonus to the trailing opponent, not the leader.
+    case "o:swire-start":
+    case "o:ceobe-give":
+      if (id === "done") return 0;
+      return (
+        10 - (view.players.find((p) => p.id === id)?.wallet.score ?? 0) / 3
+      );
+    case "o:gavial-city":
+    case "o:gavial-start":
+    case "o:gavial-move":
+    case "o:gavial-cleanup":
+      return action.target ? c.siteValue(action.target) : undefined;
+    case "o:mortgage-build": {
+      const card = FACILITY_BY_ID[id.split("@")[0]];
+      return card ? card.points * 6 + (card.effect === "none" ? 0 : 5) : 0;
+    }
+    case "o:borrow-pattern":
+      return PATTERN_BY_ID[id]?.score ?? 0;
+    // Removed markers kept on a card come back later; the supply does not.
+    case "o:removed-marker":
+      return id === "supply" ? 0 : 1;
+    // B-01 starts with two of each basic resource.
+    case "initial-node":
+      return id === "B-01" ? 5 : 0;
+    // Two- and three-player supply removal: take away the richest card.
+    case "market-remove":
+      return FACILITY_BY_ID[id.split("@")[0]]?.points ?? 0;
   }
   // Generic influence choices identified by slot ids such as "A-01:0".
   if (isSlot(id) && action.target) {

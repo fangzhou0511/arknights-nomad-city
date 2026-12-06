@@ -119,6 +119,8 @@ export type BotMemory = {
   plan?: PlanState | null;
   /** Rounds in which a beginner seat already explained a choice. */
   taught?: number[];
+  /** How often this seat chose each role so far. */
+  rolesUsed?: Record<string, number>;
 };
 
 const WORTH: Record<Resource, number> = {
