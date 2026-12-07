@@ -16,17 +16,32 @@
   border-radius: 50%;
   background: var(--seat-color, #68745f);
 }
-.journal-heading {
+/*
+ * Headings are whole coloured bands, no smaller than the entries: a phase or
+ * turn in tan, and the start of each round in dark brown, so a new round is
+ * seen at a glance while scrolling.
+ */
+.journal-heading.journal-heading {
   position: sticky;
   top: 0;
   z-index: 1;
-  margin: 10px 0 0;
-  padding: 4px 8px;
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  color: #5a4a2f;
-  background: #ece3cc;
-  border-left: 3px solid #9c7b3f;
+  margin: 14px 0 2px;
+  padding: 6px 10px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.06em;
+  color: #3b2b12;
+  background: #dcc792;
+  border-left: 5px solid #7a5a26;
+  border-radius: 2px;
+}
+.journal-heading.journal-heading.is-round {
+  margin-top: 26px;
+  color: #fff5dc;
+  background: #6b5230;
+  border-left-color: #d9ae55;
+  box-shadow: 0 2px 0 #4a381f;
 }
 .journal-entry.is-build p {
   color: #4d3d22;

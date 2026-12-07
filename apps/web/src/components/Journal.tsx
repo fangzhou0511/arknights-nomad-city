@@ -20,6 +20,8 @@ export type JournalRow = {
   event: GameEvent;
   /** The round, phase and turn this entry opens, when it starts a new one. */
   heading?: string;
+  /** The heading opens a new round, not just a new phase or turn. */
+  newRound?: boolean;
   /** Resources that changed with this entry, and what each player has left. */
   changes: Change[];
 };
@@ -35,6 +37,8 @@ const PLANNING = [
 ];
 const isPlanning = (e: GameEvent) =>
   !e.wallets && PLANNING.some((re) => re.test(e.text));
+/** The engine's own "round N, turn 1" line: the heading already says it. */
+const TURN_START = /^第 \d+ 回合 · 第 \d+ 轮行动$/;
 /** A role used for its strategy or tactic, as the engine logs it. */
 const ROLE_USE = /^使用 .+ · (策略|计谋|策略后计谋|计谋后策略)$/;
 /** Role cards taken back to hand before the usual time. */
@@ -79,14 +83,16 @@ export function journalRows(game: PlayerView): JournalRow[] {
       (a, b) =>
         Number(b.playerId === event.actor) - Number(a.playerId === event.actor),
     );
-    if (isPlanning(event) && !changes.length) continue;
+    if ((isPlanning(event) || TURN_START.test(event.text)) && !changes.length)
+      continue;
     const next = `${event.round}|${stage(event)}`;
     const heading =
       next !== key
         ? `第 ${event.round} 回合${stage(event) ? ` · ${stage(event)}` : ""}`
         : undefined;
+    const newRound = !!heading && !key.startsWith(`${event.round}|`);
     key = next;
-    rows.push({ event, heading, changes });
+    rows.push({ event, heading, newRound, changes });
   }
   return rows;
 }
@@ -166,7 +172,13 @@ export function Journal({
           (after === undefined ? true : after !== row.event.round);
         return (
           <div key={row.event.seq}>
-            {row.heading && <h3 className="journal-heading">{row.heading}</h3>}
+            {row.heading && (
+              <h3
+                className={`journal-heading ${row.newRound ? "is-round" : ""}`}
+              >
+                {row.heading}
+              </h3>
+            )}
             <Entry game={game} row={row} />
             {ends && onSummary && (
               <button
