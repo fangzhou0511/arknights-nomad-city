@@ -74,6 +74,45 @@
   border: 1px solid #ae906157;
   font-size: 20px;
 }
+.invitation-bot-style {
+  margin: 10px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.invitation-bot-style legend {
+  margin-bottom: 6px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: #8b724c;
+}
+.invitation-bot-style [role="radiogroup"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.invitation-bot-style button {
+  min-height: 32px;
+  padding: 4px 12px;
+  color: #5a4328;
+  background: #ddccaa5c;
+  border: 1px solid #ae906157;
+  font-size: 13px;
+}
+.invitation-bot-style button[aria-checked="true"] {
+  color: #eedbb5;
+  background: #403326;
+  border-color: #ae8c54;
+}
+.invitation-bot-style button:hover:not([aria-checked="true"]) {
+  border-color: #9b7434;
+}
+.invitation-bot-style small {
+  display: block;
+  margin-top: 6px;
+  font-size: 11px;
+  color: #8b724c;
+}
 .invitation-add-bot {
   display: flex;
   align-items: center;

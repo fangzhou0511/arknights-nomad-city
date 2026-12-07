@@ -301,8 +301,25 @@ describe("房间服务", () => {
       playerId: room.seats.find((s) => s.bot)!.id,
     });
     expect(server.app.store.get(host.room.id)!.seats).toHaveLength(2);
-    await request(a, "add-bot");
-    await request(a, "add-bot");
+    expect(
+      (await request(a, "add-bot", { persona: "tank" })).response.message,
+    ).toContain("人机风格无效");
+    await request(a, "add-bot", { persona: "aggressive", difficulty: "easy" });
+    await request(a, "add-bot", { persona: "random", difficulty: "random" });
+    room = server.app.store.get(host.room.id)!;
+    expect(room.seats.filter((s) => s.bot).map((s) => s.botProfile)).toEqual([
+      { persona: "aggressive", difficulty: "easy" },
+      { persona: "random", difficulty: "random" },
+    ]);
+    const lobby = await a.next(
+      (m) => m.type === "state" && m.room.seats.length === 4,
+    );
+    expect(
+      lobby.room.seats.filter((s: any) => s.bot).map((s: any) => s.botStyle),
+    ).toEqual([
+      { persona: "aggressive", difficulty: "easy" },
+      { persona: "random", difficulty: "random" },
+    ]);
     expect((await request(a, "add-bot")).response.message).toContain("满员");
     await request(a, "ready", { ready: true });
     await request(b, "ready", { ready: true });
@@ -318,7 +335,9 @@ describe("房间服务", () => {
     expect(
       state.room.seats
         .filter((s: any) => s.bot)
-        .every((s: any) => s.connected && s.ready && !s.tokenHash),
+        .every(
+          (s: any) => s.connected && s.ready && !s.tokenHash && !s.botMemory,
+        ),
     ).toBe(true);
   });
   it("一位真人与人机经真实房间完成八回合，自动行动保存回执", async () => {

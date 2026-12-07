@@ -1823,7 +1823,7 @@ function GameRoom({
           <InvitationPass
             room={room}
             disabled={net.busy || net.status !== "online"}
-            onAddBot={() => net.send("add-bot")}
+            onAddBot={(profile) => net.send("add-bot", profile)}
             onRemoveBot={(playerId) => net.send("remove-bot", { playerId })}
           />
         </Modal>
