@@ -12,7 +12,12 @@ import {
   RESOURCE_NAMES,
   ROLE_BY_ID,
 } from "./data.ts";
-import { ENTREPRENEURS, FLOW_ROLES, oripathyArt } from "./oripathy-data.ts";
+import {
+  ENTREPRENEURS,
+  FLOW_ROLES,
+  oripathyArt,
+  oripathyEnterpriseImage,
+} from "./oripathy-data.ts";
 import type { GameState, Option, Player, Reward, Step } from "./types.ts";
 
 export type OripathyRuntime = {
@@ -341,7 +346,7 @@ export function executeOripathy(
                 : []),
             ],
             undefined,
-            ENTERPRISE_IMAGES[company],
+            oripathyEnterpriseImage(company) ?? ENTERPRISE_IMAGES[company],
           ),
         ),
       );
@@ -605,7 +610,8 @@ export function executeOripathy(
                     `${v.name} · ${ENTERPRISE_NAMES[company]} ${level} 级`,
                     c.enterpriseSteps(s, id, company, level),
                     undefined,
-                    ENTERPRISE_IMAGES[company],
+                    oripathyEnterpriseImage(company) ??
+                      ENTERPRISE_IMAGES[company],
                   ),
                 ),
             ),
