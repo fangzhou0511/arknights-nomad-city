@@ -147,6 +147,10 @@ export function usePractice() {
       // Practice tables are solo; nobody can ask to take a seat over.
       claims: [],
       decideClaim: () => {},
+      // Practice has no finished game to review.
+      review: null,
+      requestReview: () => {},
+      closeReview: () => {},
       send: (type: string, extra: Record<string, unknown> = {}) => {
         try {
           if (type !== "command")
