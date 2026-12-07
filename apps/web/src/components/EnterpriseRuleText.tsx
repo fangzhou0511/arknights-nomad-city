@@ -19,7 +19,7 @@ const resources: Record<string, Resource> = {
  */
 function ScoreBadge({ points }: { points: string }) {
   // useId may contain colons, which break url(#…) references.
-  const id = useId().replace(/[^w-]/g, "");
+  const id = useId().replace(/[^\w-]/g, "");
   const gold = `score-badge-gold-${id}`;
   const face = `score-badge-face-${id}`;
   return (
@@ -44,23 +44,25 @@ function ScoreBadge({ points }: { points: string }) {
           strokeLinejoin="round"
         />
         <path
-          d="M13 7h14l6.5 11L27 29H13L6.5 18Z"
+          d="M12 5h16l7.5 13L28 31H12L4.5 18Z"
           fill={`url(#${face})`}
           stroke="#a0691f"
-          strokeWidth="1.3"
+          strokeWidth="1"
           strokeLinejoin="round"
         />
+        {/* A heavy dark numeral with a light rim reads at a glance on gold. */}
         <text
           x="20"
-          y="18.5"
+          y="19"
           textAnchor="middle"
           dominantBaseline="central"
-          fontFamily="Georgia, 'Times New Roman', serif"
-          fontWeight="800"
-          fontSize={points.length > 1 ? 13 : 16}
-          fill="#fff6dc"
-          stroke="#7a4b12"
-          strokeWidth="2.4"
+          fontFamily="'Arial Black', 'Segoe UI Black', 'Microsoft YaHei', Arial, sans-serif"
+          fontWeight="900"
+          fontSize={points.length > 1 ? 17 : 22}
+          fill="#3b2004"
+          stroke="#fff4cf"
+          strokeWidth="2"
+          strokeLinejoin="round"
           paintOrder="stroke"
         >
           {points}
