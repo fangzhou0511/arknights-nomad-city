@@ -67,6 +67,27 @@ for (const count of [2, 3, 4])
         const view: RoomView = await tab.evaluate(
           () => (window as any).__gameRoom,
         );
+        // A client places influence by itself when only one site is left,
+        // so the game can move on between two reads: follow it, and never
+        // race that automatic placement with a command of our own.
+        if (view.revision > current.revision) {
+          current = view;
+          continue;
+        }
+        if (
+          view.game!.decision?.kind === "place" &&
+          view.game!.actions.length > 0 &&
+          view.game!.actions.every(
+            (a) => a.target && a.target === view.game!.actions[0].target,
+          )
+        ) {
+          await tab.waitForFunction(
+            (revision) => (window as any).__gameRoom?.revision > revision,
+            view.revision,
+          );
+          current = await tab.evaluate(() => (window as any).__gameRoom);
+          continue;
+        }
         const game = view.game!;
         expect(game.rulesVersion).toBe(RULES_VERSION);
         if (game.activeLab != null) observedDepartments.add(game.activeLab);
