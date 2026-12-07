@@ -73,13 +73,15 @@
   line-height: 1.7;
   color: #43341f;
 }
-.round-summary-net {
+.round-summary-net,
+.round-summary-role-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 12px;
 }
 .round-summary-net th,
-.round-summary-net td {
+.round-summary-net td,
+.round-summary-role-table td {
   padding: 5px 8px;
   text-align: left;
   border-bottom: 1px solid #e0d6bd;
@@ -116,4 +118,30 @@
   display: inline-flex;
   margin-left: 8px;
   font-size: 12px;
+}
+.journal-summary-link {
+  display: block;
+  width: 100%;
+  margin: 6px 0 10px;
+  padding: 7px 10px;
+  text-align: left;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: #5a3d14;
+  background: #f1e2bd;
+  border: 1px solid #c9a865;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.journal-summary-link:hover {
+  background: #f7ebcf;
+  border-color: #9c7b3f;
+}
+.round-summary-role-table td ul {
+  margin: 0;
+  padding-left: 16px;
+}
+.round-summary-roles li.is-recall {
+  color: #7a4b12;
+  font-style: italic;
 }

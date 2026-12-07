@@ -7,12 +7,16 @@ import {
   FACILITY_BY_ID,
   facilityText,
   PATTERN_BY_ID,
+  RESOURCE_NAMES,
   ROLE_BY_ID,
 } from "../../../../packages/rules/src/data.ts";
 import type {
   LegalAction,
   PlayerView,
+  Resource,
 } from "../../../../packages/rules/src/types.ts";
+import { ResourceToken } from "./TablePieces.tsx";
+import { BuildPatterns } from "./BuildPatterns.tsx";
 import { departmentDetail } from "./EnterprisePanel.tsx";
 import { highResolutionArt } from "../art.ts";
 import { PatternPicker } from "./SupplyWindow.tsx";
@@ -20,6 +24,15 @@ import { EnterpriseChoices, enterpriseForImage } from "./EnterpriseChoices.tsx";
 import { ActionEmblem } from "./ActionEmblem.tsx";
 import { ORIPATHY_ENTERPRISE_TEXT } from "../../../../packages/rules/src/oripathy-data.ts";
 import { OripathyChoices } from "./OripathyPanel.tsx";
+
+/** The basic resources 极境's strategy would bring now: the lowest ones. */
+function elysiumGain(
+  wallet: PlayerView["players"][number]["wallet"],
+): Resource[] {
+  const basic: Resource[] = ["rock", "ore", "iron"];
+  const min = Math.min(...basic.map((r) => wallet[r]));
+  return basic.filter((r) => wallet[r] === min);
+}
 
 export type CardDetail = { title: string; image?: string; text?: string };
 type Choice = NonNullable<PlayerView["decision"]>["options"][number];
@@ -214,6 +227,16 @@ function BuildPicker({
           </div>
         </>
       )}
+      <BuildPatterns
+        game={game}
+        instance={instance}
+        cell={cell}
+        cells={[
+          ...new Set(
+            options.filter((o) => o.instance === instance).map((o) => o.cell),
+          ),
+        ]}
+      />
     </div>
   );
 }
@@ -464,6 +487,26 @@ export function ActionComposer({
                         <ActionEmblem action={a.id} />
                       )}
                       <span>{label(a.label)}</span>
+                      {a.command.type === "role" &&
+                        (a.command.mode?.startsWith("flow|")
+                          ? a.command.mode.split("|")[1]
+                          : me.selected) === "elysium" &&
+                        a.command.mode?.includes("strategy") && (
+                          <span
+                            className="role-gain"
+                            aria-label={`获得 4 ${elysiumGain(me.wallet)
+                              .map((r) => RESOURCE_NAMES[r])
+                              .join(" 或 ")}`}
+                          >
+                            {elysiumGain(me.wallet).map((r, i) => (
+                              <span key={r}>
+                                {i > 0 && "/"}
+                                <ResourceToken type={r} />
+                              </span>
+                            ))}
+                            <b>4</b>
+                          </span>
+                        )}
                       <span aria-hidden="true">
                         {selected?.id === a.id ? "✓" : "›"}
                       </span>

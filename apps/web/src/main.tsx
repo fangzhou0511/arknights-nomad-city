@@ -1925,7 +1925,7 @@ function GameRoom({
               )}
             </PhonePages>
           </aside>
-          {interaction && (
+          {interaction && summaryRound === null && (
             <Modal
               paged={interaction !== "action"}
               className={

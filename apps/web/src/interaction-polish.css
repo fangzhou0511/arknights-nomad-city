@@ -418,3 +418,107 @@
     scale: 1;
   }
 }
+/* 极境's strategy: the resource it would bring, as icons after the option. */
+.action-button .role-gain {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  font-weight: 700;
+}
+.action-button .role-gain .stock-token,
+.action-button .role-gain svg,
+.action-button .role-gain img {
+  width: 18px;
+  height: 18px;
+}
+.action-button .role-gain b {
+  margin-left: 2px;
+  font-variant-numeric: tabular-nums;
+}
+/* City patterns the build could complete, checked inside the build window. */
+.build-patterns {
+  grid-column: 1 / -1;
+  margin-top: 12px;
+  border-top: 1px solid #d8c9a4;
+  padding-top: 10px;
+}
+.build-patterns-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #43341f;
+  background: #efe3c4;
+  border: 1px solid #c9b07a;
+  border-radius: 3px;
+  cursor: pointer;
+  text-align: left;
+}
+.build-patterns-toggle span {
+  padding: 1px 8px;
+  font-size: 12px;
+  color: #fffaf0;
+  background: #8f6a2a;
+  border-radius: 10px;
+}
+.build-patterns-toggle i {
+  margin-left: auto;
+  font-style: normal;
+}
+.build-patterns ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.build-patterns li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px;
+  background: #f7f0de;
+  border: 1px solid #e0d2ad;
+  border-radius: 3px;
+  opacity: 0.72;
+}
+.build-patterns li.is-possible {
+  opacity: 1;
+  border-color: #c9a24f;
+}
+.build-patterns li.is-ready {
+  opacity: 1;
+  border-color: #5f8a3c;
+  background: #eef4df;
+}
+.build-patterns img {
+  width: 52px;
+  height: auto;
+  flex: none;
+}
+.build-patterns strong {
+  display: block;
+  font-size: 13px;
+}
+.build-patterns small {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: normal;
+  color: #7a6a4e;
+}
+.build-patterns em {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-style: normal;
+  color: #5a4a2f;
+}
+.build-patterns li.is-ready em {
+  color: #3f6a26;
+  font-weight: 600;
+}

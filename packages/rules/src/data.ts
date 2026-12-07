@@ -474,7 +474,7 @@ export const OPERATIVES: Role[] = [
     id: "closure",
     name: "可露希尔",
     image: "/assets/operatives/closure.webp",
-    strategy: "获得 1 源岩、1 源石、1 异铁；提升一家企业。",
+    strategy: "获得 1 源岩、1 源石、1 异铁；选择一家企业，触发其一个已解锁特效。",
     tactic: "取走供应区至多两张名称不同的设施保留，之后可支付费用建设；持续。",
     operative: true,
   },

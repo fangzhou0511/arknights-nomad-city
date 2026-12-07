@@ -24,6 +24,22 @@ export type JournalRow = {
   changes: Change[];
 };
 
+/**
+ * Harvest planning steps: picking and dropping sites before the plan is
+ * confirmed. The confirmed plan and its payments stay in the log.
+ */
+const PLANNING = [
+  /^[A-Z]-\d{2} · .+ · 总路费 \d+/,
+  /^撤回 \S+ 的采集选择$/,
+  /^清空本次采集选择$/,
+];
+const isPlanning = (e: GameEvent) =>
+  !e.wallets && PLANNING.some((re) => re.test(e.text));
+/** A role used for its strategy or tactic, as the engine logs it. */
+const ROLE_USE = /^使用 .+ · (策略|计谋|策略后计谋|计谋后策略)$/;
+/** Role cards taken back to hand before the usual time. */
+const RECALL =
+  /^(手牌用完，)?回收 \d+ 张角色牌$|^收回 .+，其余 \d+ 张手牌移入弃牌区$/;
 /** An entry that records a facility actually built, not the action choice. */
 const isBuild = (text: string) => /^建设 (?!·)/.test(text);
 const PHASES: Record<string, string> = {
@@ -45,7 +61,8 @@ function stage(e: GameEvent) {
 export function journalRows(game: PlayerView): JournalRow[] {
   const last: Record<string, Wallet> = {};
   let key = "";
-  return game.log.map((event) => {
+  const rows: JournalRow[] = [];
+  for (const event of game.log) {
     const changes: Change[] = [];
     for (const [playerId, wallet] of Object.entries(event.wallets ?? {})) {
       const before = last[playerId];
@@ -62,14 +79,16 @@ export function journalRows(game: PlayerView): JournalRow[] {
       (a, b) =>
         Number(b.playerId === event.actor) - Number(a.playerId === event.actor),
     );
+    if (isPlanning(event) && !changes.length) continue;
     const next = `${event.round}|${stage(event)}`;
     const heading =
       next !== key
         ? `第 ${event.round} 回合${stage(event) ? ` · ${stage(event)}` : ""}`
         : undefined;
     key = next;
-    return { event, heading, changes };
-  });
+    rows.push({ event, heading, changes });
+  }
+  return rows;
 }
 
 function PlayerName({ game, id }: { game: PlayerView; id: string }) {
@@ -135,31 +154,31 @@ export function Journal({
   onSummary?: (round: number) => void;
 }) {
   const rows = journalRows(game);
-  const rounds = [...new Set(game.log.map((e) => e.round))].filter(
-    (r) => r >= 1 && (r < game.round || game.phase === "finished"),
-  );
+  const finished = (round: number) =>
+    round >= 1 && (round < game.round || game.phase === "finished");
+  const shown = rows.slice(-200);
   return (
     <>
-      {onSummary && rounds.length > 0 && (
-        <nav className="journal-summaries" aria-label="回合小结">
-          <span>回合小结</span>
-          {rounds.map((r) => (
-            <button
-              key={r}
-              className="subtle-button"
-              onClick={() => onSummary(r)}
-            >
-              {r}
-            </button>
-          ))}
-        </nav>
-      )}
-      {rows.slice(-200).map((row) => (
-        <div key={row.event.seq}>
-          {row.heading && <h3 className="journal-heading">{row.heading}</h3>}
-          <Entry game={game} row={row} />
-        </div>
-      ))}
+      {shown.map((row, i) => {
+        const after = shown[i + 1]?.event.round;
+        const ends =
+          finished(row.event.round) &&
+          (after === undefined ? true : after !== row.event.round);
+        return (
+          <div key={row.event.seq}>
+            {row.heading && <h3 className="journal-heading">{row.heading}</h3>}
+            <Entry game={game} row={row} />
+            {ends && onSummary && (
+              <button
+                className="journal-summary-link"
+                onClick={() => onSummary(row.event.round)}
+              >
+                第 {row.event.round} 回合小结 ↗
+              </button>
+            )}
+          </div>
+        );
+      })}
     </>
   );
 }
@@ -211,6 +230,14 @@ export function RoundSummary({
     turn.rows.push(row);
   }
   const builds = rows.filter((r) => isBuild(r.event.text));
+  // Every role a player has used so far, with its round, and the role cards
+  // they took back early: what is left in their hand follows from this.
+  const roleRows = all.filter(
+    (r) =>
+      r.event.round <= round &&
+      r.event.actor &&
+      (ROLE_USE.test(r.event.text) || RECALL.test(r.event.text)),
+  );
   return (
     <Modal
       title={`第 ${round} 回合小结`}
@@ -269,6 +296,41 @@ export function RoundSummary({
                 </li>
               ))}
             </ul>
+          </section>
+        )}
+        {roleRows.length > 0 && (
+          <section className="round-summary-roles">
+            <h3>角色使用（截至本回合）</h3>
+            <table className="round-summary-role-table">
+              <tbody>
+                {game.players.map((p) => {
+                  const mine = roleRows.filter((r) => r.event.actor === p.id);
+                  if (!mine.length) return null;
+                  return (
+                    <tr key={p.id}>
+                      <td>
+                        <PlayerName game={game} id={p.id} />
+                      </td>
+                      <td>
+                        <ul>
+                          {mine.map((row) => (
+                            <li
+                              key={row.event.seq}
+                              className={
+                                RECALL.test(row.event.text) ? "is-recall" : ""
+                              }
+                            >
+                              第 {row.event.round} 回合 ·{" "}
+                              {row.event.text.replace(/^使用 /, "")}
+                            </li>
+                          ))}
+                        </ul>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </section>
         )}
         {sections.map((section, i) => (

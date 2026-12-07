@@ -222,6 +222,37 @@ describe("角色的策略、计谋与持续状态", () => {
       expect(s.queue).toEqual([]);
     },
   );
+  it("极境策略：最少的基础资源只有一种时直接获得，并列时才选择", () => {
+    let s = fixture();
+    s.players[0].selected = "elysium";
+    s.players[0].wallet = { ...s.players[0].wallet, rock: 3, ore: 5, iron: 7 };
+    s = applyCommand(s, "p0", { type: "role", mode: "strategy" });
+    expect(s.decision?.kind).not.toBe("least");
+    expect(s.players[0].wallet.rock).toBe(7);
+    let tie = fixture();
+    tie.players[0].selected = "elysium";
+    tie.players[0].wallet = {
+      ...tie.players[0].wallet,
+      rock: 2,
+      ore: 2,
+      iron: 7,
+    };
+    tie = applyCommand(tie, "p0", { type: "role", mode: "strategy" });
+    expect(tie.decision?.kind).toBe("least");
+    expect(tie.decision!.options.map((o) => o.id)).toEqual(["rock", "ore"]);
+  });
+  it("可露希尔策略：获得各 1 个基础资源，并触发一个已解锁的企业特效", () => {
+    let s = fixture();
+    s.players[0].selected = "closure";
+    s = applyCommand(s, "p0", { type: "role", mode: "strategy" });
+    expect(s.players[0].wallet).toMatchObject({
+      rock: 101,
+      ore: 101,
+      iron: 101,
+    });
+    expect(s.decision!.kind).toBe("trigger");
+    expect(s.players[0].enterprise.heide).toBe(5);
+  });
   it("异客只取走对手实际持有的基础资源，双方各得一分", () => {
     let s = fixture();
     s.players[0].selected = "passenger";
@@ -593,5 +624,27 @@ describe("事件牌分支", () => {
           expect(s.players[0].wallet[key as Resource]).toBe(initial + value);
         }
     }
+  });
+  it("采集平台残骸（企业扩展）：失去 1 分，选一家企业提升一级并触发其企业特效", () => {
+    let s = fixture();
+    const node = s.board.nodes.find((n) => n.tier === "red")!.id;
+    s.sites[node].resource = null;
+    s.eventDecks.red = ["red-2"];
+    s.players[0].wallet.score = 3;
+    s.players[0].enterprise.heide = 3;
+    s = effect(s, [{ kind: "discover", actor: "p0", data: { node } }]);
+    expect(s.decision!.options[0].label).toBe(
+      "失去 1 分，选择一家企业提升一级并触发其企业特效",
+    );
+    s = choose(s, "0");
+    expect(s.decision!.kind).toBe("upgrade-trigger");
+    s = choose(s, "heide");
+    expect(s.players[0].enterprise.heide).toBe(4);
+    expect(s.players[0].wallet.score).toBe(2);
+    // The effect to trigger comes from the same enterprise.
+    expect(s.decision!.kind).toBe("trigger");
+    expect(s.decision!.options.every((o) => o.id.startsWith("heide:"))).toBe(
+      true,
+    );
   });
 });
