@@ -34,6 +34,33 @@ export type RoomView = {
     botStyle?: { persona: BotPersona | "random"; difficulty: string };
   }[];
   game: PlayerView | null;
+  /** Set when the host ended the game before it finished. */
+  ended?: { at: string; by: string } | null;
+  /** Ending the game or loading a save, waiting for the other players. */
+  vote?: TableVote | null;
+  /** Why the host's last request did not go through. */
+  voteResult?: { id: string; text: string } | null;
+  /** The room's save slots, newest first; only sent to players in it. */
+  saves?: SaveSummary[];
+};
+export type TableVote = {
+  id: string;
+  kind: "end" | "load";
+  saveId?: string;
+  label: string;
+  by: string;
+  voters: string[];
+  approved: string[];
+  expires: number;
+};
+export type SaveSummary = {
+  id: string;
+  round: number;
+  phase: string;
+  createdAt: string;
+  by: string;
+  bySeat: string;
+  scores: { name: string; score: number }[];
 };
 export function readCredential(room: string) {
   try {

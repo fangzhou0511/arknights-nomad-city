@@ -35,6 +35,7 @@ import { RoomStore } from "./store.ts";
 import type { Room, Seat } from "./store.ts";
 import { Matchmaker, lobbyFilters, playerCount } from "./matchmaking.ts";
 import { SeatClaims, type Claim, type ClaimStatus } from "./seat-claims.ts";
+import { TABLE_ACTIONS, activeVote, tableAction } from "./table-actions.ts";
 import { capacity, modeFor } from "../../../packages/shared/lobby.ts";
 import { RESOURCE_PACK_MANIFEST } from "../../../packages/shared/resource-pack.ts";
 import {
@@ -273,6 +274,14 @@ export function createGameServer(options: ServerOptions = {}) {
       })),
       game: room.game && playerId ? projectView(room.game, playerId) : null,
       me: playerId ?? null,
+      ended: room.ended ?? null,
+      ...(playerId
+        ? {
+            vote: activeVote(room, Date.now()),
+            voteResult: room.voteResult ?? null,
+            saves: store.saves(room.id),
+          }
+        : {}),
     };
   }
   function send(
@@ -386,6 +395,7 @@ export function createGameServer(options: ServerOptions = {}) {
     if (
       !room?.game ||
       room.game.phase === "finished" ||
+      room.ended ||
       !room.seats.some((s) => !s.bot && online(roomId, s.id))
     )
       return;
@@ -1137,6 +1147,7 @@ export function createGameServer(options: ServerOptions = {}) {
         let saveMs = 0;
         let outcome = "rejected";
         let revision: number | undefined;
+        let writes: (() => void) | undefined;
         try {
           rate(`seat:${client.playerId}`, 600);
           if (
@@ -1176,7 +1187,8 @@ export function createGameServer(options: ServerOptions = {}) {
           // confirms, or enters another phase, even at the latest room revision.
           if (
             (message.choiceToken !== undefined && !sameChoice) ||
-            (message.revision !== room.revision &&
+            (!TABLE_ACTIONS.includes(message.type) &&
+              message.revision !== room.revision &&
               !(
                 sameChoice &&
                 Number.isSafeInteger(message.revision) &&
@@ -1254,6 +1266,7 @@ export function createGameServer(options: ServerOptions = {}) {
             });
           } else if (message.type === "command") {
             if (!room.game) throw new RuleError("对局尚未开始");
+            if (room.ended) throw new RuleError("本局已经结束");
             if (
               ![RULES_VERSION, ORIPATHY_RULES_VERSION].includes(
                 room.game.rulesVersion,
@@ -1269,7 +1282,13 @@ export function createGameServer(options: ServerOptions = {}) {
               client.playerId,
               message.command as Command,
             );
-          } else throw new RuleError("未知房间操作");
+          } else if (TABLE_ACTIONS.includes(message.type))
+            writes = tableAction(room, client.playerId, message, {
+              store,
+              online,
+              now: Date.now,
+            });
+          else throw new RuleError("未知房间操作");
           room.revision++;
           revision = room.revision;
           room.updatedAt = new Date().toISOString();
@@ -1279,10 +1298,13 @@ export function createGameServer(options: ServerOptions = {}) {
             revision: room.revision,
           };
           const saveStarted = performance.now();
-          store.save(room, {
-            playerId: client.playerId,
-            id: message.requestId,
-            response,
+          store.atomic(() => {
+            writes?.();
+            store.save(room, {
+              playerId: client.playerId,
+              id: message.requestId,
+              response,
+            });
           });
           saveMs = performance.now() - saveStarted;
           outcome = "applied";

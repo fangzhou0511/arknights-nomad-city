@@ -35,9 +35,43 @@ export type Room = {
   revision: number;
   seats: Seat[];
   game: GameState | null;
+  /** Ended by the host before it finished: still readable, and a save brings it back. */
+  ended?: { at: string; by: string } | null;
+  /** A host request that the other players at the table must agree to. */
+  vote?: TableVote | null;
+  /** Why the last request did not go through, for the host. */
+  voteResult?: { id: string; text: string } | null;
   createdAt: string;
   updatedAt: string;
 };
+/** Ending the game or loading a save, waiting for the other players online. */
+export type TableVote = {
+  id: string;
+  kind: "end" | "load";
+  saveId?: string;
+  /** What is being asked, for the prompt: "结束本局" or the save's label. */
+  label: string;
+  by: string;
+  voters: string[];
+  approved: string[];
+  expires: number;
+};
+/** A save slot as the save screen lists it. */
+export type SaveSummary = {
+  id: string;
+  round: number;
+  phase: string;
+  createdAt: string;
+  by: string;
+  bySeat: string;
+  scores: { name: string; score: number }[];
+};
+/** The full slot: the game at that moment and each seat's own memory. */
+export type SaveSlot = SaveSummary & {
+  game: GameState;
+  seats: Record<string, Record<string, unknown>>;
+};
+export const MAX_SAVES = 12;
 export class RoomStore {
   db: DatabaseSync;
   constructor(path: string) {
@@ -52,6 +86,8 @@ export class RoomStore {
  CREATE TABLE IF NOT EXISTS public_rooms(id TEXT PRIMARY KEY REFERENCES rooms(id),body TEXT NOT NULL,created_at TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS match_tickets(token_hash TEXT PRIMARY KEY,body TEXT NOT NULL,updated_at INTEGER NOT NULL,status TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS match_tickets_updated ON match_tickets(status,updated_at);
+ CREATE TABLE IF NOT EXISTS room_saves(id TEXT PRIMARY KEY,room_id TEXT NOT NULL REFERENCES rooms(id),created_at TEXT NOT NULL,summary TEXT NOT NULL,body TEXT NOT NULL);
+ CREATE INDEX IF NOT EXISTS room_saves_room ON room_saves(room_id,created_at);
  CREATE TABLE IF NOT EXISTS seat_claims(token_hash TEXT PRIMARY KEY,room_id TEXT NOT NULL,body TEXT NOT NULL,updated_at INTEGER NOT NULL,status TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS seat_claims_room ON seat_claims(status,room_id);`);
   }
@@ -108,6 +144,41 @@ export class RoomStore {
       } else
         this.db.prepare("DELETE FROM public_rooms WHERE id=?").run(room.id);
     });
+  }
+  /** Save slots of a room, newest first. */
+  saves(roomId: string): SaveSummary[] {
+    return (
+      this.db
+        .prepare(
+          "SELECT summary FROM room_saves WHERE room_id=? ORDER BY created_at DESC,id",
+        )
+        .all(roomId) as { summary: string }[]
+    ).map((r) => JSON.parse(r.summary));
+  }
+  getSave(roomId: string, id: string): SaveSlot | null {
+    const row = this.db
+      .prepare("SELECT body FROM room_saves WHERE room_id=? AND id=?")
+      .get(roomId, id) as { body: string } | undefined;
+    return row ? JSON.parse(row.body) : null;
+  }
+  addSave(roomId: string, slot: SaveSlot) {
+    const { game: _, seats: __, ...summary } = slot;
+    this.db
+      .prepare("INSERT INTO room_saves VALUES(?,?,?,?,?)")
+      .run(
+        slot.id,
+        roomId,
+        slot.createdAt,
+        JSON.stringify(summary),
+        JSON.stringify(slot),
+      );
+  }
+  deleteSave(roomId: string, id: string): boolean {
+    return (
+      this.db
+        .prepare("DELETE FROM room_saves WHERE room_id=? AND id=?")
+        .run(roomId, id).changes > 0
+    );
   }
   atomic<T>(work: () => T): T {
     const nested = this.db.isTransaction;

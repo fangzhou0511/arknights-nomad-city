@@ -13,6 +13,12 @@ import type {
 } from "../../../packages/rules/src/types.ts";
 import { readCredential, saveCredential, useRoom } from "./network.ts";
 import { SeatClaimDialog, SeatClaimPrompt } from "./components/SeatClaim.tsx";
+import {
+  EndGamePrompt,
+  EndedNotice,
+  SaveScreen,
+  TableVotePrompt,
+} from "./components/SaveScreen.tsx";
 import { EnterprisePanel } from "./components/EnterprisePanel.tsx";
 import { ActionComposer } from "./components/ActionComposer.tsx";
 import { OripathyPanel } from "./components/OripathyPanel.tsx";
@@ -97,6 +103,7 @@ import "./practice-curtain.css";
 import "./oripathy.css";
 import "./frontier-stationery.css";
 import "./seat-claim.css";
+import "./save-screen.css";
 import "./site-menu.css";
 import "./entrepreneur-dossier.css";
 import "./interaction-polish.css";
@@ -469,6 +476,7 @@ function App() {
           onBack={roomBack}
           onResume={resumeGame}
           onLeave={leaveSeat}
+          onHome={home}
         />
       ) : (
         <main className="connection-screen">
@@ -602,6 +610,7 @@ function GameRoom({
   onBack,
   onResume,
   onLeave,
+  onHome,
 }: {
   net: ReturnType<typeof useRoom>;
   training?: React.ReactNode;
@@ -610,10 +619,24 @@ function GameRoom({
   onBack: () => void;
   onResume?: () => void;
   onLeave?: () => Promise<void>;
+  onHome?: () => void;
 }) {
   const room = net.room!;
   const game = room.game;
   const [invite, setInvite] = useState(false);
+  // Ending the game and the save slots (see SaveScreen).
+  const [saveScreen, setSaveScreen] = useState(false);
+  const [endAsk, setEndAsk] = useState(false);
+  const [endedSeen, setEndedSeen] = useState<string | null>(null);
+  const isHost = room.me === room.hostId;
+  const tableOpen = !!game && !training && !!onHome;
+  const myVote =
+    room.vote &&
+    room.me &&
+    room.vote.voters.includes(room.me) &&
+    !room.vote.approved.includes(room.me)
+      ? room.vote
+      : null;
   const [detail, setDetail] = useState<{
     title: string;
     image?: string;
@@ -1153,6 +1176,31 @@ function GameRoom({
             </button>
           )}
           {training && <span className="practice-room-note">独立练习桌</span>}
+          {tableOpen && (
+            <button
+              className="subtle-button"
+              onClick={() => setSaveScreen(true)}
+            >
+              存档
+            </button>
+          )}
+          {tableOpen && isHost && !room.ended && game.phase !== "finished" && (
+            <button
+              className="subtle-button"
+              disabled={!!room.vote}
+              onClick={() => setEndAsk(true)}
+            >
+              结束游戏
+            </button>
+          )}
+          {tableOpen && room.vote && room.vote.by === room.me && (
+            <span className="table-request" role="status">
+              等待其他玩家确认{room.vote.label}…
+            </span>
+          )}
+          {tableOpen && room.ended && (
+            <span className="table-request">本局已结束</span>
+          )}
         </div>
         <div className="room-meta">
           {!training && (
@@ -1179,6 +1227,55 @@ function GameRoom({
           </button>
         </div>
       )}
+      {tableOpen && endAsk && (
+        <EndGamePrompt
+          onClose={() => setEndAsk(false)}
+          onSave={() => {
+            setEndAsk(false);
+            setSaveScreen(true);
+          }}
+          onEnd={() => {
+            setEndAsk(false);
+            net.send("end-game");
+          }}
+        />
+      )}
+      {tableOpen && saveScreen && (
+        <SaveScreen
+          room={room}
+          disabled={net.busy || net.status !== "online"}
+          phaseName={(phase) => phaseNames[phase] ?? phase}
+          onSave={() => net.send("save-game")}
+          onEnd={() => net.send("end-game")}
+          onLoad={(save) => net.send("load-save", { saveId: save.id })}
+          onDelete={(save) => net.send("delete-save", { saveId: save.id })}
+          onHome={onHome!}
+          onClose={() => setSaveScreen(false)}
+        />
+      )}
+      {tableOpen && myVote && (
+        <TableVotePrompt
+          key={myVote.id}
+          room={room}
+          onDecide={(approve) =>
+            net.send("table-vote", { voteId: myVote.id, approve })
+          }
+        />
+      )}
+      {tableOpen &&
+        room.ended &&
+        !saveScreen &&
+        endedSeen !== room.ended.at && (
+          <EndedNotice
+            room={room}
+            onSaves={() => {
+              setEndedSeen(room.ended!.at);
+              setSaveScreen(true);
+            }}
+            onHome={onHome!}
+            onClose={() => setEndedSeen(room.ended!.at)}
+          />
+        )}
       {!game || overview ? (
         <RoomLobby
           room={room}
