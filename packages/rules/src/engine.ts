@@ -138,12 +138,28 @@ function log(
   text: string,
   visibility?: string[],
 ) {
+  // A public entry carries the balances that changed since the last one, so
+  // the journal can show what each payment or gain left behind. A private
+  // entry leaves them for the next public one.
+  const wallets: Record<string, Wallet> = {};
+  if (!visibility) {
+    const marks = (s.logWallets ??= {});
+    for (const p of s.players) {
+      const last = marks[p.id];
+      if (last && RESOURCES.every((r) => last[r] === p.wallet[r])) continue;
+      wallets[p.id] = { ...p.wallet };
+      marks[p.id] = { ...p.wallet };
+    }
+  }
   s.log.push({
     seq: s.log.length + 1,
     round: s.round,
     actor,
     text,
     visibility,
+    phase: s.phase,
+    ...(s.phase === "actions" ? { lap: s.lap } : {}),
+    ...(Object.keys(wallets).length ? { wallets } : {}),
   });
 }
 function prepend(s: GameState, steps: Step[]) {
@@ -2205,12 +2221,13 @@ function execute(s: GameState, step: Step) {
       log(s, id, `城市从 ${from} 移动到 ${data.to}`);
       if (!s.sites[data.to].resource)
         next.push(task("discover", id, { node: data.to }));
-      next.push(
-        task("place", id, {
-          count: 1,
-          targets: data.placeRoad ? [data.road] : [from, data.to],
-        }),
-      );
+      // The influence goes on the site the city left (铸基者 errata of
+      // 2023-12-15 to rulebook p.7: 「在出发点放置影响力」). A free move is the
+      // same move without its cost, so it places there too; a card that also
+      // places on the road it travelled adds that placement.
+      next.push(task("place", id, { count: 1, targets: [from] }));
+      if (data.placeRoad)
+        next.push(task("place", id, { count: 1, targets: [data.road] }));
       if (data.gavial && displaced) next.push(task("place", id));
       if (p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 5, "A"))
         next.push(gain(id, { ore: 2 }), task("shift", id));

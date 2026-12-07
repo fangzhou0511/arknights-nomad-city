@@ -206,9 +206,8 @@ test("七课实操使用真实棋桌，刷新继续练习，退出返回原房�
   );
   await page.mouse.move(to.x, to.y, { steps: 12 });
   await page.mouse.up();
-  await expect(guide).toContainText("城市已抵达");
-  await page.locator(".deployment-slot").first().click();
-  await page.getByRole("button", { name: "确认放置" }).click();
+  // The influence goes on the site the city left, by itself (rulebook errata).
+  await expect(page.locator(".placement-panel")).toHaveCount(0);
   await finish();
   await next();
   await page.getByRole("button", { name: "进行行动", exact: true }).click();

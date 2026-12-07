@@ -1,0 +1,306 @@
+import type { CSSProperties } from "react";
+import type {
+  GameEvent,
+  PlayerView,
+  Resource,
+  Wallet,
+} from "../../../../packages/rules/src/types.ts";
+import {
+  PLAYER_COLORS,
+  RESOURCES,
+  RESOURCE_NAMES,
+} from "../../../../packages/rules/src/data.ts";
+import { Modal } from "./Modal.tsx";
+
+type Change = {
+  playerId: string;
+  parts: { resource: Resource; delta: number; after: number }[];
+};
+export type JournalRow = {
+  event: GameEvent;
+  /** The round, phase and turn this entry opens, when it starts a new one. */
+  heading?: string;
+  /** Resources that changed with this entry, and what each player has left. */
+  changes: Change[];
+};
+
+/** An entry that records a facility actually built, not the action choice. */
+const isBuild = (text: string) => /^建设 (?!·)/.test(text);
+const PHASES: Record<string, string> = {
+  setup: "开局",
+  select: "盖放角色",
+  harvest: "采集",
+  cleanup: "收尾",
+  finished: "终局",
+};
+function stage(e: GameEvent) {
+  if (e.phase === "actions") return `第 ${e.lap ?? 1} 行动轮`;
+  return e.phase ? (PHASES[e.phase] ?? "") : "";
+}
+/**
+ * The log in the order things happened, with a heading at each new round,
+ * phase and turn, and every change of resources shown with what is left.
+ * Balances come from the entries themselves; older saves just lack them.
+ */
+export function journalRows(game: PlayerView): JournalRow[] {
+  const last: Record<string, Wallet> = {};
+  let key = "";
+  return game.log.map((event) => {
+    const changes: Change[] = [];
+    for (const [playerId, wallet] of Object.entries(event.wallets ?? {})) {
+      const before = last[playerId];
+      last[playerId] = wallet;
+      if (!before) continue;
+      const parts = RESOURCES.flatMap((resource) => {
+        const delta = wallet[resource] - before[resource];
+        return delta ? [{ resource, delta, after: wallet[resource] }] : [];
+      });
+      if (parts.length) changes.push({ playerId, parts });
+    }
+    // The actor's own change first.
+    changes.sort(
+      (a, b) =>
+        Number(b.playerId === event.actor) - Number(a.playerId === event.actor),
+    );
+    const next = `${event.round}|${stage(event)}`;
+    const heading =
+      next !== key
+        ? `第 ${event.round} 回合${stage(event) ? ` · ${stage(event)}` : ""}`
+        : undefined;
+    key = next;
+    return { event, heading, changes };
+  });
+}
+
+function PlayerName({ game, id }: { game: PlayerView; id: string }) {
+  const p = game.players.find((v) => v.id === id);
+  if (!p) return null;
+  return (
+    <strong
+      className="journal-player"
+      style={{ "--seat-color": PLAYER_COLORS[p.seat] } as CSSProperties}
+    >
+      {p.name}
+    </strong>
+  );
+}
+function Changes({ game, row }: { game: PlayerView; row: JournalRow }) {
+  if (!row.changes.length) return null;
+  return (
+    <span className="journal-changes">
+      {row.changes.map((c) => (
+        <span key={c.playerId} className="journal-change">
+          {c.playerId !== row.event.actor && (
+            <PlayerName game={game} id={c.playerId} />
+          )}
+          {c.parts.map((part) => (
+            <span
+              key={part.resource}
+              className={part.delta > 0 ? "is-gain" : "is-loss"}
+            >
+              {RESOURCE_NAMES[part.resource]} {part.delta > 0 ? "+" : "−"}
+              {Math.abs(part.delta)}，{part.delta > 0 ? "现有" : "剩"}{" "}
+              {part.after}
+            </span>
+          ))}
+        </span>
+      ))}
+    </span>
+  );
+}
+function Entry({ game, row }: { game: PlayerView; row: JournalRow }) {
+  const e = row.event;
+  return (
+    <div className={`journal-entry ${isBuild(e.text) ? "is-build" : ""}`}>
+      <span className="journal-round">{String(e.round).padStart(2, "0")}</span>
+      <p>
+        {e.actor && (
+          <>
+            <PlayerName game={game} id={e.actor} />{" "}
+          </>
+        )}
+        {e.text}
+        <Changes game={game} row={row} />
+      </p>
+    </div>
+  );
+}
+
+/** The whole log, newest at the bottom, with turn headings and balances. */
+export function Journal({
+  game,
+  onSummary,
+}: {
+  game: PlayerView;
+  onSummary?: (round: number) => void;
+}) {
+  const rows = journalRows(game);
+  const rounds = [...new Set(game.log.map((e) => e.round))].filter(
+    (r) => r >= 1 && (r < game.round || game.phase === "finished"),
+  );
+  return (
+    <>
+      {onSummary && rounds.length > 0 && (
+        <nav className="journal-summaries" aria-label="回合小结">
+          <span>回合小结</span>
+          {rounds.map((r) => (
+            <button
+              key={r}
+              className="subtle-button"
+              onClick={() => onSummary(r)}
+            >
+              {r}
+            </button>
+          ))}
+        </nav>
+      )}
+      {rows.slice(-200).map((row) => (
+        <div key={row.event.seq}>
+          {row.heading && <h3 className="journal-heading">{row.heading}</h3>}
+          <Entry game={game} row={row} />
+        </div>
+      ))}
+    </>
+  );
+}
+
+/**
+ * What everyone did in one round, turn by turn and in order: each player's
+ * entries under their turn, builds and other effects that otherwise hide in
+ * the city or action windows, and each player's net change for the round.
+ */
+export function RoundSummary({
+  game,
+  round,
+  onClose,
+}: {
+  game: PlayerView;
+  round: number;
+  onClose: () => void;
+}) {
+  const all = journalRows(game);
+  const rows = all.filter((r) => r.event.round === round);
+  // Each player's balance before the round and after it.
+  const before: Record<string, Wallet> = {};
+  const after: Record<string, Wallet> = {};
+  for (const { event } of all) {
+    for (const [id, w] of Object.entries(event.wallets ?? {})) {
+      if (event.round < round) before[id] = w;
+      // Round 1 has no earlier balance: start from its first one.
+      else if (event.round === round && !before[id]) before[id] = w;
+      if (event.round <= round) after[id] = w;
+    }
+  }
+  // Group into sections (phase / turn), and runs of the same actor in them.
+  const sections: {
+    title: string;
+    turns: { actor: string | null; rows: JournalRow[] }[];
+  }[] = [];
+  for (const row of rows) {
+    const title = stage(row.event) || "其他";
+    let section = sections.at(-1);
+    if (!section || section.title !== title) {
+      section = { title, turns: [] };
+      sections.push(section);
+    }
+    let turn = section.turns.at(-1);
+    if (!turn || turn.actor !== row.event.actor) {
+      turn = { actor: row.event.actor, rows: [] };
+      section.turns.push(turn);
+    }
+    turn.rows.push(row);
+  }
+  const builds = rows.filter((r) => isBuild(r.event.text));
+  return (
+    <Modal
+      title={`第 ${round} 回合小结`}
+      className="round-summary"
+      paged={false}
+      onClose={onClose}
+    >
+      <div className="round-summary-body">
+        <table className="round-summary-net">
+          <thead>
+            <tr>
+              <th>玩家</th>
+              <th>本回合变化</th>
+              <th>回合结束时持有</th>
+            </tr>
+          </thead>
+          <tbody>
+            {game.players.map((p) => {
+              const end = after[p.id];
+              const start = before[p.id];
+              const net =
+                end && start
+                  ? RESOURCES.filter((r) => end[r] !== start[r]).map(
+                      (r) =>
+                        `${RESOURCE_NAMES[r]} ${end[r] > start[r] ? "+" : "−"}${Math.abs(end[r] - start[r])}`,
+                    )
+                  : [];
+              return (
+                <tr key={p.id}>
+                  <td>
+                    <PlayerName game={game} id={p.id} />
+                  </td>
+                  <td>{net.length ? net.join("、") : "无变化"}</td>
+                  <td>
+                    {end
+                      ? RESOURCES.map(
+                          (r) => `${RESOURCE_NAMES[r]} ${end[r]}`,
+                        ).join(" · ")
+                      : "—"}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {builds.length > 0 && (
+          <section className="round-summary-builds">
+            <h3>本回合建设</h3>
+            <ul>
+              {builds.map((row) => (
+                <li key={row.event.seq}>
+                  {row.event.actor && (
+                    <PlayerName game={game} id={row.event.actor} />
+                  )}{" "}
+                  {row.event.text}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {sections.map((section, i) => (
+          <section
+            key={`${section.title}-${i}`}
+            className="round-summary-stage"
+          >
+            <h3>{section.title}</h3>
+            {section.turns.map((turn, j) => (
+              <div key={j} className="round-summary-turn">
+                {turn.actor ? (
+                  <PlayerName game={game} id={turn.actor} />
+                ) : (
+                  <strong>系统</strong>
+                )}
+                <ul>
+                  {turn.rows.map((row) => (
+                    <li
+                      key={row.event.seq}
+                      className={isBuild(row.event.text) ? "is-build" : ""}
+                    >
+                      {row.event.text}
+                      <Changes game={game} row={row} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </section>
+        ))}
+        {!rows.length && <p>这一回合没有记录。</p>}
+      </div>
+    </Modal>
+  );
+}

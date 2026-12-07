@@ -396,6 +396,71 @@ describe("规则引擎", () => {
       }
     },
   );
+  // 《游城拓荒：铸基者》勘误（2023-12-15）将规则书第 7 页城市移动第 3 步
+  // 更正为「在出发点放置影响力」；「免费」只是跳过支付。
+  function moveFrom(s: GameState, steps?: GameState["decision"]) {
+    for (const site of Object.values(s.sites)) site.slots.fill(null);
+    for (const n of s.board.nodes) {
+      s.sites[n.id].resource ??= "rock";
+      s.sites[n.id].amount ??= 1;
+    }
+    s.players.forEach((p) => (p.city = null));
+    s.players[0].city = "A-01";
+    s.players[0].wallet.ore = 10;
+    const moved = steps
+      ? applyCommand({ ...s, decision: steps }, "p0", {
+          type: "choose",
+          optionId: "go",
+        })
+      : applyCommand(s, "p0", { type: "main", action: "city" });
+    return applyCommand(moved, "p0", {
+      type: "choose",
+      optionId: moved.decision!.options[0].id,
+    });
+  }
+  it("城市移动后只在出发点放置影响力", () => {
+    const placed = moveFrom(fixture());
+    expect(placed.players[0].city).not.toBe("A-01");
+    expect(placed.decision!.kind).toBe("place");
+    expect(
+      placed.decision!.options.every((o) => o.id.startsWith("A-01:")),
+    ).toBe(true);
+  });
+  it("免费移动并在航道放置：出发点和经过的航道各放一个", () => {
+    const placed = moveFrom(fixture(), {
+      playerId: "p0",
+      title: "测试",
+      kind: "effect",
+      options: [
+        {
+          id: "go",
+          label: "免费移动城市并在航道放置",
+          steps: [
+            {
+              kind: "city",
+              actor: "p0",
+              data: { free: true, placeRoad: true },
+            },
+          ],
+        },
+      ],
+    });
+    expect(placed.players[0].wallet.ore).toBe(10);
+    expect(
+      placed.decision!.options.every((o) => o.id.startsWith("A-01:")),
+    ).toBe(true);
+    const next = applyCommand(placed, "p0", {
+      type: "choose",
+      optionId: placed.decision!.options[0].id,
+    });
+    expect(next.sites["A-01"].slots).toContain("p0");
+    expect(next.decision!.kind).toBe("place");
+    const road = next.decision!.options[0].id.split(":")[0];
+    expect(next.board.roads.some((r) => r.id === road)).toBe(true);
+    expect(
+      next.decision!.options.every((o) => o.id.startsWith(`${road}:`)),
+    ).toBe(true);
+  });
   it("自己控制的航道免费，公路免费，其他航道每条2金券", () => {
     const s = fixture();
     s.players[0].city = "A-01";

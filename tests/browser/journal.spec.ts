@@ -1,0 +1,88 @@
+import { test, expect } from "./fixtures/test.ts";
+import { RoomStore } from "../../apps/server/src/store.ts";
+import { applyCommand, projectView } from "../../packages/rules/src/engine.ts";
+import type { GameState } from "../../packages/rules/src/types.ts";
+import { fixture } from "./fixtures/table.ts";
+
+/** Plays on with simple choices until the given round begins. */
+function playTo(game: GameState, round: number) {
+  for (let i = 0; i < 3000 && game.round < round; i++) {
+    const parallel = game.parallel;
+    const actor = parallel
+      ? parallel.order.find((id) => !parallel.players[id].ready)!
+      : (game.decision?.playerId ?? game.players[game.active].id);
+    const actions = projectView(game, actor).actions;
+    const action =
+      game.decision || parallel
+        ? (actions.find((a) => a.id === "done") ?? actions[0])
+        : (actions.find((a) => a.id === "build") ??
+          actions.find((a) => a.id === "deploy") ??
+          actions.find((a) => a.id === "end") ??
+          actions[0]);
+    game = applyCommand(game, actor, action.command);
+  }
+  return game;
+}
+
+test("回合结束弹出小结，日志按行动轮分段并标出剩余资源", async ({
+  page,
+}, info) => {
+  const { id } = await fixture(page, "actions", 2);
+  // The room is first seen in round 1, so only later rounds are summarised.
+  await expect(page.locator(".room-toolbar")).toBeVisible();
+  const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  try {
+    const room = store.get(id)!;
+    room.game = playTo(room.game!, 2);
+    room.revision++;
+    store.save(room);
+  } finally {
+    store.close();
+  }
+  await page.reload();
+  const summary = page.getByRole("dialog", { name: "第 1 回合小结" });
+  await expect(summary).toBeVisible();
+  await expect(summary.locator(".round-summary-net tbody tr")).toHaveCount(2);
+  await expect(summary.locator(".round-summary-net")).not.toContainText(
+    "无变化",
+  );
+  await expect(summary.locator(".round-summary-builds li")).not.toContainText([
+    "建设 · 购买并放置设施",
+  ]);
+  await expect(summary).toContainText("第 1 行动轮");
+  await expect(summary).toContainText("第 2 行动轮");
+  await expect(summary.locator(".journal-player").first()).toHaveCSS(
+    "color",
+    /rgb/,
+  );
+  await page.screenshot({
+    path: `test-results/${info.project.name}-round-summary.png`,
+    animations: "disabled",
+  });
+  await summary.getByRole("button", { name: "关闭" }).first().click();
+  // It is shown once; a reload does not bring it back.
+  await page.reload();
+  await expect(page.locator(".room-toolbar")).toBeVisible();
+  await expect(summary).toHaveCount(0);
+
+  await page.getByRole("button", { name: "拓荒日志" }).click();
+  const journal = page.getByRole("dialog", { name: "拓荒日志" });
+  await expect(
+    journal.getByRole("heading", { name: "第 1 回合 · 第 1 行动轮" }),
+  ).toBeVisible();
+  await expect(
+    journal.getByRole("heading", { name: "第 1 回合 · 第 2 行动轮" }),
+  ).toBeVisible();
+  await expect(journal.locator(".journal-change").first()).toContainText(
+    /，(剩|现有) \d+/,
+  );
+  // A build lists the facility once, not the action choice as well.
+  await expect(page.locator(".round-summary-builds li")).toHaveCount(0);
+  await page.screenshot({
+    path: `test-results/${info.project.name}-journal.png`,
+    animations: "disabled",
+  });
+  // Past rounds can be reopened from the log.
+  await journal.getByRole("button", { name: "1", exact: true }).click();
+  await expect(summary).toBeVisible();
+});

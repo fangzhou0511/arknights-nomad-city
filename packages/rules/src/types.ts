@@ -157,6 +157,15 @@ export type GameEvent = {
   actor: string | null;
   text: string;
   visibility?: string[];
+  /** The phase the entry was written in; absent in older saves. */
+  phase?: GameState["phase"];
+  /** In the action phase, which of the round's two turns: 1 or 2. */
+  lap?: number;
+  /**
+   * Balances of the players whose resources changed since the last public
+   * entry, as they stand after it. Resource counters are public information.
+   */
+  wallets?: Record<string, Wallet>;
 };
 export type ScoreLine = {
   playerId: string;
@@ -214,6 +223,8 @@ export type GameState = {
   /** Absent in older saves. Independent choices share one completion barrier. */
   parallel?: ParallelPhase | null;
   log: GameEvent[];
+  /** Each player's balance at the last public log entry that recorded it. */
+  logWallets?: Record<string, Wallet>;
   firstOverride: number | null;
   finalScores: ScoreLine[];
   winners: string[];
