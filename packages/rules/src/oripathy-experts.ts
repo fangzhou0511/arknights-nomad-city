@@ -588,8 +588,17 @@ export function executeExpert(
               dice.flatMap((v) => (h(3, "B") ? [v - 1, v, v + 1] : [v])),
             ),
           ];
+      // When a second die cannot follow, say so before the player picks.
+      const second = h(3, "A") && !data.extra;
+      const note = !second
+        ? ""
+        : e.markers < 2
+          ? "（声望不足 2，选完后不能再发动另一颗骰子）"
+          : new Set(dice).size === 1 && !h(3, "B")
+            ? `（骰子都是 ${dice[0]} 点，选完后没有另一颗可发动）`
+            : "";
       choice(
-        "基金投资：选择要发动的点数效果",
+        `基金投资：选择要发动的点数效果${note}`,
         values.map((value) =>
           o(String(value), `发动点数 ${value} 的效果`, [
             ...diceEffect(value),
@@ -603,18 +612,26 @@ export function executeExpert(
     }
     case "o:investment-extra": {
       const dice: number[] = data.dice;
+      const others = [...new Set(dice)].filter((v) => v !== data.chosen);
+      // Nothing to choose: say why in the log instead of an empty question.
+      if (e.markers < 2 || !others.length) {
+        log(
+          s,
+          id,
+          e.markers < 2
+            ? "声望不足 2，未发动另一颗骰子"
+            : "没有点数不同的另一颗骰子，本次投资结束",
+        );
+        return true;
+      }
       choice("是否支付 2 声望发动另一颗点数不同的骰子", [
         o("done", "结束本次投资", []),
-        ...(e.markers >= 2
-          ? [...new Set(dice)]
-              .filter((v) => v !== data.chosen)
-              .map((value) =>
-                o(String(value), `支付 2 声望，发动 ${value}`, [
-                  t("o:markers-spend", id, { count: 2 }),
-                  ...diceEffect(value),
-                ]),
-              )
-          : []),
+        ...others.map((value) =>
+          o(String(value), `支付 2 声望，发动 ${value}`, [
+            t("o:markers-spend", id, { count: 2 }),
+            ...diceEffect(value),
+          ]),
+        ),
       ]);
       return true;
     }

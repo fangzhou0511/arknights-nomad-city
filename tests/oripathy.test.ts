@@ -432,6 +432,41 @@ describe("企业家时机与计分", () => {
     expect(s.decision).toBe(null);
     expect(s.players[0].oripathy!.markers).toBe(0);
   });
+  it("基金投资没有另一颗可发动的骰子时跳过追加，并在选点数时提前说明", () => {
+    const setup = (markers: number) => {
+      const s = fixture();
+      const p = s.players[0];
+      p.oripathy!.entrepreneur = "thiago";
+      p.oripathy!.dilemmas = [
+        { round: 3, side: "A", used: false, marker: false },
+      ];
+      p.oripathy!.markers = markers;
+      return s;
+    };
+    // Both dice the same: the second die has nothing to offer.
+    let s = effect(setup(4), [step("o:investment-choose", { dice: [3, 3] })]);
+    expect(s.decision!.title).toContain("骰子都是 3 点");
+    s = choose(s, "3");
+    expect(s.decision?.title ?? "").not.toContain("另一颗");
+    expect(s.log.at(-1)?.text ?? "").not.toBe("");
+    expect(s.log.some((e) => e.text.includes("没有点数不同的另一颗骰子"))).toBe(
+      true,
+    );
+    // Not enough prestige: said up front, and skipped.
+    let poor = effect(setup(1), [
+      step("o:investment-choose", { dice: [2, 5] }),
+    ]);
+    expect(poor.decision!.title).toContain("声望不足 2");
+    poor = choose(poor, "2");
+    expect(poor.decision?.title ?? "").not.toContain("另一颗");
+    // Different dice and enough prestige: the question is still asked.
+    let rich = effect(setup(4), [
+      step("o:investment-choose", { dice: [2, 5] }),
+    ]);
+    expect(rich.decision!.title).not.toContain("（");
+    rich = choose(rich, "2");
+    expect(rich.decision!.options.map((o) => o.id)).toEqual(["done", "5"]);
+  });
   it("拓荒企业家的标记转化为至纯源石，消耗后归还供应", () => {
     let s = fixture();
     s.players[0].oripathy!.entrepreneur = "pioneer";
