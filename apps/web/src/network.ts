@@ -15,6 +15,8 @@ export type RoomView = {
   isPublic?: boolean;
   targetPlayers?: PlayerCount;
   phase: string;
+  /** Current round of a game in progress; null in the lobby. */
+  round?: number | null;
   me: string | null;
   rulesVersion: string;
   seats: {
@@ -36,6 +38,28 @@ export function readCredential(room: string) {
 export function saveCredential(room: string, token: string) {
   localStorage.setItem(`nomad:seat:${room}`, token);
 }
+/** Rooms this browser holds a seat in, newest credential last. */
+export function savedRooms() {
+  const rooms: string[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i) ?? "";
+      const id = /^nomad:seat:([A-Z0-9]{6})$/.exec(key)?.[1];
+      if (id) rooms.push(id);
+    }
+  } catch {
+    /* Storage blocked: nothing to list. */
+  }
+  return rooms;
+}
+/** Someone asking to take over an offline seat of this game (see SeatClaim). */
+export type SeatClaimRequest = {
+  requestId: string;
+  seatId: string;
+  seatName: string;
+  claimant: string;
+  expiresAt: number;
+};
 export function useRoom(roomId: string, token: string) {
   const [room, setRoom] = useState<RoomView | null>(null);
   const [status, setStatus] = useState<
@@ -43,6 +67,7 @@ export function useRoom(roomId: string, token: string) {
   >("connecting");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [claims, setClaims] = useState<SeatClaimRequest[]>([]);
   const socket = useRef<WebSocket | null>(null);
   const roomRef = useRef<RoomView | null>(null);
   const pending = useRef<Record<string, unknown> | null>(null);
@@ -55,6 +80,7 @@ export function useRoom(roomId: string, token: string) {
     let deadline: ReturnType<typeof setTimeout>;
     let attempts = 0;
     setRoom(null);
+    setClaims([]);
     setStatus("connecting");
     setError("");
     roomRef.current = null;
@@ -158,6 +184,18 @@ export function useRoom(roomId: string, token: string) {
             }
           }
         }
+        if (
+          message.type === "seat-claim" &&
+          typeof message.requestId === "string"
+        )
+          setClaims((current) => [
+            ...current.filter((c) => c.requestId !== message.requestId),
+            message as SeatClaimRequest,
+          ]);
+        if (message.type === "seat-claim-closed")
+          setClaims((current) =>
+            current.filter((c) => c.requestId !== message.requestId),
+          );
         if (message.type === "ack" || message.type === "error") {
           if (
             message.requestId &&
@@ -232,5 +270,22 @@ export function useRoom(roomId: string, token: string) {
     socket.current.send(JSON.stringify(message));
     awaitReceipt.current?.();
   }
-  return { room, status, error, busy, send, clearError: () => setError("") };
+  /** Answers a seat claim; it does not wait in the command queue. */
+  function decideClaim(requestId: string, approve: boolean) {
+    if (socket.current?.readyState !== WebSocket.OPEN) return;
+    socket.current.send(
+      JSON.stringify({ type: "seat-claim-decision", requestId, approve }),
+    );
+    setClaims((current) => current.filter((c) => c.requestId !== requestId));
+  }
+  return {
+    room,
+    status,
+    error,
+    busy,
+    send,
+    claims,
+    decideClaim,
+    clearError: () => setError(""),
+  };
 }

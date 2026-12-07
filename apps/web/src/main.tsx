@@ -12,6 +12,7 @@ import type {
   PlayerView,
 } from "../../../packages/rules/src/types.ts";
 import { readCredential, saveCredential, useRoom } from "./network.ts";
+import { SeatClaimDialog, SeatClaimPrompt } from "./components/SeatClaim.tsx";
 import { EnterprisePanel } from "./components/EnterprisePanel.tsx";
 import { ActionComposer } from "./components/ActionComposer.tsx";
 import { OripathyPanel } from "./components/OripathyPanel.tsx";
@@ -94,6 +95,7 @@ import "./entry-motion.css";
 import "./practice-curtain.css";
 import "./oripathy.css";
 import "./frontier-stationery.css";
+import "./seat-claim.css";
 import "./entrepreneur-dossier.css";
 import "./interaction-polish.css";
 import "./recruitment.css";
@@ -147,6 +149,11 @@ function App() {
   const [targetPlayers, setPlayers] = useState<PlayerCount>(null);
   const [discovery, setDiscovery] = useState<"match" | "rooms" | null>(null);
   const [entryError, setEntryError] = useState("");
+  // A started game this browser has no seat in: offer to take one back.
+  const [claimTarget, setClaimTarget] = useState<{
+    id: string;
+    seats: { id: string; name: string }[];
+  } | null>(null);
   const [loading, setLoading] = useState(false);
   const [help, setHelp] = useState(false);
   const [guide, setGuide] = useState<GuideMode | null>(null);
@@ -254,6 +261,15 @@ function App() {
         },
       );
       const result = await response.json();
+      if (
+        !response.ok &&
+        join &&
+        Array.isArray(result.claimable) &&
+        result.claimable.length
+      ) {
+        setClaimTarget({ id, seats: result.claimable });
+        return;
+      }
       if (!response.ok) throw new Error(result.error);
       saveCredential(result.room.id, result.token);
       localStorage.setItem("nomad:nickname", name.trim());
@@ -286,6 +302,14 @@ function App() {
       setToken("");
       setRoomOverview(false);
     }
+  }
+  /** Opens a saved game from the entry page with its stored seat. */
+  function resumeSaved(id: string) {
+    history.pushState({}, "", `/room/${id}`);
+    setRoomOverview(false);
+    setEntryCode(id);
+    setCode(id);
+    setToken(readCredential(id));
   }
   function resumeGame() {
     history.pushState({}, "", `/room/${code}`);
@@ -429,6 +453,7 @@ function App() {
             if (!enabled) setOripathy(false);
           }}
           onEnter={enter}
+          onResumeGame={resumeSaved}
           onHome={home}
           onGuide={() => setGuide("tutorial")}
           onPractice={() => practice.start()}
@@ -462,6 +487,27 @@ function App() {
           match={matching}
           onJoin={joinPublic}
           onClose={() => setDiscovery(null)}
+        />
+      )}
+      {claimTarget && (
+        <SeatClaimDialog
+          roomId={claimTarget.id}
+          seats={claimTarget.seats}
+          name={name}
+          onClaimed={(result) => {
+            setClaimTarget(null);
+            takeSeat(result.room.id, result.token);
+          }}
+          onClose={() => setClaimTarget(null)}
+        />
+      )}
+      {!practice.active && net.claims[0] && (
+        <SeatClaimPrompt
+          key={net.claims[0].requestId}
+          claim={net.claims[0]}
+          onDecide={(approve) =>
+            net.decideClaim(net.claims[0].requestId, approve)
+          }
         />
       )}
       {help && (
@@ -1113,7 +1159,11 @@ function GameRoom({
                 aria-label="查看资源、玩家与城市"
                 aria-haspopup="dialog"
               >
-                <MarkerBox key={me!.id} count={me!.availableMarkers} seat={me!.seat} />
+                <MarkerBox
+                  key={me!.id}
+                  count={me!.availableMarkers}
+                  seat={me!.seat}
+                />
                 {game.phase === "finished" ? "终局详情" : "配件盘"}
               </button>
             </div>
