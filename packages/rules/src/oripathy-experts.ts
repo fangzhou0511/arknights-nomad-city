@@ -16,7 +16,11 @@ import type {
   Step,
 } from "./types.ts";
 
-export const hasDilemma = (p: Player, round: number, side?: string) =>
+export const hasDilemma = (
+  p: Pick<Player, "oripathy">,
+  round: number,
+  side?: string,
+) =>
   !!p.oripathy?.dilemmas.some(
     (v) => v.round === round && (!side || v.side === side),
   );

@@ -31,6 +31,10 @@ import { TableFeedback } from "./components/TableFeedback.tsx";
 import { CardArtwork } from "./components/CardArtwork.tsx";
 import { RoleHand } from "./components/RoleHand.tsx";
 import { SiteActionMenu } from "./components/SiteActionMenu.tsx";
+import {
+  RegionInfluencePanel,
+  type RegionFocus,
+} from "./components/RegionInfluence.tsx";
 import { TableDashboard } from "./components/TableDashboard.tsx";
 import { MarkerBox } from "./components/MarkerBox.tsx";
 import { CityPanel } from "./components/CityPanel.tsx";
@@ -105,6 +109,7 @@ import "./frontier-stationery.css";
 import "./seat-claim.css";
 import "./save-screen.css";
 import "./journal.css";
+import "./table-info.css";
 import { Journal, RoundSummary } from "./components/Journal.tsx";
 import "./site-menu.css";
 import "./entrepreneur-dossier.css";
@@ -713,6 +718,7 @@ function GameRoom({
   }, [phone]);
   const [boardSide, setBoardSide] = useState(650);
   const [mapGutter, setMapGutter] = useState(180);
+  const [regionFocus, setRegionFocus] = useState<RegionFocus | null>(null);
   const boardViewport = useRef<HTMLDivElement>(null);
   const pan = useRef<{
     x: number;
@@ -1536,6 +1542,7 @@ function GameRoom({
                   boardChoice={boardChoice}
                   chooseSite={pickSite}
                   quickSite={quickSite}
+                  regionFocus={regionFocus}
                   disabled={net.busy || net.status !== "online"}
                   onInfluenceDrop={(move) => {
                     const legal =
@@ -1614,6 +1621,12 @@ function GameRoom({
                 />
               </div>
             </div>
+            <RegionInfluencePanel
+              game={game}
+              docked={!phone && zoom === 1 && mapGutter >= 260}
+              focus={regionFocus}
+              onFocus={setRegionFocus}
+            />
             {siteMenu && (
               <SiteActionMenu
                 game={game}
@@ -2019,7 +2032,19 @@ function GameRoom({
               title="感染者 · 企业家档案"
               onClose={() => setDrawer(null)}
             >
-              <OripathyPanel game={game} onDetail={setDetail} />
+              <OripathyPanel
+                game={game}
+                onDetail={setDetail}
+                onUse={
+                  net.busy || net.status !== "online"
+                    ? undefined
+                    : (a) => {
+                        action(a);
+                        setDrawer(null);
+                        showInteraction("action");
+                      }
+                }
+              />
             </Modal>
           )}
           {drawer === "supply" && (

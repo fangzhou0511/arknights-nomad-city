@@ -263,6 +263,29 @@ export type BatchChoice = {
   label: string;
   limits: Record<string, number>;
 };
+/** Who holds how much influence in one region, as end-game scoring counts it. */
+export type RegionStanding = {
+  region: string;
+  sites: string[];
+  players: {
+    playerId: string;
+    /** Influence on the region's sites and roads. */
+    influence: number;
+    /** 2 for a city parked in the region (more with some entrepreneurs). */
+    city: number;
+    /** Security contracts and gang bonuses. */
+    other: number;
+    total: number;
+  }[];
+  /** Everyone tied for the most, when that is above zero. */
+  leaders: string[];
+  /** Who scores the region now: the sole leader, or a tie-breaker. */
+  winner: string | null;
+  /** What the winner would score at the end, as things stand. */
+  points: number;
+};
+/** The back of a face-down role card: which of the three decks it came from. */
+export type CardBack = "role" | "rhodes" | "flow";
 export type PlayerView = Omit<
   GameState,
   | "queue"
@@ -289,6 +312,8 @@ export type PlayerView = Omit<
     handCount: number;
     selected: string | null;
     availableMarkers: number;
+    /** Backs of this player's face-down role cards; backs are public. */
+    coveredBacks: CardBack[];
   })[];
   decision:
     | (Omit<Decision, "options"> & {
@@ -299,6 +324,8 @@ export type PlayerView = Omit<
   me: string;
   actions: LegalAction[];
   deckCounts: { facility: number; operatives: number };
+  /** Influence by region and who would score it, from public pieces. */
+  regionStandings?: RegionStanding[];
   /** Reachable destinations for a drag preview before starting the city action. */
   cityDestinations?: {
     target: string;

@@ -40,6 +40,7 @@ import {
 import { COMPLETE_RHINE_RULES, RHINE_DEPARTMENTS } from "./original-labs.ts";
 import type { OriginalLabReward } from "./original-labs.ts";
 import type {
+  CardBack,
   Command,
   Decision,
   GameState,
@@ -50,6 +51,7 @@ import type {
   PlayerView,
   Resource,
   Reward,
+  RegionStanding,
   ScoreLine,
   Step,
   Wallet,
@@ -3901,11 +3903,80 @@ export function applyCommand(
   result.revision++;
   return result;
 }
-export function scoreGame(s: GameState): ScoreLine[] {
+/** How one resource turns into points at the end of the game. */
+export type ResourceRate = {
+  resource: "rock" | "ore" | "iron" | "prime" | "cash";
+  /** What counts towards it: the resource, plus Martin's stacks for iron. */
+  have: number;
+  /** How many make a point; null when this resource scores nothing. */
+  per: number | null;
+  points: number;
+  /** How many more are needed for the next point; null when none is to be had. */
+  toNext: number | null;
+};
+/**
+ * The end-game exchange of resources for points, for one player: the base
+ * rates (9 rock, 8 ore, 6 iron, each pure ore), or Paul's own scoring, and
+ * Martin's stacks counting as iron.
+ */
+export function resourceScoring(
+  p: Pick<Player, "wallet" | "oripathy" | "built">,
+  players: number,
+): ResourceRate[] {
+  const alternate =
+    p.oripathy?.entrepreneur === "paul" && hasDilemma(p, 7, "A");
+  const stacks = Object.values(p.built).filter((v) => v.layers?.length).length;
+  const ironExtra =
+    p.oripathy?.entrepreneur === "martin" && hasDilemma(p, 3, "A") ? stacks : 0;
+  const rate = (
+    resource: ResourceRate["resource"],
+    have: number,
+    per: number | null,
+  ): ResourceRate => ({
+    resource,
+    have,
+    per,
+    points: per ? Math.floor(have / per) : 0,
+    toNext: per ? per - (have % per) : null,
+  });
+  return [
+    rate("rock", p.wallet.rock, alternate ? (players === 3 ? 7 : 6) : 9),
+    rate("ore", p.wallet.ore, alternate ? null : 8),
+    rate(
+      "iron",
+      p.wallet.iron + ironExtra,
+      alternate ? (players === 3 ? 5 : 4) : 6,
+    ),
+    rate("prime", p.wallet.prime, 1),
+    rate("cash", p.wallet.cash, alternate ? (players === 3 ? 30 : 25) : null),
+  ];
+}
+/**
+ * Each region's influence by player and who would score it: pieces on its
+ * sites and roads, 2 for a city parked there, and the Oripathy bonuses. The
+ * end-game scoring and the table's region view both read this.
+ */
+/**
+ * The backs of a player's face-down role cards: the role covered this round
+ * until it is revealed, then any flows covered beside it. Everyone at the table
+ * sees these backs, so they say which deck a card came from but not which card.
+ */
+export function coveredBacks(p: Player): CardBack[] {
+  const back = (role: string): CardBack =>
+    role.startsWith("o-flow-")
+      ? "flow"
+      : ROLE_BY_ID[role]?.operative
+        ? "rhodes"
+        : "role";
+  return [
+    ...(p.selected && !p.revealed ? [back(p.selected)] : []),
+    ...(p.coveredFlows ?? []).map(back),
+  ];
+}
+export function regionStandings(s: GameState): RegionStanding[] {
   const regionIds = [
     ...new Set([...s.board.nodes, ...s.board.roads].map((n) => n.region)),
   ];
-  const control: Record<string, Record<string, number>> = {};
   const gangRegions = (p: Player) =>
     new Set(
       (p.oripathy?.gangSlots ?? [])
@@ -3917,7 +3988,7 @@ export function scoreGame(s: GameState): ScoreLine[] {
         )
         .filter((v): v is string => !!v),
     );
-  for (const region of regionIds) {
+  return regionIds.map((region) => {
     const sites = [...s.board.nodes, ...s.board.roads].filter(
       (n) => n.region === region,
     );
@@ -3925,49 +3996,80 @@ export function scoreGame(s: GameState): ScoreLine[] {
       s.oripathy?.security.filter((slot) =>
         sites.some((site) => slot.startsWith(`${site.id}:`)),
       ).length ?? 0;
-    const totals = s.players.map((p) => ({
-      id: p.id,
-      count:
-        sites.reduce(
-          (n, site) =>
-            n + s.sites[site.id].slots.filter((owner) => owner === p.id).length,
-          0,
-        ) +
-        (s.board.nodes.find((n) => n.id === p.city)?.region === region
+    const players = s.players.map((p) => {
+      const influence = sites.reduce(
+        (n, site) =>
+          n + s.sites[site.id].slots.filter((owner) => owner === p.id).length,
+        0,
+      );
+      const city =
+        s.board.nodes.find((n) => n.id === p.city)?.region === region
           ? 2 +
             (p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 7, "B")
               ? 2
               : 0)
-          : 0) +
+          : 0;
+      const other =
         (s.oripathy?.contracts.includes(p.id) ? Math.floor(security / 2) : 0) +
         (p.oripathy?.entrepreneur === "paul" &&
         hasDilemma(p, 5, "A") &&
         gangRegions(p).has(region)
           ? 1
-          : 0),
-    }));
-    const max = Math.max(...totals.map((v) => v.count));
-    const winners = totals.filter((v) => v.count === max && max > 0);
-    const agnes = winners.find((v) => {
-      const p = player(s, v.id);
+          : 0);
+      return {
+        playerId: p.id,
+        influence,
+        city,
+        other,
+        total: influence + city + other,
+      };
+    });
+    const max = Math.max(...players.map((v) => v.total));
+    const leaders = players
+      .filter((v) => v.total === max && max > 0)
+      .map((v) => v.playerId);
+    const agnes = leaders.find((id) => {
+      const p = player(s, id);
       return p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 7, "A");
     });
-    const winner = winners.length === 1 ? winners[0] : agnes;
-    if (winner) {
-      const bonus = s.players.some(
-        (p) =>
-          p.oripathy?.entrepreneur === "paul" &&
-          hasDilemma(p, 7, "B") &&
-          gangRegions(p).has(region),
-      )
-        ? 1
-        : 0;
-      (control[winner.id] ??= {})[region] =
-        (["E", "F"].includes(region) ? 4 : 3) +
-        bonus -
-        (winners.length > 1 ? 2 : 0);
-    }
-  }
+    const winner = leaders.length === 1 ? leaders[0] : (agnes ?? null);
+    const bonus = s.players.some(
+      (p) =>
+        p.oripathy?.entrepreneur === "paul" &&
+        hasDilemma(p, 7, "B") &&
+        gangRegions(p).has(region),
+    )
+      ? 1
+      : 0;
+    return {
+      region,
+      sites: sites.map((v) => v.id),
+      players,
+      leaders,
+      winner,
+      points: winner
+        ? (["E", "F"].includes(region) ? 4 : 3) +
+          bonus -
+          (leaders.length > 1 ? 2 : 0)
+        : 0,
+    };
+  });
+}
+export function scoreGame(s: GameState): ScoreLine[] {
+  const control: Record<string, Record<string, number>> = {};
+  for (const r of regionStandings(s))
+    if (r.winner) (control[r.winner] ??= {})[r.region] = r.points;
+  const gangRegions = (p: Player) =>
+    new Set(
+      (p.oripathy?.gangSlots ?? [])
+        .map(
+          (slot) =>
+            [...s.board.nodes, ...s.board.roads].find(
+              (n) => n.id === slot.slice(0, slot.lastIndexOf(":")),
+            )?.region,
+        )
+        .filter((v): v is string => !!v),
+    );
   return s.players.map((p) => {
     const regions = control[p.id] ?? {},
       expert: Record<string, number> = {};
@@ -3975,23 +4077,11 @@ export function scoreGame(s: GameState): ScoreLine[] {
       paul = p.oripathy?.entrepreneur === "paul";
     const piles = Object.values(p.built),
       stacks = piles.filter((v) => v.layers?.length).length;
-    const ironExtra = martin && hasDilemma(p, 3, "A") ? stacks : 0;
-    const alternate = paul && hasDilemma(p, 7, "A");
-    const resources: Reward = {
-      rock: Math.floor(
-        p.wallet.rock / (alternate ? (s.players.length === 3 ? 7 : 6) : 9),
-      ),
-      ore: alternate ? 0 : Math.floor(p.wallet.ore / 8),
-      iron: Math.floor(
-        (p.wallet.iron + ironExtra) /
-          (alternate ? (s.players.length === 3 ? 5 : 4) : 6),
-      ),
-      prime: p.wallet.prime,
-    };
-    if (alternate)
-      resources.cash = Math.floor(
-        p.wallet.cash / (s.players.length === 3 ? 30 : 25),
-      );
+    const resources: Reward = Object.fromEntries(
+      resourceScoring(p, s.players.length)
+        .filter((r) => r.resource !== "cash" || r.per)
+        .map((r) => [r.resource, r.points]),
+    );
     if (martin && hasDilemma(p, 3))
       expert[
         hasDilemma(p, 3, "A") ? "设施集群（另获同数异铁）" : "最高设施叠层"
@@ -4117,6 +4207,7 @@ export function projectView(s: GameState, id: string): PlayerView {
       availableMarkers: stock(s, p.id),
       selected: p.id === id || p.revealed ? p.selected : null,
       coveredFlows: p.id === id ? p.coveredFlows : [],
+      coveredBacks: coveredBacks(p),
       oripathy: p.oripathy,
     })),
     decision: decision
@@ -4279,5 +4370,6 @@ export function projectView(s: GameState, id: string): PlayerView {
       facility: facilityDeck.length,
       operatives: operativeDeck.length,
     },
+    regionStandings: regionStandings(s),
   };
 }

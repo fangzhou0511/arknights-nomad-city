@@ -1,5 +1,9 @@
 import { assetUrl } from "../resource-media.ts";
-import { specialMarkers } from "../entrepreneur-markers.ts";
+import {
+  DILEMMA_STATE_TEXT,
+  dilemmaState,
+  specialMarkers,
+} from "../entrepreneur-markers.ts";
 import type { CSSProperties } from "react";
 import {
   ENTERPRISE_IMAGES,
@@ -13,7 +17,9 @@ import { FlipNumber, PresidentBadge } from "./TableMotion.tsx";
 import { TablePiece } from "./TablePieces.tsx";
 import { PlayerResourceStrip, ResourceStock } from "./ResourceStock.tsx";
 import { MarkerBox } from "./MarkerBox.tsx";
+import { ResourceScoreTip } from "./ResourceScoreTip.tsx";
 import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
+import { CoveredBacks } from "./CoveredBacks.tsx";
 import { oripathyEnterpriseImage } from "../../../../packages/rules/src/oripathy-data.ts";
 
 export function TableDashboard({
@@ -34,13 +40,13 @@ export function TableDashboard({
   const me = game.players.find((p) => p.id === game.me)!;
   return (
     <>
-      <section className="resource-tray" aria-label="我的资源配件盘">
+      <ResourceScoreTip player={me} players={game.players.length}>
         <div className="section-label">
           <h2>资源储备</h2>
           <MarkerBox key={me.id} count={me.availableMarkers} seat={me.seat} />
         </div>
         <ResourceStock wallet={me.wallet} counter />
-      </section>
+      </ResourceScoreTip>
       <section className="player-panel">
         <div className="section-label">
           <h2>
@@ -67,9 +73,12 @@ export function TableDashboard({
             onClick={() => onCity(p.id)}
             aria-label={`查看${p.name}的城市与资源`}
           >
-            <div className="entrepreneur-portrait">
-              <EntrepreneurPortrait player={p} />
-              <span>{PLAYER_SYMBOLS[p.seat]}</span>
+            <div className="player-row-lead">
+              <CoveredBacks player={p} />
+              <div className="entrepreneur-portrait">
+                <EntrepreneurPortrait player={p} />
+                <span>{PLAYER_SYMBOLS[p.seat]}</span>
+              </div>
             </div>
             {game.players[game.first]?.id === p.id && (
               <PresidentBadge compact />
@@ -108,10 +117,39 @@ export function TableDashboard({
               {specialMarkers(p).length > 0 && (
                 <small className="entrepreneur-special">
                   {specialMarkers(p).map((m) => (
-                    <span key={m.label}>
+                    <span key={m.label} title={m.note}>
                       {m.label} <b>{m.value}</b>
                     </span>
                   ))}
+                </small>
+              )}
+              {!!p.oripathy?.dilemmas.length && (
+                <small
+                  className="dilemma-strip"
+                  aria-label={`${p.name}的抉择：${p.oripathy.dilemmas
+                    .map(
+                      (d) =>
+                        `第 ${d.round} 回合 ${d.side} ${DILEMMA_STATE_TEXT[dilemmaState(d)]}`,
+                    )
+                    .join("，")}`}
+                >
+                  {p.oripathy.dilemmas.map((d) => {
+                    const state = dilemmaState(d);
+                    return (
+                      <span
+                        key={d.round}
+                        className="dilemma-chip"
+                        data-state={state}
+                        title={`第 ${d.round} 回合 ${d.side} 方案 · ${DILEMMA_STATE_TEXT[state]}`}
+                      >
+                        {d.round}
+                        {d.side}
+                        <i aria-hidden="true">
+                          {{ ready: "●", used: "✓", passive: "∞" }[state]}
+                        </i>
+                      </span>
+                    );
+                  })}
                 </small>
               )}
             </div>
