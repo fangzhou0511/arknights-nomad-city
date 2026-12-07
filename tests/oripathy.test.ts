@@ -375,26 +375,47 @@ describe("新增设施、企业与叠层", () => {
     };
     expect(patternMatches(s.players[0], "o-management")).toEqual([]);
   });
-  it("资金资助是每份基础资源替代，普通玩家无法获得叠建选项", () => {
-    let s = fixture();
-    s.players[1].oripathy!.entrepreneur = "martin";
-    s.players[1].oripathy!.dilemmas = [
-      { round: 5, side: "B", used: false, marker: true },
-    ];
-    s.players[0].wallet = {
+  it("马丁减价标识：对手每次建设只能用 1 金券替代 1 个基础资源", () => {
+    const setup = (wallet: Partial<Record<string, number>>) => {
+      let s = fixture();
+      s.players[1].oripathy!.entrepreneur = "martin";
+      s.players[1].oripathy!.dilemmas = [
+        { round: 5, side: "B", used: false, marker: true },
+      ];
+      s.players[0].wallet = {
+        rock: 0,
+        ore: 0,
+        iron: 0,
+        prime: 0,
+        cash: 0,
+        score: 0,
+        ...wallet,
+      };
+      s.market = ["administration@0"];
+      return s;
+    };
+    // 城邦行政区 costs 3/3/3: one 异铁 short is covered by 1 金券.
+    let s = applyCommand(setup({ rock: 3, ore: 3, iron: 2, cash: 1 }), "p0", {
+      type: "main",
+      action: "build",
+    });
+    s = choose(s, "administration@0:0:resources");
+    expect(s.decision!.options.map((o) => o.label)).toEqual([
+      "1 金券替代 1 异铁：3 源岩、3 源石、2 异铁、1 金券",
+    ]);
+    s = settle(s);
+    expect(s.players[0].wallet).toMatchObject({
       rock: 0,
       ore: 0,
       iron: 0,
-      prime: 0,
-      cash: 9,
-      score: 0,
-    };
-    s.market = ["administration@0"];
-    s = applyCommand(s, "p0", { type: "main", action: "build" });
-    s = choose(s, "administration@0:0:resources");
-    s = settle(s);
-    expect(s.players[0].wallet.cash).toBe(0);
+      cash: 0,
+    });
     expect(s.players[0].built["0"].cardId).toBe("administration");
+    // Two short is beyond the one swap.
+    const short = setup({ rock: 3, ore: 3, iron: 1, cash: 9 });
+    expect(getLegalActions(short, "p0").some((a) => a.id === "build")).toBe(
+      false,
+    );
   });
 });
 

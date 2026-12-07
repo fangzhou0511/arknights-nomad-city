@@ -227,6 +227,7 @@
 }
 .buried-facilities button,
 .supply-stack button {
+  font-family: "Segoe UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   border: 1px solid #a59b79;
   background: #e3dfc8;
   color: #414735;
@@ -239,6 +240,16 @@
   gap: 0.3rem;
   padding: 0.5rem;
   background: #d4d5c0;
+}
+/* The label sits on a light panel: dark, bold text so it reads at a glance. */
+.app-shell.playing-table .supply-stack.supply-stack > small,
+.app-shell.playing-table .supply-stack.supply-stack button,
+.supply-stack > small {
+  font-family: var(--table-reading, "Segoe UI", "Microsoft YaHei", sans-serif);
+  color: #2f3324;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 .oripathy-map-marker {
   pointer-events: none;
