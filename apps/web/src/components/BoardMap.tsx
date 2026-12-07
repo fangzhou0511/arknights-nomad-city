@@ -21,6 +21,7 @@ import { RouteOverlay } from "./MapRoutes.tsx";
 import { ScoreTrack } from "./TableMotion.tsx";
 import { OriginiumFog } from "./OriginiumFog.tsx";
 import { OripathyMapMarkers } from "./OripathyMapMarkers.tsx";
+import { REGION_COLORS, type RegionFocus } from "./RegionInfluence.tsx";
 import {
   useInfluenceDrag,
   useInfluenceTravel,
@@ -48,6 +49,7 @@ export function BoardMap({
   onCityKeyboard,
   onInfluenceDrop,
   onInfluenceKeyboard,
+  regionFocus = null,
 }: {
   game: PlayerView;
   confirm: LegalAction | null;
@@ -64,6 +66,8 @@ export function BoardMap({
   onCityKeyboard: () => void;
   onInfluenceDrop: (move: InfluenceTransfer) => void;
   onInfluenceKeyboard: (from: string) => void;
+  /** A region, and a player's pieces in it, picked out from the region table. */
+  regionFocus?: RegionFocus | null;
 }) {
   game = displayBoard(game);
   const me = game.players.find((p) => p.id === game.me);
@@ -244,6 +248,8 @@ export function BoardMap({
         }}
         role="group"
         aria-label="第 105 号拓荒区棋盘"
+        className={regionFocus ? "has-region-focus" : undefined}
+        data-region-focus={regionFocus?.region}
       >
         <OriginiumFog playerCount={game.players.length} round={game.round} />
         <RouteOverlay
@@ -271,6 +277,7 @@ export function BoardMap({
           const city = game.players.find((p) => p.city === site.id);
           const layout = siteLayout(game, site.id),
             frame = layout.frame;
+          const inFocus = regionFocus?.region === site.region;
           const previewSlot =
             placement?.target === site.id
               ? /:(\d+)$/.exec(placement.optionId)?.[1]
@@ -279,6 +286,22 @@ export function BoardMap({
                 : undefined;
           return (
             <g key={site.id}>
+              {inFocus && (
+                <rect
+                  className="region-focus-frame"
+                  pointerEvents="none"
+                  x={frame.x - 5}
+                  y={frame.y - 5}
+                  width={frame.w + 10}
+                  height={frame.h + 10}
+                  rx="7"
+                  style={
+                    {
+                      "--region-color": REGION_COLORS[site.region],
+                    } as CSSProperties
+                  }
+                />
+              )}
               <rect
                 className={`board-hit ${actions.length || reachable || deployable || explorable ? "legal" : ""} ${explorable ? "explorable" : ""} ${deployable ? "deployable" : ""} ${drag?.target === site.id ? "drop-target" : ""} ${confirm?.target === site.id || target === site.id ? "selected" : ""}`}
                 x={frame.x}
@@ -365,11 +388,20 @@ export function BoardMap({
                 const p = game.players.find((p) => p.id === owner) ?? {
                   seat: 4,
                 };
+                const handle = influence.handle(`${site.id}:${i}`);
                 return (
                   <g
                     key={`${i}:${owner}`}
-                    className={`map-piece ${travel.entering.includes(`${site.id}:${i}`) ? "influence-deposit" : ""}`}
-                    {...influence.handle(`${site.id}:${i}`)}
+                    {...handle}
+                    className={[
+                      "className" in handle
+                        ? handle.className
+                        : `map-piece ${travel.entering.includes(`${site.id}:${i}`) ? "influence-deposit" : ""}`,
+                      "influence-piece",
+                      inFocus && regionFocus?.playerId === owner
+                        ? "region-focus-piece"
+                        : "",
+                    ].join(" ")}
                     style={{
                       opacity: travel.arrival === `${site.id}:${i}` ? 0 : 1,
                     }}
@@ -452,7 +484,7 @@ export function BoardMap({
             return (
               <g
                 key={p.id}
-                className={`city-position ${canDrag ? "city-drag-handle" : ""} ${drag?.moved && drag.seat === p.seat ? "city-lifted" : ""}`}
+                className={`city-position ${regionFocus?.playerId === p.id && node.region === regionFocus.region ? "region-focus-piece" : ""} ${canDrag ? "city-drag-handle" : ""} ${drag?.moved && drag.seat === p.seat ? "city-lifted" : ""}`}
                 style={{
                   transform: `translate(${held?.x ?? node.x}px,${(held?.y ?? node.y) + 12}px)`,
                 }}

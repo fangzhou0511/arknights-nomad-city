@@ -298,6 +298,27 @@ describe("规则引擎", () => {
     s.players[0].city = "A-01";
     expect(scoreGame(s)[0].regions.A).toBe(3);
   });
+  it("牌桌视图的区域影响力与终局区域分一致，平局列出并列者", () => {
+    const s = fixture();
+    for (const site of Object.values(s.sites)) site.slots.fill(null);
+    s.players.forEach((p) => (p.city = null));
+    s.sites["A-01"].slots = ["p0", "p1"];
+    s.players[2].city = "E-01";
+    const view = projectView(s, "p1");
+    const a = view.regionStandings!.find((r) => r.region === "A")!;
+    expect(a.leaders).toEqual(["p0", "p1"]);
+    expect(a.winner).toBeNull();
+    expect(a.players.map((v) => v.total)).toEqual([1, 1, 0]);
+    const e = view.regionStandings!.find((r) => r.region === "E")!;
+    expect(e.players[2]).toMatchObject({ influence: 0, city: 2, total: 2 });
+    expect(e).toMatchObject({ winner: "p2", points: 4 });
+    const scores = scoreGame(s);
+    for (const r of view.regionStandings!)
+      for (const line of scores)
+        expect(line.regions[r.region]).toBe(
+          r.winner === line.playerId ? r.points : undefined,
+        );
+  });
   it("资源分按 9/8/6/1 转换，与金券分开", () => {
     const s = fixture();
     s.players[0].wallet = {

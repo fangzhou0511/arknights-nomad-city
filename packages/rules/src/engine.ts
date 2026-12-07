@@ -50,6 +50,7 @@ import type {
   PlayerView,
   Resource,
   Reward,
+  RegionStanding,
   ScoreLine,
   Step,
   Wallet,
@@ -3949,11 +3950,15 @@ export function resourceScoring(
     rate("cash", p.wallet.cash, alternate ? (players === 3 ? 30 : 25) : null),
   ];
 }
-export function scoreGame(s: GameState): ScoreLine[] {
+/**
+ * Each region's influence by player and who would score it: pieces on its
+ * sites and roads, 2 for a city parked there, and the Oripathy bonuses. The
+ * end-game scoring and the table's region view both read this.
+ */
+export function regionStandings(s: GameState): RegionStanding[] {
   const regionIds = [
     ...new Set([...s.board.nodes, ...s.board.roads].map((n) => n.region)),
   ];
-  const control: Record<string, Record<string, number>> = {};
   const gangRegions = (p: Player) =>
     new Set(
       (p.oripathy?.gangSlots ?? [])
@@ -3965,7 +3970,7 @@ export function scoreGame(s: GameState): ScoreLine[] {
         )
         .filter((v): v is string => !!v),
     );
-  for (const region of regionIds) {
+  return regionIds.map((region) => {
     const sites = [...s.board.nodes, ...s.board.roads].filter(
       (n) => n.region === region,
     );
@@ -3973,49 +3978,80 @@ export function scoreGame(s: GameState): ScoreLine[] {
       s.oripathy?.security.filter((slot) =>
         sites.some((site) => slot.startsWith(`${site.id}:`)),
       ).length ?? 0;
-    const totals = s.players.map((p) => ({
-      id: p.id,
-      count:
-        sites.reduce(
-          (n, site) =>
-            n + s.sites[site.id].slots.filter((owner) => owner === p.id).length,
-          0,
-        ) +
-        (s.board.nodes.find((n) => n.id === p.city)?.region === region
+    const players = s.players.map((p) => {
+      const influence = sites.reduce(
+        (n, site) =>
+          n + s.sites[site.id].slots.filter((owner) => owner === p.id).length,
+        0,
+      );
+      const city =
+        s.board.nodes.find((n) => n.id === p.city)?.region === region
           ? 2 +
             (p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 7, "B")
               ? 2
               : 0)
-          : 0) +
+          : 0;
+      const other =
         (s.oripathy?.contracts.includes(p.id) ? Math.floor(security / 2) : 0) +
         (p.oripathy?.entrepreneur === "paul" &&
         hasDilemma(p, 5, "A") &&
         gangRegions(p).has(region)
           ? 1
-          : 0),
-    }));
-    const max = Math.max(...totals.map((v) => v.count));
-    const winners = totals.filter((v) => v.count === max && max > 0);
-    const agnes = winners.find((v) => {
-      const p = player(s, v.id);
+          : 0);
+      return {
+        playerId: p.id,
+        influence,
+        city,
+        other,
+        total: influence + city + other,
+      };
+    });
+    const max = Math.max(...players.map((v) => v.total));
+    const leaders = players
+      .filter((v) => v.total === max && max > 0)
+      .map((v) => v.playerId);
+    const agnes = leaders.find((id) => {
+      const p = player(s, id);
       return p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 7, "A");
     });
-    const winner = winners.length === 1 ? winners[0] : agnes;
-    if (winner) {
-      const bonus = s.players.some(
-        (p) =>
-          p.oripathy?.entrepreneur === "paul" &&
-          hasDilemma(p, 7, "B") &&
-          gangRegions(p).has(region),
-      )
-        ? 1
-        : 0;
-      (control[winner.id] ??= {})[region] =
-        (["E", "F"].includes(region) ? 4 : 3) +
-        bonus -
-        (winners.length > 1 ? 2 : 0);
-    }
-  }
+    const winner = leaders.length === 1 ? leaders[0] : (agnes ?? null);
+    const bonus = s.players.some(
+      (p) =>
+        p.oripathy?.entrepreneur === "paul" &&
+        hasDilemma(p, 7, "B") &&
+        gangRegions(p).has(region),
+    )
+      ? 1
+      : 0;
+    return {
+      region,
+      sites: sites.map((v) => v.id),
+      players,
+      leaders,
+      winner,
+      points: winner
+        ? (["E", "F"].includes(region) ? 4 : 3) +
+          bonus -
+          (leaders.length > 1 ? 2 : 0)
+        : 0,
+    };
+  });
+}
+export function scoreGame(s: GameState): ScoreLine[] {
+  const control: Record<string, Record<string, number>> = {};
+  for (const r of regionStandings(s))
+    if (r.winner) (control[r.winner] ??= {})[r.region] = r.points;
+  const gangRegions = (p: Player) =>
+    new Set(
+      (p.oripathy?.gangSlots ?? [])
+        .map(
+          (slot) =>
+            [...s.board.nodes, ...s.board.roads].find(
+              (n) => n.id === slot.slice(0, slot.lastIndexOf(":")),
+            )?.region,
+        )
+        .filter((v): v is string => !!v),
+    );
   return s.players.map((p) => {
     const regions = control[p.id] ?? {},
       expert: Record<string, number> = {};
@@ -4315,5 +4351,6 @@ export function projectView(s: GameState, id: string): PlayerView {
       facility: facilityDeck.length,
       operatives: operativeDeck.length,
     },
+    regionStandings: regionStandings(s),
   };
 }
