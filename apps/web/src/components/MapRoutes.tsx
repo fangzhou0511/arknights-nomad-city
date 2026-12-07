@@ -206,6 +206,18 @@ export function RoutePanel({
     ? d?.options.find((o) => o.id === "done")?.preview
     : chosen?.preview;
   const tolls = snapshot?.tolls ?? [];
+  // What a site adds to the plan as it stands: a road already paid for by
+  // another chosen site costs nothing more.
+  const planNow = planTotal(done?.label ?? "") ?? 0;
+  const siteToll = (o: NonNullable<typeof d>["options"][number]) => {
+    const exempt = d?.map?.tollExemptNodes?.includes(o.target!);
+    if (o.id.startsWith("unselect:"))
+      return exempt ? " · 帮派免路费 · 已选" : " · 已选";
+    if (exempt) return " · 帮派免路费";
+    const extra = (routeCost(o.label) ?? planNow) - planNow;
+    if (extra > 0) return ` · 再付 ${extra}`;
+    return planNow > 0 ? " · 不加路费" : " · 免路费";
+  };
   const selectedNodes =
     d?.map?.selected ??
     d?.options
@@ -257,11 +269,7 @@ export function RoutePanel({
                     <small>
                       {game.sites[o.target!].amount}{" "}
                       {RESOURCE_NAMES[game.sites[o.target!].resource!]}
-                      {d.map?.tollExemptNodes?.includes(o.target!)
-                        ? " · 帮派免路费"
-                        : (order.current.rank.get(o.target!) ?? 0) >= 1000
-                          ? ` · 路费 ${Math.floor((order.current.rank.get(o.target!) ?? 0) / 1000)}`
-                          : " · 免路费"}
+                      {siteToll(o)}
                     </small>
                   </button>
                 ))}
