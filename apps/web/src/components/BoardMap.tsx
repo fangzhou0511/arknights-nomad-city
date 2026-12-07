@@ -534,46 +534,52 @@ export function BoardMap({
         {!disabled &&
           !drag &&
           !influence.active &&
-          placements.map((choice) => {
-            const p = influencePoint(game, choice.optionId);
-            const picked = placement?.optionId === choice.optionId;
-            return (
-              <g
-                key={choice.optionId}
-                className={`deployment-slot ${picked ? "picked" : ""}`}
-                data-placement-slot={choice.optionId}
-                transform={`translate(${p.x},${p.y - 7})`}
-                role="button"
-                tabIndex={0}
-                aria-label={`在 ${choice.target} 空位 ${Number(choice.optionId.split(":").at(-1)) + 1} 放置影响力`}
-                aria-pressed={picked}
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                  if (!quick.quiet(choice.optionId) && event.detail < 2)
-                    choosePlacement(choice);
-                }}
-                onDoubleClick={(event) =>
-                  quick.double(choice.optionId, event, () =>
-                    quickPlacement(choice),
-                  )
-                }
-                onPointerUp={(event) =>
-                  quick.touch(choice.optionId, event, () =>
-                    quickPlacement(choice),
-                  )
-                }
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    choosePlacement(choice);
+          // Free slots on one site are interchangeable: offer the first.
+          placements
+            .filter(
+              (choice, i, all) =>
+                all.findIndex((c) => c.target === choice.target) === i,
+            )
+            .map((choice) => {
+              const p = influencePoint(game, choice.optionId);
+              const picked = placement?.optionId === choice.optionId;
+              return (
+                <g
+                  key={choice.optionId}
+                  className={`deployment-slot ${picked ? "picked" : ""}`}
+                  data-placement-slot={choice.optionId}
+                  transform={`translate(${p.x},${p.y - 7})`}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`在 ${choice.target} 放置影响力`}
+                  aria-pressed={picked}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={(event) => {
+                    if (!quick.quiet(choice.optionId) && event.detail < 2)
+                      choosePlacement(choice);
+                  }}
+                  onDoubleClick={(event) =>
+                    quick.double(choice.optionId, event, () =>
+                      quickPlacement(choice),
+                    )
                   }
-                }}
-              >
-                <circle r="10" />
-                {!picked && <path d="M-4 0H4 M0-4V4" />}
-              </g>
-            );
-          })}
+                  onPointerUp={(event) =>
+                    quick.touch(choice.optionId, event, () =>
+                      quickPlacement(choice),
+                    )
+                  }
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      choosePlacement(choice);
+                    }
+                  }}
+                >
+                  <circle r="10" />
+                  {!picked && <path d="M-4 0H4 M0-4V4" />}
+                </g>
+              );
+            })}
         {drag?.moved && (
           <g className="drag-city" pointerEvents="none">
             <ellipse

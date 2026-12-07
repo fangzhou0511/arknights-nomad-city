@@ -791,6 +791,28 @@ function GameRoom({
         : undefined;
     if (legal) net.send("command", { command: legal.command });
   }, [game?.revision, net.busy, net.status, net.error]);
+  // A placement whose free slots are all on one site leaves nothing to
+  // decide (slots on a site are interchangeable): place it at once, like
+  // the influence left after a city move or a road placement from a card.
+  const autoPlaced = useRef(-1);
+  useEffect(() => {
+    if (!game || net.busy || net.status !== "online" || net.error) return;
+    if (game.decision?.kind !== "place" || game.decision.playerId !== game.me)
+      return;
+    if (queuedPlacement.current || autoPlaced.current === game.revision) return;
+    const [only] = game.actions;
+    if (
+      !only?.target ||
+      !only.command.optionId ||
+      game.actions.some((a) => a.target !== only.target)
+    )
+      return;
+    autoPlaced.current = game.revision;
+    setPlannedPlacement(null);
+    setConfirm(null);
+    setTarget("");
+    net.send("command", { command: only.command });
+  }, [game?.revision, net.busy, net.status, net.error]);
   useEffect(() => {
     const pending = queuedPlacement.current;
     if (!pending || !game || net.busy || net.status !== "online") return;
@@ -1521,7 +1543,6 @@ function GameRoom({
                   game={game}
                   selected={plannedPlacement}
                   disabled={net.busy || net.status !== "online"}
-                  onSelect={selectPlacement}
                   onCancel={() => {
                     setPlannedPlacement(null);
                     setConfirm(null);

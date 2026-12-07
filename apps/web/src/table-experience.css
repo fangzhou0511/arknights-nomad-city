@@ -357,21 +357,10 @@
   line-height: 14px;
   margin: 0;
 }
-.phone-layout .placement-panel .placement-slots {
-  margin: 0;
-  gap: 4px;
-}
-.phone-layout .placement-panel .placement-slots button {
-  font-size: 11px;
-  padding: 4px;
-}
 .phone-layout .placement-panel .placement-controls {
   grid-column: 1 / -1;
   margin: 0;
   gap: 4px;
-}
-.phone-layout .placement-panel:has(.placement-slots) .placement-controls {
-  grid-column: 2;
 }
 .phone-layout .placement-panel .placement-controls button {
   padding: 5px 6px;

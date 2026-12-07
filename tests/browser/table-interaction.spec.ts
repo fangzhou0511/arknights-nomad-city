@@ -333,9 +333,11 @@ test("事件独立弹窗、关窗与刷新不代选，确认后更新资源盘",
     animations: "disabled",
   });
   await page.getByRole("button", { name: "确认选择" }).click();
+  // The explored site is then the only place to put influence, so that
+  // placement follows by itself as a second revision.
   await expect(page.locator(".room-toolbar")).toHaveAttribute(
     "data-revision",
-    String(Number(before) + 1),
+    String(Number(before) + 2),
   );
   for (const [type, amount] of Object.entries(wallet))
     await expect(page.locator(`.stock-${type} strong`)).toHaveText(

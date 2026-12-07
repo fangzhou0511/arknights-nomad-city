@@ -243,10 +243,17 @@ export function ActionComposer({
 }) {
   const [search, setSearch] = useState("");
   const decision = game.decision;
+  // Free slots on one site are interchangeable, so a placement lists each
+  // site once and takes its first free slot.
+  const placing = decision?.kind === "place";
   const actions = game.actions.filter(
-    (a) =>
-      (!target || a.target === target) && (!search || a.label.includes(search)),
+    (a, i, all) =>
+      (!target || a.target === target) &&
+      (!search || a.label.includes(search)) &&
+      (!placing || all.findIndex((b) => b.target === a.target) === i),
   );
+  const label = (text: string) =>
+    placing ? text.replace(/ · 格 \d+/g, "") : displayLabel(text);
   const option = decision?.options.find(
     (o) => o.id === selected?.command.optionId,
   );
@@ -448,7 +455,7 @@ export function ActionComposer({
                     <button
                       className={`action-button ${selected?.id === a.id ? "picked" : ""} ${a.group === "end" ? "end-action" : ""} ${a.group === "quick" ? "quick-action" : ""}`}
                       disabled={disabled}
-                      aria-label={displayLabel(a.label)}
+                      aria-label={label(a.label)}
                       aria-pressed={selected?.id === a.id}
                       onClick={() => onSelect(a)}
                     >
@@ -456,7 +463,7 @@ export function ActionComposer({
                       {a.command.type === "main" && (
                         <ActionEmblem action={a.id} />
                       )}
-                      <span>{displayLabel(a.label)}</span>
+                      <span>{label(a.label)}</span>
                       <span aria-hidden="true">
                         {selected?.id === a.id ? "✓" : "›"}
                       </span>
@@ -486,7 +493,7 @@ export function ActionComposer({
         </span>
         <strong>
           {selected
-            ? displayLabel(selected.label)
+            ? label(selected.label)
             : isBuild
               ? "选择设施 → 城市格 → 付款方式"
               : "先选择，再执行"}

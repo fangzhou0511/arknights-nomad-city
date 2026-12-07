@@ -226,8 +226,9 @@ test("七课实操使用真实棋桌，刷新继续练习，退出返回原房�
   );
   await page.getByRole("button", { name: "获得 7 金券", exact: true }).click();
   await page.getByRole("button", { name: "确认选择" }).click();
-  await page.locator(".deployment-slot").first().click();
-  await page.getByRole("button", { name: "确认放置" }).click();
+  // The explored site is the only place left, so the influence goes there
+  // without a click.
+  await expect(page.locator(".placement-panel")).toHaveCount(0);
   await finish();
   await next();
   await page

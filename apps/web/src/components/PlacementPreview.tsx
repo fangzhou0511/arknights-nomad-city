@@ -20,24 +20,23 @@ export function placementOptions(game: PlayerView): InfluencePlacement[] {
   return game.influencePlacements ?? [];
 }
 
+/**
+ * Confirms a placement on one site. Free slots on a site are interchangeable,
+ * so the player picks only the site and its first free slot is used.
+ */
 export function PlacementPreview({
   game,
   selected,
   disabled,
-  onSelect,
   onCancel,
   onCommit,
 }: {
   game: PlayerView;
   selected: InfluencePlacement;
   disabled: boolean;
-  onSelect: (choice: InfluencePlacement) => void;
   onCancel: () => void;
   onCommit: () => void;
 }) {
-  const slots = placementOptions(game).filter(
-    (choice) => choice.target === selected.target,
-  );
   const me = game.players.find((p) => p.id === game.me)!;
   const paul = me.oripathy?.entrepreneur === "paul" ? me.oripathy : null;
   const gang = paul ? 4 - paul.gangSlots.length : 0;
@@ -63,20 +62,6 @@ export function PlacementPreview({
         </h3>
       </header>
       <p>{markerCost}</p>
-      {slots.length > 1 && (
-        <div className="placement-slots" role="group" aria-label="选择空位">
-          {slots.map((choice) => (
-            <button
-              key={choice.optionId}
-              disabled={disabled}
-              aria-pressed={choice.optionId === selected.optionId}
-              onClick={() => onSelect(choice)}
-            >
-              空位 {Number(choice.optionId.split(":").at(-1)) + 1}
-            </button>
-          ))}
-        </div>
-      )}
       <div className="placement-controls">
         <button
           className="secondary-button"
