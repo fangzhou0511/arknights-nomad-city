@@ -1024,8 +1024,9 @@ function roleSteps(
             task("retire-role", id, { role: roleId }),
           ];
     case "closure":
+      // Card face: 获得 1/1/1；选择 1 家企业，触发企业特效（△ icon）.
       return strategy
-        ? [gain(id, { rock: 1, ore: 1, iron: 1 }), task("upgrade", id)]
+        ? [gain(id, { rock: 1, ore: 1, iron: 1 }), task("trigger", id)]
         : [
             task("persistent", id, { role: roleId, markers: 0 }),
             task("market-remove", id, {
@@ -1837,10 +1838,11 @@ function execute(s: GameState, step: Step) {
         ];
       if (s.expansion && eventId === "red-2")
         options = [
+          // Card face: 失去 1 分 ➡ 选择 1 家企业，提升企业等级，触发企业特效。
           {
-            label: "失去 1 分，提升同一家企业两级",
+            label: "失去 1 分，选择一家企业提升一级并触发其企业特效",
             cost: { score: 1 },
-            effect: "upgrade2",
+            effect: "upgrade-trigger",
           },
           ...options,
         ];
@@ -1868,9 +1870,7 @@ function execute(s: GameState, step: Step) {
                         o.effect === "local-place" ||
                           o.effect === "adjacent-road-place"
                           ? "place"
-                          : o.effect === "upgrade2"
-                            ? "upgrade"
-                            : o.effect,
+                          : o.effect,
                         id,
                         o.effect === "local-place" ||
                           o.effect === "adjacent-road-place"
@@ -1881,9 +1881,7 @@ function execute(s: GameState, step: Step) {
                               ],
                               count: 1,
                             }
-                          : o.effect === "upgrade2"
-                            ? { count: 2 }
-                            : {},
+                          : {},
                       ),
                     ]
                   : []),

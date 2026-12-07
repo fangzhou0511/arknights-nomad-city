@@ -16,6 +16,7 @@ import type {
   Resource,
 } from "../../../../packages/rules/src/types.ts";
 import { ResourceToken } from "./TablePieces.tsx";
+import { BuildPatterns } from "./BuildPatterns.tsx";
 import { departmentDetail } from "./EnterprisePanel.tsx";
 import { highResolutionArt } from "../art.ts";
 import { PatternPicker } from "./SupplyWindow.tsx";
@@ -226,6 +227,16 @@ function BuildPicker({
           </div>
         </>
       )}
+      <BuildPatterns
+        game={game}
+        instance={instance}
+        cell={cell}
+        cells={[
+          ...new Set(
+            options.filter((o) => o.instance === instance).map((o) => o.cell),
+          ),
+        ]}
+      />
     </div>
   );
 }
