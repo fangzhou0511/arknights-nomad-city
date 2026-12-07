@@ -38,24 +38,22 @@ export function paulBlocksCityMove(s: GameState, node: string): boolean {
 }
 export const allBuilt = (p: Player): Built[] =>
   Object.values(p.built).flatMap((v) => [v, ...(v.layers ?? [])]);
+/**
+ * Martin's 第五回合 subsidy (card face): an opponent building may pay 1 金券
+ * in place of 1 源岩, 源石 or 异铁 — one swap per build, not one per unit.
+ */
 export function discountCosts(
   p: Player,
   cost: Reward,
   canPay: (p: Player, cost: Reward) => boolean,
 ): Reward[] {
   const out: Reward[] = [];
-  for (let rock = 0; rock <= (cost.rock ?? 0); rock++)
-    for (let ore = 0; ore <= (cost.ore ?? 0); ore++)
-      for (let iron = 0; iron <= (cost.iron ?? 0); iron++) {
-        const reduced = {
-          ...cost,
-          rock: (cost.rock ?? 0) - rock,
-          ore: (cost.ore ?? 0) - ore,
-          iron: (cost.iron ?? 0) - iron,
-          cash: (cost.cash ?? 0) + rock + ore + iron,
-        };
-        if (canPay(p, reduced)) out.push(reduced);
-      }
+  if (canPay(p, cost)) out.push(cost);
+  for (const r of ["rock", "ore", "iron"] as const) {
+    if (!(cost[r] ?? 0)) continue;
+    const swapped = { ...cost, [r]: cost[r]! - 1, cash: (cost.cash ?? 0) + 1 };
+    if (canPay(p, swapped)) out.push(swapped);
+  }
   return out;
 }
 const marked = (who: string, round: number, side: string) =>
@@ -917,14 +915,17 @@ export function executeExpert(
       return true;
     case "o:build-payment":
       choice(
-        "马丁技术补贴：每份基础资源可改付 1 金券",
-        discountCosts(p, data.cost, c.canPay).map((cost, index) =>
-          o(
+        "马丁技术补贴：可用 1 金券替代 1 个基础资源（每次建设一次）",
+        discountCosts(p, data.cost, c.canPay).map((cost, index) => {
+          const swapped = (["rock", "ore", "iron"] as const).find(
+            (r) => (cost[r] ?? 0) < (data.cost[r] ?? 0),
+          );
+          return o(
             String(index),
-            `${cost.rock ?? 0} 源岩、${cost.ore ?? 0} 源石、${cost.iron ?? 0} 异铁、${cost.cash ?? 0} 金券`,
+            `${swapped ? `1 金券替代 1 ${RESOURCE_NAMES[swapped]}` : "照常支付"}：${cost.rock ?? 0} 源岩、${cost.ore ?? 0} 源石、${cost.iron ?? 0} 异铁、${cost.cash ?? 0} 金券`,
             [pay(id, cost), ...data.steps],
-          ),
-        ),
+          );
+        }),
       );
       return true;
     case "o:settlement-return":
