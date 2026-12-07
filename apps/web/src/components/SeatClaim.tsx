@@ -3,21 +3,70 @@ import type { RoomView, SeatClaimRequest } from "../network.ts";
 import { Modal } from "./Modal.tsx";
 
 type Claimed = { room: RoomView; token: string };
+type Reply = {
+  state: "pending" | "approved" | "denied" | "cancelled" | "expired";
+  approvers?: string[];
+  expiresAt?: number;
+  room?: RoomView;
+  error?: string;
+};
+type Pending = { seatId: string; token: string };
 
-async function request(url: string, body: unknown) {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  return { status: response.status, body: await response.json() };
+const storageKey = (roomId: string) => `nomad:claim:${roomId}`;
+function remembered(roomId: string): Pending | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(storageKey(roomId)) ?? "null");
+  } catch {
+    return null;
+  }
 }
+function remember(roomId: string, pending: Pending | null) {
+  try {
+    if (pending)
+      sessionStorage.setItem(storageKey(roomId), JSON.stringify(pending));
+    else sessionStorage.removeItem(storageKey(roomId));
+  } catch {
+    /* Keep this tab usable when storage is unavailable. */
+  }
+}
+/** A claim credential, made in the browser like a match credential. */
+function newToken() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)), (v) =>
+    v.toString(16).padStart(2, "0"),
+  ).join("");
+}
+async function call(
+  roomId: string,
+  token: string,
+  method: "POST" | "GET" | "DELETE",
+  body?: unknown,
+) {
+  const response = await fetch(`/api/rooms/${roomId}/claim`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(10_000),
+  });
+  const reply = (await response.json()) as Reply;
+  if (!response.ok && response.status !== 202)
+    throw new Error(reply.error ?? "认领席位失败");
+  return reply;
+}
+const ENDED: Record<string, string> = {
+  denied: "房内玩家没有同意这次认领。",
+  expired: "认领已超时，请重新认领。",
+  cancelled: "这次认领已取消。",
+};
 
 /**
  * Taking an offline seat of a game in progress back from a new browser, with
- * a new name if need be. The players still online approve it; with nobody
- * else online the seat is handed over at once. The old credential stops
- * working, so the seat never has two owners.
+ * a new name if need be, the way matchmaking hands out a seat: this browser
+ * makes the credential, the server keeps only its digest, and a player still
+ * at the table approves it. The request survives a refresh of either side,
+ * and the old credential stops working, so the seat never has two owners.
  */
 export function SeatClaimDialog({
   roomId,
@@ -41,69 +90,94 @@ export function SeatClaimDialog({
   const [error, setError] = useState("");
   const [now, setNow] = useState(Date.now());
   const poll = useRef<ReturnType<typeof setInterval> | null>(null);
-  useEffect(
-    () => () => {
-      if (poll.current) clearInterval(poll.current);
-    },
-    [],
-  );
+  const pending = useRef<Pending | null>(null);
+  const stop = () => {
+    if (poll.current) clearInterval(poll.current);
+    poll.current = null;
+  };
+  useEffect(() => stop, []);
   useEffect(() => {
     if (!waiting) return;
     const tick = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(tick);
   }, [waiting]);
+  // A request still open from before a refresh picks up where it was.
+  useEffect(() => {
+    const before = remembered(roomId);
+    if (before && seats.some((s) => s.id === before.seatId))
+      void claim(before.seatId);
+  }, []);
+
+  function settle(reply: Reply, claim: Pending) {
+    const seat = seats.find((s) => s.id === claim.seatId)?.name ?? "";
+    if (reply.state === "approved" && reply.room) {
+      stop();
+      remember(roomId, null);
+      onClaimed({ room: reply.room, token: claim.token });
+      return;
+    }
+    if (reply.state === "pending") {
+      setWaiting({
+        seat,
+        approvers: reply.approvers ?? [],
+        expiresAt: reply.expiresAt ?? Date.now(),
+      });
+      return;
+    }
+    stop();
+    remember(roomId, null);
+    pending.current = null;
+    setWaiting(null);
+    setPicked(null);
+    setError(ENDED[reply.state] ?? "认领没有成功");
+  }
 
   async function claim(seatId: string) {
     setPicked(seatId);
     setError("");
+    const before = remembered(roomId);
+    const claim =
+      before?.seatId === seatId ? before : { seatId, token: newToken() };
+    remember(roomId, claim);
+    pending.current = claim;
     try {
-      const asked = await request(`/api/rooms/${roomId}/claim`, {
-        name,
-        seatId,
-      });
-      if (asked.status === 200) return onClaimed(asked.body);
-      if (asked.status !== 202) throw new Error(asked.body.error);
-      const seat = seats.find((s) => s.id === seatId)?.name ?? "";
-      setWaiting({
-        seat,
-        approvers: asked.body.approvers,
-        expiresAt: asked.body.expiresAt,
-      });
+      const reply = await call(roomId, claim.token, "POST", { name, seatId });
+      settle(reply, claim);
+      if (reply.state !== "pending" || poll.current) return;
       poll.current = setInterval(async () => {
         try {
-          const answer = await request(
-            `/api/rooms/${roomId}/claim/${asked.body.requestId}`,
-            { secret: asked.body.secret },
-          );
-          if (answer.status === 202) return;
-          if (poll.current) clearInterval(poll.current);
-          poll.current = null;
-          if (answer.status === 200) onClaimed(answer.body);
-          else {
-            setWaiting(null);
-            setPicked(null);
-            setError(answer.body.error ?? "认领没有成功");
-          }
+          settle(await call(roomId, claim.token, "GET"), claim);
         } catch {
           /* A dropped poll is retried on the next tick. */
         }
       }, 2000);
     } catch (reason) {
+      remember(roomId, null);
+      pending.current = null;
       setPicked(null);
       setError(reason instanceof Error ? reason.message : "认领席位失败");
     }
   }
+  function close() {
+    stop();
+    const claim = pending.current;
+    remember(roomId, null);
+    if (claim && waiting)
+      void call(roomId, claim.token, "DELETE").catch(() => undefined);
+    onClose();
+  }
 
   return (
-    <Modal title="继续上次的对局" className="seat-claim" onClose={onClose}>
+    <Modal title="继续上次的对局" className="seat-claim" onClose={close}>
       {waiting ? (
         <div className="seat-claim-body" role="status">
           <p>
-            正在请 <b>{waiting.approvers.join("、")}</b> 确认：由你接管「
+            正在请 <b>{waiting.approvers.join("、") || "房内玩家"}</b>{" "}
+            确认：由你接管「
             {waiting.seat}」的席位。
           </p>
           <p className="seat-claim-note">
-            对方同意后会自动进入对局。还剩{" "}
+            对方同意后会自动进入对局；刷新页面不会中断这次认领。还剩{" "}
             {Math.max(0, Math.ceil((waiting.expiresAt - now) / 1000))} 秒。
           </p>
         </div>
@@ -131,7 +205,7 @@ export function SeatClaimDialog({
             <p>所有席位都在线，没有可以接管的席位。</p>
           )}
           <p className="seat-claim-note">
-            房里有其他玩家在线时，需要他们同意；没人在线时直接接管。接管后，原来的浏览器不能再进入这个席位。
+            需要房内另一位玩家在线同意；只有你和人机的对局可直接接管。接管后，原来的浏览器不能再进入这个席位。
           </p>
         </div>
       )}
