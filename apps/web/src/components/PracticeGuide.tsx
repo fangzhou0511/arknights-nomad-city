@@ -16,7 +16,7 @@ export function PracticeGuide({
   const kind = snapshot.game.decision?.kind;
   const goal =
     kind === "place" && lesson.key === "city"
-      ? "城市已抵达。点击出发或到达资源点，再确认放置一枚影响力。"
+      ? "城市已抵达，正在出发点放置一枚影响力。"
       : kind === "place" && lesson.key === "explore"
         ? "在刚探索的资源点放置影响力，确认后完成这次探索。"
         : kind === "event" && lesson.key === "explore"

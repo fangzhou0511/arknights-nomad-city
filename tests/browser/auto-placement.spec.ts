@@ -53,59 +53,59 @@ function arrive(game: GameState, me: string, optionId: string) {
   return next;
 }
 
-test("只有一处可放时直接落子：卡牌让城市移动并在航道放影响力", async ({
+// 铸基者勘误（2023-12-15）：城市移动后在出发点放置影响力。
+const onRoads = (game: GameState, me: string) =>
+  game.board.roads.reduce(
+    (n, r) => n + game.sites[r.id].slots.filter((v) => v === me).length,
+    0,
+  );
+
+test("普通城市移动后影响力直接放在出发点，不再选择", async ({ page }) => {
+  const { id } = await fixture(page);
+  const start = save(id, (game) => startMove(game, {}));
+  const me = start.game!.players[0].id;
+  const from = start.game!.players[0].city!;
+  const destination = projectView(start.game!, me).actions[0];
+  const moved = save(id, (game) =>
+    arrive(game, me, destination.command.optionId!),
+  );
+  expect(moved.game!.decision!.kind).toBe("place");
+  expect(
+    moved.game!.decision!.options.every((o) => o.id.startsWith(`${from}:`)),
+  ).toBe(true);
+  const before = moved.game!.sites[from].slots.filter((v) => v === me).length;
+  await page.reload();
+  await expect
+    .poll(() => read(id).game!.sites[from].slots.filter((v) => v === me).length)
+    .toBe(before + 1);
+  await expect(page.locator(".placement-panel")).toHaveCount(0);
+  expect(read(id).game!.decision?.kind).not.toBe("place");
+});
+
+test("卡牌让城市移动并在航道放影响力：出发点与航道各自动落一个", async ({
   page,
 }) => {
   const { id } = await fixture(page);
   const room = save(id, (game) => startMove(game, { placeRoad: true }));
   const me = room.game!.players[0].id;
+  const from = room.game!.players[0].city!;
   const destination = projectView(room.game!, me).actions[0];
-  // The destination stays the player's call; only the road slot is automatic.
+  // The destination stays the player's call; both placements are automatic.
   const moved = save(id, (game) =>
     arrive(game, me, destination.command.optionId!),
   );
-  const road = moved.game!.decision!.options[0].id.split(":")[0];
-  expect(moved.game!.decision!.kind).toBe("place");
-  expect(
-    moved.game!.decision!.options.every((o) => o.id.startsWith(`${road}:`)),
-  ).toBe(true);
+  const roads = onRoads(moved.game!, me);
+  const atStart = moved.game!.sites[from].slots.filter((v) => v === me).length;
   await page.reload();
-  // No slot choice and no confirm: the first free slot on the road is taken.
   await expect
-    .poll(() => read(id).game!.sites[road].slots.filter((s) => s === me).length)
-    .toBe(1);
+    .poll(() => {
+      const game = read(id).game!;
+      return [
+        game.sites[from].slots.filter((v) => v === me).length,
+        onRoads(game, me),
+      ];
+    })
+    .toEqual([atStart + 1, roads + 1]);
   await expect(page.locator(".placement-panel")).toHaveCount(0);
   expect(read(id).game!.decision?.kind).not.toBe("place");
-});
-
-test("出发点与到达点都可放时只选地点，不再选空位", async ({ page }) => {
-  const { id } = await fixture(page);
-  const start = save(id, (game) => startMove(game, {}));
-  const me = start.game!.players[0].id;
-  const destination = projectView(start.game!, me).actions[0];
-  const moved = save(id, (game) =>
-    arrive(game, me, destination.command.optionId!),
-  );
-  const sites = [
-    ...new Set(moved.game!.decision!.options.map((o) => o.id.split(":")[0])),
-  ];
-  test.skip(sites.length < 2, "this seed leaves one site only");
-  await page.reload();
-  for (const site of sites)
-    await expect(page.locator(`[data-placement-slot^="${site}:"]`)).toHaveCount(
-      1,
-    );
-  await page.locator(`[data-placement-slot^="${sites[0]}:"]`).click();
-  await expect(page.locator(".placement-panel")).toContainText(sites[0]);
-  await expect(page.locator(".placement-panel button")).toHaveText([
-    "取消放置",
-    "确认放置 →",
-  ]);
-  const first = moved.game!.decision!.options.find((o) =>
-    o.id.startsWith(`${sites[0]}:`),
-  )!;
-  await page.getByRole("button", { name: "确认放置" }).click();
-  await expect
-    .poll(() => read(id).game!.sites[sites[0]].slots.indexOf(me))
-    .toBe(Number(first.id.split(":")[1]));
 });

@@ -2205,12 +2205,13 @@ function execute(s: GameState, step: Step) {
       log(s, id, `城市从 ${from} 移动到 ${data.to}`);
       if (!s.sites[data.to].resource)
         next.push(task("discover", id, { node: data.to }));
-      next.push(
-        task("place", id, {
-          count: 1,
-          targets: data.placeRoad ? [data.road] : [from, data.to],
-        }),
-      );
+      // The influence goes on the site the city left (铸基者 errata of
+      // 2023-12-15 to rulebook p.7: 「在出发点放置影响力」). A free move is the
+      // same move without its cost, so it places there too; a card that also
+      // places on the road it travelled adds that placement.
+      next.push(task("place", id, { count: 1, targets: [from] }));
+      if (data.placeRoad)
+        next.push(task("place", id, { count: 1, targets: [data.road] }));
       if (data.gavial && displaced) next.push(task("place", id));
       if (p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 5, "A"))
         next.push(gain(id, { ore: 2 }), task("shift", id));
