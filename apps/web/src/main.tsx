@@ -104,6 +104,8 @@ import "./oripathy.css";
 import "./frontier-stationery.css";
 import "./seat-claim.css";
 import "./save-screen.css";
+import "./journal.css";
+import { Journal, RoundSummary } from "./components/Journal.tsx";
 import "./site-menu.css";
 import "./entrepreneur-dossier.css";
 import "./interaction-polish.css";
@@ -628,6 +630,36 @@ function GameRoom({
   const [saveScreen, setSaveScreen] = useState(false);
   const [endAsk, setEndAsk] = useState(false);
   const [endedSeen, setEndedSeen] = useState<string | null>(null);
+  // A summary of each round as it ends (see RoundSummary).
+  const [summaryRound, setSummaryRound] = useState<number | null>(null);
+  useEffect(() => {
+    if (!game || training) return;
+    const key = `nomad:summary:${room.id}`;
+    const done = game.phase === "finished" ? game.round : game.round - 1;
+    let shown: number | null = null;
+    try {
+      shown = Number(localStorage.getItem(key) ?? "NaN");
+    } catch {
+      shown = null;
+    }
+    // On first sight of a room, earlier rounds count as seen.
+    if (shown === null || Number.isNaN(shown)) {
+      try {
+        localStorage.setItem(key, String(done));
+      } catch {
+        /* Storage blocked: summaries stay manual. */
+      }
+      return;
+    }
+    if (done > shown && done >= 1) {
+      try {
+        localStorage.setItem(key, String(done));
+      } catch {
+        /* Storage blocked. */
+      }
+      setSummaryRound(done);
+    }
+  }, [game?.round, game?.phase, room.id, !!training]);
   const isHost = room.me === room.hostId;
   const tableOpen = !!game && !training && !!onHome;
   const myVote =
@@ -1226,6 +1258,13 @@ function GameRoom({
             ×
           </button>
         </div>
+      )}
+      {game && summaryRound !== null && (
+        <RoundSummary
+          game={game}
+          round={summaryRound}
+          onClose={() => setSummaryRound(null)}
+        />
       )}
       {tableOpen && endAsk && (
         <EndGamePrompt
@@ -2032,23 +2071,10 @@ function GameRoom({
                   <span>{game.log.length} 条</span>
                 </div>
                 <div className="journal" ref={scroll}>
-                  {game.log.slice(-100).map((e) => (
-                    <div key={e.seq} className="journal-entry">
-                      <span className="journal-round">
-                        {String(e.round).padStart(2, "0")}
-                      </span>
-                      <p>
-                        {e.actor && (
-                          <strong>
-                            {
-                              game.players.find((p) => p.id === e.actor)?.name
-                            }{" "}
-                          </strong>
-                        )}
-                        {e.text}
-                      </p>
-                    </div>
-                  ))}
+                  <Journal
+                    game={game}
+                    onSummary={training ? undefined : setSummaryRound}
+                  />
                 </div>
               </section>
             </Modal>

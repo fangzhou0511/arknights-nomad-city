@@ -138,12 +138,28 @@ function log(
   text: string,
   visibility?: string[],
 ) {
+  // A public entry carries the balances that changed since the last one, so
+  // the journal can show what each payment or gain left behind. A private
+  // entry leaves them for the next public one.
+  const wallets: Record<string, Wallet> = {};
+  if (!visibility) {
+    const marks = (s.logWallets ??= {});
+    for (const p of s.players) {
+      const last = marks[p.id];
+      if (last && RESOURCES.every((r) => last[r] === p.wallet[r])) continue;
+      wallets[p.id] = { ...p.wallet };
+      marks[p.id] = { ...p.wallet };
+    }
+  }
   s.log.push({
     seq: s.log.length + 1,
     round: s.round,
     actor,
     text,
     visibility,
+    phase: s.phase,
+    ...(s.phase === "actions" ? { lap: s.lap } : {}),
+    ...(Object.keys(wallets).length ? { wallets } : {}),
   });
 }
 function prepend(s: GameState, steps: Step[]) {
