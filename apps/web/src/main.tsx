@@ -24,6 +24,7 @@ import {
 import { TableFeedback } from "./components/TableFeedback.tsx";
 import { CardArtwork } from "./components/CardArtwork.tsx";
 import { RoleHand } from "./components/RoleHand.tsx";
+import { SiteActionMenu } from "./components/SiteActionMenu.tsx";
 import { TableDashboard } from "./components/TableDashboard.tsx";
 import { MarkerBox } from "./components/MarkerBox.tsx";
 import { CityPanel } from "./components/CityPanel.tsx";
@@ -96,6 +97,7 @@ import "./practice-curtain.css";
 import "./oripathy.css";
 import "./frontier-stationery.css";
 import "./seat-claim.css";
+import "./site-menu.css";
 import "./entrepreneur-dossier.css";
 import "./interaction-polish.css";
 import "./recruitment.css";
@@ -621,6 +623,11 @@ function GameRoom({
   const [confirm, setConfirm] = useState<LegalAction | null>(null);
   const [batchSelected, setBatchSelected] = useState<string[]>([]);
   const [target, setTarget] = useState("");
+  // Main actions offered on a clicked map site (see SiteActionMenu).
+  const [siteMenu, setSiteMenu] = useState<{
+    id: string;
+    anchor: DOMRect | null;
+  } | null>(null);
   const [preferredFacility, setPreferredFacility] = useState("");
   const [plannedCity, setPlannedCity] = useState<{
     target: string;
@@ -1042,6 +1049,30 @@ function GameRoom({
       });
     }
   };
+  /**
+   * A click on the map: where the city can move or a site can be explored,
+   * offer every main action open there beside the site, with its cost;
+   * anything else keeps the earlier one-step choice.
+   */
+  const pickSite = (id: string) => {
+    if (
+      game &&
+      !net.busy &&
+      net.status === "online" &&
+      (game.cityDestinations?.some((d) => d.target === id) ||
+        game.explorationTargets?.some((p) => p.target === id))
+    ) {
+      setSiteMenu({
+        id,
+        anchor:
+          document
+            .querySelector(`[data-site-id="${id}"]`)
+            ?.getBoundingClientRect() ?? null,
+      });
+      return;
+    }
+    chooseSite(id);
+  };
   const quickSite = (id: string) => {
     if (!game || net.busy || net.status !== "online") return;
     const exploration = game.explorationTargets?.find((p) => p.target === id);
@@ -1362,7 +1393,7 @@ function GameRoom({
                   choosePlacement={selectPlacement}
                   quickPlacement={(choice) => selectPlacement(choice, true)}
                   boardChoice={boardChoice}
-                  chooseSite={chooseSite}
+                  chooseSite={pickSite}
                   quickSite={quickSite}
                   disabled={net.busy || net.status !== "online"}
                   onInfluenceDrop={(move) => {
@@ -1442,6 +1473,48 @@ function GameRoom({
                 />
               </div>
             </div>
+            {siteMenu && (
+              <SiteActionMenu
+                game={game}
+                site={siteMenu.id}
+                anchor={siteMenu.anchor}
+                move={game.cityDestinations?.find(
+                  (d) => d.target === siteMenu.id,
+                )}
+                exploration={game.explorationTargets?.find(
+                  (p) => p.target === siteMenu.id,
+                )}
+                canPlace={placements.some((p) => p.target === siteMenu.id)}
+                onMove={() => {
+                  const main = game.actions.find(
+                    (a) =>
+                      a.command.type === "main" && a.command.action === "city",
+                  );
+                  const move = game.cityDestinations?.find(
+                    (d) => d.target === siteMenu.id,
+                  );
+                  setSiteMenu(null);
+                  if (main && move)
+                    submit(main, {
+                      placement: null,
+                      city: move,
+                      influence: null,
+                    });
+                }}
+                onExplore={() => {
+                  setSiteMenu(null);
+                  quickSite(siteMenu.id);
+                }}
+                onPlace={() => {
+                  const placement = placements.find(
+                    (p) => p.target === siteMenu.id,
+                  );
+                  setSiteMenu(null);
+                  if (placement) selectPlacement(placement);
+                }}
+                onClose={() => setSiteMenu(null)}
+              />
+            )}
             <ActiveEntrepreneur game={game} activeId={activeId}>
               {plannedPlacement && !interaction && (
                 <PlacementPreview
