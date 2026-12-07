@@ -481,3 +481,33 @@
   background: var(--kind-color);
   border-radius: 2px;
 }
+
+/* UI-02: the logistics hub's free extension, picked like a build. */
+.extension-picker .extension-terms {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.interaction-window .extension-picker .extension-terms {
+  grid-column: 2;
+  grid-row: 3;
+}
+.extension-picker .extension-terms p {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 4px solid #4d7a31;
+  background: rgba(77, 122, 49, 0.1);
+  font-size: 13px;
+}
+.extension-picker .build-card[data-hub="red"] > button:first-child {
+  --hub-color: #b5452f;
+}
+.extension-picker .build-card[data-hub="blue"] > button:first-child {
+  --hub-color: #2f6db5;
+}
+.extension-picker .build-card[data-hub="yellow"] > button:first-child {
+  --hub-color: #c09a1c;
+}
+.extension-picker .build-card > button:first-child strong {
+  color: var(--hub-color, inherit);
+}
