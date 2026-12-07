@@ -438,6 +438,7 @@ export function createGameServer(options: ServerOptions = {}) {
         const commandId = `bot-${current.game.revision}-${bot.id}`;
         const before = current.game;
         current.game = applyCommand(current.game, bot.id, command);
+        const applied = current.game.log.length;
         bot.botMemory = plan.memory;
         if (plan.switched)
           current.game.log.push({
@@ -467,7 +468,14 @@ export function createGameServer(options: ServerOptions = {}) {
           });
           store.record(
             current.id,
-            commandRows(before, current.game!, bot.id, command),
+            commandRows(
+              before,
+              current.game!,
+              bot.id,
+              command,
+              // Remarks and persona switches are written after the command.
+              current.game!.log.slice(applied),
+            ),
           );
         });
         broadcast(roomId);
