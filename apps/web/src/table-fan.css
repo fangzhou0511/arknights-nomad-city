@@ -264,10 +264,21 @@ body:has(.game-layout) {
   height: 100%;
 }
 @keyframes president-settle {
-  0% { opacity: 0; transform: translateY(-10px) rotate(-5deg); }
-  45% { opacity: 1; transform: rotate(3deg); }
-  75% { transform: rotate(-1.2deg); }
-  100% { opacity: 1; transform: none; }
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) rotate(-5deg);
+  }
+  45% {
+    opacity: 1;
+    transform: rotate(3deg);
+  }
+  75% {
+    transform: rotate(-1.2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
 }
 .fan-hand {
   --hand-width: clamp(190px, min(15vw, 28vh), 242px);
@@ -369,10 +380,37 @@ body:has(.game-layout) {
   transform: translate(var(--fan-x), -20px) rotate(0deg) scale(1.06);
   z-index: 100;
 }
-.fan-hand.is-expanded .hand-slot:hover,
+/*
+ * Aiming (see aimAt in RoleHand.tsx) lifts the inner layer only. The slot stays where it sits in the
+ * fan and keeps the pointer, so a pointer on a card's edge no longer drops
+ * out as the card rises and bounces it up and down. The lift undoes the
+ * slot's fan placement, so the card ends exactly where it used to:
+ * level, raised 32px and scaled 1.16.
+ */
+/* Each slot's box at rest, under its card: what the mouse aim reads. */
+.fan-hand .hand-hitbox {
+  position: absolute;
+  inset: 0;
+}
+.fan-hand .hand-lift {
+  position: relative;
+  transform-origin: 50% 125%;
+  transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.fan-hand.is-expanded .hand-slot.is-aimed,
 .fan-hand.is-expanded .hand-slot:has(:focus-visible) {
-  transform: translate(var(--fan-x), -32px) rotate(0deg) scale(1.16);
   z-index: 105;
+}
+.fan-hand.is-expanded:not(.is-multiselect)
+  .hand-slot:not(.is-picked):is(.is-aimed, :has(:focus-visible))
+  > .hand-lift {
+  transform: rotate(calc(var(--fan-angle) * -1))
+    translate(0, calc(-32px - var(--fan-y))) scale(1.16);
+}
+.fan-hand.is-expanded:not(.is-multiselect)
+  .hand-slot.is-picked:is(.is-aimed, :has(:focus-visible))
+  > .hand-lift {
+  transform: translateY(-12px) scale(1.094);
 }
 .fan-hand .hand-card {
   width: var(--hand-width);
@@ -414,18 +452,18 @@ body:has(.game-layout) {
 }
 .fan-hand .hand-detail {
   position: absolute;
-  bottom: -25px;
+  bottom: -32px;
   left: 0;
   width: 100%;
-  padding: 4px;
-  font-size: 10px;
+  padding: 7px 4px;
+  font-size: 12px;
   background: #34291e;
   color: #efd7a2;
   opacity: 0;
   pointer-events: none;
   transition: opacity 150ms;
 }
-.fan-hand.is-expanded .hand-slot:hover .hand-detail,
+.fan-hand.is-expanded .hand-slot.is-aimed .hand-detail,
 .fan-hand.is-expanded .hand-slot:has(:focus-visible) .hand-detail,
 .fan-hand.is-expanded .is-picked .hand-detail {
   opacity: 1;
