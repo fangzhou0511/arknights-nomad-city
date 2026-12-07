@@ -144,6 +144,9 @@ export function usePractice() {
       busy: false,
       error,
       clearError: () => setError(""),
+      // Practice tables are solo; nobody can ask to take a seat over.
+      claims: [],
+      decideClaim: () => {},
       send: (type: string, extra: Record<string, unknown> = {}) => {
         try {
           if (type !== "command")

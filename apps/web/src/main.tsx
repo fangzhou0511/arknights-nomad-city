@@ -12,6 +12,7 @@ import type {
   PlayerView,
 } from "../../../packages/rules/src/types.ts";
 import { readCredential, saveCredential, useRoom } from "./network.ts";
+import { SeatClaimDialog, SeatClaimPrompt } from "./components/SeatClaim.tsx";
 import { EnterprisePanel } from "./components/EnterprisePanel.tsx";
 import { ActionComposer } from "./components/ActionComposer.tsx";
 import { OripathyPanel } from "./components/OripathyPanel.tsx";
@@ -23,6 +24,7 @@ import {
 import { TableFeedback } from "./components/TableFeedback.tsx";
 import { CardArtwork } from "./components/CardArtwork.tsx";
 import { RoleHand } from "./components/RoleHand.tsx";
+import { SiteActionMenu } from "./components/SiteActionMenu.tsx";
 import { TableDashboard } from "./components/TableDashboard.tsx";
 import { MarkerBox } from "./components/MarkerBox.tsx";
 import { CityPanel } from "./components/CityPanel.tsx";
@@ -94,6 +96,8 @@ import "./entry-motion.css";
 import "./practice-curtain.css";
 import "./oripathy.css";
 import "./frontier-stationery.css";
+import "./seat-claim.css";
+import "./site-menu.css";
 import "./entrepreneur-dossier.css";
 import "./interaction-polish.css";
 import "./recruitment.css";
@@ -147,6 +151,11 @@ function App() {
   const [targetPlayers, setPlayers] = useState<PlayerCount>(null);
   const [discovery, setDiscovery] = useState<"match" | "rooms" | null>(null);
   const [entryError, setEntryError] = useState("");
+  // A started game this browser has no seat in: offer to take one back.
+  const [claimTarget, setClaimTarget] = useState<{
+    id: string;
+    seats: { id: string; name: string }[];
+  } | null>(null);
   const [loading, setLoading] = useState(false);
   const [help, setHelp] = useState(false);
   const [guide, setGuide] = useState<GuideMode | null>(null);
@@ -254,6 +263,15 @@ function App() {
         },
       );
       const result = await response.json();
+      if (
+        !response.ok &&
+        join &&
+        Array.isArray(result.claimable) &&
+        result.claimable.length
+      ) {
+        setClaimTarget({ id, seats: result.claimable });
+        return;
+      }
       if (!response.ok) throw new Error(result.error);
       saveCredential(result.room.id, result.token);
       localStorage.setItem("nomad:nickname", name.trim());
@@ -286,6 +304,14 @@ function App() {
       setToken("");
       setRoomOverview(false);
     }
+  }
+  /** Opens a saved game from the entry page with its stored seat. */
+  function resumeSaved(id: string) {
+    history.pushState({}, "", `/room/${id}`);
+    setRoomOverview(false);
+    setEntryCode(id);
+    setCode(id);
+    setToken(readCredential(id));
   }
   function resumeGame() {
     history.pushState({}, "", `/room/${code}`);
@@ -429,6 +455,7 @@ function App() {
             if (!enabled) setOripathy(false);
           }}
           onEnter={enter}
+          onResumeGame={resumeSaved}
           onHome={home}
           onGuide={() => setGuide("tutorial")}
           onPractice={() => practice.start()}
@@ -462,6 +489,27 @@ function App() {
           match={matching}
           onJoin={joinPublic}
           onClose={() => setDiscovery(null)}
+        />
+      )}
+      {claimTarget && (
+        <SeatClaimDialog
+          roomId={claimTarget.id}
+          seats={claimTarget.seats}
+          name={name}
+          onClaimed={(result) => {
+            setClaimTarget(null);
+            takeSeat(result.room.id, result.token);
+          }}
+          onClose={() => setClaimTarget(null)}
+        />
+      )}
+      {!practice.active && net.claims[0] && (
+        <SeatClaimPrompt
+          key={net.claims[0].requestId}
+          claim={net.claims[0]}
+          onDecide={(approve) =>
+            net.decideClaim(net.claims[0].requestId, approve)
+          }
         />
       )}
       {help && (
@@ -575,6 +623,11 @@ function GameRoom({
   const [confirm, setConfirm] = useState<LegalAction | null>(null);
   const [batchSelected, setBatchSelected] = useState<string[]>([]);
   const [target, setTarget] = useState("");
+  // Main actions offered on a clicked map site (see SiteActionMenu).
+  const [siteMenu, setSiteMenu] = useState<{
+    id: string;
+    anchor: DOMRect | null;
+  } | null>(null);
   const [preferredFacility, setPreferredFacility] = useState("");
   const [plannedCity, setPlannedCity] = useState<{
     target: string;
@@ -737,6 +790,28 @@ function GameRoom({
           )
         : undefined;
     if (legal) net.send("command", { command: legal.command });
+  }, [game?.revision, net.busy, net.status, net.error]);
+  // A placement whose free slots are all on one site leaves nothing to
+  // decide (slots on a site are interchangeable): place it at once, like
+  // the influence left after a city move or a road placement from a card.
+  const autoPlaced = useRef(-1);
+  useEffect(() => {
+    if (!game || net.busy || net.status !== "online" || net.error) return;
+    if (game.decision?.kind !== "place" || game.decision.playerId !== game.me)
+      return;
+    if (queuedPlacement.current || autoPlaced.current === game.revision) return;
+    const [only] = game.actions;
+    if (
+      !only?.target ||
+      !only.command.optionId ||
+      game.actions.some((a) => a.target !== only.target)
+    )
+      return;
+    autoPlaced.current = game.revision;
+    setPlannedPlacement(null);
+    setConfirm(null);
+    setTarget("");
+    net.send("command", { command: only.command });
   }, [game?.revision, net.busy, net.status, net.error]);
   useEffect(() => {
     const pending = queuedPlacement.current;
@@ -996,6 +1071,30 @@ function GameRoom({
       });
     }
   };
+  /**
+   * A click on the map: where the city can move or a site can be explored,
+   * offer every main action open there beside the site, with its cost;
+   * anything else keeps the earlier one-step choice.
+   */
+  const pickSite = (id: string) => {
+    if (
+      game &&
+      !net.busy &&
+      net.status === "online" &&
+      (game.cityDestinations?.some((d) => d.target === id) ||
+        game.explorationTargets?.some((p) => p.target === id))
+    ) {
+      setSiteMenu({
+        id,
+        anchor:
+          document
+            .querySelector(`[data-site-id="${id}"]`)
+            ?.getBoundingClientRect() ?? null,
+      });
+      return;
+    }
+    chooseSite(id);
+  };
   const quickSite = (id: string) => {
     if (!game || net.busy || net.status !== "online") return;
     const exploration = game.explorationTargets?.find((p) => p.target === id);
@@ -1113,7 +1212,11 @@ function GameRoom({
                 aria-label="查看资源、玩家与城市"
                 aria-haspopup="dialog"
               >
-                <MarkerBox key={me!.id} count={me!.availableMarkers} seat={me!.seat} />
+                <MarkerBox
+                  key={me!.id}
+                  count={me!.availableMarkers}
+                  seat={me!.seat}
+                />
                 {game.phase === "finished" ? "终局详情" : "配件盘"}
               </button>
             </div>
@@ -1312,7 +1415,7 @@ function GameRoom({
                   choosePlacement={selectPlacement}
                   quickPlacement={(choice) => selectPlacement(choice, true)}
                   boardChoice={boardChoice}
-                  chooseSite={chooseSite}
+                  chooseSite={pickSite}
                   quickSite={quickSite}
                   disabled={net.busy || net.status !== "online"}
                   onInfluenceDrop={(move) => {
@@ -1392,13 +1495,54 @@ function GameRoom({
                 />
               </div>
             </div>
+            {siteMenu && (
+              <SiteActionMenu
+                game={game}
+                site={siteMenu.id}
+                anchor={siteMenu.anchor}
+                move={game.cityDestinations?.find(
+                  (d) => d.target === siteMenu.id,
+                )}
+                exploration={game.explorationTargets?.find(
+                  (p) => p.target === siteMenu.id,
+                )}
+                canPlace={placements.some((p) => p.target === siteMenu.id)}
+                onMove={() => {
+                  const main = game.actions.find(
+                    (a) =>
+                      a.command.type === "main" && a.command.action === "city",
+                  );
+                  const move = game.cityDestinations?.find(
+                    (d) => d.target === siteMenu.id,
+                  );
+                  setSiteMenu(null);
+                  if (main && move)
+                    submit(main, {
+                      placement: null,
+                      city: move,
+                      influence: null,
+                    });
+                }}
+                onExplore={() => {
+                  setSiteMenu(null);
+                  quickSite(siteMenu.id);
+                }}
+                onPlace={() => {
+                  const placement = placements.find(
+                    (p) => p.target === siteMenu.id,
+                  );
+                  setSiteMenu(null);
+                  if (placement) selectPlacement(placement);
+                }}
+                onClose={() => setSiteMenu(null)}
+              />
+            )}
             <ActiveEntrepreneur game={game} activeId={activeId}>
               {plannedPlacement && !interaction && (
                 <PlacementPreview
                   game={game}
                   selected={plannedPlacement}
                   disabled={net.busy || net.status !== "online"}
-                  onSelect={selectPlacement}
                   onCancel={() => {
                     setPlannedPlacement(null);
                     setConfirm(null);

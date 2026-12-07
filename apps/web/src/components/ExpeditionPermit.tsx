@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { MyGames } from "./MyGames.tsx";
 import { RecruitmentOptions } from "./RecruitmentOptions.tsx";
 import type { PlayerCount } from "../../../../packages/shared/lobby.ts";
 
@@ -17,6 +18,7 @@ export function ExpeditionPermit({
   onCode,
   onExpansion,
   onEnter,
+  onResumeGame,
   onHome,
   isPublic,
   targetPlayers,
@@ -39,6 +41,8 @@ export function ExpeditionPermit({
   onExpansion: (value: boolean) => void;
   onEnter: (join: boolean) => Promise<void>;
   onHome: () => void;
+  /** Opens a game saved in this browser; lists them when given. */
+  onResumeGame?: (id: string) => void;
   isPublic: boolean;
   targetPlayers: PlayerCount;
   onPublic: (value: boolean) => void;
@@ -277,6 +281,7 @@ export function ExpeditionPermit({
           ← 返回入口，创建自己的房间
         </button>
       )}
+      {!code && onResumeGame && <MyGames onResume={onResumeGame} />}
       <div className="permit-bottom">
         <span aria-hidden="true">◇</span>
         <p>
