@@ -87,6 +87,41 @@ test("回合结束弹出小结，日志按行动轮分段并标出剩余资源",
   await expect(
     journal.getByRole("heading", { name: "第 1 回合 · 第 2 行动轮" }),
   ).toBeVisible();
+  // Headings stand out: a round opens with a dark band, every heading is a
+  // coloured band no smaller than the entries, and the engine's own "turn 1"
+  // line is not repeated under its heading.
+  const round1 = journal.locator(".journal-heading.is-round", {
+    hasText: "第 1 回合",
+  });
+  await expect(round1).toHaveCount(1);
+  const look = await round1.evaluate((el) => {
+    const css = getComputedStyle(el);
+    const entry = el.parentElement!.querySelector(".journal-entry p")!;
+    const lum = (v: string) => {
+      const [r, g, b] = v.match(/\d+/g)!.slice(0, 3).map(Number);
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    return {
+      size: parseFloat(css.fontSize),
+      entry: parseFloat(getComputedStyle(entry).fontSize),
+      bg: lum(css.backgroundColor),
+      fg: lum(css.color),
+    };
+  });
+  await round1.scrollIntoViewIfNeeded();
+  await journal.locator(".journal").screenshot({
+    path: `test-results/${info.project.name}-journal-round.png`,
+    animations: "disabled",
+  });
+  expect(look.size).toBeGreaterThanOrEqual(look.entry);
+  expect(look.bg).toBeLessThan(120);
+  expect(look.fg).toBeGreaterThan(200);
+  await expect(
+    journal.locator(".journal-heading:not(.is-round)").first(),
+  ).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(journal.locator(".journal-entry")).not.toContainText([
+    "第 1 回合 · 第 1 轮行动",
+  ]);
   await expect(journal.locator(".journal-change").first()).toContainText(
     /，(剩|现有) \d+/,
   );

@@ -487,11 +487,27 @@ describe("企业家时机与计分", () => {
     ]);
     // Every investment title ends with the prestige in hand.
     expect(rich.decision!.title).toBe(
-      "基金投资：选择要发动的点数效果（现有 4 声望）",
+      "基金投资：掷出 2、5，选择要发动的点数效果（现有 4 声望）",
     );
     rich = choose(rich, "2");
     expect(rich.decision!.options.map((o) => o.id)).toEqual(["done", "5"]);
     expect(rich.decision!.title).toContain("（现有 4 声望）");
+  });
+  it("三颗骰子有两颗点数相同时，标题写明掷出结果和合并的点数", () => {
+    const s = fixture();
+    const p = s.players[0];
+    p.oripathy!.entrepreneur = "thiago";
+    p.oripathy!.dilemmas = [
+      { round: 5, side: "B", used: false, marker: false },
+    ];
+    p.oripathy!.markers = 1;
+    const roll = effect(s, [step("o:investment-roll")]);
+    expect(roll.decision!.title).toMatch(/^基金投资：掷出 \d、\d、\d，/);
+    const pick = effect(s, [step("o:investment-choose", { dice: [5, 5, 2] })]);
+    expect(pick.decision!.options.map((o) => o.id)).toEqual(["5", "2"]);
+    expect(pick.decision!.title).toBe(
+      "基金投资：掷出 5、5、2，选择要发动的点数效果（2 颗 5 点算一个选项；现有 1 声望）",
+    );
   });
   it("拓荒企业家的标记转化为至纯源石，消耗后归还供应", () => {
     let s = fixture();

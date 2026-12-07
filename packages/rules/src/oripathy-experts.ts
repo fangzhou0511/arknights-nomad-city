@@ -567,7 +567,7 @@ export function executeExpert(
       const gain =
         1 + (h(3, "A") ? 2 : 0) + (h(3, "B") ? 1 : 0) + (h(5, "B") ? 1 : 0);
       choice(
-        `基金投资：可选择获得声望（现有 ${e.markers} 声望）`,
+        `基金投资：${data.forced ? "" : `掷出 ${dice.join("、")}，`}可选择获得声望（现有 ${e.markers} 声望）`,
         Array.from({ length: Math.min(gain, c.stock(s, id)) + 1 }, (_, n) =>
           o(String(n), `获得 ${n} 声望`, [
             t("o:markers-gain", id, { count: n }),
@@ -586,17 +586,26 @@ export function executeExpert(
               dice.flatMap((v) => (h(3, "B") ? [v - 1, v, v + 1] : [v])),
             ),
           ];
-      // When a second die cannot follow, say so before the player picks.
+      // Dice showing the same value make one option: say so, with the roll,
+      // so three dice and two options read as what they are. When a second
+      // die cannot follow, say so before the player picks.
       const second = h(3, "A") && !data.extra;
-      const note = !second
-        ? ""
-        : e.markers < 2
-          ? "声望不足 2，选完后不能再发动另一颗骰子；"
-          : new Set(dice).size === 1 && !h(3, "B")
-            ? `骰子都是 ${dice[0]} 点，选完后没有另一颗可发动；`
-            : "";
+      const counts = new Map<number, number>();
+      for (const v of dice) counts.set(v, (counts.get(v) ?? 0) + 1);
+      const notes: string[] = [];
+      if (!data.forced && !h(3, "B")) {
+        if (counts.size === 1)
+          notes.push(
+            `骰子都是 ${dice[0]} 点${second && e.markers >= 2 ? "，选完后没有另一颗可发动" : ""}`,
+          );
+        else
+          for (const [v, n] of counts)
+            if (n > 1) notes.push(`${n} 颗 ${v} 点算一个选项`);
+      }
+      if (second && e.markers < 2)
+        notes.push("声望不足 2，选完后不能再发动另一颗骰子");
       choice(
-        `基金投资：选择要发动的点数效果（${note}现有 ${e.markers} 声望）`,
+        `基金投资：${data.forced ? "" : `掷出 ${dice.join("、")}，`}选择要发动的点数效果（${notes.map((n) => `${n}；`).join("")}现有 ${e.markers} 声望）`,
         values.map((value) =>
           o(String(value), `发动点数 ${value} 的效果`, [
             ...diceEffect(value),
