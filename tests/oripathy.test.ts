@@ -446,6 +446,7 @@ describe("企业家时机与计分", () => {
     // Both dice the same: the second die has nothing to offer.
     let s = effect(setup(4), [step("o:investment-choose", { dice: [3, 3] })]);
     expect(s.decision!.title).toContain("骰子都是 3 点");
+    expect(s.decision!.title).toContain("现有 4 声望）");
     s = choose(s, "3");
     expect(s.decision?.title ?? "").not.toContain("另一颗");
     expect(s.log.at(-1)?.text ?? "").not.toBe("");
@@ -463,9 +464,13 @@ describe("企业家时机与计分", () => {
     let rich = effect(setup(4), [
       step("o:investment-choose", { dice: [2, 5] }),
     ]);
-    expect(rich.decision!.title).not.toContain("（");
+    // Every investment title ends with the prestige in hand.
+    expect(rich.decision!.title).toBe(
+      "基金投资：选择要发动的点数效果（现有 4 声望）",
+    );
     rich = choose(rich, "2");
     expect(rich.decision!.options.map((o) => o.id)).toEqual(["done", "5"]);
+    expect(rich.decision!.title).toContain("（现有 4 声望）");
   });
   it("拓荒企业家的标记转化为至纯源石，消耗后归还供应", () => {
     let s = fixture();

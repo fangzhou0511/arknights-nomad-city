@@ -582,7 +582,7 @@ export function executeExpert(
       const gain =
         1 + (h(3, "A") ? 2 : 0) + (h(3, "B") ? 1 : 0) + (h(5, "B") ? 1 : 0);
       choice(
-        "基金投资：可选择获得声望",
+        `基金投资：可选择获得声望（现有 ${e.markers} 声望）`,
         Array.from({ length: Math.min(gain, c.stock(s, id)) + 1 }, (_, n) =>
           o(String(n), `获得 ${n} 声望`, [
             t("o:markers-gain", id, { count: n }),
@@ -606,12 +606,12 @@ export function executeExpert(
       const note = !second
         ? ""
         : e.markers < 2
-          ? "（声望不足 2，选完后不能再发动另一颗骰子）"
+          ? "声望不足 2，选完后不能再发动另一颗骰子；"
           : new Set(dice).size === 1 && !h(3, "B")
-            ? `（骰子都是 ${dice[0]} 点，选完后没有另一颗可发动）`
+            ? `骰子都是 ${dice[0]} 点，选完后没有另一颗可发动；`
             : "";
       choice(
-        `基金投资：选择要发动的点数效果${note}`,
+        `基金投资：选择要发动的点数效果（${note}现有 ${e.markers} 声望）`,
         values.map((value) =>
           o(String(value), `点数 ${value}：${diceText(value)}`, [
             ...diceEffect(value),
@@ -637,16 +637,19 @@ export function executeExpert(
         );
         return true;
       }
-      choice("是否支付 2 声望发动另一颗点数不同的骰子", [
-        o("done", "结束本次投资", []),
-        ...others.map((value) =>
-          o(
-            String(value),
-            `支付 2 声望，发动点数 ${value}：${diceText(value)}`,
-            [t("o:markers-spend", id, { count: 2 }), ...diceEffect(value)],
+      choice(
+        `是否支付 2 声望发动另一颗点数不同的骰子（现有 ${e.markers} 声望）`,
+        [
+          o("done", "结束本次投资", []),
+          ...others.map((value) =>
+            o(
+              String(value),
+              `支付 2 声望，发动点数 ${value}：${diceText(value)}`,
+              [t("o:markers-spend", id, { count: 2 }), ...diceEffect(value)],
+            ),
           ),
-        ),
-      ]);
+        ],
+      );
       return true;
     }
     case "o:gang-harvest":
