@@ -39,8 +39,19 @@ test("回合结束弹出小结，日志按行动轮分段并标出剩余资源",
   } finally {
     store.close();
   }
-  await page.reload();
+  // Saving makes the server send the room again: the open table sees the
+  // round end live, as if the last player had just finished it.
   const summary = page.getByRole("dialog", { name: "第 1 回合小结" });
+  await expect(summary).toHaveCount(0);
+  await page.getByRole("button", { name: "存档", exact: true }).click();
+  const saves = page.getByRole("dialog", { name: "存档" });
+  await saves.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(saves.locator(".save-slot:not(.is-empty)")).toHaveCount(1);
+  // The round's resource receipt comes first; the summary follows it.
+  const receipt = page.locator(".receipt-window");
+  await expect(receipt).toBeVisible();
+  await expect(summary).toHaveCount(0);
+  await page.getByRole("button", { name: "继续拓荒" }).click();
   await expect(summary).toBeVisible();
   await expect(summary.locator(".round-summary-net tbody tr")).toHaveCount(2);
   await expect(summary.locator(".round-summary-net")).not.toContainText(
@@ -60,7 +71,7 @@ test("回合结束弹出小结，日志按行动轮分段并标出剩余资源",
     animations: "disabled",
   });
   await summary.getByRole("button", { name: "关闭" }).first().click();
-  // It is shown once; a reload does not bring it back.
+  // Opening or reloading the room shows no summary.
   await page.reload();
   await expect(page.locator(".room-toolbar")).toBeVisible();
   await expect(summary).toHaveCount(0);

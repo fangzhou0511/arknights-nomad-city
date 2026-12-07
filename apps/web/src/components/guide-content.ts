@@ -1,4 +1,5 @@
 import {
+  ENTERPRISES,
   ENTERPRISE_IMAGES,
   ENTERPRISE_NAMES,
   ENTERPRISE_TEXT,
@@ -6,6 +7,14 @@ import {
   ROLES,
   facilityText,
 } from "../../../../packages/rules/src/data.ts";
+import {
+  ORIPATHY_ENTERPRISE_TEXT,
+  oripathyEnterpriseImage,
+} from "../../../../packages/rules/src/oripathy-data.ts";
+
+/** 感染者 enterprises use their own board; base ones keep the base board. */
+const baseCompany = (id: string) =>
+  (ENTERPRISES as readonly string[]).includes(id);
 
 export type GuideTopic = {
   id: string;
@@ -161,9 +170,22 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     title: ENTERPRISE_NAMES[id],
     category: "企业",
     keywords: "合作 等级 奖励",
-    text: ENTERPRISE_TEXT[id],
+    text: baseCompany(id)
+      ? ENTERPRISE_TEXT[id]
+      : (ORIPATHY_ENTERPRISE_TEXT[id] ?? ENTERPRISE_TEXT[id]),
     image: ENTERPRISE_IMAGES[id],
   })),
+  // A base enterprise the 感染者 expansion replaces with a board of its own.
+  ...Object.keys(ORIPATHY_ENTERPRISE_TEXT)
+    .filter(baseCompany)
+    .map((id) => ({
+      id: `company-oripathy:${id}`,
+      title: `${ENTERPRISE_NAMES[id]}（感染者）`,
+      category: "企业",
+      keywords: "合作 等级 奖励 感染者 替换",
+      text: `加入感染者扩展后改用这块企业板。\n${ORIPATHY_ENTERPRISE_TEXT[id]}`,
+      image: oripathyEnterpriseImage(id) ?? ENTERPRISE_IMAGES[id],
+    })),
 ];
 
 export const LESSONS = [

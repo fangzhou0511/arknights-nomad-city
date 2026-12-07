@@ -630,35 +630,18 @@ function GameRoom({
   const [saveScreen, setSaveScreen] = useState(false);
   const [endAsk, setEndAsk] = useState(false);
   const [endedSeen, setEndedSeen] = useState<string | null>(null);
-  // A summary of each round as it ends (see RoundSummary).
+  // A summary of each round as it ends while the table is open (see
+  // RoundSummary). Opening or reloading the room shows none; earlier rounds
+  // stay one click away in the log.
   const [summaryRound, setSummaryRound] = useState<number | null>(null);
+  const roundSeen = useRef<{ room: string; done: number } | null>(null);
   useEffect(() => {
     if (!game || training) return;
-    const key = `nomad:summary:${room.id}`;
     const done = game.phase === "finished" ? game.round : game.round - 1;
-    let shown: number | null = null;
-    try {
-      shown = Number(localStorage.getItem(key) ?? "NaN");
-    } catch {
-      shown = null;
-    }
-    // On first sight of a room, earlier rounds count as seen.
-    if (shown === null || Number.isNaN(shown)) {
-      try {
-        localStorage.setItem(key, String(done));
-      } catch {
-        /* Storage blocked: summaries stay manual. */
-      }
-      return;
-    }
-    if (done > shown && done >= 1) {
-      try {
-        localStorage.setItem(key, String(done));
-      } catch {
-        /* Storage blocked. */
-      }
+    const seen = roundSeen.current;
+    roundSeen.current = { room: room.id, done };
+    if (seen?.room === room.id && done > seen.done && done >= 1)
       setSummaryRound(done);
-    }
   }, [game?.round, game?.phase, room.id, !!training]);
   const isHost = room.me === room.hostId;
   const tableOpen = !!game && !training && !!onHome;
@@ -1259,7 +1242,7 @@ function GameRoom({
           </button>
         </div>
       )}
-      {game && summaryRound !== null && (
+      {game && summaryRound !== null && !receipt && (
         <RoundSummary
           game={game}
           round={summaryRound}

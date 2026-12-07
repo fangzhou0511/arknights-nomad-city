@@ -8,6 +8,7 @@ import {
   scoreGame,
 } from "../packages/rules/src/engine.ts";
 import {
+  ENTERPRISE_IMAGES,
   FACILITY_BY_ID,
   ROLE_BY_ID,
   VERIFIED_ENTERPRISES,
@@ -19,6 +20,7 @@ import {
   ORIPATHY_OPERATIVES,
   ORIPATHY_RULES_VERSION,
   ENTREPRENEURS,
+  oripathyEnterpriseImage,
 } from "../packages/rules/src/oripathy-data.ts";
 import type { GameState, Step } from "../packages/rules/src/types.ts";
 import { chooseBotAction } from "../packages/rules/src/bot.ts";
@@ -84,6 +86,32 @@ const step = (kind: string, data: Record<string, unknown> = {}): Step => ({
   kind,
   actor: "p0",
   data,
+});
+
+describe("感染者替换的罗德岛企业板", () => {
+  it("触发企业特效时罗德岛使用感染者企业板", () => {
+    const s = fixture();
+    const p0 = s.players.find((p) => p.id === "p0")!;
+    s.decision = {
+      playerId: "p0",
+      title: "测试",
+      kind: "effect",
+      options: [
+        {
+          id: "go",
+          label: "触发 1–2 级企业特效",
+          steps: [{ kind: "o:low-trigger", actor: "p0", data: { count: 1 } }],
+        },
+      ],
+    };
+    expect(p0.enterprise.rhodes).toBe(5);
+    const asked = applyCommand(s, "p0", { type: "choose", optionId: "go" });
+    const rhodes = asked.decision!.options.find((o) =>
+      o.id.startsWith("rhodes:"),
+    );
+    expect(rhodes?.image).toBe(oripathyEnterpriseImage("rhodes"));
+    expect(rhodes?.image).not.toBe(ENTERPRISE_IMAGES.rhodes);
+  });
 });
 
 describe("感染者配置与隐私", () => {
