@@ -1,5 +1,5 @@
 import { assetUrl } from "../resource-media.ts";
-import { useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import {
   ENTERPRISE_IMAGES,
   ENTERPRISE_NAMES,
@@ -241,6 +241,20 @@ function BuildPicker({
   );
 }
 
+type ActionKind = "main" | "quick" | "expert" | "end" | "choice";
+const ACTION_KINDS: ActionKind[] = ["main", "quick", "expert", "end"];
+const ACTION_SECTION_TITLES: Partial<Record<ActionKind, string>> = {
+  main: "主要行动",
+  quick: "快速行动 · 不占主要行动",
+  expert: "企业家技能 · 抉择与专属能力",
+};
+function actionKind(a: LegalAction): ActionKind {
+  if (a.id.startsWith("expert:")) return "expert";
+  return a.group === "main" || a.group === "quick" || a.group === "end"
+    ? a.group
+    : "choice";
+}
+
 export function ActionComposer({
   game,
   selected,
@@ -277,6 +291,18 @@ export function ActionComposer({
   );
   const label = (text: string) =>
     placing ? text.replace(/ · 格 \d+/g, "") : displayLabel(text);
+  // On your own turn, main actions, quick actions and the entrepreneur's
+  // skills each get a heading and a colour; choices inside a step do not.
+  const sections = (
+    decision
+      ? [{ kind: "choice" as ActionKind, items: actions }]
+      : ACTION_KINDS.map((kind) => ({
+          kind,
+          items: actions.filter((a) => actionKind(a) === kind),
+        }))
+  ).filter((v) => v.items.length);
+  const titled =
+    sections.filter((v) => ACTION_SECTION_TITLES[v.kind]).length > 1;
   const option = decision?.options.find(
     (o) => o.id === selected?.command.optionId,
   );
@@ -469,63 +495,84 @@ export function ActionComposer({
             <div
               className={`action-list ${decision?.options.some((o) => o.image) ? "illustrated-choices" : ""}`}
             >
-              {actions.map((a) => {
-                const o = decision?.options.find(
-                  (o) => o.id === a.command.optionId,
-                );
-                return (
-                  <div className="action-row" key={a.id}>
-                    <button
-                      className={`action-button ${selected?.id === a.id ? "picked" : ""} ${a.group === "end" ? "end-action" : ""} ${a.group === "quick" ? "quick-action" : ""}`}
-                      disabled={disabled}
-                      aria-label={label(a.label)}
-                      aria-pressed={selected?.id === a.id}
-                      onClick={() => onSelect(a)}
+              {sections.map((section) => (
+                <Fragment key={section.kind}>
+                  {titled && ACTION_SECTION_TITLES[section.kind] && (
+                    <h5
+                      className="action-section-title"
+                      data-action-kind={section.kind}
                     >
-                      {o?.image && <img src={assetUrl(o.image)} alt="" />}
-                      {a.command.type === "main" && (
-                        <ActionEmblem action={a.id} />
-                      )}
-                      <span>{label(a.label)}</span>
-                      {a.command.type === "role" &&
-                        (a.command.mode?.startsWith("flow|")
-                          ? a.command.mode.split("|")[1]
-                          : me.selected) === "elysium" &&
-                        a.command.mode?.includes("strategy") && (
-                          <span
-                            className="role-gain"
-                            aria-label={`获得 4 ${elysiumGain(me.wallet)
-                              .map((r) => RESOURCE_NAMES[r])
-                              .join(" 或 ")}`}
-                          >
-                            {elysiumGain(me.wallet).map((r, i) => (
-                              <span key={r}>
-                                {i > 0 && "/"}
-                                <ResourceToken type={r} />
-                              </span>
-                            ))}
-                            <b>4</b>
-                          </span>
-                        )}
-                      <span aria-hidden="true">
-                        {selected?.id === a.id ? "✓" : "›"}
-                      </span>
-                    </button>
-                    {o &&
-                      (o.image ||
-                        (decision?.kind === "lab" &&
-                          departmentDetail(Number(o.id)))) && (
+                      {ACTION_SECTION_TITLES[section.kind]}
+                    </h5>
+                  )}
+                  {section.items.map((a) => {
+                    const o = decision?.options.find(
+                      (o) => o.id === a.command.optionId,
+                    );
+                    return (
+                      <div className="action-row" key={a.id}>
                         <button
-                          className="choice-detail-button"
-                          aria-label={`查看${o.label}的牌面`}
-                          onClick={() => onDetail(choiceDetail(game, o))}
+                          className={`action-button ${selected?.id === a.id ? "picked" : ""} ${a.group === "end" ? "end-action" : ""} ${a.group === "quick" ? "quick-action" : ""}`}
+                          data-action-kind={
+                            decision ? undefined : actionKind(a)
+                          }
+                          disabled={disabled}
+                          aria-label={label(a.label)}
+                          aria-pressed={selected?.id === a.id}
+                          onClick={() => onSelect(a)}
                         >
-                          ↗
+                          {o?.image && <img src={assetUrl(o.image)} alt="" />}
+                          {a.command.type === "main" && (
+                            <ActionEmblem action={a.id} />
+                          )}
+                          <span>{label(a.label)}</span>
+                          {!decision && actionKind(a) === "expert" && (
+                            <em className="action-kind-tag">
+                              企业家技能 ·{" "}
+                              {a.group === "main" ? "主要" : "快速"}
+                            </em>
+                          )}
+                          {a.command.type === "role" &&
+                            (a.command.mode?.startsWith("flow|")
+                              ? a.command.mode.split("|")[1]
+                              : me.selected) === "elysium" &&
+                            a.command.mode?.includes("strategy") && (
+                              <span
+                                className="role-gain"
+                                aria-label={`获得 4 ${elysiumGain(me.wallet)
+                                  .map((r) => RESOURCE_NAMES[r])
+                                  .join(" 或 ")}`}
+                              >
+                                {elysiumGain(me.wallet).map((r, i) => (
+                                  <span key={r}>
+                                    {i > 0 && "/"}
+                                    <ResourceToken type={r} />
+                                  </span>
+                                ))}
+                                <b>4</b>
+                              </span>
+                            )}
+                          <span aria-hidden="true">
+                            {selected?.id === a.id ? "✓" : "›"}
+                          </span>
                         </button>
-                      )}
-                  </div>
-                );
-              })}
+                        {o &&
+                          (o.image ||
+                            (decision?.kind === "lab" &&
+                              departmentDetail(Number(o.id)))) && (
+                            <button
+                              className="choice-detail-button"
+                              aria-label={`查看${o.label}的牌面`}
+                              onClick={() => onDetail(choiceDetail(game, o))}
+                            >
+                              ↗
+                            </button>
+                          )}
+                      </div>
+                    );
+                  })}
+                </Fragment>
+              ))}
             </div>
           </>
         )}

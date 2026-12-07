@@ -294,3 +294,190 @@
 .covered-back[data-back="flow"] b {
   background: #6a3f9a;
 }
+
+/* Dilemma cards: usable, used and ongoing tell apart by more than colour. */
+.dossier-counter {
+  flex-wrap: wrap;
+}
+.dossier-counter-note {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  color: #5c4f37;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.dossier-counter-note.is-general {
+  padding-top: 8px;
+  border-top: 1px dashed var(--file-rule, #b6a37a);
+}
+.dossier-decision-card.is-ready {
+  box-shadow:
+    0 0 0 3px #5f8f3e,
+    2px 3px #b3a17b;
+}
+.dossier-decision-card.is-ready .dossier-decision-status {
+  background: #4d7a31;
+  font-weight: 700;
+}
+.dossier-decision-card.is-used img {
+  filter: grayscale(0.85) brightness(0.8);
+}
+.dossier-decision-card.is-used .dossier-decision-status {
+  background: #6b675a;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.dossier-decision-card.is-passive .dossier-decision-status {
+  background: #3d4a5c;
+}
+.dossier-decision-status i {
+  margin-right: 5px;
+  font-style: normal;
+}
+.dossier-used-stamp {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  padding: 3px 12px;
+  color: #a5382a;
+  font-size: 20px;
+  letter-spacing: 0.2em;
+  white-space: nowrap;
+  background: #f4ead2cc;
+  border: 3px double #a5382a;
+  translate: -50% -50%;
+  rotate: -14deg;
+}
+.dossier-use {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 7px 8px;
+  color: #fff6de;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  background: #4d7a31;
+  border: 1px solid #2f4e1c;
+  border-radius: 2px;
+  cursor: pointer;
+}
+.dossier-use.is-main {
+  background: #8a5a1c;
+  border-color: #5c3a10;
+}
+.dossier-use small {
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
+  opacity: 0.85;
+}
+.dossier-use:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.dossier-use-hint {
+  display: block;
+  margin-top: 8px;
+  color: #5c4f37;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* Each player's dilemmas at a glance in the sidebar. */
+.dilemma-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 2px;
+}
+.game-sidebar .entrepreneur-info .dilemma-strip {
+  background: none;
+  border: 0;
+}
+.dilemma-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+  color: #fff;
+  font:
+    700 10px/15px system-ui,
+    sans-serif;
+  border-radius: 2px;
+}
+.dilemma-chip i {
+  font-style: normal;
+  font-size: 9px;
+}
+.dilemma-chip[data-state="ready"] {
+  background: #4d7a31;
+}
+.dilemma-chip[data-state="used"] {
+  color: #e8e2d2;
+  background: #7a7566;
+  text-decoration: line-through;
+}
+.dilemma-chip[data-state="passive"] {
+  background: #3d4a5c;
+}
+
+/* The action list on your turn: a colour and a heading per kind. */
+.action-section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 4px;
+  padding-left: 7px;
+  color: #3b3424;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  border-left: 4px solid var(--kind-color);
+}
+.action-section-title:first-child {
+  margin-top: 2px;
+}
+[data-action-kind] {
+  --kind-color: #8a5a1c;
+}
+[data-action-kind="quick"] {
+  --kind-color: #4d7a31;
+}
+[data-action-kind="expert"] {
+  --kind-color: #7a3b8f;
+}
+.action-section-title {
+  grid-column: 1 / -1;
+}
+.action-button[data-action-kind="main"],
+.action-button[data-action-kind="quick"],
+.action-button[data-action-kind="expert"],
+.dossier-window .action-button[data-action-kind="main"],
+.dossier-window .action-button[data-action-kind="quick"],
+.dossier-window .action-button[data-action-kind="expert"] {
+  border-left: 4px solid var(--kind-color);
+}
+.dossier-window .action-button[data-action-kind="main"] {
+  background: #f3e9d4;
+}
+.dossier-window .action-button[data-action-kind="quick"] {
+  background: #e7eedc;
+}
+.dossier-window .action-button[data-action-kind="expert"] {
+  background: #efe1f1;
+}
+.dossier-window .action-button[data-action-kind]:hover:not(:disabled) {
+  border-left-color: var(--kind-color);
+  filter: brightness(0.96);
+}
+.action-kind-tag {
+  margin-left: auto;
+  padding: 1px 5px;
+  color: #fff;
+  font-size: 10px;
+  font-style: normal;
+  white-space: nowrap;
+  background: var(--kind-color);
+  border-radius: 2px;
+}

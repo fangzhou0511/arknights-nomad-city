@@ -2032,7 +2032,19 @@ function GameRoom({
               title="感染者 · 企业家档案"
               onClose={() => setDrawer(null)}
             >
-              <OripathyPanel game={game} onDetail={setDetail} />
+              <OripathyPanel
+                game={game}
+                onDetail={setDetail}
+                onUse={
+                  net.busy || net.status !== "online"
+                    ? undefined
+                    : (a) => {
+                        action(a);
+                        setDrawer(null);
+                        showInteraction("action");
+                      }
+                }
+              />
             </Modal>
           )}
           {drawer === "supply" && (

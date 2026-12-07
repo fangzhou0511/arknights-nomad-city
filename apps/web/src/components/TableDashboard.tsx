@@ -1,5 +1,9 @@
 import { assetUrl } from "../resource-media.ts";
-import { specialMarkers } from "../entrepreneur-markers.ts";
+import {
+  DILEMMA_STATE_TEXT,
+  dilemmaState,
+  specialMarkers,
+} from "../entrepreneur-markers.ts";
 import type { CSSProperties } from "react";
 import {
   ENTERPRISE_IMAGES,
@@ -113,10 +117,39 @@ export function TableDashboard({
               {specialMarkers(p).length > 0 && (
                 <small className="entrepreneur-special">
                   {specialMarkers(p).map((m) => (
-                    <span key={m.label}>
+                    <span key={m.label} title={m.note}>
                       {m.label} <b>{m.value}</b>
                     </span>
                   ))}
+                </small>
+              )}
+              {!!p.oripathy?.dilemmas.length && (
+                <small
+                  className="dilemma-strip"
+                  aria-label={`${p.name}的抉择：${p.oripathy.dilemmas
+                    .map(
+                      (d) =>
+                        `第 ${d.round} 回合 ${d.side} ${DILEMMA_STATE_TEXT[dilemmaState(d)]}`,
+                    )
+                    .join("，")}`}
+                >
+                  {p.oripathy.dilemmas.map((d) => {
+                    const state = dilemmaState(d);
+                    return (
+                      <span
+                        key={d.round}
+                        className="dilemma-chip"
+                        data-state={state}
+                        title={`第 ${d.round} 回合 ${d.side} 方案 · ${DILEMMA_STATE_TEXT[state]}`}
+                      >
+                        {d.round}
+                        {d.side}
+                        <i aria-hidden="true">
+                          {{ ready: "●", used: "✓", passive: "∞" }[state]}
+                        </i>
+                      </span>
+                    );
+                  })}
                 </small>
               )}
             </div>
