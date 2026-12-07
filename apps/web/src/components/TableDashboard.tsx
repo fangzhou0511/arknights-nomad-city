@@ -1,4 +1,5 @@
 import { assetUrl } from "../resource-media.ts";
+import { specialMarkers } from "../entrepreneur-markers.ts";
 import type { CSSProperties } from "react";
 import {
   ENTERPRISE_IMAGES,
@@ -104,6 +105,15 @@ export function TableDashboard({
                         : "规划路线与路费…"
                   : `可用标记 ${p.availableMarkers} · 手牌 ${p.handCount}`}
               </small>
+              {specialMarkers(p).length > 0 && (
+                <small className="entrepreneur-special">
+                  {specialMarkers(p).map((m) => (
+                    <span key={m.label}>
+                      {m.label} <b>{m.value}</b>
+                    </span>
+                  ))}
+                </small>
+              )}
             </div>
             <span className="entrepreneur-score">
               <FlipNumber value={p.wallet.score} />
