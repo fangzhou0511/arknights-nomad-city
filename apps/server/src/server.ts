@@ -102,6 +102,65 @@ export function createGameServer(options: ServerOptions = {}) {
   );
   const root = resolve(options.webRoot ?? "apps/web/dist");
   const clients = new Map<WebSocket, Client>();
+  /**
+   * Requests to take over a seat of a game in progress from a new browser or
+   * device, where the seat's own credential is gone. Held in memory: a
+   * request lives two minutes, and a restart simply lets the player ask again.
+   */
+  const seatClaims = new Map<
+    string,
+    {
+      roomId: string;
+      seatId: string;
+      seatName: string;
+      claimant: string;
+      secretHash: string;
+      status: "pending" | "approved" | "denied";
+      token?: string;
+      expires: number;
+    }
+  >();
+  const CLAIM_MS = 120_000;
+  function expireClaims() {
+    const now = Date.now();
+    for (const [id, claim] of seatClaims)
+      if (claim.expires < now - CLAIM_MS) seatClaims.delete(id);
+      else if (claim.status === "pending" && claim.expires < now) {
+        claim.status = "denied";
+        closeClaim(claim.roomId, id);
+      }
+  }
+  function claimPrompt(id: string) {
+    const claim = seatClaims.get(id)!;
+    return {
+      type: "seat-claim",
+      requestId: id,
+      seatId: claim.seatId,
+      seatName: claim.seatName,
+      claimant: claim.claimant,
+      expiresAt: claim.expires,
+    };
+  }
+  function announceClaim(roomId: string, id: string) {
+    const claim = seatClaims.get(id)!;
+    for (const [ws, c] of clients)
+      if (c.roomId === roomId && c.playerId !== claim.seatId)
+        send(ws, claimPrompt(id));
+  }
+  function closeClaim(roomId: string, id: string) {
+    for (const [ws, c] of clients)
+      if (c.roomId === roomId)
+        send(ws, { type: "seat-claim-closed", requestId: id });
+  }
+  /** Gives a seat a fresh credential; the old one stops working. */
+  function reissue(room: Room, seat: Seat) {
+    const token = randomBytes(32).toString("base64url");
+    seat.tokenHash = hash(token);
+    room.revision++;
+    room.updatedAt = new Date().toISOString();
+    store.save(room);
+    return token;
+  }
   const queues = new Map<string, Promise<void>>();
   const queued = new Map<string, number>();
   const botTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -209,6 +268,7 @@ export function createGameServer(options: ServerOptions = {}) {
       targetPlayers: room.targetPlayers ?? null,
       revision: room.revision,
       phase: room.game?.phase ?? "lobby",
+      round: room.game?.round ?? null,
       rulesVersion:
         room.game?.rulesVersion ??
         (room.oripathy ? ORIPATHY_RULES_VERSION : RULES_VERSION),
@@ -431,7 +491,7 @@ export function createGameServer(options: ServerOptions = {}) {
         }
         if (
           req.method === "POST" &&
-          (/^\/api\/rooms(?:\/[A-Z0-9]{6}\/(?:join|leave))?$/.test(
+          (/^\/api\/rooms(?:\/[A-Z0-9]{6}\/(?:join|leave|claim(?:\/[a-f0-9]{32})?))?$/.test(
             url.pathname,
           ) ||
             url.pathname === "/api/matchmaking" ||
@@ -543,7 +603,117 @@ export function createGameServer(options: ServerOptions = {}) {
               json(res, 429, { error: "房间操作较多，请稍后重试" });
             return;
           }
+          const polled =
+            /^\/api\/rooms\/([A-Z0-9]{6})\/claim\/([a-f0-9]{32})$/.exec(
+              url.pathname,
+            );
+          if (polled) {
+            expireClaims();
+            const claim = seatClaims.get(polled[2]);
+            if (
+              !claim ||
+              claim.roomId !== polled[1] ||
+              typeof input.secret !== "string" ||
+              input.secret.length > 256 ||
+              !validToken(input.secret, claim.secretHash)
+            ) {
+              json(res, 404, { error: "认领请求不存在或已过期，请重新认领" });
+              return;
+            }
+            if (claim.status === "pending") {
+              json(res, 202, { pending: true, expiresAt: claim.expires });
+              return;
+            }
+            seatClaims.delete(polled[2]);
+            const room = store.get(claim.roomId);
+            if (claim.status === "denied" || !room || !claim.token) {
+              json(res, 403, { error: "房内玩家没有同意这次认领，或已超时" });
+              return;
+            }
+            json(res, 200, {
+              room: view(room, claim.seatId),
+              token: claim.token,
+            });
+            return;
+          }
           const name = nickname(input.name);
+          const claimed = /^\/api\/rooms\/([A-Z0-9]{6})\/claim$/.exec(
+            url.pathname,
+          );
+          if (claimed) {
+            rate("claim:" + clientAddress(req), 12);
+            const id = claimed[1];
+            const accepted = serial(id, () => {
+              try {
+                expireClaims();
+                const room = store.get(id);
+                if (!room) {
+                  json(res, 404, { error: "房间不存在" });
+                  return;
+                }
+                if (!room.game) {
+                  json(res, 409, { error: "对局还没开始，请直接加入房间" });
+                  return;
+                }
+                const seat = room.seats.find(
+                  (s) => !s.bot && s.id === input.seatId,
+                );
+                if (!seat) {
+                  json(res, 404, { error: "席位不存在" });
+                  return;
+                }
+                if (online(room.id, seat.id)) {
+                  json(res, 409, { error: "这个席位正在线上，无法认领" });
+                  return;
+                }
+                const approvers = room.seats.filter(
+                  (s) => !s.bot && s.id !== seat.id && online(room.id, s.id),
+                );
+                // Nobody else is here to ask, such as a game against bots.
+                if (!approvers.length) {
+                  const token = reissue(room, seat);
+                  json(res, 200, { room: view(room, seat.id), token });
+                  broadcast(id);
+                  return;
+                }
+                for (const [other, claim] of seatClaims)
+                  if (
+                    claim.roomId === id &&
+                    claim.seatId === seat.id &&
+                    claim.status === "pending"
+                  ) {
+                    seatClaims.delete(other);
+                    closeClaim(id, other);
+                  }
+                const requestId = randomBytes(16).toString("hex");
+                const secret = randomBytes(24).toString("base64url");
+                seatClaims.set(requestId, {
+                  roomId: id,
+                  seatId: seat.id,
+                  seatName: seat.name,
+                  claimant: name,
+                  secretHash: hash(secret),
+                  status: "pending",
+                  expires: Date.now() + CLAIM_MS,
+                });
+                announceClaim(id, requestId);
+                json(res, 202, {
+                  requestId,
+                  secret,
+                  approvers: approvers.map((s) => s.name),
+                  expiresAt: Date.now() + CLAIM_MS,
+                });
+              } catch (error) {
+                json(res, 400, {
+                  error:
+                    error instanceof Error ? error.message : "认领席位失败",
+                });
+              }
+            });
+            if (!accepted)
+              json(res, 429, { error: "房间操作较多，请稍后重试" });
+            return;
+          }
           if (url.pathname === "/api/matchmaking") {
             rate(
               "match-register:" + clientAddress(req),
@@ -616,7 +786,12 @@ export function createGameServer(options: ServerOptions = {}) {
                 return;
               }
               if (room.game) {
-                json(res, 409, { error: "对局已开始，席位已锁定" });
+                json(res, 409, {
+                  error: "对局已开始，席位已锁定",
+                  claimable: room.seats
+                    .filter((s) => !s.bot && !online(room.id, s.id))
+                    .map((s) => ({ id: s.id, name: s.name })),
+                });
                 return;
               }
               if (room.seats.length >= capacity(room)) {
@@ -923,6 +1098,14 @@ export function createGameServer(options: ServerOptions = {}) {
           matching.claim(message.token, room.id, seat.id);
           clearTimeout(authTimer);
           broadcast(room.id);
+          expireClaims();
+          for (const [id, claim] of seatClaims)
+            if (
+              claim.roomId === room.id &&
+              claim.status === "pending" &&
+              claim.seatId !== seat.id
+            )
+              send(ws, claimPrompt(id));
         } catch (error) {
           send(ws, {
             type: "error",
@@ -936,6 +1119,50 @@ export function createGameServer(options: ServerOptions = {}) {
       const client = clients.get(ws);
       if (!client) {
         send(ws, { type: "error", message: "请先验证席位" });
+        return;
+      }
+      if (message.type === "seat-claim-decision") {
+        const requestId = message.requestId;
+        const accepted = serial(client.roomId, () => {
+          try {
+            rate(`seat:${client.playerId}`, 600);
+          } catch (error) {
+            send(ws, {
+              type: "error",
+              message: error instanceof Error ? error.message : "操作过于频繁",
+            });
+            return;
+          }
+          expireClaims();
+          const claim =
+            typeof requestId === "string"
+              ? seatClaims.get(requestId)
+              : undefined;
+          if (
+            !claim ||
+            claim.roomId !== client.roomId ||
+            claim.status !== "pending" ||
+            claim.seatId === client.playerId
+          ) {
+            send(ws, { type: "seat-claim-closed", requestId });
+            return;
+          }
+          const room = store.get(client.roomId);
+          const seat = room?.seats.find((s) => !s.bot && s.id === claim.seatId);
+          if (
+            room &&
+            seat &&
+            message.approve === true &&
+            !online(room.id, seat.id)
+          ) {
+            claim.token = reissue(room, seat);
+            claim.status = "approved";
+            broadcast(room.id);
+          } else claim.status = "denied";
+          closeClaim(client.roomId, requestId);
+        });
+        if (!accepted)
+          send(ws, { type: "error", message: "房间操作较多，请稍后重试" });
         return;
       }
       const receivedAt = performance.now();
