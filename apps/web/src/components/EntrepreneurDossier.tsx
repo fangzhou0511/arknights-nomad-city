@@ -1,4 +1,5 @@
 import { assetUrl } from "../resource-media.ts";
+import { ENTREPRENEUR_MARKER_NAMES } from "../entrepreneur-markers.ts";
 import { useState, type CSSProperties } from "react";
 import {
   ENTREPRENEURS,
@@ -26,12 +27,7 @@ export function EntrepreneurDossier({
   const p = game.players.find((p) => p.id === playerId) ?? game.players[0];
   const e = p.oripathy!;
   const identity = ENTREPRENEURS.find((who) => who.id === e.entrepreneur);
-  const markerName = (
-    { thiago: "声望", agnes: "指令", pioneer: "收集标记" } as Record<
-      string,
-      string
-    >
-  )[e.entrepreneur ?? ""];
+  const markerName = ENTREPRENEUR_MARKER_NAMES[e.entrepreneur ?? ""];
   const hasContract = game.oripathy!.contracts.includes(p.id);
   const cardButton = (
     id: string,
