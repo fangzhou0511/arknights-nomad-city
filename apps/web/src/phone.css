@@ -387,6 +387,10 @@
   transform: translate(var(--fan-x), var(--fan-y)) rotate(var(--fan-angle));
   z-index: var(--fan-index);
 }
+/* Touch leaves hover behind after a tap; phones do not lift on hover. */
+.phone-layout .fan-hand .hand-slot > .hand-lift {
+  transform: none;
+}
 .phone-layout .fan-hand.is-expanded .hand-slot.is-picked {
   transform: translate(var(--fan-x), -12px) scale(1.08);
   z-index: 100;

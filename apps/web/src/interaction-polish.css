@@ -72,14 +72,31 @@
 }
 .fan-hand.is-expanded.is-multiselect .hand-slot,
 .fan-hand.is-expanded.is-multiselect .hand-slot:hover,
+.fan-hand.is-expanded.is-multiselect .hand-slot.is-aimed,
 .fan-hand.is-expanded.is-multiselect .hand-slot:has(:focus-visible),
 .phone-layout .fan-hand.is-expanded.is-multiselect .hand-slot.is-picked {
   transform: translate(var(--fan-x), calc(var(--fan-y) - var(--selection-lift)))
     rotate(var(--fan-angle));
   z-index: var(--fan-index);
 }
+/*
+ * The card the mouse aims at comes to the front where it lies, without
+ * moving or growing, so its full face and its full-effect button are on top
+ * and nothing jumps. Only that card shows the button; selected cards no
+ * longer leave theirs over the neighbours.
+ */
+.fan-hand.is-expanded.is-multiselect .hand-slot.is-aimed,
+.fan-hand.is-expanded.is-multiselect .hand-slot:has(:focus-visible) {
+  z-index: 105;
+}
+.fan-hand.is-expanded.is-multiselect
+  .hand-slot.is-picked:not(.is-aimed, :has(:focus-visible))
+  .hand-detail {
+  opacity: 0;
+  pointer-events: none;
+}
 @media (hover: hover) and (pointer: fine) {
-  .fan-hand.is-expanded.is-multiselect .hand-slot:hover {
+  .fan-hand.is-expanded.is-multiselect .hand-slot.is-aimed {
     filter: brightness(1.08);
   }
 }
