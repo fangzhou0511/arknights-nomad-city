@@ -40,6 +40,7 @@ import {
 import { COMPLETE_RHINE_RULES, RHINE_DEPARTMENTS } from "./original-labs.ts";
 import type { OriginalLabReward } from "./original-labs.ts";
 import type {
+  CardBack,
   Command,
   Decision,
   GameState,
@@ -3955,6 +3956,23 @@ export function resourceScoring(
  * sites and roads, 2 for a city parked there, and the Oripathy bonuses. The
  * end-game scoring and the table's region view both read this.
  */
+/**
+ * The backs of a player's face-down role cards: the role covered this round
+ * until it is revealed, then any flows covered beside it. Everyone at the table
+ * sees these backs, so they say which deck a card came from but not which card.
+ */
+export function coveredBacks(p: Player): CardBack[] {
+  const back = (role: string): CardBack =>
+    role.startsWith("o-flow-")
+      ? "flow"
+      : ROLE_BY_ID[role]?.operative
+        ? "rhodes"
+        : "role";
+  return [
+    ...(p.selected && !p.revealed ? [back(p.selected)] : []),
+    ...(p.coveredFlows ?? []).map(back),
+  ];
+}
 export function regionStandings(s: GameState): RegionStanding[] {
   const regionIds = [
     ...new Set([...s.board.nodes, ...s.board.roads].map((n) => n.region)),
@@ -4189,6 +4207,7 @@ export function projectView(s: GameState, id: string): PlayerView {
       availableMarkers: stock(s, p.id),
       selected: p.id === id || p.revealed ? p.selected : null,
       coveredFlows: p.id === id ? p.coveredFlows : [],
+      coveredBacks: coveredBacks(p),
       oripathy: p.oripathy,
     })),
     decision: decision

@@ -15,6 +15,7 @@ import { PlayerResourceStrip, ResourceStock } from "./ResourceStock.tsx";
 import { MarkerBox } from "./MarkerBox.tsx";
 import { ResourceScoreTip } from "./ResourceScoreTip.tsx";
 import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
+import { CoveredBacks } from "./CoveredBacks.tsx";
 import { oripathyEnterpriseImage } from "../../../../packages/rules/src/oripathy-data.ts";
 
 export function TableDashboard({
@@ -68,9 +69,12 @@ export function TableDashboard({
             onClick={() => onCity(p.id)}
             aria-label={`查看${p.name}的城市与资源`}
           >
-            <div className="entrepreneur-portrait">
-              <EntrepreneurPortrait player={p} />
-              <span>{PLAYER_SYMBOLS[p.seat]}</span>
+            <div className="player-row-lead">
+              <CoveredBacks player={p} />
+              <div className="entrepreneur-portrait">
+                <EntrepreneurPortrait player={p} />
+                <span>{PLAYER_SYMBOLS[p.seat]}</span>
+              </div>
             </div>
             {game.players[game.first]?.id === p.id && (
               <PresidentBadge compact />

@@ -284,6 +284,8 @@ export type RegionStanding = {
   /** What the winner would score at the end, as things stand. */
   points: number;
 };
+/** The back of a face-down role card: which of the three decks it came from. */
+export type CardBack = "role" | "rhodes" | "flow";
 export type PlayerView = Omit<
   GameState,
   | "queue"
@@ -310,6 +312,8 @@ export type PlayerView = Omit<
     handCount: number;
     selected: string | null;
     availableMarkers: number;
+    /** Backs of this player's face-down role cards; backs are public. */
+    coveredBacks: CardBack[];
   })[];
   decision:
     | (Omit<Decision, "options"> & {

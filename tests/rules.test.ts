@@ -298,6 +298,28 @@ describe("规则引擎", () => {
     s.players[0].city = "A-01";
     expect(scoreGame(s)[0].regions.A).toBe(3);
   });
+  it("盖放的角色牌只公开卡背：普通、罗德岛与流形各有其背，翻开后不再算盖牌", () => {
+    const s = fixture();
+    const [a, b, c] = s.players;
+    a.selected = "texas";
+    a.revealed = false;
+    b.selected = "w";
+    b.revealed = false;
+    b.coveredFlows = ["o-flow-a"];
+    c.selected = "liskarm";
+    c.revealed = true;
+    const view = projectView(s, "p2");
+    expect(view.players[0]).toMatchObject({
+      selected: null,
+      coveredBacks: ["role"],
+    });
+    expect(view.players[1]).toMatchObject({
+      selected: null,
+      coveredFlows: [],
+      coveredBacks: ["rhodes", "flow"],
+    });
+    expect(view.players[2].coveredBacks).toEqual([]);
+  });
   it("牌桌视图的区域影响力与终局区域分一致，平局列出并列者", () => {
     const s = fixture();
     for (const site of Object.values(s.sites)) site.slots.fill(null);
