@@ -13,47 +13,59 @@ const resources: Record<string, Resource> = {
 };
 
 /**
- * Points as a gold scoring badge with the amount printed inside, which reads
- * at a glance where a small outline token and a separate number did not.
+ * Points as the gold scoring badge printed on the enterprise boards: a gold
+ * hexagon with a lighter inner hexagon and the amount in the middle, so a
+ * level that grants 2 points shows a 2, not the same mark as a 1.
  */
 function ScoreBadge({ points }: { points: string }) {
   // useId may contain colons, which break url(#…) references.
-  const gold = `score-badge-gold-${useId().replace(/[^\w-]/g, "")}`;
+  const id = useId().replace(/[^w-]/g, "");
+  const gold = `score-badge-gold-${id}`;
+  const face = `score-badge-face-${id}`;
   return (
     <span className="score-badge" role="img" aria-label={`${points} 分`}>
       <svg viewBox="0 0 40 36" aria-hidden="true" focusable="false">
         <defs>
           <linearGradient id={gold} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#ffe08a" />
-            <stop offset="0.55" stopColor="#e7ae3d" />
-            <stop offset="1" stopColor="#b87a22" />
+            <stop offset="0" stopColor="#ffd97a" />
+            <stop offset="0.5" stopColor="#e2a536" />
+            <stop offset="1" stopColor="#a96d1d" />
+          </linearGradient>
+          <linearGradient id={face} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#fbe3a0" />
+            <stop offset="1" stopColor="#e9b54c" />
           </linearGradient>
         </defs>
         <path
           d="M10 2h20l9 16-9 16H10L1 18Z"
           fill={`url(#${gold})`}
-          stroke="#8a5a1c"
+          stroke="#7f5418"
           strokeWidth="2"
           strokeLinejoin="round"
         />
         <path
-          d="M12.5 6.5h15L34 18l-6.5 11.5h-15L6 18Z"
-          fill="none"
-          stroke="#fff1c2"
-          strokeOpacity="0.85"
-          strokeWidth="1.4"
+          d="M13 7h14l6.5 11L27 29H13L6.5 18Z"
+          fill={`url(#${face})`}
+          stroke="#a0691f"
+          strokeWidth="1.3"
           strokeLinejoin="round"
         />
-        <circle
-          cx="20"
-          cy="18"
-          r="8.6"
-          fill="#f6c95a"
-          stroke="#9a651f"
-          strokeWidth="1.6"
-        />
+        <text
+          x="20"
+          y="18.5"
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontFamily="Georgia, 'Times New Roman', serif"
+          fontWeight="800"
+          fontSize={points.length > 1 ? 13 : 16}
+          fill="#fff6dc"
+          stroke="#7a4b12"
+          strokeWidth="2.4"
+          paintOrder="stroke"
+        >
+          {points}
+        </text>
       </svg>
-      <b aria-hidden="true">{points}</b>
     </span>
   );
 }
