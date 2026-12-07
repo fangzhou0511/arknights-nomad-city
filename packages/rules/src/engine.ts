@@ -2489,6 +2489,12 @@ function execute(s: GameState, step: Step) {
     }
     case "least-resource": {
       const min = Math.min(...BASIC.map((r) => p.wallet[r]));
+      const least = BASIC.filter((r) => p.wallet[r] === min);
+      // Only a tie between the lowest resources leaves something to choose.
+      if (least.length === 1) {
+        prepend(s, [gain(id, { [least[0]]: 4 })]);
+        return;
+      }
       decide(
         s,
         id,
@@ -2606,6 +2612,7 @@ function execute(s: GameState, step: Step) {
       const cards = [...p.discard];
       p.hand.push(...cards);
       p.discard = [];
+      if (cards.length) log(s, id, `回收 ${cards.length} 张角色牌`);
       prepend(
         s,
         cards.map(() => task("recall-reward", id)),
@@ -3100,6 +3107,11 @@ function execute(s: GameState, step: Step) {
       ]);
       return;
     case "rhodes-recall-at":
+      log(
+        s,
+        id,
+        `收回 ${ROLE_BY_ID[data.role]?.name ?? data.role}，其余 ${p.hand.length} 张手牌移入弃牌区`,
+      );
       p.discard = p.discard.filter((r) => r !== data.role);
       p.discard.push(...p.hand);
       p.hand = [data.role];
@@ -3396,6 +3408,8 @@ function execute(s: GameState, step: Step) {
       for (let i = 0; i < s.players.length; i++) {
         const v = s.players[(s.first + i) % s.players.length];
         if (!v.hand.length) {
+          if (v.discard.length)
+            log(s, v.id, `手牌用完，回收 ${v.discard.length} 张角色牌`);
           v.hand.push(...v.discard);
           v.discard = [];
         }

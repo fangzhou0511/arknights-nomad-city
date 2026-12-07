@@ -401,3 +401,21 @@
     scale: 1;
   }
 }
+/* 极境's strategy: the resource it would bring, as icons after the option. */
+.action-button .role-gain {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  font-weight: 700;
+}
+.action-button .role-gain .stock-token,
+.action-button .role-gain svg,
+.action-button .role-gain img {
+  width: 18px;
+  height: 18px;
+}
+.action-button .role-gain b {
+  margin-left: 2px;
+  font-variant-numeric: tabular-nums;
+}

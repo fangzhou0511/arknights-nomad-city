@@ -15,7 +15,10 @@ function playTo(game: GameState, round: number) {
     const action =
       game.decision || parallel
         ? (actions.find((a) => a.id === "done") ?? actions[0])
-        : (actions.find((a) => a.id === "build") ??
+        : (actions.find(
+            (a) => a.command.type === "role" && a.command.mode === "strategy",
+          ) ??
+          actions.find((a) => a.id === "build") ??
           actions.find((a) => a.id === "deploy") ??
           actions.find((a) => a.id === "end") ??
           actions[0]);
@@ -87,13 +90,17 @@ test("回合结束弹出小结，日志按行动轮分段并标出剩余资源",
   await expect(journal.locator(".journal-change").first()).toContainText(
     /，(剩|现有) \d+/,
   );
-  // A build lists the facility once, not the action choice as well.
-  await expect(page.locator(".round-summary-builds li")).toHaveCount(0);
+  // Picking and dropping harvest sites is planning, not play.
+  await expect(journal).not.toContainText("的采集选择");
+  await expect(journal).not.toContainText("· 总路费");
   await page.screenshot({
     path: `test-results/${info.project.name}-journal.png`,
     animations: "disabled",
   });
-  // Past rounds can be reopened from the log.
-  await journal.getByRole("button", { name: "1", exact: true }).click();
+  // The summary sits where the round ends in the log.
+  await journal.getByRole("button", { name: "第 1 回合小结 ↗" }).click();
   await expect(summary).toBeVisible();
+  await expect(summary.locator(".round-summary-roles")).toContainText(
+    "第 1 回合 ·",
+  );
 });

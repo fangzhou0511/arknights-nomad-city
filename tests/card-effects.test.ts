@@ -222,6 +222,25 @@ describe("角色的策略、计谋与持续状态", () => {
       expect(s.queue).toEqual([]);
     },
   );
+  it("极境策略：最少的基础资源只有一种时直接获得，并列时才选择", () => {
+    let s = fixture();
+    s.players[0].selected = "elysium";
+    s.players[0].wallet = { ...s.players[0].wallet, rock: 3, ore: 5, iron: 7 };
+    s = applyCommand(s, "p0", { type: "role", mode: "strategy" });
+    expect(s.decision?.kind).not.toBe("least");
+    expect(s.players[0].wallet.rock).toBe(7);
+    let tie = fixture();
+    tie.players[0].selected = "elysium";
+    tie.players[0].wallet = {
+      ...tie.players[0].wallet,
+      rock: 2,
+      ore: 2,
+      iron: 7,
+    };
+    tie = applyCommand(tie, "p0", { type: "role", mode: "strategy" });
+    expect(tie.decision?.kind).toBe("least");
+    expect(tie.decision!.options.map((o) => o.id)).toEqual(["rock", "ore"]);
+  });
   it("异客只取走对手实际持有的基础资源，双方各得一分", () => {
     let s = fixture();
     s.players[0].selected = "passenger";

@@ -355,6 +355,11 @@
   border-color: #def3a9;
   background: #475d3c;
 }
+/* A toggle being saved keeps its look; no fade between clicks. */
+.route-target-list button:disabled {
+  opacity: 1;
+  cursor: progress;
+}
 .toll-breakdown {
   list-style: none;
   padding: 0;
