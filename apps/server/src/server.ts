@@ -25,6 +25,7 @@ import type { Command } from "../../../packages/rules/src/types.ts";
 import { RoomStore } from "./store.ts";
 import type { Room, Seat } from "./store.ts";
 import { Matchmaker, lobbyFilters, playerCount } from "./matchmaking.ts";
+import { SeatClaims, type Claim, type ClaimStatus } from "./seat-claims.ts";
 import { capacity, modeFor } from "../../../packages/shared/lobby.ts";
 import { RESOURCE_PACK_MANIFEST } from "../../../packages/shared/resource-pack.ts";
 import {
@@ -102,65 +103,6 @@ export function createGameServer(options: ServerOptions = {}) {
   );
   const root = resolve(options.webRoot ?? "apps/web/dist");
   const clients = new Map<WebSocket, Client>();
-  /**
-   * Requests to take over a seat of a game in progress from a new browser or
-   * device, where the seat's own credential is gone. Held in memory: a
-   * request lives two minutes, and a restart simply lets the player ask again.
-   */
-  const seatClaims = new Map<
-    string,
-    {
-      roomId: string;
-      seatId: string;
-      seatName: string;
-      claimant: string;
-      secretHash: string;
-      status: "pending" | "approved" | "denied";
-      token?: string;
-      expires: number;
-    }
-  >();
-  const CLAIM_MS = 120_000;
-  function expireClaims() {
-    const now = Date.now();
-    for (const [id, claim] of seatClaims)
-      if (claim.expires < now - CLAIM_MS) seatClaims.delete(id);
-      else if (claim.status === "pending" && claim.expires < now) {
-        claim.status = "denied";
-        closeClaim(claim.roomId, id);
-      }
-  }
-  function claimPrompt(id: string) {
-    const claim = seatClaims.get(id)!;
-    return {
-      type: "seat-claim",
-      requestId: id,
-      seatId: claim.seatId,
-      seatName: claim.seatName,
-      claimant: claim.claimant,
-      expiresAt: claim.expires,
-    };
-  }
-  function announceClaim(roomId: string, id: string) {
-    const claim = seatClaims.get(id)!;
-    for (const [ws, c] of clients)
-      if (c.roomId === roomId && c.playerId !== claim.seatId)
-        send(ws, claimPrompt(id));
-  }
-  function closeClaim(roomId: string, id: string) {
-    for (const [ws, c] of clients)
-      if (c.roomId === roomId)
-        send(ws, { type: "seat-claim-closed", requestId: id });
-  }
-  /** Gives a seat a fresh credential; the old one stops working. */
-  function reissue(room: Room, seat: Seat) {
-    const token = randomBytes(32).toString("base64url");
-    seat.tokenHash = hash(token);
-    room.revision++;
-    room.updatedAt = new Date().toISOString();
-    store.save(room);
-    return token;
-  }
   const queues = new Map<string, Promise<void>>();
   const queued = new Map<string, number>();
   const botTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -249,6 +191,47 @@ export function createGameServer(options: ServerOptions = {}) {
     maxMatching: gate.limits.maxMatching,
     matchingPerIp: gate.limits.matchingPerIp,
   });
+  const claims = new SeatClaims(store, {
+    online,
+    changed: (id) => broadcast(id),
+    opened: (claim) => {
+      for (const [ws, c] of clients)
+        if (c.roomId === claim.roomId && c.playerId !== claim.seatId)
+          send(ws, claimPrompt(claim));
+    },
+    closed: (claim) => {
+      for (const [ws, c] of clients)
+        if (c.roomId === claim.roomId)
+          send(ws, { type: "seat-claim-closed", requestId: claim.id });
+    },
+    maxPending: gate.limits.maxMatching,
+  });
+  function claimPrompt(claim: Claim) {
+    return {
+      type: "seat-claim",
+      requestId: claim.id,
+      seatId: claim.seatId,
+      seatName: claim.seatName,
+      claimant: claim.claimant,
+      expiresAt: claim.expires,
+    };
+  }
+  /** A claim credential, made by the browser like a match credential. */
+  function claimToken(req: IncomingMessage) {
+    const token = /^Bearer ([a-f0-9]{64})$/.exec(
+      req.headers.authorization ?? "",
+    )?.[1];
+    if (!token) throw new SecurityRejection(401, "认领凭证无效，请重新认领");
+    return token;
+  }
+  /** Approved claims carry the room as the claimed seat now sees it. */
+  function claimReply(status: ClaimStatus) {
+    if (status.state !== "approved") return status;
+    const room = store.get(status.roomId);
+    return room
+      ? { ...status, room: view(room, status.playerId) }
+      : { state: "expired" as const };
+  }
   function matchToken(req: IncomingMessage) {
     const token = /^Bearer ([a-f0-9]{64})$/.exec(
       req.headers.authorization ?? "",
@@ -472,6 +455,25 @@ export function createGameServer(options: ServerOptions = {}) {
           });
           return;
         }
+        const claimPath = /^\/api\/rooms\/([A-Z0-9]{6})\/claim$/.exec(
+          url.pathname,
+        );
+        if (claimPath && (req.method === "GET" || req.method === "DELETE")) {
+          if (req.headers["sec-fetch-site"] === "cross-site")
+            throw new SecurityRejection(403, "请求来源不受信任");
+          rate("claim-poll:" + clientAddress(req), 120);
+          const token = claimToken(req);
+          json(
+            res,
+            200,
+            claimReply(
+              req.method === "DELETE"
+                ? claims.cancel(token, claimPath[1])
+                : claims.poll(token, claimPath[1]),
+            ),
+          );
+          return;
+        }
         if (
           url.pathname === "/api/matchmaking" &&
           (req.method === "GET" || req.method === "DELETE")
@@ -491,7 +493,7 @@ export function createGameServer(options: ServerOptions = {}) {
         }
         if (
           req.method === "POST" &&
-          (/^\/api\/rooms(?:\/[A-Z0-9]{6}\/(?:join|leave|claim(?:\/[a-f0-9]{32})?))?$/.test(
+          (/^\/api\/rooms(?:\/[A-Z0-9]{6}\/(?:join|leave|claim))?$/.test(
             url.pathname,
           ) ||
             url.pathname === "/api/matchmaking" ||
@@ -603,111 +605,29 @@ export function createGameServer(options: ServerOptions = {}) {
               json(res, 429, { error: "房间操作较多，请稍后重试" });
             return;
           }
-          const polled =
-            /^\/api\/rooms\/([A-Z0-9]{6})\/claim\/([a-f0-9]{32})$/.exec(
-              url.pathname,
-            );
-          if (polled) {
-            expireClaims();
-            const claim = seatClaims.get(polled[2]);
-            if (
-              !claim ||
-              claim.roomId !== polled[1] ||
-              typeof input.secret !== "string" ||
-              input.secret.length > 256 ||
-              !validToken(input.secret, claim.secretHash)
-            ) {
-              json(res, 404, { error: "认领请求不存在或已过期，请重新认领" });
-              return;
-            }
-            if (claim.status === "pending") {
-              json(res, 202, { pending: true, expiresAt: claim.expires });
-              return;
-            }
-            seatClaims.delete(polled[2]);
-            const room = store.get(claim.roomId);
-            if (claim.status === "denied" || !room || !claim.token) {
-              json(res, 403, { error: "房内玩家没有同意这次认领，或已超时" });
-              return;
-            }
-            json(res, 200, {
-              room: view(room, claim.seatId),
-              token: claim.token,
-            });
-            return;
-          }
           const name = nickname(input.name);
           const claimed = /^\/api\/rooms\/([A-Z0-9]{6})\/claim$/.exec(
             url.pathname,
           );
           if (claimed) {
             rate("claim:" + clientAddress(req), 12);
+            const token = claimToken(req);
             const id = claimed[1];
             const accepted = serial(id, () => {
               try {
-                expireClaims();
-                const room = store.get(id);
-                if (!room) {
-                  json(res, 404, { error: "房间不存在" });
-                  return;
-                }
-                if (!room.game) {
-                  json(res, 409, { error: "对局还没开始，请直接加入房间" });
-                  return;
-                }
-                const seat = room.seats.find(
-                  (s) => !s.bot && s.id === input.seatId,
+                const reply = claimReply(
+                  claims.request(token, id, input.seatId, name),
                 );
-                if (!seat) {
-                  json(res, 404, { error: "席位不存在" });
-                  return;
-                }
-                if (online(room.id, seat.id)) {
-                  json(res, 409, { error: "这个席位正在线上，无法认领" });
-                  return;
-                }
-                const approvers = room.seats.filter(
-                  (s) => !s.bot && s.id !== seat.id && online(room.id, s.id),
-                );
-                // Nobody else is here to ask, such as a game against bots.
-                if (!approvers.length) {
-                  const token = reissue(room, seat);
-                  json(res, 200, { room: view(room, seat.id), token });
-                  broadcast(id);
-                  return;
-                }
-                for (const [other, claim] of seatClaims)
-                  if (
-                    claim.roomId === id &&
-                    claim.seatId === seat.id &&
-                    claim.status === "pending"
-                  ) {
-                    seatClaims.delete(other);
-                    closeClaim(id, other);
-                  }
-                const requestId = randomBytes(16).toString("hex");
-                const secret = randomBytes(24).toString("base64url");
-                seatClaims.set(requestId, {
-                  roomId: id,
-                  seatId: seat.id,
-                  seatName: seat.name,
-                  claimant: name,
-                  secretHash: hash(secret),
-                  status: "pending",
-                  expires: Date.now() + CLAIM_MS,
-                });
-                announceClaim(id, requestId);
-                json(res, 202, {
-                  requestId,
-                  secret,
-                  approvers: approvers.map((s) => s.name),
-                  expiresAt: Date.now() + CLAIM_MS,
-                });
+                json(res, reply.state === "pending" ? 202 : 200, reply);
               } catch (error) {
-                json(res, 400, {
-                  error:
-                    error instanceof Error ? error.message : "认领席位失败",
-                });
+                json(
+                  res,
+                  error instanceof SecurityRejection ? error.status : 400,
+                  {
+                    error:
+                      error instanceof Error ? error.message : "认领席位失败",
+                  },
+                );
               }
             });
             if (!accepted)
@@ -1098,14 +1018,9 @@ export function createGameServer(options: ServerOptions = {}) {
           matching.claim(message.token, room.id, seat.id);
           clearTimeout(authTimer);
           broadcast(room.id);
-          expireClaims();
-          for (const [id, claim] of seatClaims)
-            if (
-              claim.roomId === room.id &&
-              claim.status === "pending" &&
-              claim.seatId !== seat.id
-            )
-              send(ws, claimPrompt(id));
+          // Requests made while this player was away still wait for an answer.
+          for (const claim of claims.open(room.id, seat.id))
+            send(ws, claimPrompt(claim));
         } catch (error) {
           send(ws, {
             type: "error",
@@ -1133,33 +1048,15 @@ export function createGameServer(options: ServerOptions = {}) {
             });
             return;
           }
-          expireClaims();
-          const claim =
-            typeof requestId === "string"
-              ? seatClaims.get(requestId)
-              : undefined;
           if (
-            !claim ||
-            claim.roomId !== client.roomId ||
-            claim.status !== "pending" ||
-            claim.seatId === client.playerId
-          ) {
+            !claims.decide(
+              client.roomId,
+              client.playerId,
+              requestId,
+              message.approve === true,
+            )
+          )
             send(ws, { type: "seat-claim-closed", requestId });
-            return;
-          }
-          const room = store.get(client.roomId);
-          const seat = room?.seats.find((s) => !s.bot && s.id === claim.seatId);
-          if (
-            room &&
-            seat &&
-            message.approve === true &&
-            !online(room.id, seat.id)
-          ) {
-            claim.token = reissue(room, seat);
-            claim.status = "approved";
-            broadcast(room.id);
-          } else claim.status = "denied";
-          closeClaim(client.roomId, requestId);
         });
         if (!accepted)
           send(ws, { type: "error", message: "房间操作较多，请稍后重试" });

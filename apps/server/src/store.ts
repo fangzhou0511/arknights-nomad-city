@@ -43,7 +43,9 @@ export class RoomStore {
  CREATE TABLE IF NOT EXISTS metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL); INSERT OR IGNORE INTO metadata VALUES('schema','1');
  CREATE TABLE IF NOT EXISTS public_rooms(id TEXT PRIMARY KEY REFERENCES rooms(id),body TEXT NOT NULL,created_at TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS match_tickets(token_hash TEXT PRIMARY KEY,body TEXT NOT NULL,updated_at INTEGER NOT NULL,status TEXT NOT NULL);
- CREATE INDEX IF NOT EXISTS match_tickets_updated ON match_tickets(status,updated_at);`);
+ CREATE INDEX IF NOT EXISTS match_tickets_updated ON match_tickets(status,updated_at);
+ CREATE TABLE IF NOT EXISTS seat_claims(token_hash TEXT PRIMARY KEY,room_id TEXT NOT NULL,body TEXT NOT NULL,updated_at INTEGER NOT NULL,status TEXT NOT NULL);
+ CREATE INDEX IF NOT EXISTS seat_claims_room ON seat_claims(status,room_id);`);
   }
   get(id: string): Room | null {
     const row = this.db.prepare("SELECT body FROM rooms WHERE id=?").get(id) as
