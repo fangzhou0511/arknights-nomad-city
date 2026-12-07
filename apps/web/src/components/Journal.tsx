@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties, type KeyboardEvent } from "react";
 import type {
   GameEvent,
   PlayerView,
@@ -133,10 +133,41 @@ function Changes({ game, row }: { game: PlayerView; row: JournalRow }) {
     </span>
   );
 }
-function Entry({ game, row }: { game: PlayerView; row: JournalRow }) {
+function Entry({
+  game,
+  row,
+  onReview,
+  reviewing,
+}: {
+  game: PlayerView;
+  row: JournalRow;
+  onReview?: (seq: number) => void;
+  reviewing?: number | null;
+}) {
   const e = row.event;
+  const actor = game.players.find((p) => p.id === e.actor)?.name;
+  // After the game, each entry opens the table as it stood then.
+  const review = onReview
+    ? {
+        role: "button",
+        tabIndex: 0,
+        "aria-pressed": reviewing === e.seq,
+        "aria-label": `回看第 ${e.round} 回合：${actor ? `${actor} ` : ""}${e.text}`,
+        title: "回看这一条记录时的棋桌",
+        onClick: () => onReview(e.seq),
+        onKeyDown: (event: KeyboardEvent) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          onReview(e.seq);
+        },
+      }
+    : {};
   return (
-    <div className={`journal-entry ${isBuild(e.text) ? "is-build" : ""}`}>
+    <div
+      className={`journal-entry ${isBuild(e.text) ? "is-build" : ""} ${onReview ? "is-reviewable" : ""} ${reviewing === e.seq ? "is-reviewing" : ""}`}
+      data-seq={e.seq}
+      {...review}
+    >
       <span className="journal-round">{String(e.round).padStart(2, "0")}</span>
       <p>
         {e.actor && (
@@ -151,20 +182,43 @@ function Entry({ game, row }: { game: PlayerView; row: JournalRow }) {
   );
 }
 
+/** How many of the latest entries the journal shows before asking. */
+const JOURNAL_LATEST = 200;
+
 /** The whole log, newest at the bottom, with turn headings and balances. */
 export function Journal({
   game,
   onSummary,
+  onReview,
+  reviewing,
 }: {
   game: PlayerView;
   onSummary?: (round: number) => void;
+  /** After the game: open the table as it stood at an entry. */
+  onReview?: (seq: number) => void;
+  /** The entry being reviewed, if any. */
+  reviewing?: number | null;
 }) {
   const rows = journalRows(game);
   const finished = (round: number) =>
     round >= 1 && (round < game.round || game.phase === "finished");
-  const shown = rows.slice(-200);
+  const [everything, setEverything] = useState(false);
+  // The latest entries keep the drawer light; earlier ones are a click away,
+  // and an entry under review is always on the page.
+  const cut = Math.max(0, rows.length - JOURNAL_LATEST);
+  const reviewedAt = rows.findIndex((r) => r.event.seq === reviewing);
+  const whole = everything || (reviewedAt >= 0 && reviewedAt < cut);
+  const shown = whole ? rows : rows.slice(cut);
   return (
     <>
+      {!whole && cut > 0 && (
+        <button
+          className="subtle-button journal-earlier"
+          onClick={() => setEverything(true)}
+        >
+          显示更早的 {cut} 条记录
+        </button>
+      )}
       {shown.map((row, i) => {
         const after = shown[i + 1]?.event.round;
         const ends =
@@ -179,7 +233,12 @@ export function Journal({
                 {row.heading}
               </h3>
             )}
-            <Entry game={game} row={row} />
+            <Entry
+              game={game}
+              row={row}
+              onReview={onReview}
+              reviewing={reviewing}
+            />
             {ends && onSummary && (
               <button
                 className="journal-summary-link"

@@ -32,6 +32,13 @@ import {
 } from "../../../packages/rules/src/bot-personas.ts";
 import type { Command } from "../../../packages/rules/src/types.ts";
 import { RoomStore } from "./store.ts";
+import {
+  commandRows,
+  rebuild,
+  reviewView,
+  snapshotRow,
+  type HistoryRow,
+} from "./history.ts";
 import type { Room, Seat } from "./store.ts";
 import { Matchmaker, lobbyFilters, playerCount } from "./matchmaking.ts";
 import { SeatClaims, type Claim, type ClaimStatus } from "./seat-claims.ts";
@@ -429,6 +436,7 @@ export function createGameServer(options: ServerOptions = {}) {
         const command = plan.action?.command;
         if (!command) return;
         const commandId = `bot-${current.game.revision}-${bot.id}`;
+        const before = current.game;
         current.game = applyCommand(current.game, bot.id, command);
         bot.botMemory = plan.memory;
         if (plan.switched)
@@ -447,14 +455,20 @@ export function createGameServer(options: ServerOptions = {}) {
           });
         current.revision++;
         current.updatedAt = new Date().toISOString();
-        store.save(current, {
-          playerId: bot.id,
-          id: commandId,
-          response: {
-            type: "ack",
-            requestId: commandId,
-            revision: current.revision,
-          },
+        store.atomic(() => {
+          store.save(current, {
+            playerId: bot.id,
+            id: commandId,
+            response: {
+              type: "ack",
+              requestId: commandId,
+              revision: current.revision,
+            },
+          });
+          store.record(
+            current.id,
+            commandRows(before, current.game!, bot.id, command),
+          );
         });
         broadcast(roomId);
       });
@@ -1141,6 +1155,49 @@ export function createGameServer(options: ServerOptions = {}) {
           send(ws, { type: "error", message: "房间操作较多，请稍后重试" });
         return;
       }
+      if (message.type === "review") {
+        // Read only: rebuild a finished game at one journal entry and send
+        // it to this player alone. Nothing is saved and no revision moves.
+        const seq = message.seq;
+        try {
+          rate(`review:${client.playerId}`, 240);
+          const room = store.get(client.roomId);
+          if (!room?.game) throw new RuleError("对局尚未开始");
+          if (room.game.phase !== "finished" && !room.ended)
+            throw new RuleError("对局结束后才能复盘");
+          const entry = Number.isSafeInteger(seq)
+            ? room.game.log[seq - 1]
+            : undefined;
+          if (
+            !entry ||
+            (entry.visibility && !entry.visibility.includes(client.playerId))
+          )
+            throw new RuleError("没有这条日志");
+          const state = rebuild(store.history(room.id), room.game, seq);
+          send(
+            ws,
+            state
+              ? {
+                  type: "review",
+                  seq,
+                  view: reviewView(state, client.playerId),
+                }
+              : {
+                  type: "review",
+                  seq,
+                  missing:
+                    "这条记录时的棋桌无法重建：本局的操作记录不完整（例如开局早于复盘功能上线），不能用现在的棋桌代替。",
+                },
+          );
+        } catch (error) {
+          send(ws, {
+            type: "review",
+            seq,
+            missing: error instanceof Error ? error.message : "复盘暂时不可用",
+          });
+        }
+        return;
+      }
       const receivedAt = performance.now();
       const accepted = serial(client.roomId, () => {
         const startedAt = performance.now();
@@ -1148,6 +1205,7 @@ export function createGameServer(options: ServerOptions = {}) {
         let outcome = "rejected";
         let revision: number | undefined;
         let writes: (() => void) | undefined;
+        let history: Omit<HistoryRow, "seq">[] = [];
         try {
           rate(`seat:${client.playerId}`, 600);
           if (
@@ -1264,6 +1322,7 @@ export function createGameServer(options: ServerOptions = {}) {
               expert: room.expert,
               seed: randomBytes(4).readUInt32LE(),
             });
+            history = [snapshotRow("start", room.game)];
           } else if (message.type === "command") {
             if (!room.game) throw new RuleError("对局尚未开始");
             if (room.ended) throw new RuleError("本局已经结束");
@@ -1277,18 +1336,29 @@ export function createGameServer(options: ServerOptions = {}) {
               );
             if (!message.command || typeof message.command !== "object")
               throw new RuleError("行动指令无效");
+            const before = room.game;
             room.game = applyCommand(
               room.game,
               client.playerId,
               message.command as Command,
             );
-          } else if (TABLE_ACTIONS.includes(message.type))
+            history = commandRows(
+              before,
+              room.game,
+              client.playerId,
+              message.command as Command,
+            );
+          } else if (TABLE_ACTIONS.includes(message.type)) {
+            const before = room.game;
             writes = tableAction(room, client.playerId, message, {
               store,
               online,
               now: Date.now,
             });
-          else throw new RuleError("未知房间操作");
+            // Loading a save starts the game again from that snapshot.
+            if (room.game && room.game !== before)
+              history = [snapshotRow("load", room.game)];
+          } else throw new RuleError("未知房间操作");
           room.revision++;
           revision = room.revision;
           room.updatedAt = new Date().toISOString();
@@ -1300,6 +1370,7 @@ export function createGameServer(options: ServerOptions = {}) {
           const saveStarted = performance.now();
           store.atomic(() => {
             writes?.();
+            store.record(room.id, history);
             store.save(room, {
               playerId: client.playerId,
               id: message.requestId,

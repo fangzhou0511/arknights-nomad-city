@@ -266,13 +266,19 @@ export type TableReceipt = {
   changes: { type: Resource; value: number }[];
   incoming: string[];
 };
-export function useTableReceipt(game?: PlayerView | null) {
+/** `quiet`: the table is being reviewed, not played; moving through it is not news. */
+export function useTableReceipt(game?: PlayerView | null, quiet = false) {
   const previous = useRef<PlayerView | null>(null);
+  const wasQuiet = useRef(quiet);
   const [receipt, setReceipt] = useState<TableReceipt | null>(null);
   useEffect(() => {
     const before = previous.current;
     previous.current = game ?? null;
+    // Entering or leaving a review jumps between moments: no receipt either way.
+    const skip = quiet || wasQuiet.current;
+    wasQuiet.current = quiet;
     if (
+      skip ||
       !before ||
       !game ||
       before.me !== game.me ||
@@ -314,7 +320,7 @@ export function useTableReceipt(game?: PlayerView | null) {
         .map((type) => ({ type, value: me.wallet[type] - old.wallet[type] })),
       incoming,
     });
-  }, [game?.revision, game?.me]);
+  }, [game?.revision, game?.me, quiet]);
   return { receipt, closeReceipt: () => setReceipt(null) };
 }
 export function ReceiptContents({

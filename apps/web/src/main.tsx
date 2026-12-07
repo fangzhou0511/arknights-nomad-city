@@ -12,6 +12,8 @@ import type {
   PlayerView,
 } from "../../../packages/rules/src/types.ts";
 import { readCredential, saveCredential, useRoom } from "./network.ts";
+import { ReviewBar, ReviewMissing } from "./components/ReviewBar.tsx";
+import "./review.css";
 import { SeatClaimDialog, SeatClaimPrompt } from "./components/SeatClaim.tsx";
 import {
   EndGamePrompt,
@@ -628,7 +630,17 @@ function GameRoom({
   onLeave?: () => Promise<void>;
   onHome?: () => void;
 }) {
-  const room = net.room!;
+  const live = net.room!;
+  // Reviewing a finished game (see ReviewBar): the table shows the game as
+  // it stood at one journal entry, and nothing on it is sent to the room.
+  const review = training ? null : net.review;
+  const reviewing = !!review;
+  const room = review?.view ? { ...live, game: review.view } : live;
+  if (reviewing) net = { ...net, send: () => {} };
+  const canReview =
+    !training &&
+    !!live.game &&
+    (live.game.phase === "finished" || !!live.ended);
   const game = room.game;
   const [invite, setInvite] = useState(false);
   // Ending the game and the save slots (see SaveScreen).
@@ -641,7 +653,7 @@ function GameRoom({
   const [summaryRound, setSummaryRound] = useState<number | null>(null);
   const roundSeen = useRef<{ room: string; done: number } | null>(null);
   useEffect(() => {
-    if (!game || training) return;
+    if (!game || training || reviewing) return;
     const done = game.phase === "finished" ? game.round : game.round - 1;
     const seen = roundSeen.current;
     roundSeen.current = { room: room.id, done };
@@ -697,7 +709,7 @@ function GameRoom({
     revision: number;
     kind?: "city" | "explore";
   } | null>(null);
-  const { receipt, closeReceipt } = useTableReceipt(game);
+  const { receipt, closeReceipt } = useTableReceipt(game, reviewing);
   const [drawer, setDrawer] = useState<
     "supply" | "enterprise" | "journal" | "oripathy" | null
   >(null);
@@ -780,6 +792,9 @@ function GameRoom({
     setInteraction((current) => (shouldOpen ? nextWindow : null));
   }, [choiceContext, room.id]);
   useEffect(() => {
+    if (overview) net.closeReview();
+  }, [overview]);
+  useEffect(() => {
     if (overview) {
       setInvite(false);
       setDetail(null);
@@ -811,8 +826,14 @@ function GameRoom({
     return () => observer.disconnect();
   }, [!!game, game?.players.length, overview]);
   useEffect(() => {
-    if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [game?.log.length, drawer]);
+    if (!scroll.current) return;
+    // In a review the journal opens at the entry on the table.
+    const at = review
+      ? scroll.current.querySelector(`[data-seq="${review.seq}"]`)
+      : null;
+    if (at) at.scrollIntoView({ block: "center" });
+    else scroll.current.scrollTop = scroll.current.scrollHeight;
+  }, [live.game?.log.length, drawer]);
   useEffect(() => {
     const pending = queuedMove.current;
     if (!pending || !game || net.busy || net.status !== "online") return;
@@ -1029,8 +1050,9 @@ function GameRoom({
     .join("、");
   const waiting =
     !!game &&
-    game.phase !== "finished" &&
-    (game.parallel ? parallelReady : activeId !== room.me);
+    (reviewing ||
+      (game.phase !== "finished" &&
+        (game.parallel ? parallelReady : activeId !== room.me)));
   const choosingHand =
     decision?.playerId === room.me &&
     ["select-role", "trim", "o:cover-flow"].includes(decision.kind);
@@ -1250,7 +1272,7 @@ function GameRoom({
       )}
       {game && summaryRound !== null && !receipt && (
         <RoundSummary
-          game={game}
+          game={live.game ?? game}
           round={summaryRound}
           onClose={() => setSummaryRound(null)}
         />
@@ -1328,7 +1350,20 @@ function GameRoom({
           }}
         />
       ) : (
-        <main className="game-layout" ref={table}>
+        <main
+          className={`game-layout ${reviewing ? "is-reviewing" : ""}`}
+          ref={table}
+        >
+          {review && live.game && (
+            <ReviewBar
+              game={live.game}
+              review={review}
+              onStep={net.requestReview}
+              onJournal={() => setDrawer("journal")}
+              onExit={net.closeReview}
+            />
+          )}
+          {review && <ReviewMissing review={review} onExit={net.closeReview} />}
           {phone && (
             <div className="phone-resource-hud">
               <ResourceStock wallet={me!.wallet} />
@@ -1897,7 +1932,8 @@ function GameRoom({
                 onSupply={() => setDrawer("supply")}
                 onEnterprise={() => setDrawer("enterprise")}
               />
-              <TableFeedback game={game} />
+              {/* The live game: stepping into a review is not a change to report. */}
+              <TableFeedback game={live.game ?? game} />
               {game.phase === "finished" && (
                 <div className="final-summary">
                   <h3>
@@ -2076,12 +2112,26 @@ function GameRoom({
               <section className="journal-panel">
                 <div className="section-label">
                   <h2>拓荒日志</h2>
-                  <span>{game.log.length} 条</span>
+                  <span>{live.game!.log.length} 条</span>
                 </div>
+                {canReview && (
+                  <p className="journal-review-hint">
+                    点击任一条记录，回看当时的棋桌（只读）。
+                  </p>
+                )}
                 <div className="journal" ref={scroll}>
                   <Journal
-                    game={game}
+                    game={live.game!}
                     onSummary={training ? undefined : setSummaryRound}
+                    onReview={
+                      canReview
+                        ? (seq) => {
+                            net.requestReview(seq);
+                            setDrawer(null);
+                          }
+                        : undefined
+                    }
+                    reviewing={review?.seq}
                   />
                 </div>
               </section>

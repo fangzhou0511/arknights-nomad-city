@@ -94,6 +94,17 @@ export type SeatClaimRequest = {
   claimant: string;
   expiresAt: number;
 };
+/**
+ * A finished game shown as it stood at one journal entry (see history.ts on
+ * the server): the view while it loads is the last one shown, and a moment
+ * that cannot be rebuilt says why instead of showing the present table.
+ */
+export type Review = {
+  seq: number;
+  loading: boolean;
+  view: PlayerView | null;
+  missing: string | null;
+};
 export function useRoom(roomId: string, token: string) {
   const [room, setRoom] = useState<RoomView | null>(null);
   const [status, setStatus] = useState<
@@ -102,6 +113,7 @@ export function useRoom(roomId: string, token: string) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [claims, setClaims] = useState<SeatClaimRequest[]>([]);
+  const [review, setReview] = useState<Review | null>(null);
   const socket = useRef<WebSocket | null>(null);
   const roomRef = useRef<RoomView | null>(null);
   const pending = useRef<Record<string, unknown> | null>(null);
@@ -115,6 +127,7 @@ export function useRoom(roomId: string, token: string) {
     let attempts = 0;
     setRoom(null);
     setClaims([]);
+    setReview(null);
     setStatus("connecting");
     setError("");
     roomRef.current = null;
@@ -226,6 +239,19 @@ export function useRoom(roomId: string, token: string) {
             ...current.filter((c) => c.requestId !== message.requestId),
             message as SeatClaimRequest,
           ]);
+        if (message.type === "review" && Number.isSafeInteger(message.seq))
+          setReview((current) =>
+            current?.seq === message.seq
+              ? {
+                  seq: message.seq,
+                  loading: false,
+                  view: message.view ?? null,
+                  missing: message.view
+                    ? null
+                    : String(message.missing ?? "这条记录时的棋桌无法重建"),
+                }
+              : current,
+          );
         if (message.type === "seat-claim-closed")
           setClaims((current) =>
             current.filter((c) => c.requestId !== message.requestId),
@@ -312,6 +338,17 @@ export function useRoom(roomId: string, token: string) {
     );
     setClaims((current) => current.filter((c) => c.requestId !== requestId));
   }
+  /** Asks for the finished game at journal entry `seq`; read only. */
+  function requestReview(seq: number) {
+    if (socket.current?.readyState !== WebSocket.OPEN) return;
+    setReview((current) => ({
+      seq,
+      loading: true,
+      view: current?.view ?? null,
+      missing: null,
+    }));
+    socket.current.send(JSON.stringify({ type: "review", seq }));
+  }
   return {
     room,
     status,
@@ -320,6 +357,9 @@ export function useRoom(roomId: string, token: string) {
     send,
     claims,
     decideClaim,
+    review,
+    requestReview,
+    closeReview: () => setReview(null),
     clearError: () => setError(""),
   };
 }
