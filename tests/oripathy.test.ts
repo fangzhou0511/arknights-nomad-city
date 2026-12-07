@@ -5,6 +5,7 @@ import {
   getLegalActions,
   patternMatches,
   projectView,
+  resourceScoring,
   scoreGame,
 } from "../packages/rules/src/engine.ts";
 import {
@@ -534,6 +535,32 @@ describe("企业家时机与计分", () => {
       prime: 2,
       cash: 2,
     });
+  });
+  it("资源换分说明与终局计分一致：现得分数与下一分还差多少", () => {
+    const s = fixture();
+    const p = s.players[0];
+    p.wallet = { rock: 19, ore: 19, iron: 26, prime: 12, cash: 60, score: 0 };
+    const rates = Object.fromEntries(
+      resourceScoring(p, s.players.length).map((r) => [r.resource, r]),
+    );
+    expect(rates.rock).toMatchObject({ per: 9, points: 2, toNext: 8 });
+    expect(rates.ore).toMatchObject({ per: 8, points: 2, toNext: 5 });
+    expect(rates.iron).toMatchObject({ per: 6, points: 4, toNext: 4 });
+    expect(rates.prime).toMatchObject({ per: 1, points: 12 });
+    expect(rates.cash).toMatchObject({ per: null, points: 0, toNext: null });
+    // Paul's own scoring: no ore, and cash counts.
+    p.oripathy!.entrepreneur = "paul";
+    p.oripathy!.dilemmas = [
+      { round: 7, side: "A", used: false, marker: false },
+    ];
+    const paul = Object.fromEntries(
+      resourceScoring(p, s.players.length).map((r) => [r.resource, r]),
+    );
+    expect(paul.ore.per).toBe(null);
+    expect(paul.cash.per).toBeGreaterThan(0);
+    const line = scoreGame(s)[0].resources;
+    for (const r of Object.values(paul))
+      if (r.per) expect(line[r.resource]).toBe(r.points);
   });
   it("马丁叠层计分先获得异铁，再换算剩余资源", () => {
     const s = fixture();

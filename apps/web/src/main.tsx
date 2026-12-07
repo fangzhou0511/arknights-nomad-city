@@ -105,6 +105,7 @@ import "./frontier-stationery.css";
 import "./seat-claim.css";
 import "./save-screen.css";
 import "./journal.css";
+import "./table-info.css";
 import { Journal, RoundSummary } from "./components/Journal.tsx";
 import "./site-menu.css";
 import "./entrepreneur-dossier.css";

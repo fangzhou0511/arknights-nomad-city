@@ -1,0 +1,69 @@
+/* Table information: scoring tips, region standings, covered role backs. */
+
+/* The end-game resource exchange, beside the resource tray. */
+.resource-tray:focus-visible {
+  outline: 2px solid #d9ae55;
+  outline-offset: 2px;
+}
+.resource-score-tip {
+  position: fixed;
+  z-index: 80;
+  width: 300px;
+  padding: 12px 14px;
+  color: #3b2b12;
+  font: 13px/1.6 var(--table-reading, system-ui, sans-serif);
+  background: #f6ecd4;
+  border: 1px solid #9c7b3f;
+  border-left: 4px solid #7a5a26;
+  border-radius: 3px;
+  box-shadow: 0 8px 24px #0007;
+  pointer-events: none;
+}
+.resource-score-tip > strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+}
+.resource-score-tip p {
+  margin: 0 0 6px;
+}
+.resource-score-tip p.is-own {
+  color: #7a4b12;
+  font-weight: 600;
+}
+.resource-score-tip table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.resource-score-tip th,
+.resource-score-tip td {
+  padding: 3px 4px;
+  text-align: left;
+  border-bottom: 1px solid #d9c9a3;
+  white-space: nowrap;
+}
+.resource-score-tip thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6d5e45;
+}
+.resource-score-tip tbody th {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+.resource-score-tip .stock-token {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+.resource-score-tip .resource-score-total {
+  margin: 8px 0 0;
+  text-align: right;
+}
+.resource-score-tip .resource-score-total b {
+  font-size: 16px;
+}

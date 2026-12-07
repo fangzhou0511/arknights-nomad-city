@@ -13,6 +13,7 @@ import { FlipNumber, PresidentBadge } from "./TableMotion.tsx";
 import { TablePiece } from "./TablePieces.tsx";
 import { PlayerResourceStrip, ResourceStock } from "./ResourceStock.tsx";
 import { MarkerBox } from "./MarkerBox.tsx";
+import { ResourceScoreTip } from "./ResourceScoreTip.tsx";
 import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
 import { oripathyEnterpriseImage } from "../../../../packages/rules/src/oripathy-data.ts";
 
@@ -34,13 +35,13 @@ export function TableDashboard({
   const me = game.players.find((p) => p.id === game.me)!;
   return (
     <>
-      <section className="resource-tray" aria-label="我的资源配件盘">
+      <ResourceScoreTip player={me} players={game.players.length}>
         <div className="section-label">
           <h2>资源储备</h2>
           <MarkerBox key={me.id} count={me.availableMarkers} seat={me.seat} />
         </div>
         <ResourceStock wallet={me.wallet} counter />
-      </section>
+      </ResourceScoreTip>
       <section className="player-panel">
         <div className="section-label">
           <h2>

@@ -3901,6 +3901,54 @@ export function applyCommand(
   result.revision++;
   return result;
 }
+/** How one resource turns into points at the end of the game. */
+export type ResourceRate = {
+  resource: "rock" | "ore" | "iron" | "prime" | "cash";
+  /** What counts towards it: the resource, plus Martin's stacks for iron. */
+  have: number;
+  /** How many make a point; null when this resource scores nothing. */
+  per: number | null;
+  points: number;
+  /** How many more are needed for the next point; null when none is to be had. */
+  toNext: number | null;
+};
+/**
+ * The end-game exchange of resources for points, for one player: the base
+ * rates (9 rock, 8 ore, 6 iron, each pure ore), or Paul's own scoring, and
+ * Martin's stacks counting as iron.
+ */
+export function resourceScoring(
+  p: Pick<Player, "wallet" | "oripathy" | "built">,
+  players: number,
+): ResourceRate[] {
+  const alternate =
+    p.oripathy?.entrepreneur === "paul" && hasDilemma(p, 7, "A");
+  const stacks = Object.values(p.built).filter((v) => v.layers?.length).length;
+  const ironExtra =
+    p.oripathy?.entrepreneur === "martin" && hasDilemma(p, 3, "A") ? stacks : 0;
+  const rate = (
+    resource: ResourceRate["resource"],
+    have: number,
+    per: number | null,
+  ): ResourceRate => ({
+    resource,
+    have,
+    per,
+    points: per ? Math.floor(have / per) : 0,
+    toNext: per ? per - (have % per) : null,
+  });
+  return [
+    rate("rock", p.wallet.rock, alternate ? (players === 3 ? 7 : 6) : 9),
+    rate("ore", p.wallet.ore, alternate ? null : 8),
+    rate(
+      "iron",
+      p.wallet.iron + ironExtra,
+      alternate ? (players === 3 ? 5 : 4) : 6,
+    ),
+    rate("prime", p.wallet.prime, 1),
+    rate("cash", p.wallet.cash, alternate ? (players === 3 ? 30 : 25) : null),
+  ];
+}
 export function scoreGame(s: GameState): ScoreLine[] {
   const regionIds = [
     ...new Set([...s.board.nodes, ...s.board.roads].map((n) => n.region)),
@@ -3975,23 +4023,11 @@ export function scoreGame(s: GameState): ScoreLine[] {
       paul = p.oripathy?.entrepreneur === "paul";
     const piles = Object.values(p.built),
       stacks = piles.filter((v) => v.layers?.length).length;
-    const ironExtra = martin && hasDilemma(p, 3, "A") ? stacks : 0;
-    const alternate = paul && hasDilemma(p, 7, "A");
-    const resources: Reward = {
-      rock: Math.floor(
-        p.wallet.rock / (alternate ? (s.players.length === 3 ? 7 : 6) : 9),
-      ),
-      ore: alternate ? 0 : Math.floor(p.wallet.ore / 8),
-      iron: Math.floor(
-        (p.wallet.iron + ironExtra) /
-          (alternate ? (s.players.length === 3 ? 5 : 4) : 6),
-      ),
-      prime: p.wallet.prime,
-    };
-    if (alternate)
-      resources.cash = Math.floor(
-        p.wallet.cash / (s.players.length === 3 ? 30 : 25),
-      );
+    const resources: Reward = Object.fromEntries(
+      resourceScoring(p, s.players.length)
+        .filter((r) => r.resource !== "cash" || r.per)
+        .map((r) => [r.resource, r.points]),
+    );
     if (martin && hasDilemma(p, 3))
       expert[
         hasDilemma(p, 3, "A") ? "设施集群（另获同数异铁）" : "最高设施叠层"
