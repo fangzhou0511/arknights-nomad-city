@@ -98,7 +98,8 @@ describe("人机个性", () => {
     expect(budgetScale("balanced")).toEqual({});
   });
 
-  it("指定风格开局表态，随机风格保持沉默", () => {
+  // Public remarks are muted for now (see planBotTurn); no persona announces itself.
+  it("台词暂停：指定风格与随机风格开局都不表态", () => {
     const view = projectView(midGame(), "p0");
     expect(
       planBotTurn(
@@ -107,7 +108,7 @@ describe("人机个性", () => {
         undefined,
         "r",
       ).remarks,
-    ).toHaveLength(1);
+    ).toHaveLength(0);
     expect(
       planBotTurn(
         view,
