@@ -372,6 +372,95 @@ function ExtensionPicker({
   );
 }
 
+/**
+ * Martin Fisher's extra core command tower: a skill placement, so there is no
+ * card or payment to choose, only a free cell of your own city.
+ */
+function CorePicker({
+  game,
+  selected,
+  onSelect,
+  onDetail,
+  disabled,
+}: {
+  game: PlayerView;
+  selected: LegalAction | null;
+  onSelect: (a: LegalAction | null) => void;
+  onDetail: (d: CardDetail) => void;
+  disabled: boolean;
+}) {
+  const card = FACILITY_BY_ID.core;
+  const player = game.players.find((p) => p.id === game.me)!;
+  const options = game.actions.filter((a) =>
+    /^\d+$/.test(a.command.optionId ?? ""),
+  );
+  return (
+    <div className="build-picker extension-picker core-picker">
+      <h3>
+        <b>1</b> 放置的设施
+      </h3>
+      <div className="build-cards">
+        <div className="build-card">
+          <button className="picked" aria-pressed disabled>
+            <img src={assetUrl(card.image)} alt="" />
+            <strong>{card.name}</strong>
+          </button>
+          <button
+            className="subtle-button"
+            aria-label={`查看${card.name}的牌面`}
+            onClick={() =>
+              onDetail({
+                title: card.name,
+                image: card.image,
+                text: facilityText(card.id),
+              })
+            }
+          >
+            牌面 ↗
+          </button>
+        </div>
+      </div>
+      <h3>
+        <b>2</b> 放入城市
+      </h3>
+      <div className="build-city-grid" aria-label="选择核心指挥塔的城市格">
+        {Array.from({ length: 12 }, (_, i) => {
+          const built = player.built[i];
+          const option = options.find((a) => a.command.optionId === String(i));
+          const isPicked = !!option && selected?.id === option.id;
+          return (
+            <button
+              key={i}
+              disabled={disabled || !option}
+              aria-label={`城市 ${i + 1}${built ? `，已有${FACILITY_BY_ID[built.cardId].name}` : "，空地"}`}
+              aria-pressed={isPicked}
+              className={isPicked ? "picked" : ""}
+              onClick={() => option && onSelect(option)}
+            >
+              {built ? (
+                <img
+                  src={assetUrl(FACILITY_BY_ID[built.cardId].image)}
+                  alt={FACILITY_BY_ID[built.cardId].name}
+                />
+              ) : isPicked ? (
+                <img src={assetUrl(card.image)} alt="" />
+              ) : (
+                <span>+</span>
+              )}
+              <small>{i + 1}</small>
+            </button>
+          );
+        })}
+      </div>
+      <div className="extension-terms">
+        <p>
+          <b>技能放置</b>：免费，不需要资源或金券。点城市里的空格，再确认放置。
+        </p>
+      </div>
+    </div>
+  );
+}
+
 type ActionKind = "main" | "quick" | "expert" | "end" | "choice";
 const ACTION_KINDS: ActionKind[] = ["main", "quick", "expert", "end"];
 const ACTION_SECTION_TITLES: Partial<Record<ActionKind, string>> = {
@@ -455,6 +544,7 @@ export function ActionComposer({
     decision?.kind !== "event" && game.actions.some((a) => a.target);
   const isBuild = decision?.kind === "build";
   const isExtend = decision?.kind === "extend";
+  const isCore = decision?.kind === "o:core";
   const blueprint = blueprintMode(game);
   const isEnterpriseChoice = decision?.options.some((o) =>
     enterpriseForImage(o.image),
@@ -474,6 +564,7 @@ export function ActionComposer({
       selected &&
       !isBuild &&
       !isExtend &&
+      !isCore &&
       !isEnterpriseChoice &&
       !isOripathyChoice &&
       !blueprint &&
@@ -484,6 +575,7 @@ export function ActionComposer({
     selected?.id,
     isBuild,
     isExtend,
+    isCore,
     isEnterpriseChoice,
     isOripathyChoice,
     blueprint,
@@ -506,17 +598,20 @@ export function ActionComposer({
                 ? "设施、位置和费用都由你选择。"
                 : isExtend
                   ? "挑一张延伸枢纽，再点城市里的空格。"
-                  : boardChoice
-                    ? "点击棋盘高亮位置，再确认落子。"
-                    : decision?.kind === "select-role"
-                      ? "挑选一张角色牌，确认后秘密盖放。"
-                      : decision
-                        ? "点选牌面或选项，查看效果后确认。"
-                        : "选择主要行动，也可以先发动角色能力。"}
+                  : isCore
+                    ? "技能放置不用付资源：点城市里的空格，再确认放置。"
+                    : boardChoice
+                      ? "点击棋盘高亮位置，再确认落子。"
+                      : decision?.kind === "select-role"
+                        ? "挑选一张角色牌，确认后秘密盖放。"
+                        : decision
+                          ? "点选牌面或选项，查看效果后确认。"
+                          : "选择主要行动，也可以先发动角色能力。"}
         </p>
         {selected &&
           !isBuild &&
           !isExtend &&
+          !isCore &&
           !blueprint &&
           !isEnterpriseChoice &&
           !isOripathyChoice &&
@@ -621,6 +716,14 @@ export function ActionComposer({
           />
         ) : isExtend ? (
           <ExtensionPicker
+            game={game}
+            selected={selected}
+            onSelect={onSelect}
+            onDetail={onDetail}
+            disabled={disabled}
+          />
+        ) : isCore ? (
+          <CorePicker
             game={game}
             selected={selected}
             onSelect={onSelect}
@@ -753,7 +856,9 @@ export function ActionComposer({
               ? "选择设施 → 城市格 → 付款方式"
               : isExtend
                 ? "选择延伸枢纽 → 城市格"
-                : "先选择，再执行"}
+                : isCore
+                  ? "选择城市格 → 确认放置"
+                  : "先选择，再执行"}
         </strong>
         <div>
           <button
