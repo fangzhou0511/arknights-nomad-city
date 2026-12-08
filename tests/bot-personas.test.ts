@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { setImmediate } from "node:timers/promises";
 import {
   applyCommand,
   createGame,
@@ -54,10 +55,12 @@ const share = (mains: Record<string, number>, action: string) =>
 describe("人机风格与难度", () => {
   // Every persona builds whenever it can afford to, so builders differ in
   // what they build rather than how often; deployment shows the styles apart.
-  it("感染者局中侵略型比建设型更常部署", () => {
-    const total = (persona: BotProfile["persona"]) => {
+  it("感染者局中侵略型比建设型更常部署", async () => {
+    const total = async (persona: BotProfile["persona"]) => {
       const mains: Record<string, number> = {};
-      for (const seed of [3, 17])
+      for (const seed of [3, 17]) {
+        // Whole games run synchronously; yield so vitest's worker RPC stays alive.
+        await setImmediate();
         for (const [k, v] of Object.entries(
           play(
             { persona, difficulty: "hard" },
@@ -66,10 +69,11 @@ describe("人机风格与难度", () => {
           ).mains,
         ))
           mains[k] = (mains[k] ?? 0) + v;
+      }
       return mains;
     };
-    const aggressive = total("aggressive");
-    const builder = total("builder");
+    const aggressive = await total("aggressive");
+    const builder = await total("builder");
     expect(share(aggressive, "deploy")).toBeGreaterThan(
       share(builder, "deploy"),
     );
@@ -190,8 +194,9 @@ describe("人机风格与难度", () => {
     expect(personas.size).toBeGreaterThan(1);
   });
 
-  it("各难度在感染者企业家局中都只做合法选择并完成整局", () => {
+  it("各难度在感染者企业家局中都只做合法选择并完成整局", async () => {
     for (const difficulty of ["easy", "normal", "hard"] as const) {
+      await setImmediate();
       const { game, memory } = play(
         { persona: "random", difficulty },
         { expansion: true, oripathy: true, expert: true },
