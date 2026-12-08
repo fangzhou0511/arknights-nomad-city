@@ -807,3 +807,54 @@
   margin: 6px 0 0;
   font-size: 12px;
 }
+
+/* Your own resources in the supply window, beside the prices: the header
+   stays at the top while the cards scroll under it. */
+.supply-intro {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin-top: 0;
+  padding: 8px 0;
+  background: #f1e7cf;
+  border-bottom: 1px solid #cdb98f;
+}
+.own-wallet {
+  display: grid;
+  gap: 2px;
+  width: fit-content;
+  padding: 4px 10px;
+  background: #e6d8b6;
+  border: 1px solid #c4ad80;
+  border-radius: 3px;
+}
+.supply-intro .own-wallet {
+  margin-left: auto;
+}
+.own-wallet small {
+  color: #6d5a38;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+/* In a decision such as selling: under the hint, before the options. */
+.composer-body > .own-wallet {
+  margin: 0 0 12px;
+}
+.own-wallet .player-stock-strip {
+  grid-template-columns: repeat(5, auto);
+  gap: 12px;
+  padding-top: 0;
+  border-top: 0;
+}
+.own-wallet .player-stock {
+  color: #2f281d;
+}
+.own-wallet .player-stock .flip-number,
+.own-wallet .player-stock .flip-number > strong,
+.own-wallet .player-stock .flip-before {
+  font-size: 16px;
+}
+.supply-intro > span {
+  padding-right: 8px;
+  white-space: nowrap;
+}
