@@ -384,6 +384,9 @@ export function createGameServer(options: ServerOptions = {}) {
         const commandId = `bot-${current.game.revision}-${bot.id}`;
         const before = current.game;
         current.game = applyCommand(current.game, bot.id, command);
+        // Journal entries the server writes after the command (a bot's persona
+        // switch or remarks) are recorded with it, so a review replays them.
+        const applied = current.game.log.length;
         current.revision++;
         current.updatedAt = new Date().toISOString();
         store.atomic(() => {
@@ -398,7 +401,13 @@ export function createGameServer(options: ServerOptions = {}) {
           });
           store.record(
             current.id,
-            commandRows(before, current.game!, bot.id, command),
+            commandRows(
+              before,
+              current.game!,
+              bot.id,
+              command,
+              current.game!.log.slice(applied),
+            ),
           );
         });
         broadcast(roomId);
