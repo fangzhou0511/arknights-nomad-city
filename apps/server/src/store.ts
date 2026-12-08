@@ -3,6 +3,10 @@ import { mkdirSync, readdirSync, unlinkSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { GameState } from "../../../packages/rules/src/types.ts";
 import type { HistoryRow } from "./history.ts";
+import type {
+  BotMemory,
+  BotProfile,
+} from "../../../packages/rules/src/bot-personas.ts";
 import {
   capacity,
   modeFor,
@@ -15,6 +19,10 @@ export type Seat = {
   tokenHash: string;
   ready: boolean;
   bot?: true;
+  /** Host's choice for a bot seat; missing in older rooms means the standard bot. */
+  botProfile?: BotProfile;
+  /** Private plan state of a bot seat; never sent to clients. */
+  botMemory?: BotMemory;
 };
 export type Room = {
   id: string;

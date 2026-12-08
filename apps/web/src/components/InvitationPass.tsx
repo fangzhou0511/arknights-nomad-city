@@ -2,6 +2,27 @@ import { assetUrl } from "../resource-media.ts";
 import { useRef, useState } from "react";
 import type { RoomView } from "../network.ts";
 import { capacity } from "../../../../packages/shared/lobby.ts";
+import {
+  BOT_DIFFICULTIES,
+  BOT_PERSONAS,
+  DIFFICULTY_INFO,
+  PERSONA_INFO,
+  botStyleLabel,
+  type BotProfile,
+} from "../../../../packages/rules/src/bot-personas.ts";
+
+const PERSONA_CHOICES = [
+  {
+    id: "random",
+    name: "随机",
+    motto: "风格保密，换路线或终局时揭晓",
+  },
+  ...BOT_PERSONAS.map((id) => ({ id, ...PERSONA_INFO[id] })),
+] as const;
+const DIFFICULTY_CHOICES = [
+  ...BOT_DIFFICULTIES.map((id) => ({ id, ...DIFFICULTY_INFO[id] })),
+  { id: "random", name: "随机", motto: "终局时揭晓" },
+] as const;
 
 export function InvitationPass({
   room,
@@ -11,10 +32,18 @@ export function InvitationPass({
 }: {
   room: RoomView;
   disabled: boolean;
-  onAddBot: () => void;
+  onAddBot: (profile: BotProfile) => void;
   onRemoveBot: (id: string) => void;
 }) {
   const [mode, setMode] = useState<"friends" | "bots">("friends");
+  const [profile, setProfile] = useState<BotProfile>({
+    persona: "random",
+    difficulty: "normal",
+  });
+  const persona = PERSONA_CHOICES.find((p) => p.id === profile.persona)!;
+  const difficulty = DIFFICULTY_CHOICES.find(
+    (d) => d.id === profile.difficulty,
+  )!;
   const canArrange = room.me === room.hostId && !room.game;
   const arranging = mode === "bots" && canArrange;
   const bots = room.seats.filter((s) => s.bot);
@@ -104,7 +133,9 @@ export function InvitationPass({
                   />
                   <div>
                     <strong>{bot.name}</strong>
-                    <small>第 {index + 1} 席 · 自动准备</small>
+                    <small>
+                      第 {index + 1} 席 · {botStyleLabel(bot.botStyle)}
+                    </small>
                   </div>
                   <button
                     disabled={disabled}
@@ -117,10 +148,42 @@ export function InvitationPass({
               );
             })}
           </div>
+          <fieldset className="invitation-bot-style">
+            <legend>风格</legend>
+            <div role="radiogroup" aria-label="人机风格">
+              {PERSONA_CHOICES.map((p) => (
+                <button
+                  key={p.id}
+                  role="radio"
+                  aria-checked={profile.persona === p.id}
+                  onClick={() => setProfile({ ...profile, persona: p.id })}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+            <small>{persona.motto}</small>
+          </fieldset>
+          <fieldset className="invitation-bot-style">
+            <legend>难度</legend>
+            <div role="radiogroup" aria-label="人机难度">
+              {DIFFICULTY_CHOICES.map((d) => (
+                <button
+                  key={d.id}
+                  role="radio"
+                  aria-checked={profile.difficulty === d.id}
+                  onClick={() => setProfile({ ...profile, difficulty: d.id })}
+                >
+                  {d.name}
+                </button>
+              ))}
+            </div>
+            <small>{difficulty.motto}</small>
+          </fieldset>
           <button
             className="invitation-add-bot"
             disabled={disabled || room.seats.length >= capacity(room)}
-            onClick={onAddBot}
+            onClick={() => onAddBot(profile)}
           >
             <img
               src={assetUrl(

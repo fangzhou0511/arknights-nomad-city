@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { PlayerView } from "../../../packages/rules/src/types.ts";
 import type { PlayerCount } from "../../../packages/shared/lobby.ts";
+import type {
+  BotPersona,
+  BotProfile,
+} from "../../../packages/rules/src/bot-personas.ts";
 import {
   STATE_SYNC_VERSION,
   StateReceiver,
@@ -25,6 +29,9 @@ export type RoomView = {
     ready: boolean;
     connected: boolean;
     bot?: true;
+    botProfile?: BotProfile;
+    /** Persona other players may see; "random" while a random persona is hidden. */
+    botStyle?: { persona: BotPersona | "random"; difficulty: string };
   }[];
   game: PlayerView | null;
   /** Set when the host ended the game before it finished. */
