@@ -57,7 +57,7 @@ import {
   flavorBonus,
   humanSlip,
   observe,
-  openingRemark,
+  // openingRemark: muted with the other public remarks, see planBotTurn.
   startFlavor,
   type FlavorState,
 } from "./bot-flavor.ts";
@@ -677,8 +677,15 @@ export function planBotTurn(
   const remarks: string[] = [];
   const beginner = start.difficulty === "beginner";
   const seen = observe(view, start.flavor ?? startFlavor(view, seed));
+  // Public remarks are muted for now. In real games a seat spoke only a few
+  // times per game (mostly "据点被 X 拆了"), and only as plain rows in the
+  // journal, so players hardly ever saw them. The remark text is still
+  // produced (observe / reviewPlanState / openingRemark in bot-flavor.ts and
+  // bot-plans.ts); to bring the remarks back, restore the three commented
+  // lines below in planBotTurn. Grudges, quirks and plan changes still steer
+  // choices, and the teaching tier's per-round explanation is unaffected.
   // The teaching tier holds no grudges in public.
-  if (seen.remark && !beginner) remarks.push(seen.remark);
+  // if (seen.remark && !beginner) remarks.push(seen.remark);
   // A plan is drawn once, from the persona the seat starts with. With
   // entrepreneurs it waits until this seat has one, since some of them keep
   // many markers off the map and favour other plans.
@@ -696,7 +703,7 @@ export function planBotTurn(
           : (startPlan(view, start.persona, slipRoll(view, seed)("plan")) ??
             null);
   const planned = drawn ? reviewPlanState(view, drawn) : undefined;
-  if (planned?.remark) remarks.push(planned.remark);
+  // Muted, see above: if (planned?.remark) remarks.push(planned.remark);
   const next = {
     ...reviewPlan(view, start),
     flavor: seen.state,
@@ -707,8 +714,9 @@ export function planBotTurn(
       ? next.switches.at(-1)
       : undefined;
   // A chosen persona announces itself, unless it already had to change course.
-  if (!memory && profile.persona !== "random" && !switched)
-    remarks.unshift(openingRemark(start.persona));
+  // Muted, see above:
+  // if (!memory && profile.persona !== "random" && !switched)
+  //   remarks.unshift(openingRemark(start.persona));
   const style: BotStyle = {
     persona: next.persona,
     // Easy seats keep the measured Oripathy choices; without them easy fell
