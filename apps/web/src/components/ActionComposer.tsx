@@ -22,6 +22,7 @@ import { highResolutionArt } from "../art.ts";
 import { PatternPicker } from "./SupplyWindow.tsx";
 import { EnterpriseChoices, enterpriseForImage } from "./EnterpriseChoices.tsx";
 import { ActionEmblem } from "./ActionEmblem.tsx";
+import { FACILITY_CHOICE_KINDS, FacilityChoices } from "./FacilityChoices.tsx";
 import { ORIPATHY_ENTERPRISE_TEXT } from "../../../../packages/rules/src/oripathy-data.ts";
 import { OripathyChoices } from "./OripathyPanel.tsx";
 import { BlueprintPicker, blueprintMode } from "./BlueprintPicker.tsx";
@@ -542,6 +543,7 @@ export function ActionComposer({
   );
   const boardChoice =
     decision?.kind !== "event" && game.actions.some((a) => a.target);
+  const isFacilityChoice = FACILITY_CHOICE_KINDS.includes(decision?.kind ?? "");
   const isBuild = decision?.kind === "build";
   const isExtend = decision?.kind === "extend";
   const isCore = decision?.kind === "o:core";
@@ -615,6 +617,7 @@ export function ActionComposer({
           !blueprint &&
           !isEnterpriseChoice &&
           !isOripathyChoice &&
+          !isFacilityChoice &&
           hasExplanation && (
             <div className="action-explanation">
               {preview?.image &&
@@ -729,6 +732,14 @@ export function ActionComposer({
             onSelect={onSelect}
             onDetail={onDetail}
             disabled={disabled}
+          />
+        ) : isFacilityChoice ? (
+          <FacilityChoices
+            actions={actions}
+            selected={selected}
+            disabled={disabled}
+            onSelect={onSelect}
+            onDetail={onDetail}
           />
         ) : decision?.kind === "pattern" ? (
           <PatternPicker
