@@ -484,3 +484,11 @@
     border-left: 0;
   }
 }
+
+/* Martin's extra core tower: the card only shows what goes in, so it keeps
+   full colour although there is nothing to pick. */
+.core-picker .build-card > button:first-child:disabled {
+  opacity: 1;
+  filter: none;
+  cursor: default;
+}
