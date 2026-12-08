@@ -68,13 +68,15 @@
   font-size: 16px;
 }
 
-/* Region influence: docked right of the map, or behind a button. */
+/* Region influence: docked right of the map, or behind a button. It is a
+   reference sheet, so it sits just above the map and under every panel and
+   pop-up on the board, such as the harvest route. */
 .app-shell .table-area {
   position: relative;
 }
 .region-influence {
   position: absolute;
-  z-index: 6;
+  z-index: 1;
   right: 10px;
   color: #3b2b12;
   font: 12px/1.45 var(--table-reading, system-ui, sans-serif);
@@ -122,7 +124,7 @@
 /* Under the zoom toolbar, at its width. */
 .region-influence-toggle {
   position: absolute;
-  z-index: 6;
+  z-index: 1;
   top: 72px;
   right: 4px;
   width: min(210px, var(--map-gutter, 210px));
