@@ -135,6 +135,11 @@ export type Player = {
   privateRemoved: string[];
   tokenLimit: number;
   roleUsedThisTurn: boolean;
+  /**
+   * The role cards used this round, in order, and how: "strategy", "tactic",
+   * "strategy-tactic" or "tactic-strategy". Public once used; cleared each round.
+   */
+  played?: { role: string; mode: string }[];
   coveredFlows?: string[];
   oripathy?: {
     entrepreneur: string | null;

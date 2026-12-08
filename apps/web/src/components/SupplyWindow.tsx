@@ -13,6 +13,7 @@ import type {
 } from "../../../../packages/rules/src/types.ts";
 import type { CardDetail } from "./ActionComposer.tsx";
 import { ResourceToken } from "./TablePieces.tsx";
+import { OwnWallet } from "./ResourceStock.tsx";
 
 export function SupplyWindow({
   game,
@@ -28,8 +29,8 @@ export function SupplyWindow({
   const build = game.actions.find(
     (a) => a.command.type === "main" && a.command.action === "build",
   );
-  const blueprint =
-    game.players.find((p) => p.id === game.me)?.oripathy?.blueprint ?? [];
+  const me = game.players.find((p) => p.id === game.me);
+  const blueprint = me?.oripathy?.blueprint ?? [];
   return (
     <section className="supply-workshop">
       <header className="supply-intro">
@@ -37,6 +38,8 @@ export function SupplyWindow({
           <small>公共设施供应</small>
           <h3>为城市挑选下一座设施</h3>
         </div>
+        {/* What you hold, beside the prices, and still there scrolled down. */}
+        {me && <OwnWallet wallet={me.wallet} />}
         <span>牌堆 {game.deckCounts.facility} 张</span>
       </header>
       <p>

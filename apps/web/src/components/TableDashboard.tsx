@@ -30,7 +30,9 @@ import { PlayerResourceStrip, ResourceStock } from "./ResourceStock.tsx";
 import { MarkerBox } from "./MarkerBox.tsx";
 import { ResourceScoreTip } from "./ResourceScoreTip.tsx";
 import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
-import { CoveredBacks } from "./CoveredBacks.tsx";
+import { RoleSlot } from "./CoveredBacks.tsx";
+import { LastingPopover, RolePopover } from "./SeatPopovers.tsx";
+import { lastingCount, lastingStatus, roleName } from "../role-status.ts";
 import { oripathyEnterpriseImage } from "../../../../packages/rules/src/oripathy-data.ts";
 
 /**
@@ -84,12 +86,36 @@ export function TableDashboard({
       event.preventDefault();
       event.stopPropagation();
       const anchor = event.currentTarget.getBoundingClientRect();
+      setSeatPop(null);
       setDilemma((open) =>
         open?.playerId === playerId && open.round === round
           ? null
           : { playerId, round, anchor },
       );
     };
+  // A seat's role cards this round (roleId null), or one of its lasting roles.
+  const [seatPop, setSeatPop] = useState<{
+    playerId: string;
+    roleId: string | null;
+    anchor: DOMRect;
+  } | null>(null);
+  const closeSeatPop = useCallback(() => setSeatPop(null), []);
+  const openSeatPop =
+    (playerId: string, roleId: string | null) =>
+    (event: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>) => {
+      if ("key" in event && event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      event.stopPropagation();
+      const anchor = event.currentTarget.getBoundingClientRect();
+      setDilemma(null);
+      setSeatPop((open) =>
+        open?.playerId === playerId && open.roleId === roleId
+          ? null
+          : { playerId, roleId, anchor },
+      );
+    };
+  const popOpen = (playerId: string, roleId: string | null) =>
+    seatPop?.playerId === playerId && seatPop.roleId === roleId;
   return (
     <>
       <ResourceScoreTip player={me} players={game.players.length}>
@@ -126,7 +152,11 @@ export function TableDashboard({
             aria-label={`查看${p.name}的城市与资源`}
           >
             <div className="player-row-lead">
-              <CoveredBacks player={p} />
+              <RoleSlot
+                player={p}
+                open={popOpen(p.id, null)}
+                onOpen={openSeatPop(p.id, null)}
+              />
               <div className="entrepreneur-portrait">
                 <EntrepreneurPortrait player={p} />
                 <span>{PLAYER_SYMBOLS[p.seat]}</span>
@@ -217,6 +247,38 @@ export function TableDashboard({
                   })}
                 </small>
               )}
+              {p.persistent.length > 0 && (
+                <small
+                  className="lasting-strip"
+                  aria-label={`${p.name}的持续角色：${p.persistent
+                    .map((v) => `${roleName(v.roleId)}（${lastingStatus(v)}）`)
+                    .join("，")}`}
+                >
+                  {p.persistent.map((v) => {
+                    const count = lastingCount(v);
+                    return (
+                      <span
+                        key={v.roleId}
+                        className="lasting-chip"
+                        data-seat-pop
+                        data-role={v.roleId}
+                        role="button"
+                        tabIndex={0}
+                        aria-haspopup="dialog"
+                        aria-expanded={popOpen(p.id, v.roleId)}
+                        aria-label={`查看${p.name}的持续角色${roleName(v.roleId)}（${lastingStatus(v)}）`}
+                        title={`持续角色 · ${roleName(v.roleId)} · ${lastingStatus(v)} · 点击查看`}
+                        onClick={openSeatPop(p.id, v.roleId)}
+                        onKeyDown={openSeatPop(p.id, v.roleId)}
+                      >
+                        <i aria-hidden="true">∞</i>
+                        {roleName(v.roleId)}
+                        {count !== null && <b>{count}</b>}
+                      </span>
+                    );
+                  })}
+                </small>
+              )}
             </div>
             <span className="entrepreneur-score">
               <FlipNumber value={p.wallet.score} />
@@ -233,6 +295,23 @@ export function TableDashboard({
             onUse={onUseDilemma}
           />
         )}
+        {seatPop &&
+          (seatPop.roleId ? (
+            <LastingPopover
+              game={game}
+              playerId={seatPop.playerId}
+              roleId={seatPop.roleId}
+              anchor={seatPop.anchor}
+              onClose={closeSeatPop}
+            />
+          ) : (
+            <RolePopover
+              game={game}
+              playerId={seatPop.playerId}
+              anchor={seatPop.anchor}
+              onClose={closeSeatPop}
+            />
+          ))}
       </section>
       <section className="table-overviews" aria-label="桌面配件">
         <button

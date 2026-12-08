@@ -38,7 +38,7 @@ test("玩家状态行左侧显示盖放角色牌的卡背，区分普通、罗�
   await expect(backs(1)).toHaveCount(2);
   await expect(backs(1).nth(0)).toHaveAttribute("data-back", "rhodes");
   await expect(backs(1).nth(1)).toHaveAttribute("data-back", "flow");
-  await expect(rows.nth(1).locator(".covered-backs")).toHaveAttribute(
+  await expect(rows.nth(1).locator(".role-slot")).toHaveAttribute(
     "aria-label",
     /盖放了 1 张罗德岛特派、1 张流形/,
   );

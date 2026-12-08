@@ -1594,8 +1594,30 @@ function advance(s: GameState) {
   while (!s.parallel && !s.decision && s.queue.length) {
     ensure(++iterations < 10000, "效果链超过上限");
     const current = s.queue.shift()!;
+    const lasting = s.players.map((p) => p.persistent.map((v) => v.roleId));
     execute(s, current);
+    noteLastingEnds(s, lasting);
   }
+}
+/**
+ * Say in the log when a persistent role card leaves the table, and where it
+ * went. Many effects end one, so the step loop compares before and after
+ * rather than each of them saying it.
+ */
+function noteLastingEnds(s: GameState, before: string[][]) {
+  s.players.forEach((p, i) => {
+    for (const role of before[i] ?? []) {
+      if (p.persistent.some((v) => v.roleId === role)) continue;
+      const where = p.removed.includes(role)
+        ? "，角色牌移出游戏"
+        : p.discard.includes(role)
+          ? "，角色牌进入弃牌"
+          : p.hand.includes(role)
+            ? "，角色牌回到手牌"
+            : "";
+      log(s, p.id, `${ROLE_BY_ID[role]?.name ?? role} 的持续效果结束${where}`);
+    }
+  });
 }
 function execute(s: GameState, step: Step) {
   const id = step.actor;
@@ -2738,6 +2760,7 @@ function execute(s: GameState, step: Step) {
       log(s, id, `${ROLE_BY_ID[data.role].name} 的持续效果生效`);
       return;
     case "retire-role":
+      log(s, id, `${ROLE_BY_ID[data.role]?.name ?? data.role} 移出游戏`);
       p.removed.push(data.role);
       p.discard = p.discard.filter((r) => r !== data.role);
       if (p.selected === data.role) p.selected = null;
@@ -3555,6 +3578,7 @@ function execute(s: GameState, step: Step) {
           v.selected = null;
         }
         v.revealed = false;
+        v.played = [];
       }
       s.first = s.firstOverride ?? (s.first + 1) % s.players.length;
       s.firstOverride = null;
@@ -3850,6 +3874,7 @@ export function applyCommand(
     }
     p.revealed = flow ? p.revealed : true;
     p.roleUsedThisTurn = true;
+    p.played = [...(p.played ?? []), { role, mode }];
     log(
       s,
       id,
@@ -4202,6 +4227,7 @@ export function projectView(s: GameState, id: string): PlayerView {
       removed: p.removed.filter((role) => !p.privateRemoved.includes(role)),
       tokenLimit: p.tokenLimit,
       roleUsedThisTurn: p.roleUsedThisTurn,
+      played: p.played ?? [],
       hand: p.id === id ? p.hand : [],
       handCount: p.hand.length,
       availableMarkers: stock(s, p.id),

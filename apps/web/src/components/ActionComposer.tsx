@@ -22,6 +22,10 @@ import { highResolutionArt } from "../art.ts";
 import { PatternPicker } from "./SupplyWindow.tsx";
 import { EnterpriseChoices, enterpriseForImage } from "./EnterpriseChoices.tsx";
 import { ActionEmblem } from "./ActionEmblem.tsx";
+import { OwnWallet } from "./ResourceStock.tsx";
+
+/** Option text that spends, gains or trades resources (至纯源石 included). */
+const WALLET_WORDS = /源岩|源石|异铁|金券/;
 import { ORIPATHY_ENTERPRISE_TEXT } from "../../../../packages/rules/src/oripathy-data.ts";
 import { OripathyChoices } from "./OripathyPanel.tsx";
 import { BlueprintPicker, blueprintMode } from "./BlueprintPicker.tsx";
@@ -580,6 +584,17 @@ export function ActionComposer({
     isOripathyChoice,
     blueprint,
   ]);
+  // Selling, paying or trading resources: say what you hold right there.
+  const showsWallet =
+    !!decision &&
+    decision.playerId === game.me &&
+    !isBuild &&
+    !isExtend &&
+    !isCore &&
+    !blueprint &&
+    !isEnterpriseChoice &&
+    (decision.kind === "sell" ||
+      decision.options.some((o) => WALLET_WORDS.test(o.label)));
   return (
     <>
       <div
@@ -608,6 +623,7 @@ export function ActionComposer({
                           ? "点选牌面或选项，查看效果后确认。"
                           : "选择主要行动，也可以先发动角色能力。"}
         </p>
+        {showsWallet && <OwnWallet wallet={me.wallet} />}
         {selected &&
           !isBuild &&
           !isExtend &&

@@ -72,3 +72,16 @@ export function PlayerResourceStrip({ wallet }: { wallet: Wallet }) {
     </span>
   );
 }
+
+/**
+ * 「你的资源」 and what you hold, for windows that ask you to buy, pay or
+ * sell, so the sidebar need not be in view.
+ */
+export function OwnWallet({ wallet }: { wallet: Wallet }) {
+  return (
+    <div className="own-wallet" role="group" aria-label="你的资源">
+      <small>你的资源</small>
+      <PlayerResourceStrip wallet={wallet} />
+    </div>
+  );
+}
