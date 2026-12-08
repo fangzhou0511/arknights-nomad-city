@@ -184,6 +184,7 @@ export function practiceView(snapshot: PracticeSnapshot): PlayerView {
         : a.command.type === "main" && a.command.action === key,
     );
   if (key !== "deploy") view.influencePlacements = [];
+  view.compositeMove = undefined;
   if (key !== "city") view.cityDestinations = [];
   else {
     view.cityDestinations = view.cityDestinations?.filter(
