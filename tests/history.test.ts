@@ -132,4 +132,46 @@ describe("从拓荒日志复盘", () => {
     expect(rebuild(numbered(rows), final, 0)).toBeNull();
     expect(rebuild(numbered(rows), final, final.log.length + 1)).toBeNull();
   });
+
+  it("人机在指令后追加的日志（台词、换人设说明）随指令一同记录，复盘时照样重放", () => {
+    const start = createGame(SEATS, { seed: 11 });
+    const rows: Omit<HistoryRow, "seq">[] = [snapshotRow("start", start)];
+    const states: GameState[] = [start];
+    let s = start;
+    for (let n = 0; n < 40; n++) {
+      const actor = s.players.find((p) => projectView(s, p.id).actions.length)!;
+      const command = chooseBotCommand(projectView(s, actor.id))!;
+      const next = applyCommand(s, actor.id, command);
+      const applied = next.log.length;
+      // As the server does for bots: entries written after the command.
+      if (n % 3 === 0)
+        next.log.push({
+          seq: next.log.length + 1,
+          round: next.round,
+          actor: actor.id,
+          text: `「第 ${n} 句台词」`,
+        });
+      rows.push(
+        ...commandRows(s, next, actor.id, command, next.log.slice(applied)),
+      );
+      states.push(next);
+      s = next;
+    }
+    const history = numbered(rows);
+    for (const seq of [1, 5, s.log.length - 3, s.log.length])
+      expect(rebuild(history, s, seq)).toEqual(expected(states, seq));
+    // A remark is itself a journal entry that can be reviewed.
+    const remark = s.log.findLast((e) => e.text.startsWith("「第"))!;
+    expect(rebuild(history, s, remark.seq)?.log.at(-1)).toEqual(remark);
+    // Without the notes the replay disagrees with the journal: no guessing.
+    const bare = history.map((r) =>
+      r.kind === "command"
+        ? {
+            ...r,
+            body: JSON.stringify({ ...JSON.parse(r.body), notes: undefined }),
+          }
+        : r,
+    );
+    expect(rebuild(bare, s, s.log.length)).toBeNull();
+  });
 });
