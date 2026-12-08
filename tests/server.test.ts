@@ -394,6 +394,11 @@ describe("房间服务", () => {
     expect(shown.view.me).toBe(room.hostId);
     expect(shown.view.log.at(-1).seq).toBeGreaterThanOrEqual(middle.seq);
     expect(shown.view.phase).not.toBe("finished");
+    // The whole game replays, bots' remarks and persona switches included.
+    const last = room.game!.log.findLast((e) => !e.visibility)!;
+    const end = await review(last.seq);
+    expect(end.missing).toBeUndefined();
+    expect(end.view.log.at(-1).seq).toBeGreaterThanOrEqual(last.seq);
     expect((await review(0)).missing).toContain("没有这条日志");
     // Reviewing changes nothing.
     expect(server.app.store.get(host.room.id)!.revision).toBe(revision);
