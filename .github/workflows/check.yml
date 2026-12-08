@@ -16,7 +16,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm release:check
         env:
-          RELEASE_BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          # A release may need several review fixes at the same version. Compare
+          # feature pushes with main, PRs with their target, and main with its
+          # previous commit; publishing to main must still increase the version.
+          RELEASE_BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || (github.ref == 'refs/heads/main' && github.event.before || 'origin/main') }}
       - run: pnpm public:audit
       - run: pnpm check
       - run: pnpm test

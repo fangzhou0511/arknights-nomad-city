@@ -285,6 +285,8 @@ body:has(.game-layout) {
   --hand-height: calc(var(--hand-width) * 1.4);
   --fan-max-span: 340px;
   --fan-center: 50%;
+  --fan-confirm-width: 208px;
+  --fan-confirm-inset: 8px;
   position: absolute;
   left: 0;
   right: 0;
@@ -296,7 +298,15 @@ body:has(.game-layout) {
   pointer-events: none;
 }
 .fan-hand.is-expanded.is-picking {
-  --fan-center: calc(50% - clamp(0px, (var(--hand-count) - 5) * 16px, 48px));
+  /* Reserve the confirmation panel plus the rotated card's outer edge. */
+  --fan-center: min(
+    50%,
+    calc(
+      100% - var(--fan-confirm-width) - var(--fan-confirm-inset) -
+        var(--hand-span) / 2 - var(--hand-width) / 2 - var(--hand-height) *
+        0.4 - 16px
+    )
+  );
 }
 .fan-interaction-zone {
   position: absolute;
@@ -473,8 +483,8 @@ body:has(.game-layout) {
   z-index: 2;
   position: absolute;
   bottom: 68px;
-  right: 8px;
-  width: 208px;
+  right: var(--fan-confirm-inset);
+  width: var(--fan-confirm-width);
   padding: 14px;
   background: #f2e8d3f5;
   border: 1px solid #aa8c57;
@@ -784,17 +794,14 @@ body:has(.game-layout) {
   }
   .fan-hand {
     --fan-max-span: 460px;
+    --fan-confirm-width: 248px;
+    --fan-confirm-inset: 18px;
   }
   .fan-hand.is-expanded .hand-cards {
     bottom: 70px;
   }
-  .fan-hand.is-expanded.is-picking {
-    --fan-center: 50%;
-  }
   .fan-confirm {
-    width: 248px;
     bottom: 92px;
-    right: 18px;
   }
   .president-model {
     width: 164px;
@@ -813,8 +820,8 @@ body:has(.game-layout) {
     width: 130px;
     height: 230px;
   }
-  .fan-confirm {
-    width: 180px;
+  .fan-hand {
+    --fan-confirm-width: 180px;
   }
   .fan-hand .hand-cards {
     left: 48%;
