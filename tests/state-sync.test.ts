@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { setImmediate } from "node:timers/promises";
 import { deflateRawSync } from "node:zlib";
 import { StateReceiver, StateSender } from "../packages/shared/state-sync.ts";
 import {
@@ -156,7 +157,7 @@ describe("玩家视图增量传输", () => {
     { count: 4, expansion: true, oripathy: true, expert: true },
   ])(
     "$count 人企业 $expansion 感染者 $oripathy：完整八回合恢复每席相同视图",
-    (config) => {
+    async (config) => {
       let game = createGame(
         Array.from({ length: config.count }, (_, i) => ({
           id: `p${i}`,
@@ -170,6 +171,8 @@ describe("玩家视图增量传输", () => {
       }));
       for (let n = 0; ; n++) {
         expect(n).toBeLessThan(2000);
+        // The four-seat game runs for a long time; yield so vitest's worker RPC stays alive.
+        if (n % 100 === 0) await setImmediate();
         const views = game.players.map((p) => projectView(game, p.id));
         views.forEach((view, i) => {
           const { sender, receiver } = streams[i];
