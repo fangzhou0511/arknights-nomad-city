@@ -25,7 +25,15 @@ export type HistoryRow = {
   logLength: number;
   body: string;
 };
-export type HistoryCommand = { playerId: string; command: Command };
+export type HistoryCommand = {
+  playerId: string;
+  command: Command;
+  /**
+   * Journal entries the server added after the command itself, such as a
+   * bot's remarks; replayed as they were written.
+   */
+  notes?: GameEvent[];
+};
 
 export function snapshotRow(
   kind: Exclude<HistoryKind, "command">,
@@ -37,11 +45,16 @@ export function commandRow(
   game: GameState,
   playerId: string,
   command: Command,
+  notes?: GameEvent[],
 ) {
   return {
     kind: "command" as const,
     logLength: game.log.length,
-    body: JSON.stringify({ playerId, command } satisfies HistoryCommand),
+    body: JSON.stringify({
+      playerId,
+      command,
+      ...(notes?.length ? { notes } : {}),
+    } satisfies HistoryCommand),
   };
 }
 /** The rows to record after a command moved `before` to `after`. */
@@ -50,9 +63,10 @@ export function commandRows(
   after: GameState,
   playerId: string,
   command: Command,
+  notes?: GameEvent[],
 ) {
   return [
-    commandRow(after, playerId, command),
+    commandRow(after, playerId, command, notes),
     ...(after.round !== before.round && after.phase !== "finished"
       ? [snapshotRow("checkpoint", after)]
       : []),
@@ -95,13 +109,16 @@ export function rebuild(
       const next = rows[j];
       if (next.kind === "start" || next.kind === "load") break;
       if (next.kind === "checkpoint") continue;
-      const { playerId, command } = JSON.parse(next.body) as HistoryCommand;
+      const { playerId, command, notes } = JSON.parse(
+        next.body,
+      ) as HistoryCommand;
       const checked = state.log.length;
       try {
         state = applyCommand(state, playerId, command);
       } catch {
         break;
       }
+      if (notes) state = { ...state, log: [...state.log, ...notes] };
       if (!agrees(state.log, final.log, checked)) break;
       if (state.log.length >= seq) return state;
     }
