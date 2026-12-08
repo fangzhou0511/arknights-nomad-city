@@ -687,6 +687,36 @@
 .interaction-window .build-card img {
   height: 130px;
 }
+/* The build picker: cards on the left, the steps that follow in a column of
+   their own that stays in view while a long supply scrolls past. */
+.interaction-window .build-choice {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+.interaction-window .build-choice .build-cards {
+  grid-row: auto;
+}
+.interaction-window .build-steps {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  position: sticky;
+  top: 0;
+  min-width: 0;
+}
+.interaction-window .build-steps .payment-options {
+  padding: 0;
+}
+.build-steps-hint {
+  margin: 44px 0 0;
+  padding: 18px;
+  font-size: 13px;
+  color: #6f6248;
+  text-align: center;
+  border: 1px dashed #c3ad82;
+  border-radius: 3px;
+}
 .interaction-window .build-city-grid {
   max-width: 430px;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -794,6 +824,12 @@
   }
   .interaction-window .build-picker {
     display: block;
+  }
+  .interaction-window .build-steps {
+    position: static;
+  }
+  .build-steps-hint {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -120,7 +120,13 @@ test("大厅添加移除人机，单人开局后人机独立准备并执行回�
           exact: true,
         })
         .click();
-    await page.locator(".action-list .action-button").first().click();
+    // Supply facilities are offered as card tiles rather than a list.
+    await page
+      .locator(
+        ".action-list .action-button, .facility-choice > button:first-child",
+      )
+      .first()
+      .click();
     await page.getByRole("button", { name: "确认选择" }).click();
     await expect(page.locator(".room-toolbar")).not.toHaveAttribute(
       "data-revision",

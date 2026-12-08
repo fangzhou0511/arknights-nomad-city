@@ -124,115 +124,126 @@ function BuildPicker({
   const player = game.players.find((p) => p.id === game.me)!;
   return (
     <div className="build-picker">
-      <h3>
-        <b>1</b> 选择设施
-      </h3>
-      <div className="build-cards">
-        {cards.map((id) => {
-          const card = FACILITY_BY_ID[id.split("@")[0]];
-          return (
-            <div className="build-card" key={id}>
-              <button
-                className={instance === id ? "picked" : ""}
-                aria-label={`选择设施 ${card.name}`}
-                aria-pressed={instance === id}
-                disabled={disabled}
-                onClick={() => {
-                  setInstance(id);
-                  setCell("");
-                  onSelect(null);
-                }}
-              >
-                <img src={assetUrl(card.image)} alt="" />
-                <strong>{card.name}</strong>
-              </button>
-              <button
-                className="subtle-button"
-                aria-label={`查看${card.name}的牌面`}
-                onClick={() =>
-                  onDetail({
-                    title: card.name,
-                    image: card.image,
-                    text: facilityText(card.id),
-                  })
-                }
-              >
-                牌面 ↗
-              </button>
-            </div>
-          );
-        })}
-      </div>
-      {instance && (
-        <>
-          <h3>
-            <b>2</b> 放入城市
-          </h3>
-          <div className="build-city-grid" aria-label="选择建设城市格">
-            {Array.from({ length: 12 }, (_, i) => {
-              const built = player.built[i];
-              const legal = options.some(
-                (o) => o.instance === instance && o.cell === String(i),
-              );
-              return (
+      {/* A long supply (Martin's blueprints, stacked builds) must not push
+          the city and payment out of sight: they keep their own column. */}
+      <div className="build-choice">
+        <h3>
+          <b>1</b> 选择设施
+        </h3>
+        <div className="build-cards">
+          {cards.map((id) => {
+            const card = FACILITY_BY_ID[id.split("@")[0]];
+            return (
+              <div className="build-card" key={id}>
                 <button
-                  key={i}
-                  disabled={disabled || !legal}
-                  aria-label={`城市 ${i + 1}${built ? `，已有${FACILITY_BY_ID[built.cardId].name}` : "，空地"}`}
-                  aria-pressed={cell === String(i)}
-                  className={`${cell === String(i) ? "picked" : ""} ${built && legal ? "can-overbuild" : ""}`}
+                  className={instance === id ? "picked" : ""}
+                  aria-label={`选择设施 ${card.name}`}
+                  aria-pressed={instance === id}
+                  disabled={disabled}
                   onClick={() => {
-                    setCell(String(i));
+                    setInstance(id);
+                    setCell("");
                     onSelect(null);
                   }}
                 >
-                  {built ? (
-                    <img
-                      src={assetUrl(FACILITY_BY_ID[built.cardId].image)}
-                      alt={FACILITY_BY_ID[built.cardId].name}
-                    />
-                  ) : (
-                    <span>{cell === String(i) ? "◆" : "+"}</span>
-                  )}
-                  <small>{i + 1}</small>
-                  {built && legal && (
-                    <span className="overbuild-label">叠建</span>
-                  )}
+                  <img src={assetUrl(card.image)} alt="" />
+                  <strong>{card.name}</strong>
                 </button>
-              );
-            })}
-          </div>
-        </>
-      )}
-      {cell !== "" && (
-        <>
-          <h3>
-            <b>3</b> 选择付款方式
-          </h3>
-          <div className="action-list payment-options">
-            {options
-              .filter((o) => o.instance === instance && o.cell === cell)
-              .map(({ action, mode }) => (
                 <button
-                  key={action.id}
-                  className={`action-button ${selected?.id === action.id ? "picked" : ""}`}
-                  aria-pressed={selected?.id === action.id}
-                  disabled={disabled}
-                  onClick={() => onSelect(action)}
+                  className="subtle-button"
+                  aria-label={`查看${card.name}的牌面`}
+                  onClick={() =>
+                    onDetail({
+                      title: card.name,
+                      image: card.image,
+                      text: facilityText(card.id),
+                    })
+                  }
                 >
-                  <span>
-                    {mode === "resources"
-                      ? "支付资源"
-                      : mode === "cash"
-                        ? "支付金券"
-                        : "免费建设"}
-                    <small>{action.label.split(" · ").at(-1)}</small>
-                  </span>
+                  牌面 ↗
                 </button>
-              ))}
-          </div>
-        </>
-      )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div className="build-steps">
+        {!instance && (
+          <p className="build-steps-hint">
+            先选一张设施，再在这里选城市格和付款方式。
+          </p>
+        )}
+        {instance && (
+          <>
+            <h3>
+              <b>2</b> 放入城市
+            </h3>
+            <div className="build-city-grid" aria-label="选择建设城市格">
+              {Array.from({ length: 12 }, (_, i) => {
+                const built = player.built[i];
+                const legal = options.some(
+                  (o) => o.instance === instance && o.cell === String(i),
+                );
+                return (
+                  <button
+                    key={i}
+                    disabled={disabled || !legal}
+                    aria-label={`城市 ${i + 1}${built ? `，已有${FACILITY_BY_ID[built.cardId].name}` : "，空地"}`}
+                    aria-pressed={cell === String(i)}
+                    className={`${cell === String(i) ? "picked" : ""} ${built && legal ? "can-overbuild" : ""}`}
+                    onClick={() => {
+                      setCell(String(i));
+                      onSelect(null);
+                    }}
+                  >
+                    {built ? (
+                      <img
+                        src={assetUrl(FACILITY_BY_ID[built.cardId].image)}
+                        alt={FACILITY_BY_ID[built.cardId].name}
+                      />
+                    ) : (
+                      <span>{cell === String(i) ? "◆" : "+"}</span>
+                    )}
+                    <small>{i + 1}</small>
+                    {built && legal && (
+                      <span className="overbuild-label">叠建</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+        {cell !== "" && (
+          <>
+            <h3>
+              <b>3</b> 选择付款方式
+            </h3>
+            <div className="action-list payment-options">
+              {options
+                .filter((o) => o.instance === instance && o.cell === cell)
+                .map(({ action, mode }) => (
+                  <button
+                    key={action.id}
+                    className={`action-button ${selected?.id === action.id ? "picked" : ""}`}
+                    aria-pressed={selected?.id === action.id}
+                    disabled={disabled}
+                    onClick={() => onSelect(action)}
+                  >
+                    <span>
+                      {mode === "resources"
+                        ? "支付资源"
+                        : mode === "cash"
+                          ? "支付金券"
+                          : "免费建设"}
+                      <small>{action.label.split(" · ").at(-1)}</small>
+                    </span>
+                  </button>
+                ))}
+            </div>
+          </>
+        )}
+      </div>
       <BuildPatterns
         game={game}
         instance={instance}
