@@ -107,6 +107,7 @@
   color: #6d5e45;
 }
 .round-summary-builds,
+.round-summary-role-moves,
 .round-summary-stage {
   display: grid;
   gap: 6px;
@@ -159,4 +160,13 @@
 .round-summary-roles li.is-recall {
   color: #7a4b12;
   font-style: italic;
+}
+/* Cards gone from play read first; lasting ones carry the ∞ of their tag. */
+.round-summary-role-moves li.is-exit {
+  color: #8a2f1c;
+  font-weight: 600;
+}
+.round-summary-role-moves li.is-lasting::marker {
+  content: "∞ ";
+  color: #3d4a5c;
 }

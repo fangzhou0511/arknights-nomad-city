@@ -604,3 +604,206 @@
 .dilemma-popover[data-state="passive"] .dilemma-popover-state {
   color: #3d4a5c;
 }
+
+/* The role slot left of the portrait: used cards face up with 策 or 计,
+   face-down ones as backs. One button that says what each one is. */
+.role-slot {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 1px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition:
+    box-shadow 0.12s,
+    background 0.12s;
+}
+.role-slot:hover,
+.role-slot[aria-expanded="true"] {
+  background: rgba(255, 246, 222, 0.16);
+  box-shadow: 0 0 0 1px rgba(201, 162, 74, 0.85);
+}
+.role-slot:focus-visible {
+  outline: 2px solid #c9a24a;
+  outline-offset: 1px;
+}
+.played-role {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 22px;
+  height: 31px;
+  overflow: hidden;
+  border: 1px solid #c9a24a;
+  border-radius: 2px;
+  box-shadow: 1px 1px 2px #0007;
+}
+.played-role img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.played-role b {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 1px 0;
+  color: #fff;
+  font-size: 8px;
+  line-height: 1.1;
+  text-align: center;
+  letter-spacing: 0;
+  background: #8a5a1c;
+}
+.played-role[data-mode="tactic"] b {
+  background: #7a3b8f;
+}
+.played-role[data-mode*="-"] b {
+  background: linear-gradient(90deg, #8a5a1c 50%, #7a3b8f 50%);
+}
+
+/* Lasting roles in the sidebar: name and what they hold, e.g. markers. */
+.lasting-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 2px;
+}
+.game-sidebar .entrepreneur-info .lasting-strip {
+  background: none;
+  border: 0;
+}
+.lasting-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 4px;
+  color: #fff;
+  font:
+    700 10px/15px system-ui,
+    sans-serif;
+  background: #3d4a5c;
+  border-radius: 2px;
+  cursor: pointer;
+  transition:
+    filter 0.12s,
+    box-shadow 0.12s;
+}
+.lasting-chip i {
+  font-style: normal;
+  font-size: 9px;
+}
+.lasting-chip b {
+  min-width: 13px;
+  padding: 0 3px;
+  color: #2b2620;
+  font-size: 9px;
+  line-height: 13px;
+  text-align: center;
+  background: #f4ead2;
+  border-radius: 7px;
+}
+.lasting-chip:hover,
+.lasting-chip[aria-expanded="true"] {
+  filter: brightness(1.18);
+  box-shadow: 0 0 0 1px rgba(255, 246, 222, 0.75);
+}
+.lasting-chip:focus-visible {
+  outline: 2px solid #c9a24a;
+  outline-offset: 1px;
+}
+
+/* The popovers those open. */
+.seat-popover.role-popover {
+  border-top-color: #7a3b8f;
+}
+.seat-popover.lasting-popover {
+  border-top-color: #3d4a5c;
+}
+.seat-popover.lasting-popover > img {
+  max-height: 230px;
+}
+.role-popover-card {
+  display: grid;
+  grid-template-columns: 86px 1fr;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid #dccaa4;
+}
+.role-popover-card:first-of-type {
+  border-top: 0;
+}
+.dilemma-popover .role-popover-card img {
+  width: 86px;
+  max-height: none;
+  align-self: start;
+  border-radius: 3px;
+}
+.role-popover-card strong {
+  display: block;
+  font-size: 14px;
+}
+.role-popover-mode {
+  display: inline-block;
+  margin: 2px 0 4px;
+  padding: 0 6px;
+  color: #fff;
+  font-size: 11px;
+  line-height: 17px;
+  background: #8a5a1c;
+  border-radius: 2px;
+}
+.role-popover-card[data-mode="tactic"] .role-popover-mode {
+  background: #7a3b8f;
+}
+.role-popover-card p {
+  margin: 3px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.role-popover-card p b {
+  display: block;
+  font-size: 11px;
+}
+.role-popover-card p.is-unused {
+  color: #8c7e63;
+}
+.role-popover-card p.is-used b {
+  color: #4d7a31;
+}
+.role-popover-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.lasting-popover-state {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 8px 0 0;
+  color: #3d4a5c;
+  font-size: 13px;
+  font-weight: 700;
+}
+.lasting-popover-state i {
+  font-style: normal;
+}
+.lasting-markers {
+  display: flex;
+  gap: 4px;
+  margin: 6px 0 0;
+}
+.lasting-markers span {
+  width: 14px;
+  height: 14px;
+  border: 1px solid #3d4a5c;
+  border-radius: 50%;
+}
+.lasting-markers span[data-filled="true"] {
+  background: #3d4a5c;
+}
+.lasting-popover-stash {
+  margin: 6px 0 0;
+  font-size: 12px;
+}

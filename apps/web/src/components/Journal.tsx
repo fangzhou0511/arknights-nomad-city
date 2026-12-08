@@ -44,6 +44,10 @@ const ROLE_USE = /^使用 .+ · (策略|计谋|策略后计谋|计谋后策略)$
 /** Role cards taken back to hand before the usual time. */
 const RECALL =
   /^(手牌用完，)?回收 \d+ 张角色牌$|^收回 .+，其余 \d+ 张手牌移入弃牌区$/;
+/** A role card leaving play: removed from the game, or its lasting effect over. */
+const ROLE_EXIT = /^.+ (移出游戏|的持续效果结束(，.+)?)$/;
+/** A role card staying on the table with a lasting effect. */
+const ROLE_LASTING = /^.+ 的持续效果生效$/;
 /** An entry that records a facility actually built, not the action choice. */
 const isBuild = (text: string) => /^建设 (?!·)/.test(text);
 const PHASES: Record<string, string> = {
@@ -301,6 +305,12 @@ export function RoundSummary({
     turn.rows.push(row);
   }
   const builds = rows.filter((r) => isBuild(r.event.text));
+  // Role cards that left play this round, and the ones that began to last.
+  const roleMoves = rows.filter(
+    (r) =>
+      r.event.actor &&
+      (ROLE_EXIT.test(r.event.text) || ROLE_LASTING.test(r.event.text)),
+  );
   // Every role a player has used so far, with its round, and the role cards
   // they took back early: what is left in their hand follows from this.
   const roleRows = all.filter(
@@ -363,6 +373,24 @@ export function RoundSummary({
                   {row.event.actor && (
                     <PlayerName game={game} id={row.event.actor} />
                   )}{" "}
+                  {row.event.text}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {roleMoves.length > 0 && (
+          <section className="round-summary-role-moves">
+            <h3>角色牌离场与持续角色</h3>
+            <ul>
+              {roleMoves.map((row) => (
+                <li
+                  key={row.event.seq}
+                  className={
+                    ROLE_EXIT.test(row.event.text) ? "is-exit" : "is-lasting"
+                  }
+                >
+                  <PlayerName game={game} id={row.event.actor!} />{" "}
                   {row.event.text}
                 </li>
               ))}
