@@ -50,6 +50,26 @@ async function finishedGame(
     store.close();
   }
 }
+/**
+ * Records every change badge or turn banner that appears from now on: a
+ * review swaps the table, which is not a change to animate.
+ */
+async function watchJumps(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { jumps: string[] };
+    w.jumps = [];
+    const flashes = ".number-delta, .turn-announcement";
+    new MutationObserver((records) => {
+      for (const record of records)
+        for (const node of record.addedNodes)
+          if (node instanceof Element)
+            for (const e of [node, ...node.querySelectorAll(flashes)])
+              if (e.matches(flashes)) w.jumps.push(e.textContent ?? "");
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+}
+const jumps = (page: Page) =>
+  page.evaluate(() => (window as unknown as { jumps: string[] }).jumps);
 const firstHolding = (states: GameState[], seq: number) =>
   states.find((s) => s.log.length >= seq)!;
 
@@ -60,6 +80,7 @@ test("对局结束后点日志任一条，回看当时的棋桌（含别家城�
   const { game, states, revision } = await finishedGame(page, id);
   const friend = game.players[1];
   await expect(page.locator(".final-summary")).toBeVisible({ timeout: 20000 });
+  await watchJumps(page);
 
   await page.getByRole("button", { name: "拓荒日志", exact: true }).click();
   const journal = page.getByRole("dialog", { name: "拓荒日志" });
@@ -150,6 +171,8 @@ test("对局结束后点日志任一条，回看当时的棋桌（含别家城�
     "data-revision",
     String(revision),
   );
+  // Nothing flashed as a change on the way in, through or out.
+  expect(await jumps(page)).toEqual([]);
 });
 
 test("操作记录缺失时明确显示无法重建，不把终局棋桌当作当时的状态", async ({
