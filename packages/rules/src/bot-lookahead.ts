@@ -1,4 +1,5 @@
 import { applyCommand, projectView, scoreGame } from "./engine.ts";
+import { ROLE_BY_ID } from "./data.ts";
 import type { BotStyle } from "./bot.ts";
 import type { GameState, LegalAction, PlayerView } from "./types.ts";
 
@@ -20,8 +21,8 @@ export type LookaheadOptions = {
   /** Safety cap on simulated steps per rollout. */
   maxSteps: number;
   /**
-   * Time budget in milliseconds. After it runs out no new copy is started,
-   * so a busy server is not held up by one bot.
+   * Cooperative time budget. Check before each candidate and rollout step;
+   * an individual rule operation is atomic. The server runs this in a worker.
    */
   budgetMs: number;
 };
@@ -57,22 +58,55 @@ export function determinize(
 ): GameState {
   const s = structuredClone(state);
   const others = s.players.filter((p) => p.id !== me);
+  const back = (role: string) =>
+    role.startsWith("o-flow-")
+      ? "flow"
+      : ROLE_BY_ID[role]?.operative
+        ? "rhodes"
+        : "role";
+  const hidden = (p: GameState["players"][number]) => [
+    ...p.hand,
+    ...(p.selected && !p.revealed ? [p.selected] : []),
+    ...(p.coveredFlows ?? []),
+    ...p.privateRemoved,
+  ];
+  // Canonical ordering makes a sample independent of the actual hidden deal.
+  // Only Rhodes cards belong to the shared deck. Base roles and flows stay
+  // with their owner; otherwise simulated recruits can contain ordinary roles
+  // or two copies of the same base role in one hand.
   const pool = shuffle(
     [
-      ...others.flatMap((p) => p.hand),
-      ...others.flatMap((p) => (p.selected && !p.revealed ? [p.selected] : [])),
+      ...others.flatMap(hidden).filter((role) => back(role) === "rhodes"),
       ...s.operativeDeck,
-    ],
+    ].sort(),
     random,
   );
   for (const p of others) {
-    p.hand = pool.splice(0, p.hand.length);
-    if (p.selected && !p.revealed) p.selected = pool.shift()!;
+    const unseen = hidden(p);
+    const base = shuffle(
+      unseen.filter((role) => back(role) === "role").sort(),
+      random,
+    );
+    const flows = shuffle(
+      unseen.filter((role) => back(role) === "flow").sort(),
+      random,
+    );
+    const draw = (kind: string) =>
+      (kind === "rhodes" ? pool : kind === "flow" ? flows : base).shift()!;
+    const publicRemoved = p.removed.filter(
+      (role) => !p.privateRemoved.includes(role),
+    );
+    // Covered card backs are public; preserve them while redrawing identities.
+    if (p.selected && !p.revealed) p.selected = draw(back(p.selected));
+    p.coveredFlows = p.coveredFlows?.map(() => draw("flow"));
+    p.privateRemoved = p.privateRemoved.map(back).sort().map(draw);
+    p.hand = p.hand.map(back).sort().map(draw);
+    p.removed = [...publicRemoved, ...p.privateRemoved];
   }
   s.operativeDeck = pool;
-  shuffle(s.facilityDeck, random);
-  shuffle(s.enterpriseDeck, random);
-  for (const deck of Object.values(s.eventDecks)) shuffle(deck, random);
+  shuffle(s.facilityDeck.sort(), random);
+  shuffle(s.enterpriseDeck.sort(), random);
+  for (const deck of Object.values(s.eventDecks)) shuffle(deck.sort(), random);
   s.randomState = Math.floor(random() * 4294967295) + 1;
   return s;
 }
@@ -106,6 +140,7 @@ export function lookahead(
   seed: number,
   options: LookaheadOptions = DEFAULT_LOOKAHEAD,
   prior = 0.15,
+  deadline = performance.now() + options.budgetMs,
 ): LegalAction | null {
   const candidates = ranked
     .filter((r) => r.score > -50)
@@ -113,25 +148,28 @@ export function lookahead(
   if (candidates.length < 2) return ranked[0]?.action ?? null;
   const random = xorshift(seed);
   const totals = candidates.map(() => 0);
-  const started = Date.now();
   let samples = 0;
-  for (let d = 0; d < options.samples; d++) {
-    if (d > 0 && Date.now() - started > options.budgetMs) break;
-    samples++;
+  sampling: for (let d = 0; d < options.samples; d++) {
+    if (performance.now() >= deadline) break;
     const world = determinize(state, view.me, random);
-    candidates.forEach((candidate, i) => {
+    const sample: number[] = [];
+    for (const [i, candidate] of candidates.entries()) {
+      if (performance.now() >= deadline) break sampling;
       let s: GameState;
       try {
         s = applyCommand(world, view.me, candidate.action.command);
       } catch {
-        totals[i] = -Infinity;
-        return;
+        sample[i] = -Infinity;
+        continue;
       }
       for (let step = 0; step < options.maxSteps; step++) {
+        if (performance.now() >= deadline) break sampling;
         if (s.phase === "finished") break;
         const next = projectView(s, view.me);
         if (!next.actions.length || next.round !== view.round) break;
+        if (performance.now() >= deadline) break sampling;
         const action = choose(next, style);
+        if (performance.now() >= deadline) break sampling;
         if (!action) break;
         try {
           s = applyCommand(s, view.me, action.command);
@@ -139,9 +177,17 @@ export function lookahead(
           break;
         }
       }
-      totals[i] += evaluate(s, view.me);
+      if (performance.now() >= deadline) break sampling;
+      sample[i] = evaluate(s, view.me);
+    }
+    // Compare equally sampled candidates; a partial pass would reward whichever
+    // action happened to be visited first. With no complete pass use the prior.
+    samples++;
+    sample.forEach((value, i) => {
+      totals[i] += value;
     });
   }
+  if (!samples) return candidates[0].action;
   const top = candidates[0].score;
   let pick = 0;
   let best = -Infinity;

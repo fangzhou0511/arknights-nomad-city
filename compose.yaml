@@ -27,6 +27,7 @@ services:
       MAX_MATCHING: ${MAX_MATCHING:-1000}
       MAX_MATCHING_PER_IP: ${MAX_MATCHING_PER_IP:-4}
       AUTO_BACKUPS_KEEP: ${AUTO_BACKUPS_KEEP:-7}
+      BOT_WORKERS: ${BOT_WORKERS:-1}
     volumes:
       - game-data:/app/data
       - game-backups:/app/backups

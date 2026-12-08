@@ -246,7 +246,7 @@ describe("对局中认领席位", () => {
     expect(await rejected(server.ws, id, oldToken)).toBe(false);
   });
 
-  it("只有一位真人的人机对局可直接接管", async () => {
+  it("只有一位真人的人机对局不能凭房间码接管，原凭证仍可继续", async () => {
     const server = await start();
     const host = await post(`${server.url}/api/rooms`, { name: "独自拓荒" });
     const id: string = host.body.room.id;
@@ -274,11 +274,80 @@ describe("对局中认领席位", () => {
       name: "换了设备",
       seatId: seat,
     });
-    expect(taken.status).toBe(200);
-    expect(taken.body).toMatchObject({ state: "approved" });
-    expect(taken.body.room.me).toBe(seat);
-    expect(await rejected(server.ws, id, token)).toBe(false);
-    expect(await rejected(server.ws, id, host.body.token)).toBe(true);
+    expect(taken.status).toBe(403);
+    expect(taken.body.error).toContain("原席位凭证");
+    expect(taken.body.room).toBeUndefined();
+    expect(await rejected(server.ws, id, token)).toBe(true);
+    expect(await rejected(server.ws, id, host.body.token)).toBe(false);
+  });
+
+  it("再次交接后旧认领凭证无法从查询、取消或重新申请中读取私牌", async () => {
+    const { server, id, a, friendSeat } = await gameWithFriendAway();
+    const old = newToken(),
+      current = newToken();
+    for (const token of [old, current]) {
+      await claim(server.url, id, token, "POST", {
+        name: "朋友",
+        seatId: friendSeat,
+      });
+      const prompt = await a.next((m) => m.type === "seat-claim");
+      a.ws.send(
+        JSON.stringify({
+          type: "seat-claim-decision",
+          requestId: prompt.requestId,
+          approve: true,
+        }),
+      );
+      await a.next(
+        (m) =>
+          m.type === "seat-claim-closed" && m.requestId === prompt.requestId,
+      );
+      const reply = await claim(server.url, id, token, "GET");
+      expect(reply.body.state).toBe("approved");
+      expect(
+        reply.body.room.game.players.find((p: any) => p.id === friendSeat).hand
+          .length,
+      ).toBeGreaterThan(0);
+    }
+    for (const method of ["GET", "DELETE", "POST"] as const) {
+      const reply = await claim(
+        server.url,
+        id,
+        old,
+        method,
+        method === "POST"
+          ? { name: "旧持有者", seatId: friendSeat }
+          : undefined,
+      );
+      expect(reply.body.room).toBeUndefined();
+      expect(reply.body.state).not.toBe("approved");
+    }
+    expect((await claim(server.url, id, current, "GET")).body.state).toBe(
+      "approved",
+    );
+  });
+
+  it("从旧版本保留的 approved 记录也必须匹配当前席位凭证", async () => {
+    const { server, id, a, friendSeat } = await gameWithFriendAway();
+    const token = newToken();
+    await claim(server.url, id, token, "POST", {
+      name: "朋友",
+      seatId: friendSeat,
+    });
+    const prompt = await a.next((m) => m.type === "seat-claim");
+    a.ws.send(
+      JSON.stringify({
+        type: "seat-claim-decision",
+        requestId: prompt.requestId,
+        approve: true,
+      }),
+    );
+    await a.next((m) => m.type === "seat-claim-closed");
+    const room = server.app.store.get(id)!;
+    room.seats.find((s) => s.id === friendSeat)!.tokenHash = "f".repeat(64);
+    server.app.store.save(room);
+    const reply = await claim(server.url, id, token, "GET");
+    expect(reply.body).toEqual({ state: "expired" });
   });
 
   it("服务重启后待确认的认领仍在，重新上线的玩家会收到并可同意", async () => {

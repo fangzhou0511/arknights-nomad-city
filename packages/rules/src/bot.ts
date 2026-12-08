@@ -6,7 +6,7 @@ import type {
   PlayerView,
   Resource,
 } from "./types.ts";
-import { canLookAhead, lookahead } from "./bot-lookahead.ts";
+import { canLookAhead, DEFAULT_LOOKAHEAD, lookahead } from "./bot-lookahead.ts";
 import { expectedFind } from "./bot-map.ts";
 import { explainChoice } from "./bot-teach.ts";
 import {
@@ -673,6 +673,7 @@ export function planBotTurn(
   switched?: BotSwitch;
   remarks: string[];
 } {
+  const deadline = performance.now() + DEFAULT_LOOKAHEAD.budgetMs;
   const start = memory ?? startMemory(view, profile, seed);
   const remarks: string[] = [];
   const beginner = start.difficulty === "beginner";
@@ -763,6 +764,7 @@ export function planBotTurn(
       Math.floor(roll("lookahead") * 4294967295),
       undefined,
       lookaheadPrior(next.persona, !!view.oripathy),
+      deadline,
     );
     noteRole(next, view, action ?? undefined);
     return { action, memory: next, switched, remarks };

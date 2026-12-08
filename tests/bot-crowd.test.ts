@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createGame, projectView } from "../packages/rules/src/engine.ts";
+import {
+  createGame,
+  projectView,
+  scoreGame,
+  regionStandings,
+} from "../packages/rules/src/engine.ts";
+import { regionCounts } from "../packages/rules/src/bot-choices.ts";
 import {
   flipTargets,
   REMOVAL_ROLES,
@@ -60,6 +66,71 @@ describe("人机预判地图摆满", () => {
 });
 
 describe("移除时挑能改变区块归属的目标", () => {
+  it.each(["gang", "contract", "agnes-city", "agnes-tie", "gang-points"])(
+    "感染者 %s 使用真实计分收益",
+    (variant) => {
+      const state = createGame(
+        Array.from({ length: 3 }, (_, i) => ({
+          id: `p${i}`,
+          name: `玩家${i}`,
+        })),
+        { seed: 52, expansion: true, oripathy: true, expert: true },
+      );
+      for (const p of state.players) p.city = null;
+      for (const site of Object.values(state.sites)) site.slots.fill(null);
+      state.sites["A-1"].slots[0] = "p0";
+      state.sites["A-2"].slots[0] = "p1";
+      const p = state.players[0];
+      if (variant.startsWith("gang")) {
+        p.oripathy!.entrepreneur = "paul";
+        p.oripathy!.dilemmas = [
+          {
+            round: variant === "gang" ? 5 : 7,
+            side: variant === "gang" ? "A" : "B",
+            used: false,
+            marker: false,
+          },
+        ];
+        p.oripathy!.gangSlots = ["A-1:0"];
+      } else if (variant === "contract") {
+        state.oripathy!.contracts = ["p0"];
+        state.oripathy!.security = ["A-2:1", "A-3:0"];
+      } else {
+        p.oripathy!.entrepreneur = "agnes";
+        p.oripathy!.dilemmas = [
+          {
+            round: 7,
+            side: variant === "agnes-city" ? "B" : "A",
+            used: false,
+            marker: false,
+          },
+        ];
+        if (variant === "agnes-city") p.city = "A-01";
+      }
+      const view = projectView(state, "p0");
+      const standing = regionStandings(state).find((r) => r.region === "A")!;
+      expect([...regionCounts(view, "A").counts]).toEqual(
+        standing.players.map((p) => [p.playerId, p.total]),
+      );
+      const after = structuredClone(state);
+      after.sites["A-2"].slots[0] = null;
+      const beforeScores = scoreGame(state),
+        afterScores = scoreGame(after);
+      const delta =
+        (afterScores[0].regions.A ?? 0) -
+        (beforeScores[0].regions.A ?? 0) +
+        beforeScores
+          .slice(1)
+          .reduce(
+            (sum, p, i) =>
+              sum + (p.regions.A ?? 0) - (afterScores[i + 1].regions.A ?? 0),
+            0,
+          ) /
+          2;
+      expect(removalSwing(view, "A-2", 0, false)).toBe(delta);
+      if (variant === "gang") expect(delta).toBe(0);
+    },
+  );
   it("替换掉领先者的一个影响力、自己转为领先时收益最大", () => {
     const state = game();
     for (const site of Object.values(state.sites))

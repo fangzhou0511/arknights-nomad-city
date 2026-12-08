@@ -4005,11 +4005,17 @@ export function coveredBacks(p: Player): CardBack[] {
     ...(p.coveredFlows ?? []).map(back),
   ];
 }
-export function regionStandings(s: GameState): RegionStanding[] {
+export type RegionPosition = Pick<GameState, "board" | "sites" | "oripathy"> & {
+  players: Pick<Player, "id" | "city" | "oripathy">[];
+};
+export function regionStandings(
+  s: RegionPosition,
+  deltas: { region: string; playerId: string; count: number }[] = [],
+): RegionStanding[] {
   const regionIds = [
     ...new Set([...s.board.nodes, ...s.board.roads].map((n) => n.region)),
   ];
-  const gangRegions = (p: Player) =>
+  const gangRegions = (p: RegionPosition["players"][number]) =>
     new Set(
       (p.oripathy?.gangSlots ?? [])
         .map(
@@ -4029,11 +4035,15 @@ export function regionStandings(s: GameState): RegionStanding[] {
         sites.some((site) => slot.startsWith(`${site.id}:`)),
       ).length ?? 0;
     const players = s.players.map((p) => {
-      const influence = sites.reduce(
-        (n, site) =>
-          n + s.sites[site.id].slots.filter((owner) => owner === p.id).length,
-        0,
-      );
+      const influence =
+        sites.reduce(
+          (n, site) =>
+            n + s.sites[site.id].slots.filter((owner) => owner === p.id).length,
+          0,
+        ) +
+        deltas
+          .filter((d) => d.region === region && d.playerId === p.id)
+          .reduce((sum, d) => sum + d.count, 0);
       const city =
         s.board.nodes.find((n) => n.id === p.city)?.region === region
           ? 2 +
@@ -4061,7 +4071,7 @@ export function regionStandings(s: GameState): RegionStanding[] {
       .filter((v) => v.total === max && max > 0)
       .map((v) => v.playerId);
     const agnes = leaders.find((id) => {
-      const p = player(s, id);
+      const p = s.players.find((p) => p.id === id)!;
       return p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 7, "A");
     });
     const winner = leaders.length === 1 ? leaders[0] : (agnes ?? null);

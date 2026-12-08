@@ -1,5 +1,6 @@
 import { FACILITY_BY_ID, PATTERN_BY_ID } from "./data.ts";
 import { buryValue } from "./bot-patterns.ts";
+import { regionStandings } from "./engine.ts";
 import type { LegalAction, PlayerView, Resource } from "./types.ts";
 
 /**
@@ -114,23 +115,15 @@ export function regionOf(view: PlayerView, target: string) {
     ?.region;
 }
 
-/** Influence per player in a region, counting a parked city as two. */
+/** Use the same public influence model as final scoring, including DLC bonuses. */
 export function regionCounts(view: PlayerView, region: string | undefined) {
   const sites = [...view.board.nodes, ...view.board.roads].filter(
     (s) => s.region === region,
   );
-  const counts = new Map<string, number>();
-  for (const p of view.players)
-    counts.set(
-      p.id,
-      sites.reduce(
-        (n, s) =>
-          n +
-          view.sites[s.id].slots.filter((id) => id === p.id).length +
-          (p.city === s.id ? 2 : 0),
-        0,
-      ),
-    );
+  const standing = regionStandings(view).find((r) => r.region === region);
+  const counts = new Map(
+    (standing?.players ?? []).map((p) => [p.playerId, p.total]),
+  );
   const security = (view.oripathy?.security ?? []).filter((slot) =>
     sites.some((s) => slot.startsWith(`${s.id}:`)),
   ).length;
@@ -140,10 +133,10 @@ export function regionCounts(view: PlayerView, region: string | undefined) {
 /** How much this seat loses by removing one of its influence from a site. */
 function removalLoss(view: PlayerView, target: string | undefined) {
   if (!target) return 0;
-  const { counts, security } = regionCounts(view, regionOf(view, target));
+  const { counts } = regionCounts(view, regionOf(view, target));
   const mine = counts.get(view.me) ?? 0;
   const strongest = Math.max(
-    security,
+    0,
     ...[...counts].filter(([id]) => id !== view.me).map(([, n]) => n),
   );
   const site = view.sites[target];
@@ -153,7 +146,7 @@ function removalLoss(view: PlayerView, target: string | undefined) {
   return control + harvest;
 }
 
-/** Stonehoove security counts against every player; place it to hurt the leader. */
+/** Security contributes through contracts, never as an independent region rival. */
 function securityValue(view: PlayerView, target: string | undefined) {
   if (!target) return 0;
   const { counts } = regionCounts(view, regionOf(view, target));

@@ -6,6 +6,7 @@ import {
   redZoneOpensAt,
 } from "./data.ts";
 import { regionCounts } from "./bot-choices.ts";
+import { regionStandings } from "./engine.ts";
 import { outlook } from "./bot-map.ts";
 import type { BotPersona, PersonaCurves } from "./bot-personas.ts";
 import type { LegalAction, PlayerView } from "./types.ts";
@@ -422,16 +423,24 @@ export function regionGain(
   extra: number,
 ) {
   if (!region) return 0;
-  const worth = ["E", "F"].includes(region) ? 4 : 3;
-  const { counts, security } = regionCounts(view, region);
+  const before = regionStandings(view).find((r) => r.region === region)!;
+  const after = regionStandings(view, [
+    { region, playerId: view.me, count: extra },
+  ]).find((r) => r.region === region)!;
+  if (!before || !after) return 0;
+  const gain =
+    (after.winner === view.me ? after.points : 0) -
+    (before.winner === view.me ? before.points : 0);
+  if (gain > 0) return gain;
+  const { counts } = regionCounts(view, region);
   const mine = counts.get(view.me) ?? 0;
   const strongest = Math.max(
-    security,
+    0,
     ...[...counts].filter(([id]) => id !== view.me).map(([, n]) => n),
   );
   const lead = mine - strongest;
-  if (lead <= 0 && lead + extra > 0) return worth;
-  if (lead === 1) return worth * 0.4;
+  if (before.winner === view.me && lead === 1 && extra > 0)
+    return before.points * 0.4;
   return 0;
 }
 

@@ -1,4 +1,5 @@
 import { regionCounts } from "./bot-choices.ts";
+import { regionStandings, type RegionPosition } from "./engine.ts";
 import type { PlayerView } from "./types.ts";
 
 /**
@@ -98,14 +99,9 @@ export function removalNeed(view: PlayerView) {
   return crowd / 2 ** Math.min(2, roles + companies);
 }
 
-/** End-game region points by player for given counts: a sole leader takes them. */
-function regionAward(counts: Map<string, number>, region: string) {
-  const max = Math.max(0, ...counts.values());
-  const leaders = [...counts].filter(([, n]) => n === max && max > 0);
-  const award = new Map<string, number>();
-  if (leaders.length === 1)
-    award.set(leaders[0][0], ["E", "F"].includes(region) ? 4 : 3);
-  return award;
+function regionAward(position: RegionPosition, region: string) {
+  const result = regionStandings(position).find((r) => r.region === region);
+  return new Map(result?.winner ? [[result.winner, result.points]] : []);
 }
 
 /**
@@ -125,13 +121,36 @@ export function removalSwing(
   const region = [...view.board.nodes, ...view.board.roads].find(
     (s) => s.id === site,
   )?.region;
-  if (!owner || !region) return 0;
-  const { counts } = regionCounts(view, region);
-  const before = regionAward(counts, region);
-  const after = new Map(counts);
-  after.set(owner, (after.get(owner) ?? 0) - 1);
-  if (replace && owner !== view.me)
-    after.set(view.me, (after.get(view.me) ?? 0) + 1);
+  const key = `${site}:${slot}`;
+  if (!region || (!owner && !view.oripathy?.security.includes(key))) return 0;
+  const before = regionAward(view, region);
+  const after: RegionPosition = {
+    ...view,
+    sites: {
+      ...view.sites,
+      [site]: {
+        ...view.sites[site],
+        slots: view.sites[site].slots.map((id, i) =>
+          i === slot ? (replace && owner !== view.me ? view.me : null) : id,
+        ),
+      },
+    },
+    players: view.players.map((p) => ({
+      ...p,
+      oripathy: p.oripathy
+        ? {
+            ...p.oripathy,
+            gangSlots: p.oripathy.gangSlots.filter((v) => v !== key),
+          }
+        : p.oripathy,
+    })),
+    oripathy: view.oripathy
+      ? {
+          ...view.oripathy,
+          security: view.oripathy.security.filter((v) => v !== key),
+        }
+      : view.oripathy,
+  };
   const next = regionAward(after, region);
   const rivals = view.players.filter((p) => p.id !== view.me);
   const mine = (next.get(view.me) ?? 0) - (before.get(view.me) ?? 0);

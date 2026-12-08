@@ -10,6 +10,9 @@
 2. [PRTS 资料页](https://prts.wiki/w/游城拓荒：铸基者)：配件数量及角色资料交叉核对。
 3. [公开社区数字化模组](https://steamcommunity.com/sharedfiles/filedetails/?id=3064722448)：Jakobs 上传的原牌扫描及原规则书。模组同时含民间改版，使用前逐项对照。
 4. [原说明书扫描](https://steamusercontent-a.akamaihd.net/ugc/2282825689394632887/8F1D80001580DF5B3F528E7B80302B646C2AF857/)：28 个 PDF 页；印刷页码等于 PDF 页序减 2。SHA-256：`51bd7968a71fab1f8ca98784e33d5ef2366b1b1102c7a936fd54b30ff43cc326`。
+5. [官方本体勘误（2023-12-15）](https://ak.hypergryph.com/boardgame_nomadcity/news?cid=9120)：第 2 条明确城市移动后在出发点放置影响力；第 5 条修正警备队辖区的本轮限制用字。[公告原图](https://web.hycdn.cn/upload/image/20231215/9c9be32cb73f00f72efc451d86e14c34.jpg)。
+6. [官方感染者勘误（2024-12-20）](https://ak.hypergryph.com/boardgame_nomadcity/news?cid=8437)：蒂亚戈额外投资的抉择名称、淬羽赫默计谋标题、梅兰德四级升级奖励及刻俄柏骰点。[公告原图](https://web.hycdn.cn/upload/image/20241223/6be08cba520835f39ec40048c38a1f53.jpg)。
+7. [官方规则书下载公告](https://ak.hypergryph.com/boardgame_nomadcity/news?cid=3370)、[官方 FAQ Vol.1](https://ak.hypergryph.com/boardgame_nomadcity/news?cid=5883) 与 [Vol.2](https://ak.hypergryph.com/boardgame_nomadcity/news?cid=8515)：规则书与牌面发生冲突时，优先采用明确勘误和 FAQ。
 
 原说明书在本地研究缓存 `.data/sources/rules-reference.pdf`。另一份四页文件是《大拓荒周报》，登记为 `newspaper.pdf`，用于背景参考。素材来源、裁切坐标、文件尺寸及哈希在 `assets/manifest.json`；实体数量和可读牌面数据在 `assets/catalog.json`。
 

@@ -123,6 +123,16 @@ export class SeatClaims {
   }
   private handOver(room: Room, c: Claim) {
     const seat = room.seats.find((s) => s.id === c.seatId)!;
+    const previous = this.store.db
+      .prepare(
+        "SELECT body FROM seat_claims WHERE room_id=? AND status='approved'",
+      )
+      .all(room.id) as { body: string }[];
+    for (const row of previous) {
+      const old = JSON.parse(row.body) as Claim;
+      if (old.seatId === c.seatId && old.key !== c.key)
+        this.close(old, "expired");
+    }
     seat.tokenHash = c.key;
     room.revision++;
     room.updatedAt = new Date(this.now()).toISOString();
@@ -142,8 +152,18 @@ export class SeatClaims {
         expiresAt: c.expires,
       };
     }
-    if (c.state === "approved")
+    if (c.state === "approved") {
+      const seat = this.store
+        .get(c.roomId)
+        ?.seats.find((s) => s.id === c.seatId);
+      // A stored answer is not a permanent credential: another handover may
+      // have revoked it, including one performed by an older server version.
+      if (!seat || seat.bot || seat.tokenHash !== c.key) {
+        this.close(c, "expired");
+        return { state: "expired" };
+      }
       return { state: "approved", roomId: c.roomId, playerId: c.seatId };
+    }
     return { state: c.state };
   }
   /**
@@ -183,10 +203,13 @@ export class SeatClaims {
         expires: this.now() + CLAIM_TTL,
         touched: this.now(),
       };
-      // A game with one human against bots has nobody to ask.
+      // Knowing a room code is not proof of ownership, even with no friends
+      // available to approve a replacement credential.
       if (room.seats.filter((s) => !s.bot).length === 1) {
-        this.handOver(room, claim);
-        return this.status(claim);
+        throw new SecurityRejection(
+          403,
+          "单人对人机对局需要原席位凭证，请从原浏览器的“我的对局”继续",
+        );
       }
       if (!this.approvers(room, seat.id).length)
         throw new SecurityRejection(

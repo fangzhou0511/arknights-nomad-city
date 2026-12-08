@@ -20,7 +20,12 @@ import {
   RuleError,
 } from "../../../packages/rules/src/engine.ts";
 import { RULES_VERSION } from "../../../packages/rules/src/data.ts";
-import { planBotTurn } from "../../../packages/rules/src/bot.ts";
+import {
+  BotPool,
+  BotQueueFullError,
+  type BotExecutor,
+  type BotPlan,
+} from "./bot-pool.ts";
 import {
   BOT_DIFFICULTIES,
   BOT_PERSONAS,
@@ -103,6 +108,9 @@ export type ServerOptions = {
   trustProxy?: boolean;
   /** Decision pacing; tests use a short interval with the same rule policy. */
   botDelayMs?: number;
+  botWorkers?: number;
+  /** A local executor may be supplied by integration tests. */
+  botExecutor?: BotExecutor;
   securityLimits?: Partial<SecurityLimits>;
   backupRetention?: number;
 };
@@ -123,6 +131,12 @@ export function createGameServer(options: ServerOptions = {}) {
   const queues = new Map<string, Promise<void>>();
   const queued = new Map<string, number>();
   const botTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const botJobs = new Map<
+    string,
+    { revision: number; controller: AbortController }
+  >();
+  const botExecutor =
+    options.botExecutor ?? new BotPool({ size: options.botWorkers });
   let closing = false;
   function clientAddress(req: IncomingMessage) {
     const forwarded = req.headers["x-forwarded-for"];
@@ -397,15 +411,26 @@ export function createGameServer(options: ServerOptions = {}) {
     };
   }
   function scheduleBot(roomId: string) {
-    if (closing || botTimers.has(roomId)) return;
     const room = store.get(roomId);
     if (
+      closing ||
       !room?.game ||
       room.game.phase === "finished" ||
       room.ended ||
       !room.seats.some((s) => !s.bot && online(roomId, s.id))
-    )
+    ) {
+      clearTimeout(botTimers.get(roomId));
+      botTimers.delete(roomId);
+      botJobs.get(roomId)?.controller.abort();
+      botJobs.delete(roomId);
       return;
+    }
+    const job = botJobs.get(roomId);
+    if (job && job.revision !== room.revision) {
+      job.controller.abort();
+      botJobs.delete(roomId);
+    }
+    if (botTimers.has(roomId) || botJobs.has(roomId)) return;
     const actor = room.seats.find(
       (seat) => seat.bot && projectView(room.game!, seat.id).actions.length,
     );
@@ -417,6 +442,8 @@ export function createGameServer(options: ServerOptions = {}) {
         if (
           closing ||
           !current?.game ||
+          current.ended ||
+          current.game.phase === "finished" ||
           !current.seats.some((s) => !s.bot && online(roomId, s.id))
         )
           return;
@@ -425,66 +452,122 @@ export function createGameServer(options: ServerOptions = {}) {
             seat.bot && projectView(current.game!, seat.id).actions.length,
         );
         if (!bot) return;
-        const plan = planBotTurn(
-          projectView(current.game, bot.id),
-          bot.botProfile ?? DEFAULT_BOT_PROFILE,
-          bot.botMemory,
-          current.id,
-          // Hard bots search on copies with all hidden cards redrawn.
-          current.game,
-        );
-        const command = plan.action?.command;
-        if (!command) return;
-        const commandId = `bot-${current.game.revision}-${bot.id}`;
-        const before = current.game;
-        current.game = applyCommand(current.game, bot.id, command);
-        // Journal entries the server writes after the command (a bot's persona
-        // switch or remarks) are recorded with it, so a review replays them.
-        const applied = current.game.log.length;
-        bot.botMemory = plan.memory;
-        if (plan.switched)
-          current.game.log.push({
-            seq: current.game.log.length + 1,
-            round: current.game.round,
-            actor: bot.id,
-            text: switchNotice(plan.switched),
-          });
-        for (const remark of plan.remarks)
-          current.game.log.push({
-            seq: current.game.log.length + 1,
-            round: current.game.round,
-            actor: bot.id,
-            text: `「${remark}」`,
-          });
-        current.revision++;
-        current.updatedAt = new Date().toISOString();
-        store.atomic(() => {
-          store.save(current, {
-            playerId: bot.id,
-            id: commandId,
-            response: {
-              type: "ack",
-              requestId: commandId,
-              revision: current.revision,
+        const job = {
+          revision: current.revision,
+          controller: new AbortController(),
+        };
+        botJobs.set(roomId, job);
+        // Never hold the room's serial queue while a worker thinks: ending,
+        // loading or a simultaneous human choice must remain responsive.
+        void botExecutor
+          .plan(
+            {
+              game: current.game,
+              playerId: bot.id,
+              profile: bot.botProfile ?? DEFAULT_BOT_PROFILE,
+              memory: bot.botMemory,
+              roomId,
             },
+            job.controller.signal,
+          )
+          .then((plan) => acceptBotPlan(roomId, bot.id, job, plan))
+          .catch((error: unknown) => {
+            if (job.controller.signal.aborted || closing) return;
+            if (!(error instanceof BotQueueFullError)) {
+              console.error(
+                JSON.stringify({
+                  event: "bot-worker-failed",
+                  room: roomId,
+                  revision: job.revision,
+                  error: String(error),
+                }),
+              );
+              // A broken worker must not strand a game; a legal first choice
+              // is the bounded fallback, never another synchronous AI search.
+              acceptBotPlan(roomId, bot.id, job, null);
+            }
+          })
+          .finally(() => {
+            if (botJobs.get(roomId) === job) botJobs.delete(roomId);
+            if (!closing) scheduleBot(roomId);
           });
-          store.record(
-            current.id,
-            commandRows(
-              before,
-              current.game!,
-              bot.id,
-              command,
-              current.game!.log.slice(applied),
-            ),
-          );
-        });
-        broadcast(roomId);
       });
       if (!accepted) scheduleBot(roomId);
     }, options.botDelayMs ?? 650);
     timer.unref();
     botTimers.set(roomId, timer);
+  }
+  function acceptBotPlan(
+    roomId: string,
+    playerId: string,
+    job: { revision: number; controller: AbortController },
+    plan: BotPlan | null,
+  ) {
+    if (closing) return;
+    serial(roomId, () => {
+      const current = store.get(roomId);
+      if (
+        job.controller.signal.aborted ||
+        !current?.game ||
+        current.ended ||
+        current.game.phase === "finished" ||
+        current.revision !== job.revision ||
+        !current.seats.some((s) => !s.bot && online(roomId, s.id))
+      )
+        return;
+      const bot = current.seats.find((s) => s.id === playerId && s.bot);
+      if (!bot) return;
+      const command = plan
+        ? plan.action?.command
+        : projectView(current.game, bot.id).actions[0]?.command;
+      if (!command) return;
+      // Room revisions are monotonic even when a save restores an old game.
+      const commandId = `bot-room-${current.revision}-${bot.id}`;
+      const before = current.game;
+      current.game = applyCommand(current.game, bot.id, command);
+      // Journal entries the server writes after the command (a bot's persona
+      // switch or remarks) are recorded with it, so a review replays them.
+      const applied = current.game.log.length;
+      if (plan) bot.botMemory = plan.memory;
+      if (plan?.switched)
+        current.game.log.push({
+          seq: current.game.log.length + 1,
+          round: current.game.round,
+          actor: bot.id,
+          text: switchNotice(plan.switched),
+        });
+      for (const remark of plan?.remarks ?? [])
+        current.game.log.push({
+          seq: current.game.log.length + 1,
+          round: current.game.round,
+          actor: bot.id,
+          text: `「${remark}」`,
+        });
+      current.revision++;
+      current.updatedAt = new Date().toISOString();
+      store.atomic(() => {
+        store.save(current, {
+          playerId: bot.id,
+          id: commandId,
+          response: {
+            type: "ack",
+            requestId: commandId,
+            revision: current.revision,
+          },
+        });
+        store.record(
+          current.id,
+          commandRows(
+            before,
+            current.game!,
+            bot.id,
+            command,
+            current.game!.log.slice(applied),
+          ),
+        );
+      });
+      broadcast(roomId);
+    });
   }
   function rate(key: string, limit: number) {
     gate.rate(key, limit);
@@ -1501,6 +1584,8 @@ export function createGameServer(options: ServerOptions = {}) {
       closing = true;
       for (const timer of botTimers.values()) clearTimeout(timer);
       botTimers.clear();
+      for (const job of botJobs.values()) job.controller.abort();
+      botJobs.clear();
       clearInterval(heartbeat);
       clearInterval(matchTimer);
       if (backupTimer) clearInterval(backupTimer);
@@ -1508,6 +1593,7 @@ export function createGameServer(options: ServerOptions = {}) {
       await new Promise<void>((resolve) => wsServer.close(() => resolve()));
       await new Promise<void>((resolve) => http.close(() => resolve()));
       await Promise.all(queues.values());
+      await botExecutor.close();
       await backupTask;
       store.close();
     },
