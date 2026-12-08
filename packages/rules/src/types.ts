@@ -338,6 +338,19 @@ export type PlayerView = Omit<
     optionId: string;
     label: string;
   }[];
+  /**
+   * 复合动力系统 open as this seat's special action and affordable: the 源岩
+   * counts it can pay with (the rest in 异铁) and where the free move can go.
+   */
+  compositeMove?: {
+    payments: number[];
+    destinations: {
+      target: string;
+      road: string;
+      optionId: string;
+      label: string;
+    }[];
+  };
   /** Legal influence transfers for this seat's current action, without effects. */
   influenceMoves?: { from: string; owner: string; destinations: string[] }[];
   /** Legal slots before choosing deployment as this seat's main action. */

@@ -1442,6 +1442,13 @@ function cityOptions(
       ),
   );
 }
+/** 复合动力系统: 1 源石 and 3 源岩/异铁 in any mix, named by its 源岩. */
+function compositeCost(rock: number): Reward {
+  return { ore: 1, rock, iron: 3 - rock };
+}
+function compositePayments(p: Player) {
+  return [0, 1, 2, 3].filter((rock) => canPay(p, compositeCost(rock)));
+}
 function exploreOptions(s: GameState, id: string): Option[] {
   const p = player(s, id);
   return s.board.nodes
@@ -3303,9 +3310,9 @@ function execute(s: GameState, step: Step) {
     }
     case "composite-payment": {
       const options: Option[] = [];
-      for (let rock = 0; rock <= 3; rock++) {
-        const cost = { ore: 1, rock, iron: 3 - rock };
-        if (canPay(p, cost) && cityOptions(s, id, { free: true }).length)
+      for (const rock of compositePayments(p)) {
+        const cost = compositeCost(rock);
+        if (cityOptions(s, id, { free: true }).length)
           options.push(
             option(String(rock), `支付 ${moneyText(cost)}`, [
               pay(id, cost),
@@ -4383,6 +4390,29 @@ export function projectView(s: GameState, id: string): PlayerView {
           label: o.label,
         }))
       : [],
+    compositeMove: (() => {
+      if (
+        !actions.some(
+          (a) =>
+            a.command.type === "special" &&
+            PATTERN_BY_ID[a.command.patternId!]?.effect === "composite",
+        )
+      )
+        return undefined;
+      const payments = compositePayments(player(s, id));
+      const destinations = cityOptions(s, id, {
+        free: true,
+        placeRoad: true,
+      }).map((o) => ({
+        target: o.target!,
+        road: String(o.steps.find((v) => v.kind === "relocate")!.data!.road),
+        optionId: o.id,
+        label: o.label,
+      }));
+      return payments.length && destinations.length
+        ? { payments, destinations }
+        : undefined;
+    })(),
     explorationTargets: actions.some(
       (a) => a.command.type === "main" && a.command.action === "explore",
     )

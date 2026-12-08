@@ -713,6 +713,14 @@ function GameRoom({
     revision: number;
     kind?: "city" | "explore";
   } | null>(null);
+  // 复合动力系统 started from a map site: pay as chosen, then move there.
+  const queuedComposite = useRef<{
+    target: string;
+    optionId: string;
+    rock: number;
+    revision: number;
+    stage: "pay" | "city";
+  } | null>(null);
   const { receipt, closeReceipt } = useTableReceipt(game, reviewing);
   const [drawer, setDrawer] = useState<
     "supply" | "enterprise" | "journal" | "oripathy" | null
@@ -858,6 +866,39 @@ function GameRoom({
               a.command.optionId === pending.optionId,
           )
         : undefined;
+    if (legal) net.send("command", { command: legal.command });
+  }, [game?.revision, net.busy, net.status, net.error]);
+  useEffect(() => {
+    const pending = queuedComposite.current;
+    if (!pending || !game || net.busy || net.status !== "online") return;
+    if (net.error) {
+      queuedComposite.current = null;
+      return;
+    }
+    if (game.revision === pending.revision) return;
+    // Answer only the very next choice, and only with what the menu showed;
+    // anything else leaves the choice open in the action window.
+    const legal =
+      game.decision?.playerId === game.me &&
+      game.revision === pending.revision + 1
+        ? pending.stage === "pay"
+          ? game.decision.kind === "composite-payment"
+            ? game.actions.find(
+                (a) => a.command.optionId === String(pending.rock),
+              )
+            : undefined
+          : game.decision.kind === "city"
+            ? game.actions.find(
+                (a) =>
+                  a.target === pending.target &&
+                  a.command.optionId === pending.optionId,
+              )
+            : undefined
+        : undefined;
+    queuedComposite.current =
+      legal && pending.stage === "pay"
+        ? { ...pending, stage: "city", revision: game.revision }
+        : null;
     if (legal) net.send("command", { command: legal.command });
   }, [game?.revision, net.busy, net.status, net.error]);
   // A placement whose free slots are all on one site leaves nothing to
@@ -1152,6 +1193,7 @@ function GameRoom({
       !net.busy &&
       net.status === "online" &&
       (game.cityDestinations?.some((d) => d.target === id) ||
+        game.compositeMove?.destinations.some((d) => d.target === id) ||
         game.explorationTargets?.some((p) => p.target === id))
     ) {
       setSiteMenu({
@@ -1678,6 +1720,37 @@ function GameRoom({
                   (p) => p.target === siteMenu.id,
                 )}
                 canPlace={placements.some((p) => p.target === siteMenu.id)}
+                composite={
+                  game.compositeMove?.destinations.some(
+                    (d) => d.target === siteMenu.id,
+                  )
+                    ? game.compositeMove.payments
+                    : undefined
+                }
+                onComposite={(rock) => {
+                  const special = game.actions.find(
+                    (a) =>
+                      a.command.type === "special" &&
+                      a.command.patternId === "composite",
+                  );
+                  const move = game.compositeMove?.destinations.find(
+                    (d) => d.target === siteMenu.id,
+                  );
+                  setSiteMenu(null);
+                  if (!special || !move) return;
+                  queuedComposite.current = {
+                    target: move.target,
+                    optionId: move.optionId,
+                    rock,
+                    revision: game.revision,
+                    stage: "pay",
+                  };
+                  submit(special, {
+                    placement: null,
+                    city: null,
+                    influence: null,
+                  });
+                }}
                 onMove={() => {
                   const main = game.actions.find(
                     (a) =>
