@@ -23,6 +23,7 @@ import { PatternPicker } from "./SupplyWindow.tsx";
 import { EnterpriseChoices, enterpriseForImage } from "./EnterpriseChoices.tsx";
 import { ActionEmblem } from "./ActionEmblem.tsx";
 import { OwnWallet } from "./ResourceStock.tsx";
+import { FACILITY_CHOICE_KINDS, FacilityChoices } from "./FacilityChoices.tsx";
 
 /** Option text that spends, gains or trades resources (至纯源石 included). */
 const WALLET_WORDS = /源岩|源石|异铁|金券/;
@@ -546,6 +547,7 @@ export function ActionComposer({
   );
   const boardChoice =
     decision?.kind !== "event" && game.actions.some((a) => a.target);
+  const isFacilityChoice = FACILITY_CHOICE_KINDS.includes(decision?.kind ?? "");
   const isBuild = decision?.kind === "build";
   const isExtend = decision?.kind === "extend";
   const isCore = decision?.kind === "o:core";
@@ -593,6 +595,7 @@ export function ActionComposer({
     !isCore &&
     !blueprint &&
     !isEnterpriseChoice &&
+    !isFacilityChoice &&
     (decision.kind === "sell" ||
       decision.options.some((o) => WALLET_WORDS.test(o.label)));
   return (
@@ -631,6 +634,7 @@ export function ActionComposer({
           !blueprint &&
           !isEnterpriseChoice &&
           !isOripathyChoice &&
+          !isFacilityChoice &&
           hasExplanation && (
             <div className="action-explanation">
               {preview?.image &&
@@ -745,6 +749,14 @@ export function ActionComposer({
             onSelect={onSelect}
             onDetail={onDetail}
             disabled={disabled}
+          />
+        ) : isFacilityChoice ? (
+          <FacilityChoices
+            actions={actions}
+            selected={selected}
+            disabled={disabled}
+            onSelect={onSelect}
+            onDetail={onDetail}
           />
         ) : decision?.kind === "pattern" ? (
           <PatternPicker
