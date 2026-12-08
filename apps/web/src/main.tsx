@@ -81,6 +81,7 @@ import { RoutePanel } from "./components/MapRoutes.tsx";
 import {
   ActiveEntrepreneur,
   BoardEdgeHints,
+  NumberTimeline,
   TurnAnnouncement,
 } from "./components/TableMotion.tsx";
 import {
@@ -636,6 +637,9 @@ function GameRoom({
   const review = training ? null : net.review;
   const reviewing = !!review;
   const room = review?.view ? { ...live, game: review.view } : live;
+  // Entering, stepping through and leaving a review swap the whole table;
+  // its numbers jump rather than change, so they do not flash a change.
+  const timeline = review?.view ? `review:${review.view.log.length}` : "live";
   if (reviewing) net = { ...net, send: () => {} };
   const canReview =
     !training &&
@@ -1187,7 +1191,7 @@ function GameRoom({
     if (slot) selectPlacement(slot, true);
   };
   return (
-    <>
+    <NumberTimeline.Provider value={timeline}>
       <div
         className={`room-toolbar ${game && !overview ? "in-game" : ""}`}
         data-revision={room.revision}
@@ -1814,7 +1818,7 @@ function GameRoom({
                 onCommit={commit}
               />
             )}
-            <TurnAnnouncement game={game} />
+            {!reviewing && <TurnAnnouncement game={game} />}
             <GameSoundFeedback game={game} error={net.error} />
             <RoleSkillReveal game={game} />
             <RoleHand
@@ -2185,7 +2189,7 @@ function GameRoom({
           />
         </Modal>
       )}
-    </>
+    </NumberTimeline.Provider>
   );
 }
 createRoot(document.getElementById("root")!).render(

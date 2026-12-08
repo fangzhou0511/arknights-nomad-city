@@ -1,5 +1,7 @@
 import { assetUrl } from "../resource-media.ts";
 import {
+  createContext,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -27,6 +29,13 @@ function counterDigits(value: number) {
   );
 }
 
+/**
+ * Which timeline the numbers on the table belong to: the live game, or one
+ * moment of a review. When it changes, the whole table was swapped at once,
+ * so a number that differs did not change and is not animated as a change.
+ */
+export const NumberTimeline = createContext("live");
+
 export function FlipNumber({
   value,
   splitDial = false,
@@ -34,22 +43,29 @@ export function FlipNumber({
   value: number;
   splitDial?: boolean;
 }) {
+  const timeline = useContext(NumberTimeline);
   const previous = useRef(value);
+  const previousTimeline = useRef(timeline);
   const [change, setChange] = useState<{ from: number; delta: number } | null>(
     null,
   );
   useLayoutEffect(() => {
     const from = previous.current;
+    const jumped = previousTimeline.current !== timeline;
+    previousTimeline.current = timeline;
     if (from === value) return;
     previous.current = value;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (
+      jumped ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
       setChange(null);
       return;
     }
     setChange({ from, delta: value - from });
     const timer = setTimeout(() => setChange(null), 600);
     return () => clearTimeout(timer);
-  }, [value]);
+  }, [value, timeline]);
   return (
     <span
       className={`flip-number ${change ? (change.delta > 0 ? "number-up" : "number-down") : ""}`}
