@@ -24,6 +24,7 @@ import { EnterpriseChoices, enterpriseForImage } from "./EnterpriseChoices.tsx";
 import { ActionEmblem } from "./ActionEmblem.tsx";
 import { ORIPATHY_ENTERPRISE_TEXT } from "../../../../packages/rules/src/oripathy-data.ts";
 import { OripathyChoices } from "./OripathyPanel.tsx";
+import { BlueprintPicker, blueprintMode } from "./BlueprintPicker.tsx";
 
 /** The basic resources 极境's strategy would bring now: the lowest ones. */
 function elysiumGain(
@@ -454,6 +455,7 @@ export function ActionComposer({
     decision?.kind !== "event" && game.actions.some((a) => a.target);
   const isBuild = decision?.kind === "build";
   const isExtend = decision?.kind === "extend";
+  const blueprint = blueprintMode(game);
   const isEnterpriseChoice = decision?.options.some((o) =>
     enterpriseForImage(o.image),
   );
@@ -474,10 +476,18 @@ export function ActionComposer({
       !isExtend &&
       !isEnterpriseChoice &&
       !isOripathyChoice &&
+      !blueprint &&
       body.current
     )
       body.current.scrollTop = 0;
-  }, [selected?.id, isBuild, isExtend, isEnterpriseChoice, isOripathyChoice]);
+  }, [
+    selected?.id,
+    isBuild,
+    isExtend,
+    isEnterpriseChoice,
+    isOripathyChoice,
+    blueprint,
+  ]);
   return (
     <>
       <div
@@ -490,21 +500,24 @@ export function ActionComposer({
         <p className="interaction-hint">
           {isEnterpriseChoice
             ? "挑选合作伙伴，查看企业能力，再确认你的选择。"
-            : isBuild
-              ? "设施、位置和费用都由你选择。"
-              : isExtend
-                ? "挑一张延伸枢纽，再点城市里的空格。"
-                : boardChoice
-                  ? "点击棋盘高亮位置，再确认落子。"
-                  : decision?.kind === "select-role"
-                    ? "挑选一张角色牌，确认后秘密盖放。"
-                    : decision
-                      ? "点选牌面或选项，查看效果后确认。"
-                      : "选择主要行动，也可以先发动角色能力。"}
+            : blueprint
+              ? "左边是你的私人图纸，右边是公共设施供应：把图纸拖到同色设施上。"
+              : isBuild
+                ? "设施、位置和费用都由你选择。"
+                : isExtend
+                  ? "挑一张延伸枢纽，再点城市里的空格。"
+                  : boardChoice
+                    ? "点击棋盘高亮位置，再确认落子。"
+                    : decision?.kind === "select-role"
+                      ? "挑选一张角色牌，确认后秘密盖放。"
+                      : decision
+                        ? "点选牌面或选项，查看效果后确认。"
+                        : "选择主要行动，也可以先发动角色能力。"}
         </p>
         {selected &&
           !isBuild &&
           !isExtend &&
+          !blueprint &&
           !isEnterpriseChoice &&
           !isOripathyChoice &&
           hasExplanation && (
@@ -587,6 +600,15 @@ export function ActionComposer({
             onSelect={onSelect}
             onDetail={onDetail}
             detailFor={(choice) => choiceDetail(game, choice)}
+          />
+        ) : blueprint ? (
+          <BlueprintPicker
+            game={game}
+            mode={blueprint}
+            selected={selected}
+            onSelect={onSelect}
+            onDetail={onDetail}
+            disabled={disabled}
           />
         ) : isBuild ? (
           <BuildPicker

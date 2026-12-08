@@ -308,3 +308,179 @@
 .oripathy-dossier {
   padding: clamp(0.75rem, 2vw, 1.5rem);
 }
+
+/* Martin's blueprints: private library on the left, public supply on the right. */
+.blueprint-picker {
+  padding: 0 12px 16px;
+  color: var(--print-ink);
+}
+.blueprint-mode {
+  margin: 4px 0 10px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--print-red);
+  background: var(--print-tint);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.blueprint-mode b {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 0 6px;
+  color: #fbf5e8;
+  background: var(--print-red);
+}
+.blueprint-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+.blueprint-columns > section + section {
+  padding-left: 16px;
+  border-left: 1px dashed var(--print-rule);
+}
+.blueprint-columns h3 {
+  font-size: 13px;
+  margin: 4px 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.blueprint-columns h3 b {
+  display: inline-grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  background: #586247;
+  color: #fbf7df;
+  font-size: 12px;
+}
+.blueprint-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+}
+.blueprint-columns > section:first-child .blueprint-cards {
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+}
+.blueprint-card {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.blueprint-card > button:first-child {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 4px;
+  color: #4c3d25;
+  background: #fbf5e8;
+  border: 1px solid #c6b18a;
+  border-top: 3px solid var(--facility-color, #c6b18a);
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    border-color 0.12s,
+    opacity 0.12s;
+}
+.blueprint-card > button[data-color="red"] {
+  --facility-color: #b0503d;
+}
+.blueprint-card > button[data-color="blue"] {
+  --facility-color: #4c7397;
+}
+.blueprint-card > button[data-color="yellow"] {
+  --facility-color: #c49a35;
+}
+.blueprint-card > button[data-color="green"] {
+  --facility-color: #6f8a4d;
+}
+.blueprint-card > button[draggable="true"] {
+  cursor: grab;
+}
+.blueprint-card > button:hover:not(:disabled) {
+  background: #f4ead4;
+}
+.blueprint-card > button.picked {
+  border-color: var(--print-red);
+  background: var(--print-tint);
+  box-shadow: inset 0 0 0 2px var(--print-red);
+}
+.blueprint-card > button:disabled {
+  cursor: not-allowed;
+}
+.blueprint-card img {
+  display: block;
+  width: 100%;
+  height: 120px;
+  object-fit: contain;
+}
+.blueprint-card strong {
+  font-size: 12px;
+  line-height: 1.3;
+}
+.blueprint-card small {
+  font-size: 11px;
+  color: var(--print-muted);
+}
+.blueprint-card > button:first-child > small {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 0 5px;
+  color: #fbf5e8;
+  background: rgba(48, 44, 38, 0.78);
+}
+.blueprint-card .subtle-button {
+  width: 100%;
+  padding: 3px;
+  font-size: 12px;
+}
+.supply-target.cannot-drop > button:first-child {
+  opacity: 0.42;
+}
+.supply-target.can-drop > button:first-child {
+  border-style: dashed;
+  border-color: var(--print-red);
+}
+.supply-target.drag-over > button:first-child {
+  background: #efdcc4;
+  box-shadow: inset 0 0 0 2px var(--print-red);
+}
+.blueprint-stack {
+  position: relative;
+  display: block;
+}
+.blueprint-ghost {
+  position: absolute;
+  inset: 0;
+  opacity: 0.92;
+  pointer-events: none;
+}
+.blueprint-ghost.above {
+  z-index: 1;
+  transform: translate(10px, -8px) scale(0.86);
+  filter: drop-shadow(0 3px 4px rgba(48, 44, 38, 0.45));
+}
+.blueprint-ghost.below {
+  z-index: -1;
+  transform: translate(10px, 8px) scale(0.86);
+  opacity: 0.7;
+}
+.blueprint-result {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  font-size: 13px;
+  background: #f5eddc;
+  border: 1px solid #c9b58c;
+}
+@media (max-width: 760px) {
+  .blueprint-columns {
+    grid-template-columns: 1fr;
+  }
+  .blueprint-columns > section + section {
+    padding-left: 0;
+    border-left: 0;
+  }
+}

@@ -4,7 +4,14 @@ import {
   dilemmaState,
   specialMarkers,
 } from "../entrepreneur-markers.ts";
-import { Fragment, type CSSProperties } from "react";
+import {
+  Fragment,
+  useCallback,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+} from "react";
 import {
   ENTERPRISE_IMAGES,
   ENTERPRISE_NAMES,
@@ -12,7 +19,11 @@ import {
   PLAYER_COLORS,
   PLAYER_SYMBOLS,
 } from "../../../../packages/rules/src/data.ts";
-import type { PlayerView } from "../../../../packages/rules/src/types.ts";
+import type {
+  LegalAction,
+  PlayerView,
+} from "../../../../packages/rules/src/types.ts";
+import { DilemmaPopover } from "./DilemmaPopover.tsx";
 import { FlipNumber, PresidentBadge } from "./TableMotion.tsx";
 import { TablePiece } from "./TablePieces.tsx";
 import { PlayerResourceStrip, ResourceStock } from "./ResourceStock.tsx";
@@ -46,6 +57,7 @@ export function TableDashboard({
   onCity,
   onSupply,
   onEnterprise,
+  onUseDilemma,
 }: {
   game: PlayerView;
   activeId?: string;
@@ -53,8 +65,31 @@ export function TableDashboard({
   onCity: (id: string) => void;
   onSupply: () => void;
   onEnterprise: () => void;
+  /** Start one of your dilemma actions; absent while it cannot be sent. */
+  onUseDilemma?: (action: LegalAction) => void;
 }) {
   const me = game.players.find((p) => p.id === game.me)!;
+  // The dilemma card opened from a seat's tag, shown beside the tag.
+  const [dilemma, setDilemma] = useState<{
+    playerId: string;
+    round: number;
+    anchor: DOMRect;
+  } | null>(null);
+  const closeDilemma = useCallback(() => setDilemma(null), []);
+  // The tags sit inside the seat button: open the card, not the city.
+  const openDilemma =
+    (playerId: string, round: number) =>
+    (event: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>) => {
+      if ("key" in event && event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      event.stopPropagation();
+      const anchor = event.currentTarget.getBoundingClientRect();
+      setDilemma((open) =>
+        open?.playerId === playerId && open.round === round
+          ? null
+          : { playerId, round, anchor },
+      );
+    };
   return (
     <>
       <ResourceScoreTip player={me} players={game.players.length}>
@@ -160,7 +195,17 @@ export function TableDashboard({
                         key={d.round}
                         className="dilemma-chip"
                         data-state={state}
-                        title={`第 ${d.round} 回合 ${d.side} 方案 · ${DILEMMA_STATE_TEXT[state]}`}
+                        role="button"
+                        tabIndex={0}
+                        aria-haspopup="dialog"
+                        aria-expanded={
+                          dilemma?.playerId === p.id &&
+                          dilemma.round === d.round
+                        }
+                        aria-label={`查看${p.name}第 ${d.round} 回合 ${d.side} 方案（${DILEMMA_STATE_TEXT[state]}）`}
+                        title={`第 ${d.round} 回合 ${d.side} 方案 · ${DILEMMA_STATE_TEXT[state]} · 点击查看`}
+                        onClick={openDilemma(p.id, d.round)}
+                        onKeyDown={openDilemma(p.id, d.round)}
                       >
                         {d.round}
                         {d.side}
@@ -180,6 +225,14 @@ export function TableDashboard({
             <PlayerResourceStrip wallet={p.wallet} />
           </button>
         ))}
+        {dilemma && (
+          <DilemmaPopover
+            game={game}
+            {...dilemma}
+            onClose={closeDilemma}
+            onUse={onUseDilemma}
+          />
+        )}
       </section>
       <section className="table-overviews" aria-label="桌面配件">
         <button
