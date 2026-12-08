@@ -8,7 +8,7 @@ import {
   type RefObject,
 } from "react";
 import type { PlayerView } from "../../../../packages/rules/src/types.ts";
-import { TablePiece } from "./TablePieces.tsx";
+import { influenceLook, TablePiece } from "./TablePieces.tsx";
 import { gameAudio } from "../audio.ts";
 import { slotPoint } from "../board-layout.ts";
 
@@ -79,12 +79,7 @@ export function useInfluenceTravel(game: PlayerView) {
       >
         <TablePiece
           kind="influence"
-          seat={game.players.find((p) => p.id === flight.owner)?.seat ?? 4}
-          variant={
-            game.players.some((p) => p.oripathy?.gangSlots.includes(flight.to))
-              ? "gang"
-              : undefined
-          }
+          {...influenceLook(game.players, flight.owner, flight.to)}
         />
       </g>
     ),
