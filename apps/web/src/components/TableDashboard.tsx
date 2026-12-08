@@ -4,7 +4,7 @@ import {
   dilemmaState,
   specialMarkers,
 } from "../entrepreneur-markers.ts";
-import type { CSSProperties } from "react";
+import { Fragment, type CSSProperties } from "react";
 import {
   ENTERPRISE_IMAGES,
   ENTERPRISE_NAMES,
@@ -21,6 +21,23 @@ import { ResourceScoreTip } from "./ResourceScoreTip.tsx";
 import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
 import { CoveredBacks } from "./CoveredBacks.tsx";
 import { oripathyEnterpriseImage } from "../../../../packages/rules/src/oripathy-data.ts";
+
+/**
+ * A seat's status, item by item: each label stays with its number, so a
+ * narrow seat moves a whole item such as 「手牌 4」 to the next line instead
+ * of leaving the number behind. The separator stays at the end of a line.
+ */
+function facts(...items: string[]) {
+  return items.map((item, i) => (
+    <Fragment key={i}>
+      <span className="seat-fact">
+        {item}
+        {i < items.length - 1 && "\u00a0·"}
+      </span>
+      {i < items.length - 1 && " "}
+    </Fragment>
+  ));
+}
 
 export function TableDashboard({
   game,
@@ -105,14 +122,17 @@ export function TableDashboard({
                 {game.parallel
                   ? game.parallel.ready.includes(p.id)
                     ? game.parallel.kind === "select-role"
-                      ? `✓ 已盖放 · 手牌 ${p.handCount}`
+                      ? facts("✓ 已盖放", `手牌 ${p.handCount}`)
                       : "✓ 已确认方案"
                     : connectedIds && !connectedIds.includes(p.id)
                       ? "离线 · 等待返回"
                       : game.parallel.kind === "select-role"
                         ? "选牌中…"
                         : "规划路线与路费…"
-                  : `可用标记 ${p.availableMarkers} · 手牌 ${p.handCount}`}
+                  : facts(
+                      `可用标记 ${p.availableMarkers}`,
+                      `手牌 ${p.handCount}`,
+                    )}
               </small>
               {specialMarkers(p).length > 0 && (
                 <small className="entrepreneur-special">

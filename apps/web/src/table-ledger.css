@@ -664,6 +664,11 @@
   margin-top: 1px;
   color: #8a5a1c;
 }
+/* A label and its number never split across lines (「手牌」 / 「4」). */
+.entrepreneur-info .seat-fact,
+.entrepreneur-info .entrepreneur-special > span {
+  white-space: nowrap;
+}
 .entrepreneur-info .entrepreneur-special b {
   font-variant-numeric: tabular-nums;
   color: #6b3f10;
