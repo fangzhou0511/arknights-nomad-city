@@ -731,16 +731,22 @@ export function executeOripathy(
               !data.excluded?.includes(FACILITY_BY_ID[v.split("@")[0]].name),
           )
           .map((instance) =>
-            o(instance, FACILITY_BY_ID[instance.split("@")[0]].name, [
-              t("market-remove-at", id, { instance, bottom: true }),
-              t("o:market-bottom", id, {
-                count: count - 1,
-                excluded: [
-                  ...(data.excluded ?? []),
-                  FACILITY_BY_ID[instance.split("@")[0]].name,
-                ],
-              }),
-            ]),
+            o(
+              instance,
+              FACILITY_BY_ID[instance.split("@")[0]].name,
+              [
+                t("market-remove-at", id, { instance, bottom: true }),
+                t("o:market-bottom", id, {
+                  count: count - 1,
+                  excluded: [
+                    ...(data.excluded ?? []),
+                    FACILITY_BY_ID[instance.split("@")[0]].name,
+                  ],
+                }),
+              ],
+              undefined,
+              FACILITY_BY_ID[instance.split("@")[0]].image,
+            ),
           ),
       ]);
       return;

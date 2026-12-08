@@ -272,7 +272,7 @@ test("入口、两人房间、真实棋盘、准备开局、秘密选牌和刷�
         await canAct.click();
       const choice = tab
         .locator(
-          ".action-list .action-button, .hand-card.playable, .event-window .event-option",
+          ".action-list .action-button, .facility-choice > button:first-child, .hand-card.playable, .event-window .event-option",
         )
         .first();
       if ((await choice.isVisible()) && (await choice.isEnabled())) {
