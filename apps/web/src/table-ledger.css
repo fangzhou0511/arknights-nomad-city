@@ -656,3 +656,20 @@
     border-left: 2px solid #b35440;
   }
 }
+/* 感染者 special markers under the seat's stock and hand count. */
+.entrepreneur-info .entrepreneur-special {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-top: 1px;
+  color: #8a5a1c;
+}
+/* A label and its number never split across lines (「手牌」 / 「4」). */
+.entrepreneur-info .seat-fact,
+.entrepreneur-info .entrepreneur-special > span {
+  white-space: nowrap;
+}
+.entrepreneur-info .entrepreneur-special b {
+  font-variant-numeric: tabular-nums;
+  color: #6b3f10;
+}

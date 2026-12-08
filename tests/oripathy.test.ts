@@ -5,9 +5,11 @@ import {
   getLegalActions,
   patternMatches,
   projectView,
+  resourceScoring,
   scoreGame,
 } from "../packages/rules/src/engine.ts";
 import {
+  ENTERPRISE_IMAGES,
   FACILITY_BY_ID,
   ROLE_BY_ID,
   VERIFIED_ENTERPRISES,
@@ -19,6 +21,8 @@ import {
   ORIPATHY_OPERATIVES,
   ORIPATHY_RULES_VERSION,
   ENTREPRENEURS,
+  BLUEPRINT_TITLES,
+  oripathyEnterpriseImage,
 } from "../packages/rules/src/oripathy-data.ts";
 import type { GameState, Step } from "../packages/rules/src/types.ts";
 import { chooseBotAction } from "../packages/rules/src/bot.ts";
@@ -84,6 +88,32 @@ const step = (kind: string, data: Record<string, unknown> = {}): Step => ({
   kind,
   actor: "p0",
   data,
+});
+
+describe("感染者替换的罗德岛企业板", () => {
+  it("触发企业特效时罗德岛使用感染者企业板", () => {
+    const s = fixture();
+    const p0 = s.players.find((p) => p.id === "p0")!;
+    s.decision = {
+      playerId: "p0",
+      title: "测试",
+      kind: "effect",
+      options: [
+        {
+          id: "go",
+          label: "触发 1–2 级企业特效",
+          steps: [{ kind: "o:low-trigger", actor: "p0", data: { count: 1 } }],
+        },
+      ],
+    };
+    expect(p0.enterprise.rhodes).toBe(5);
+    const asked = applyCommand(s, "p0", { type: "choose", optionId: "go" });
+    const rhodes = asked.decision!.options.find((o) =>
+      o.id.startsWith("rhodes:"),
+    );
+    expect(rhodes?.image).toBe(oripathyEnterpriseImage("rhodes"));
+    expect(rhodes?.image).not.toBe(ENTERPRISE_IMAGES.rhodes);
+  });
 });
 
 describe("感染者配置与隐私", () => {
@@ -347,26 +377,47 @@ describe("新增设施、企业与叠层", () => {
     };
     expect(patternMatches(s.players[0], "o-management")).toEqual([]);
   });
-  it("资金资助是每份基础资源替代，普通玩家无法获得叠建选项", () => {
-    let s = fixture();
-    s.players[1].oripathy!.entrepreneur = "martin";
-    s.players[1].oripathy!.dilemmas = [
-      { round: 5, side: "B", used: false, marker: true },
-    ];
-    s.players[0].wallet = {
+  it("马丁减价标识：对手每次建设只能用 1 金券替代 1 个基础资源", () => {
+    const setup = (wallet: Partial<Record<string, number>>) => {
+      let s = fixture();
+      s.players[1].oripathy!.entrepreneur = "martin";
+      s.players[1].oripathy!.dilemmas = [
+        { round: 5, side: "B", used: false, marker: true },
+      ];
+      s.players[0].wallet = {
+        rock: 0,
+        ore: 0,
+        iron: 0,
+        prime: 0,
+        cash: 0,
+        score: 0,
+        ...wallet,
+      };
+      s.market = ["administration@0"];
+      return s;
+    };
+    // 城邦行政区 costs 3/3/3: one 异铁 short is covered by 1 金券.
+    let s = applyCommand(setup({ rock: 3, ore: 3, iron: 2, cash: 1 }), "p0", {
+      type: "main",
+      action: "build",
+    });
+    s = choose(s, "administration@0:0:resources");
+    expect(s.decision!.options.map((o) => o.label)).toEqual([
+      "1 金券替代 1 异铁：3 源岩、3 源石、2 异铁、1 金券",
+    ]);
+    s = settle(s);
+    expect(s.players[0].wallet).toMatchObject({
       rock: 0,
       ore: 0,
       iron: 0,
-      prime: 0,
-      cash: 9,
-      score: 0,
-    };
-    s.market = ["administration@0"];
-    s = applyCommand(s, "p0", { type: "main", action: "build" });
-    s = choose(s, "administration@0:0:resources");
-    s = settle(s);
-    expect(s.players[0].wallet.cash).toBe(0);
+      cash: 0,
+    });
     expect(s.players[0].built["0"].cardId).toBe("administration");
+    // Two short is beyond the one swap.
+    const short = setup({ rock: 3, ore: 3, iron: 1, cash: 9 });
+    expect(getLegalActions(short, "p0").some((a) => a.id === "build")).toBe(
+      false,
+    );
   });
 });
 
@@ -404,6 +455,62 @@ describe("企业家时机与计分", () => {
     expect(s.decision).toBe(null);
     expect(s.players[0].oripathy!.markers).toBe(0);
   });
+  it("基金投资没有另一颗可发动的骰子时跳过追加，并在选点数时提前说明", () => {
+    const setup = (markers: number) => {
+      const s = fixture();
+      const p = s.players[0];
+      p.oripathy!.entrepreneur = "thiago";
+      p.oripathy!.dilemmas = [
+        { round: 3, side: "A", used: false, marker: false },
+      ];
+      p.oripathy!.markers = markers;
+      return s;
+    };
+    // Both dice the same: the second die has nothing to offer.
+    let s = effect(setup(4), [step("o:investment-choose", { dice: [3, 3] })]);
+    expect(s.decision!.title).toContain("骰子都是 3 点");
+    expect(s.decision!.title).toContain("现有 4 声望）");
+    s = choose(s, "3");
+    expect(s.decision?.title ?? "").not.toContain("另一颗");
+    expect(s.log.at(-1)?.text ?? "").not.toBe("");
+    expect(s.log.some((e) => e.text.includes("没有点数不同的另一颗骰子"))).toBe(
+      true,
+    );
+    // Not enough prestige: said up front, and skipped.
+    let poor = effect(setup(1), [
+      step("o:investment-choose", { dice: [2, 5] }),
+    ]);
+    expect(poor.decision!.title).toContain("声望不足 2");
+    poor = choose(poor, "2");
+    expect(poor.decision?.title ?? "").not.toContain("另一颗");
+    // Different dice and enough prestige: the question is still asked.
+    let rich = effect(setup(4), [
+      step("o:investment-choose", { dice: [2, 5] }),
+    ]);
+    // Every investment title ends with the prestige in hand.
+    expect(rich.decision!.title).toBe(
+      "基金投资：掷出 2、5，选择要发动的点数效果（现有 4 声望）",
+    );
+    rich = choose(rich, "2");
+    expect(rich.decision!.options.map((o) => o.id)).toEqual(["done", "5"]);
+    expect(rich.decision!.title).toContain("（现有 4 声望）");
+  });
+  it("三颗骰子有两颗点数相同时，标题写明掷出结果和合并的点数", () => {
+    const s = fixture();
+    const p = s.players[0];
+    p.oripathy!.entrepreneur = "thiago";
+    p.oripathy!.dilemmas = [
+      { round: 5, side: "B", used: false, marker: false },
+    ];
+    p.oripathy!.markers = 1;
+    const roll = effect(s, [step("o:investment-roll")]);
+    expect(roll.decision!.title).toMatch(/^基金投资：掷出 \d、\d、\d，/);
+    const pick = effect(s, [step("o:investment-choose", { dice: [5, 5, 2] })]);
+    expect(pick.decision!.options.map((o) => o.id)).toEqual(["5", "2"]);
+    expect(pick.decision!.title).toBe(
+      "基金投资：掷出 5、5、2，选择要发动的点数效果（2 颗 5 点算一个选项；现有 1 声望）",
+    );
+  });
   it("拓荒企业家的标记转化为至纯源石，消耗后归还供应", () => {
     let s = fixture();
     s.players[0].oripathy!.entrepreneur = "pioneer";
@@ -429,6 +536,32 @@ describe("企业家时机与计分", () => {
       prime: 2,
       cash: 2,
     });
+  });
+  it("资源换分说明与终局计分一致：现得分数与下一分还差多少", () => {
+    const s = fixture();
+    const p = s.players[0];
+    p.wallet = { rock: 19, ore: 19, iron: 26, prime: 12, cash: 60, score: 0 };
+    const rates = Object.fromEntries(
+      resourceScoring(p, s.players.length).map((r) => [r.resource, r]),
+    );
+    expect(rates.rock).toMatchObject({ per: 9, points: 2, toNext: 8 });
+    expect(rates.ore).toMatchObject({ per: 8, points: 2, toNext: 5 });
+    expect(rates.iron).toMatchObject({ per: 6, points: 4, toNext: 4 });
+    expect(rates.prime).toMatchObject({ per: 1, points: 12 });
+    expect(rates.cash).toMatchObject({ per: null, points: 0, toNext: null });
+    // Paul's own scoring: no ore, and cash counts.
+    p.oripathy!.entrepreneur = "paul";
+    p.oripathy!.dilemmas = [
+      { round: 7, side: "A", used: false, marker: false },
+    ];
+    const paul = Object.fromEntries(
+      resourceScoring(p, s.players.length).map((r) => [r.resource, r]),
+    );
+    expect(paul.ore.per).toBe(null);
+    expect(paul.cash.per).toBeGreaterThan(0);
+    const line = scoreGame(s)[0].resources;
+    for (const r of Object.values(paul))
+      if (r.per) expect(line[r.resource]).toBe(r.points);
   });
   it("马丁叠层计分先获得异铁，再换算剩余资源", () => {
     const s = fixture();
@@ -910,5 +1043,52 @@ describe("感染者整局回归", () => {
       initial,
     );
     expect(replay).toEqual(s);
+  });
+});
+
+describe("马丁图纸选择", () => {
+  function martin() {
+    const s = fixture();
+    const e = s.players[0].oripathy!;
+    e.entrepreneur = "martin";
+    e.blueprint = ["o-urban-red@p0-0", "o-urban-blue@p0-0"];
+    const red = Object.keys(FACILITY_BY_ID).find(
+      (id) => FACILITY_BY_ID[id].color === "red" && !id.startsWith("o-urban-"),
+    )!;
+    s.market[0] = `${red}@99`;
+    return { s, market: s.market[0] };
+  }
+  it.each([
+    ["o:blueprint-swap", {}, "swap", "↔"],
+    ["o:blueprint-stack", { below: true }, "below", "放到"],
+    ["o:blueprint-stack", { below: false }, "above", "盖在"],
+  ] as const)("%s %o 的标题与选项写明图纸去向", (kind, data, mode, word) => {
+    const { s: start, market } = martin();
+    const s = effect(start, [step(kind, data)]);
+    expect(s.decision!.title).toBe(BLUEPRINT_TITLES[mode]);
+    const option = s.decision!.options.find(
+      (v) => v.id === `${market}|o-urban-red@p0-0`,
+    )!;
+    expect(option.label).toContain("红色城市化区域");
+    expect(option.label).toContain(word);
+    // Only same-colour pairs are offered.
+    expect(
+      s.decision!.options.some(
+        (v) => v.id.endsWith("|o-urban-blue@p0-0") && v.id.startsWith(market),
+      ),
+    ).toBe(false);
+  });
+  it("盖到上方时图纸成为最上层，放到下方时原设施仍在上", () => {
+    const { s: start, market } = martin();
+    let above = effect(structuredClone(start), [
+      step("o:blueprint-stack", { below: false }),
+    ]);
+    above = choose(above, `${market}|o-urban-red@p0-0`);
+    expect(above.market[0]).toBe("o-urban-red@p0-0");
+    expect(above.oripathy!.marketUnder["o-urban-red@p0-0"]).toEqual([market]);
+    let below = effect(start, [step("o:blueprint-stack", { below: true })]);
+    below = choose(below, `${market}|o-urban-red@p0-0`);
+    expect(below.market[0]).toBe(market);
+    expect(below.oripathy!.marketUnder[market]).toEqual(["o-urban-red@p0-0"]);
   });
 });

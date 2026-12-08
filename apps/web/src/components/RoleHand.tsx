@@ -58,6 +58,8 @@ export function RoleHand({
   const previous = useRef(me.selected);
   const [placed, setPlaced] = useState<string | null>(null);
   const hand = useRef<HTMLElement>(null);
+  // The card the mouse points at, judged on the fan at rest (see aimAt).
+  const [aim, setAim] = useState<number | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancelFold = () => {
     if (closeTimer.current) clearTimeout(closeTimer.current);
@@ -106,6 +108,34 @@ export function RoleHand({
     }
     previous.current = me.selected;
   }, [me.selected]);
+  /**
+   * Which card a mouse at (x, y) means. While the pointer is on the lifted
+   * card (or its full-effect button) it stays aimed, so the whole raised face
+   * can be clicked. Elsewhere the fan at rest decides: the top card there,
+   * read from each slot's fixed hit box, which also keeps a pointer on a card
+   * edge from bouncing it. Leaving the lifted card toward a card further on
+   * steps to the neighbour first, so a card the lifted one hid is not skipped.
+   */
+  const aimAt = (x: number, y: number): number | null => {
+    if (aim !== null && hand.current) {
+      const lifted = hand.current.querySelectorAll(
+        `.hand-slot[data-index="${aim}"] :is(.hand-lift, .hand-detail)`,
+      );
+      for (const el of lifted) {
+        const r = el.getBoundingClientRect();
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)
+          return aim;
+      }
+    }
+    const hits = document
+      .elementsFromPoint(x, y)
+      .filter((el) => el.classList.contains("hand-hitbox"))
+      .map((el) => Number((el as HTMLElement).dataset.index));
+    if (!hits.length) return null;
+    const top = Math.max(...hits);
+    if (aim === null || Math.abs(top - aim) <= 1) return top;
+    return aim + Math.sign(top - aim);
+  };
   const detail = (id: string) => {
     const card = ROLE_BY_ID[id];
     onDetail({
@@ -127,6 +157,7 @@ export function RoleHand({
       }
       onPointerEnter={cancelFold}
       onPointerLeave={(e) => {
+        setAim(null);
         if (expanded && e.pointerType !== "touch") scheduleFold();
       }}
       onBlur={(e) => {
@@ -169,6 +200,12 @@ export function RoleHand({
       <div
         className="hand-cards"
         id="fan-cards"
+        onPointerMove={(e) => {
+          if (e.pointerType !== "mouse") return;
+          const next = expanded ? aimAt(e.clientX, e.clientY) : null;
+          if (next !== aim) setAim(next);
+        }}
+        onPointerLeave={() => setAim(null)}
         onPointerEnter={(e) => {
           if (e.pointerType !== "touch") {
             cancelFold();
@@ -190,7 +227,8 @@ export function RoleHand({
           return (
             <div
               key={id}
-              className={`hand-slot ${isPicked ? "is-picked" : ""}`}
+              className={`hand-slot ${isPicked ? "is-picked" : ""} ${aim === i ? "is-aimed" : ""}`}
+              data-index={i}
               style={
                 {
                   "--fan-x": `calc(${offset} * min(64px, var(--fan-max-span) / ${Math.max(1, me.hand.length - 1)}))`,
@@ -200,84 +238,95 @@ export function RoleHand({
                 } as CSSProperties
               }
             >
-              <button
-                className={`hand-card ${choice ? "playable" : ""} ${isPicked ? "picked" : ""}`}
-                aria-label={`${choice ? "选择" : "查看"}角色 ${card.name}`}
-                aria-pressed={isPicked}
-                tabIndex={expanded ? 0 : -1}
-                disabled={
-                  (disabled && !!choice) ||
-                  (!!multi && !isPicked && multi.selected.length >= multi.count)
-                }
-                onPointerDown={(e) => {
-                  // Keep the release on this card while its hover/focus lift moves it.
-                  if (e.button === 0)
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                }}
-                onPointerEnter={(e) => {
-                  if (e.pointerType !== "touch") void gameAudio.play("select");
-                }}
-                onPointerUp={(e) => {
-                  if (choice && !trim && !disabled)
-                    quick.touch(id, e, () => onQuickCommit(choice));
-                }}
-                onDoubleClick={(e) => {
-                  if (choice && !trim && !disabled)
-                    quick.double(id, e, () => onQuickCommit(choice));
-                }}
-                onClick={(event) => {
-                  if (quick.quiet(id) || (!trim && event.detail > 1)) return;
-                  onExpand(true);
-                  if (choice && multi) multi.toggle(id);
-                  else if (choice) onSelect(isPicked ? null : choice);
-                  else detail(id);
-                }}
-                onFocus={(e) => {
-                  cancelFold();
-                  if (e.currentTarget.matches(":focus-visible")) onExpand(true);
-                }}
-                onKeyDown={(e) => {
-                  if (
-                    ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)
-                  ) {
-                    e.preventDefault();
-                    const buttons = e.currentTarget
-                      .closest(".hand-cards")!
-                      .querySelectorAll<HTMLButtonElement>(".hand-card");
-                    const index =
-                      e.key === "Home"
-                        ? 0
-                        : e.key === "End"
-                          ? buttons.length - 1
-                          : (i +
-                              (e.key === "ArrowLeft" ? -1 : 1) +
-                              buttons.length) %
-                            buttons.length;
-                    buttons[index]?.focus();
+              {/* The card at rest: never moves, so aiming stays steady. */}
+              <span className="hand-hitbox" data-index={i} aria-hidden="true" />
+              {/* The slot keeps its place in the fan; only this layer lifts,
+                  so a pointer resting on a card edge does not drop out as
+                  the card rises and bounce it. */}
+              <div className="hand-lift">
+                <button
+                  className={`hand-card ${choice ? "playable" : ""} ${isPicked ? "picked" : ""}`}
+                  aria-label={`${choice ? "选择" : "查看"}角色 ${card.name}`}
+                  aria-pressed={isPicked}
+                  tabIndex={expanded ? 0 : -1}
+                  disabled={
+                    (disabled && !!choice) ||
+                    (!!multi &&
+                      !isPicked &&
+                      multi.selected.length >= multi.count)
                   }
-                }}
-              >
-                <img
-                  src={assetUrl(highResolutionArt(card.image))}
-                  alt={card.name}
-                  draggable={false}
-                />
-                <span>
-                  {card.name}
-                  <small>
-                    {card.operative ? "罗德岛合作" : "角色牌"}
-                    {isPicked ? " · 已选" : ""}
-                  </small>
-                </span>
-              </button>
-              <button
-                className="hand-detail"
-                tabIndex={expanded ? 0 : -1}
-                aria-label={`查看${card.name}的完整效果`}
-                onClick={() => detail(id)}
-              >
-                完整效果 ↗
-              </button>
+                  onPointerDown={(e) => {
+                    // Keep the release on this card while its hover/focus lift moves it.
+                    if (e.button === 0)
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                  }}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType !== "touch")
+                      void gameAudio.play("select");
+                  }}
+                  onPointerUp={(e) => {
+                    if (choice && !trim && !disabled)
+                      quick.touch(id, e, () => onQuickCommit(choice));
+                  }}
+                  onDoubleClick={(e) => {
+                    if (choice && !trim && !disabled)
+                      quick.double(id, e, () => onQuickCommit(choice));
+                  }}
+                  onClick={(event) => {
+                    if (quick.quiet(id) || (!trim && event.detail > 1)) return;
+                    onExpand(true);
+                    if (choice && multi) multi.toggle(id);
+                    else if (choice) onSelect(isPicked ? null : choice);
+                    else detail(id);
+                  }}
+                  onFocus={(e) => {
+                    cancelFold();
+                    if (e.currentTarget.matches(":focus-visible"))
+                      onExpand(true);
+                  }}
+                  onKeyDown={(e) => {
+                    if (
+                      ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)
+                    ) {
+                      e.preventDefault();
+                      const buttons = e.currentTarget
+                        .closest(".hand-cards")!
+                        .querySelectorAll<HTMLButtonElement>(".hand-card");
+                      const index =
+                        e.key === "Home"
+                          ? 0
+                          : e.key === "End"
+                            ? buttons.length - 1
+                            : (i +
+                                (e.key === "ArrowLeft" ? -1 : 1) +
+                                buttons.length) %
+                              buttons.length;
+                      buttons[index]?.focus();
+                    }
+                  }}
+                >
+                  <img
+                    src={assetUrl(highResolutionArt(card.image))}
+                    alt={card.name}
+                    draggable={false}
+                  />
+                  <span>
+                    {card.name}
+                    <small>
+                      {card.operative ? "罗德岛合作" : "角色牌"}
+                      {isPicked ? " · 已选" : ""}
+                    </small>
+                  </span>
+                </button>
+                <button
+                  className="hand-detail"
+                  tabIndex={expanded ? 0 : -1}
+                  aria-label={`查看${card.name}的完整效果`}
+                  onClick={() => detail(id)}
+                >
+                  完整效果 ↗
+                </button>
+              </div>
             </div>
           );
         })}

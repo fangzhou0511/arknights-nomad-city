@@ -1,0 +1,172 @@
+/* The expedition log: turn headings, coloured names, balance changes. */
+.journal-player {
+  color: var(--seat-color, #68745f);
+  font-weight: 700;
+}
+.journal-entry p strong.journal-player,
+.dossier-window .journal-entry p strong.journal-player {
+  color: var(--seat-color, #68745f);
+}
+.journal-player::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 4px 1px 0;
+  border-radius: 50%;
+  background: var(--seat-color, #68745f);
+}
+/*
+ * Headings are whole coloured bands, no smaller than the entries: a phase or
+ * turn in tan, and the start of each round in dark brown, so a new round is
+ * seen at a glance while scrolling.
+ */
+.journal-heading.journal-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 14px 0 2px;
+  padding: 6px 10px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.06em;
+  color: #3b2b12;
+  background: #dcc792;
+  border-left: 5px solid #7a5a26;
+  border-radius: 2px;
+}
+.journal-heading.journal-heading.is-round {
+  margin-top: 26px;
+  color: #fff5dc;
+  background: #6b5230;
+  border-left-color: #d9ae55;
+  box-shadow: 0 2px 0 #4a381f;
+}
+.journal-entry.is-build p {
+  color: #4d3d22;
+  font-weight: 600;
+}
+.journal-changes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 2px;
+}
+.journal-change {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-size: 0.95em;
+}
+.journal-change .is-gain {
+  color: #3f7a4a;
+}
+.journal-change .is-loss {
+  color: #a3452f;
+}
+.journal-summaries {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 0 8px;
+  font-size: 12px;
+}
+.journal-summaries button {
+  min-width: 28px;
+  padding: 2px 6px;
+}
+.modal.round-summary {
+  width: min(860px, calc(100vw - 40px));
+}
+.round-summary-body {
+  display: grid;
+  gap: 14px;
+  padding: 16px 22px 22px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #43341f;
+}
+.round-summary-net,
+.round-summary-role-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.round-summary-net th,
+.round-summary-net td,
+.round-summary-role-table td {
+  padding: 5px 8px;
+  text-align: left;
+  border-bottom: 1px solid #e0d6bd;
+  vertical-align: top;
+}
+.round-summary-net th {
+  font-weight: 600;
+  color: #6d5e45;
+}
+.round-summary-builds,
+.round-summary-role-moves,
+.round-summary-stage {
+  display: grid;
+  gap: 6px;
+}
+.round-summary-body h3 {
+  margin: 0;
+  padding: 3px 8px;
+  font-size: 13px;
+  background: #ece3cc;
+  border-left: 3px solid #9c7b3f;
+}
+.round-summary-body ul {
+  margin: 2px 0 0;
+  padding-left: 20px;
+}
+.round-summary-turn {
+  padding: 4px 0 6px;
+  border-bottom: 1px dashed #e0d6bd;
+}
+.round-summary-body li.is-build {
+  font-weight: 600;
+}
+.round-summary-body .journal-changes {
+  display: inline-flex;
+  margin-left: 8px;
+  font-size: 12px;
+}
+.journal-summary-link {
+  display: block;
+  width: 100%;
+  margin: 6px 0 10px;
+  padding: 7px 10px;
+  text-align: left;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: #5a3d14;
+  background: #f1e2bd;
+  border: 1px solid #c9a865;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.journal-summary-link:hover {
+  background: #f7ebcf;
+  border-color: #9c7b3f;
+}
+.round-summary-role-table td ul {
+  margin: 0;
+  padding-left: 16px;
+}
+.round-summary-roles li.is-recall {
+  color: #7a4b12;
+  font-style: italic;
+}
+/* Cards gone from play read first; lasting ones carry the ∞ of their tag. */
+.round-summary-role-moves li.is-exit {
+  color: #8a2f1c;
+  font-weight: 600;
+}
+.round-summary-role-moves li.is-lasting::marker {
+  content: "∞ ";
+  color: #3d4a5c;
+}

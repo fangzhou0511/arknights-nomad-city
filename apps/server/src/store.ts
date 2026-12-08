@@ -2,6 +2,11 @@ import { DatabaseSync, backup } from "node:sqlite";
 import { mkdirSync, readdirSync, unlinkSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { GameState } from "../../../packages/rules/src/types.ts";
+import type { HistoryRow } from "./history.ts";
+import type {
+  BotMemory,
+  BotProfile,
+} from "../../../packages/rules/src/bot-personas.ts";
 import {
   capacity,
   modeFor,
@@ -14,6 +19,10 @@ export type Seat = {
   tokenHash: string;
   ready: boolean;
   bot?: true;
+  /** Host's choice for a bot seat; missing in older rooms means the standard bot. */
+  botProfile?: BotProfile;
+  /** Private plan state of a bot seat; never sent to clients. */
+  botMemory?: BotMemory;
 };
 export type Room = {
   id: string;
@@ -27,9 +36,43 @@ export type Room = {
   revision: number;
   seats: Seat[];
   game: GameState | null;
+  /** Ended by the host before it finished: still readable, and a save brings it back. */
+  ended?: { at: string; by: string } | null;
+  /** A host request that the other players at the table must agree to. */
+  vote?: TableVote | null;
+  /** Why the last request did not go through, for the host. */
+  voteResult?: { id: string; text: string } | null;
   createdAt: string;
   updatedAt: string;
 };
+/** Ending the game or loading a save, waiting for the other players online. */
+export type TableVote = {
+  id: string;
+  kind: "end" | "load";
+  saveId?: string;
+  /** What is being asked, for the prompt: "结束本局" or the save's label. */
+  label: string;
+  by: string;
+  voters: string[];
+  approved: string[];
+  expires: number;
+};
+/** A save slot as the save screen lists it. */
+export type SaveSummary = {
+  id: string;
+  round: number;
+  phase: string;
+  createdAt: string;
+  by: string;
+  bySeat: string;
+  scores: { name: string; score: number }[];
+};
+/** The full slot: the game at that moment and each seat's own memory. */
+export type SaveSlot = SaveSummary & {
+  game: GameState;
+  seats: Record<string, Record<string, unknown>>;
+};
+export const MAX_SAVES = 12;
 export class RoomStore {
   db: DatabaseSync;
   constructor(path: string) {
@@ -43,7 +86,12 @@ export class RoomStore {
  CREATE TABLE IF NOT EXISTS metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL); INSERT OR IGNORE INTO metadata VALUES('schema','1');
  CREATE TABLE IF NOT EXISTS public_rooms(id TEXT PRIMARY KEY REFERENCES rooms(id),body TEXT NOT NULL,created_at TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS match_tickets(token_hash TEXT PRIMARY KEY,body TEXT NOT NULL,updated_at INTEGER NOT NULL,status TEXT NOT NULL);
- CREATE INDEX IF NOT EXISTS match_tickets_updated ON match_tickets(status,updated_at);`);
+ CREATE INDEX IF NOT EXISTS match_tickets_updated ON match_tickets(status,updated_at);
+ CREATE TABLE IF NOT EXISTS room_saves(id TEXT PRIMARY KEY,room_id TEXT NOT NULL REFERENCES rooms(id),created_at TEXT NOT NULL,summary TEXT NOT NULL,body TEXT NOT NULL);
+ CREATE INDEX IF NOT EXISTS room_saves_room ON room_saves(room_id,created_at);
+ CREATE TABLE IF NOT EXISTS seat_claims(token_hash TEXT PRIMARY KEY,room_id TEXT NOT NULL,body TEXT NOT NULL,updated_at INTEGER NOT NULL,status TEXT NOT NULL);
+ CREATE INDEX IF NOT EXISTS seat_claims_room ON seat_claims(status,room_id);
+ CREATE TABLE IF NOT EXISTS room_history(room_id TEXT NOT NULL REFERENCES rooms(id),seq INTEGER NOT NULL,kind TEXT NOT NULL,log_length INTEGER NOT NULL,body TEXT NOT NULL,PRIMARY KEY(room_id,seq));`);
   }
   get(id: string): Room | null {
     const row = this.db.prepare("SELECT body FROM rooms WHERE id=?").get(id) as
@@ -98,6 +146,69 @@ export class RoomStore {
       } else
         this.db.prepare("DELETE FROM public_rooms WHERE id=?").run(room.id);
     });
+  }
+  /** Append to how the room's game came to be; see history.ts. */
+  record(roomId: string, rows: Omit<HistoryRow, "seq">[]) {
+    if (!rows.length) return;
+    this.atomic(() => {
+      const last = this.db
+        .prepare("SELECT MAX(seq) AS seq FROM room_history WHERE room_id=?")
+        .get(roomId) as { seq: number | null };
+      let seq = Number(last.seq ?? 0);
+      const insert = this.db.prepare(
+        "INSERT INTO room_history VALUES(?,?,?,?,?)",
+      );
+      for (const row of rows)
+        insert.run(roomId, ++seq, row.kind, row.logLength, row.body);
+    });
+  }
+  history(roomId: string): HistoryRow[] {
+    return (
+      this.db
+        .prepare(
+          "SELECT seq,kind,log_length AS logLength,body FROM room_history WHERE room_id=? ORDER BY seq",
+        )
+        .all(roomId) as HistoryRow[]
+    ).map((r) => ({
+      ...r,
+      seq: Number(r.seq),
+      logLength: Number(r.logLength),
+    }));
+  }
+  /** Save slots of a room, newest first. */
+  saves(roomId: string): SaveSummary[] {
+    return (
+      this.db
+        .prepare(
+          "SELECT summary FROM room_saves WHERE room_id=? ORDER BY created_at DESC,id",
+        )
+        .all(roomId) as { summary: string }[]
+    ).map((r) => JSON.parse(r.summary));
+  }
+  getSave(roomId: string, id: string): SaveSlot | null {
+    const row = this.db
+      .prepare("SELECT body FROM room_saves WHERE room_id=? AND id=?")
+      .get(roomId, id) as { body: string } | undefined;
+    return row ? JSON.parse(row.body) : null;
+  }
+  addSave(roomId: string, slot: SaveSlot) {
+    const { game: _, seats: __, ...summary } = slot;
+    this.db
+      .prepare("INSERT INTO room_saves VALUES(?,?,?,?,?)")
+      .run(
+        slot.id,
+        roomId,
+        slot.createdAt,
+        JSON.stringify(summary),
+        JSON.stringify(slot),
+      );
+  }
+  deleteSave(roomId: string, id: string): boolean {
+    return (
+      this.db
+        .prepare("DELETE FROM room_saves WHERE room_id=? AND id=?")
+        .run(roomId, id).changes > 0
+    );
   }
   atomic<T>(work: () => T): T {
     const nested = this.db.isTransaction;

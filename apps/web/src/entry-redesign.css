@@ -724,34 +724,52 @@
 .departure-stage .permit-bottom {
   margin-top: 16px;
 }
+/* A vertical index on the right edge, clear of the permit folio, so the way
+   back to the first scene stays in view from the lobby. */
 .home-scene-index {
   position: absolute;
-  bottom: 18px;
-  right: 4vw;
+  top: 50%;
+  right: 14px;
+  transform: translateY(-50%);
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 16px;
-  z-index: 9;
+  gap: 10px;
+  padding: 10px 4px;
+  border-radius: 3px;
+  background: rgba(24, 20, 17, 0.72);
+  box-shadow: 0 0 0 1px var(--entry-line);
+  z-index: 30;
 }
 .home-scene-index button {
-  padding: 8px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 36px;
+  padding: 6px 4px 6px 6px;
   color: var(--entry-muted);
   background: transparent;
+  border-left: 2px solid transparent;
   font: 12px monospace;
 }
 .home-scene-index button span {
-  margin-left: 6px;
+  writing-mode: vertical-rl;
+  letter-spacing: 0.2em;
   font:
-    11px "Microsoft YaHei",
+    12px "Microsoft YaHei",
     sans-serif;
+}
+.home-scene-index button:not(:disabled):hover {
+  color: var(--entry-paper);
 }
 .home-scene-index button[aria-current] {
   color: var(--entry-paper);
-  border-bottom: 2px solid #ba5942;
+  border-left-color: #ba5942;
 }
 .home-scene-index i {
-  width: 40px;
-  height: 1px;
+  width: 1px;
+  height: 28px;
   background: var(--entry-line);
 }
 .home-shutter {
@@ -902,15 +920,16 @@
   letter-spacing: 0.04em;
 }
 .phone-layout .home-scene-index {
-  right: 16px;
-  bottom: max(8px, env(safe-area-inset-bottom));
-  gap: 10px;
+  right: 6px;
+  gap: 6px;
+  padding: 6px 2px;
 }
 .phone-layout .home-scene-index button {
   min-height: 36px;
+  min-width: 32px;
 }
 .phone-layout .home-scene-index i {
-  width: 24px;
+  height: 16px;
 }
 .phone-layout .home-scene-index button span {
   font-size: 10px;

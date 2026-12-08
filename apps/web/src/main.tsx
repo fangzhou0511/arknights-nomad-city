@@ -12,6 +12,15 @@ import type {
   PlayerView,
 } from "../../../packages/rules/src/types.ts";
 import { readCredential, saveCredential, useRoom } from "./network.ts";
+import { ReviewBar, ReviewMissing } from "./components/ReviewBar.tsx";
+import "./review.css";
+import { SeatClaimDialog, SeatClaimPrompt } from "./components/SeatClaim.tsx";
+import {
+  EndGamePrompt,
+  EndedNotice,
+  SaveScreen,
+  TableVotePrompt,
+} from "./components/SaveScreen.tsx";
 import { EnterprisePanel } from "./components/EnterprisePanel.tsx";
 import { ActionComposer } from "./components/ActionComposer.tsx";
 import { OripathyPanel } from "./components/OripathyPanel.tsx";
@@ -23,6 +32,11 @@ import {
 import { TableFeedback } from "./components/TableFeedback.tsx";
 import { CardArtwork } from "./components/CardArtwork.tsx";
 import { RoleHand } from "./components/RoleHand.tsx";
+import { SiteActionMenu } from "./components/SiteActionMenu.tsx";
+import {
+  RegionInfluencePanel,
+  type RegionFocus,
+} from "./components/RegionInfluence.tsx";
 import { TableDashboard } from "./components/TableDashboard.tsx";
 import { MarkerBox } from "./components/MarkerBox.tsx";
 import { CityPanel } from "./components/CityPanel.tsx";
@@ -67,6 +81,8 @@ import { RoutePanel } from "./components/MapRoutes.tsx";
 import {
   ActiveEntrepreneur,
   BoardEdgeHints,
+  RoundRail,
+  NumberTimeline,
   TurnAnnouncement,
 } from "./components/TableMotion.tsx";
 import {
@@ -94,6 +110,12 @@ import "./entry-motion.css";
 import "./practice-curtain.css";
 import "./oripathy.css";
 import "./frontier-stationery.css";
+import "./seat-claim.css";
+import "./save-screen.css";
+import "./journal.css";
+import "./table-info.css";
+import { Journal, RoundSummary } from "./components/Journal.tsx";
+import "./site-menu.css";
 import "./entrepreneur-dossier.css";
 import "./interaction-polish.css";
 import "./recruitment.css";
@@ -111,6 +133,8 @@ import {
   type InfluenceTransfer,
 } from "./components/InfluenceDrag.tsx";
 
+// Width of the round rail beside the map, gap included.
+const ROUND_RAIL_WIDTH = 34;
 const phaseNames: Record<string, string> = {
   setup: "开局入场",
   select: "角色盖放",
@@ -147,6 +171,11 @@ function App() {
   const [targetPlayers, setPlayers] = useState<PlayerCount>(null);
   const [discovery, setDiscovery] = useState<"match" | "rooms" | null>(null);
   const [entryError, setEntryError] = useState("");
+  // A started game this browser has no seat in: offer to take one back.
+  const [claimTarget, setClaimTarget] = useState<{
+    id: string;
+    seats: { id: string; name: string }[];
+  } | null>(null);
   const [loading, setLoading] = useState(false);
   const [help, setHelp] = useState(false);
   const [guide, setGuide] = useState<GuideMode | null>(null);
@@ -254,6 +283,15 @@ function App() {
         },
       );
       const result = await response.json();
+      if (
+        !response.ok &&
+        join &&
+        Array.isArray(result.claimable) &&
+        result.claimable.length
+      ) {
+        setClaimTarget({ id, seats: result.claimable });
+        return;
+      }
       if (!response.ok) throw new Error(result.error);
       saveCredential(result.room.id, result.token);
       localStorage.setItem("nomad:nickname", name.trim());
@@ -286,6 +324,14 @@ function App() {
       setToken("");
       setRoomOverview(false);
     }
+  }
+  /** Opens a saved game from the entry page with its stored seat. */
+  function resumeSaved(id: string) {
+    history.pushState({}, "", `/room/${id}`);
+    setRoomOverview(false);
+    setEntryCode(id);
+    setCode(id);
+    setToken(readCredential(id));
   }
   function resumeGame() {
     history.pushState({}, "", `/room/${code}`);
@@ -429,6 +475,7 @@ function App() {
             if (!enabled) setOripathy(false);
           }}
           onEnter={enter}
+          onResumeGame={resumeSaved}
           onHome={home}
           onGuide={() => setGuide("tutorial")}
           onPractice={() => practice.start()}
@@ -442,6 +489,7 @@ function App() {
           onBack={roomBack}
           onResume={resumeGame}
           onLeave={leaveSeat}
+          onHome={home}
         />
       ) : (
         <main className="connection-screen">
@@ -462,6 +510,27 @@ function App() {
           match={matching}
           onJoin={joinPublic}
           onClose={() => setDiscovery(null)}
+        />
+      )}
+      {claimTarget && (
+        <SeatClaimDialog
+          roomId={claimTarget.id}
+          seats={claimTarget.seats}
+          name={name}
+          onClaimed={(result) => {
+            setClaimTarget(null);
+            takeSeat(result.room.id, result.token);
+          }}
+          onClose={() => setClaimTarget(null)}
+        />
+      )}
+      {!practice.active && net.claims[0] && (
+        <SeatClaimPrompt
+          key={net.claims[0].requestId}
+          claim={net.claims[0]}
+          onDecide={(approve) =>
+            net.decideClaim(net.claims[0].requestId, approve)
+          }
         />
       )}
       {help && (
@@ -554,6 +623,7 @@ function GameRoom({
   onBack,
   onResume,
   onLeave,
+  onHome,
 }: {
   net: ReturnType<typeof useRoom>;
   training?: React.ReactNode;
@@ -562,10 +632,50 @@ function GameRoom({
   onBack: () => void;
   onResume?: () => void;
   onLeave?: () => Promise<void>;
+  onHome?: () => void;
 }) {
-  const room = net.room!;
+  const live = net.room!;
+  // Reviewing a finished game (see ReviewBar): the table shows the game as
+  // it stood at one journal entry, and nothing on it is sent to the room.
+  const review = training ? null : net.review;
+  const reviewing = !!review;
+  const room = review?.view ? { ...live, game: review.view } : live;
+  // Entering, stepping through and leaving a review swap the whole table;
+  // its numbers jump rather than change, so they do not flash a change.
+  const timeline = review?.view ? `review:${review.view.log.length}` : "live";
+  if (reviewing) net = { ...net, send: () => {} };
+  const canReview =
+    !training &&
+    !!live.game &&
+    (live.game.phase === "finished" || !!live.ended);
   const game = room.game;
   const [invite, setInvite] = useState(false);
+  // Ending the game and the save slots (see SaveScreen).
+  const [saveScreen, setSaveScreen] = useState(false);
+  const [endAsk, setEndAsk] = useState(false);
+  const [endedSeen, setEndedSeen] = useState<string | null>(null);
+  // A summary of each round as it ends while the table is open (see
+  // RoundSummary). Opening or reloading the room shows none; earlier rounds
+  // stay one click away in the log.
+  const [summaryRound, setSummaryRound] = useState<number | null>(null);
+  const roundSeen = useRef<{ room: string; done: number } | null>(null);
+  useEffect(() => {
+    if (!game || training || reviewing) return;
+    const done = game.phase === "finished" ? game.round : game.round - 1;
+    const seen = roundSeen.current;
+    roundSeen.current = { room: room.id, done };
+    if (seen?.room === room.id && done > seen.done && done >= 1)
+      setSummaryRound(done);
+  }, [game?.round, game?.phase, room.id, !!training]);
+  const isHost = room.me === room.hostId;
+  const tableOpen = !!game && !training && !!onHome;
+  const myVote =
+    room.vote &&
+    room.me &&
+    room.vote.voters.includes(room.me) &&
+    !room.vote.approved.includes(room.me)
+      ? room.vote
+      : null;
   const [detail, setDetail] = useState<{
     title: string;
     image?: string;
@@ -575,6 +685,11 @@ function GameRoom({
   const [confirm, setConfirm] = useState<LegalAction | null>(null);
   const [batchSelected, setBatchSelected] = useState<string[]>([]);
   const [target, setTarget] = useState("");
+  // Main actions offered on a clicked map site (see SiteActionMenu).
+  const [siteMenu, setSiteMenu] = useState<{
+    id: string;
+    anchor: DOMRect | null;
+  } | null>(null);
   const [preferredFacility, setPreferredFacility] = useState("");
   const [plannedCity, setPlannedCity] = useState<{
     target: string;
@@ -601,7 +716,15 @@ function GameRoom({
     revision: number;
     kind?: "city" | "explore";
   } | null>(null);
-  const { receipt, closeReceipt } = useTableReceipt(game);
+  // 复合动力系统 started from a map site: pay as chosen, then move there.
+  const queuedComposite = useRef<{
+    target: string;
+    optionId: string;
+    rock: number;
+    revision: number;
+    stage: "pay" | "city";
+  } | null>(null);
+  const { receipt, closeReceipt } = useTableReceipt(game, reviewing);
   const [drawer, setDrawer] = useState<
     "supply" | "enterprise" | "journal" | "oripathy" | null
   >(null);
@@ -622,6 +745,7 @@ function GameRoom({
   }, [phone]);
   const [boardSide, setBoardSide] = useState(650);
   const [mapGutter, setMapGutter] = useState(180);
+  const [regionFocus, setRegionFocus] = useState<RegionFocus | null>(null);
   const boardViewport = useRef<HTMLDivElement>(null);
   const pan = useRef<{
     x: number;
@@ -683,6 +807,9 @@ function GameRoom({
     setInteraction((current) => (shouldOpen ? nextWindow : null));
   }, [choiceContext, room.id]);
   useEffect(() => {
+    if (overview) net.closeReview();
+  }, [overview]);
+  useEffect(() => {
     if (overview) {
       setInvite(false);
       setDetail(null);
@@ -701,8 +828,9 @@ function GameRoom({
     const node = boardViewport.current;
     if (!node) return;
     const resize = () => {
+      // Off the phone, the round rail stands beside the map.
       const size = Math.min(
-        node.clientWidth,
+        node.clientWidth - (phone ? 0 : ROUND_RAIL_WIDTH),
         node.clientHeight * (game ? mapBounds(game).w / mapBounds(game).h : 1),
       );
       setBoardSide(size);
@@ -712,10 +840,16 @@ function GameRoom({
     observer.observe(node);
     resize();
     return () => observer.disconnect();
-  }, [!!game, game?.players.length, overview]);
+  }, [!!game, game?.players.length, overview, phone]);
   useEffect(() => {
-    if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [game?.log.length, drawer]);
+    if (!scroll.current) return;
+    // In a review the journal opens at the entry on the table.
+    const at = review
+      ? scroll.current.querySelector(`[data-seq="${review.seq}"]`)
+      : null;
+    if (at) at.scrollIntoView({ block: "center" });
+    else scroll.current.scrollTop = scroll.current.scrollHeight;
+  }, [live.game?.log.length, drawer]);
   useEffect(() => {
     const pending = queuedMove.current;
     if (!pending || !game || net.busy || net.status !== "online") return;
@@ -737,6 +871,61 @@ function GameRoom({
           )
         : undefined;
     if (legal) net.send("command", { command: legal.command });
+  }, [game?.revision, net.busy, net.status, net.error]);
+  useEffect(() => {
+    const pending = queuedComposite.current;
+    if (!pending || !game || net.busy || net.status !== "online") return;
+    if (net.error) {
+      queuedComposite.current = null;
+      return;
+    }
+    if (game.revision === pending.revision) return;
+    // Answer only the very next choice, and only with what the menu showed;
+    // anything else leaves the choice open in the action window.
+    const legal =
+      game.decision?.playerId === game.me &&
+      game.revision === pending.revision + 1
+        ? pending.stage === "pay"
+          ? game.decision.kind === "composite-payment"
+            ? game.actions.find(
+                (a) => a.command.optionId === String(pending.rock),
+              )
+            : undefined
+          : game.decision.kind === "city"
+            ? game.actions.find(
+                (a) =>
+                  a.target === pending.target &&
+                  a.command.optionId === pending.optionId,
+              )
+            : undefined
+        : undefined;
+    queuedComposite.current =
+      legal && pending.stage === "pay"
+        ? { ...pending, stage: "city", revision: game.revision }
+        : null;
+    if (legal) net.send("command", { command: legal.command });
+  }, [game?.revision, net.busy, net.status, net.error]);
+  // A placement whose free slots are all on one site leaves nothing to
+  // decide (slots on a site are interchangeable): place it at once, like
+  // the influence left after a city move or a road placement from a card.
+  const autoPlaced = useRef(-1);
+  useEffect(() => {
+    if (!game || net.busy || net.status !== "online" || net.error) return;
+    if (game.decision?.kind !== "place" || game.decision.playerId !== game.me)
+      return;
+    if (queuedPlacement.current || autoPlaced.current === game.revision) return;
+    const [only] = game.actions;
+    if (
+      !only?.target ||
+      !only.command.optionId ||
+      game.actions.some((a) => a.target !== only.target)
+    )
+      return;
+    autoPlaced.current = game.revision;
+    setPlannedPlacement(null);
+    setConfirm(null);
+    setTarget("");
+    net.send("command", { command: only.command });
   }, [game?.revision, net.busy, net.status, net.error]);
   useEffect(() => {
     const pending = queuedPlacement.current;
@@ -910,8 +1099,9 @@ function GameRoom({
     .join("、");
   const waiting =
     !!game &&
-    game.phase !== "finished" &&
-    (game.parallel ? parallelReady : activeId !== room.me);
+    (reviewing ||
+      (game.phase !== "finished" &&
+        (game.parallel ? parallelReady : activeId !== room.me)));
   const choosingHand =
     decision?.playerId === room.me &&
     ["select-role", "trim", "o:cover-flow"].includes(decision.kind);
@@ -996,6 +1186,31 @@ function GameRoom({
       });
     }
   };
+  /**
+   * A click on the map: where the city can move or a site can be explored,
+   * offer every main action open there beside the site, with its cost;
+   * anything else keeps the earlier one-step choice.
+   */
+  const pickSite = (id: string) => {
+    if (
+      game &&
+      !net.busy &&
+      net.status === "online" &&
+      (game.cityDestinations?.some((d) => d.target === id) ||
+        game.compositeMove?.destinations.some((d) => d.target === id) ||
+        game.explorationTargets?.some((p) => p.target === id))
+    ) {
+      setSiteMenu({
+        id,
+        anchor:
+          document
+            .querySelector(`[data-site-id="${id}"]`)
+            ?.getBoundingClientRect() ?? null,
+      });
+      return;
+    }
+    chooseSite(id);
+  };
   const quickSite = (id: string) => {
     if (!game || net.busy || net.status !== "online") return;
     const exploration = game.explorationTargets?.find((p) => p.target === id);
@@ -1022,7 +1237,7 @@ function GameRoom({
     if (slot) selectPlacement(slot, true);
   };
   return (
-    <>
+    <NumberTimeline.Provider value={timeline}>
       <div
         className={`room-toolbar ${game && !overview ? "in-game" : ""}`}
         data-revision={room.revision}
@@ -1054,6 +1269,31 @@ function GameRoom({
             </button>
           )}
           {training && <span className="practice-room-note">独立练习桌</span>}
+          {tableOpen && (
+            <button
+              className="subtle-button"
+              onClick={() => setSaveScreen(true)}
+            >
+              存档
+            </button>
+          )}
+          {tableOpen && isHost && !room.ended && game.phase !== "finished" && (
+            <button
+              className="subtle-button"
+              disabled={!!room.vote}
+              onClick={() => setEndAsk(true)}
+            >
+              结束游戏
+            </button>
+          )}
+          {tableOpen && room.vote && room.vote.by === room.me && (
+            <span className="table-request" role="status">
+              等待其他玩家确认{room.vote.label}…
+            </span>
+          )}
+          {tableOpen && room.ended && (
+            <span className="table-request">本局已结束</span>
+          )}
         </div>
         <div className="room-meta">
           {!training && (
@@ -1080,6 +1320,62 @@ function GameRoom({
           </button>
         </div>
       )}
+      {game && summaryRound !== null && !receipt && (
+        <RoundSummary
+          game={live.game ?? game}
+          round={summaryRound}
+          onClose={() => setSummaryRound(null)}
+        />
+      )}
+      {tableOpen && endAsk && (
+        <EndGamePrompt
+          onClose={() => setEndAsk(false)}
+          onSave={() => {
+            setEndAsk(false);
+            setSaveScreen(true);
+          }}
+          onEnd={() => {
+            setEndAsk(false);
+            net.send("end-game");
+          }}
+        />
+      )}
+      {tableOpen && saveScreen && (
+        <SaveScreen
+          room={room}
+          disabled={net.busy || net.status !== "online"}
+          phaseName={(phase) => phaseNames[phase] ?? phase}
+          onSave={() => net.send("save-game")}
+          onEnd={() => net.send("end-game")}
+          onLoad={(save) => net.send("load-save", { saveId: save.id })}
+          onDelete={(save) => net.send("delete-save", { saveId: save.id })}
+          onHome={onHome!}
+          onClose={() => setSaveScreen(false)}
+        />
+      )}
+      {tableOpen && myVote && (
+        <TableVotePrompt
+          key={myVote.id}
+          room={room}
+          onDecide={(approve) =>
+            net.send("table-vote", { voteId: myVote.id, approve })
+          }
+        />
+      )}
+      {tableOpen &&
+        room.ended &&
+        !saveScreen &&
+        endedSeen !== room.ended.at && (
+          <EndedNotice
+            room={room}
+            onSaves={() => {
+              setEndedSeen(room.ended!.at);
+              setSaveScreen(true);
+            }}
+            onHome={onHome!}
+            onClose={() => setEndedSeen(room.ended!.at)}
+          />
+        )}
       {!game || overview ? (
         <RoomLobby
           room={room}
@@ -1104,7 +1400,20 @@ function GameRoom({
           }}
         />
       ) : (
-        <main className="game-layout" ref={table}>
+        <main
+          className={`game-layout ${reviewing ? "is-reviewing" : ""}`}
+          ref={table}
+        >
+          {review && live.game && (
+            <ReviewBar
+              game={live.game}
+              review={review}
+              onStep={net.requestReview}
+              onJournal={() => setDrawer("journal")}
+              onExit={net.closeReview}
+            />
+          )}
+          {review && <ReviewMissing review={review} onExit={net.closeReview} />}
           {phone && (
             <div className="phone-resource-hud">
               <ResourceStock wallet={me!.wallet} />
@@ -1113,7 +1422,11 @@ function GameRoom({
                 aria-label="查看资源、玩家与城市"
                 aria-haspopup="dialog"
               >
-                <MarkerBox key={me!.id} count={me!.availableMarkers} seat={me!.seat} />
+                <MarkerBox
+                  key={me!.id}
+                  count={me!.availableMarkers}
+                  seat={me!.seat}
+                />
                 {game.phase === "finished" ? "终局详情" : "配件盘"}
               </button>
             </div>
@@ -1267,138 +1580,224 @@ function GameRoom({
                 pan.current = null;
               }}
             >
-              <div
-                className="board-surface"
-                style={{
-                  width: `${boardSide * zoom}px`,
-                  aspectRatio: `${mapBounds(game).w} / ${mapBounds(game).h}`,
-                }}
-              >
-                <img
-                  className="board-terrain"
+              <div className="board-stage">
+                {!phone && <RoundRail game={game} />}
+                <div
+                  className="board-surface"
                   style={{
-                    width: `${(1000 / mapBounds(game).w) * 100}%`,
-                    height: `${(1000 / mapBounds(game).h) * 100}%`,
-                    left: `${(-mapBounds(game).x / mapBounds(game).w) * 100}%`,
-                    top: `${(-mapBounds(game).y / mapBounds(game).h) * 100}%`,
+                    width: `${boardSide * zoom}px`,
+                    aspectRatio: `${mapBounds(game).w} / ${mapBounds(game).h}`,
                   }}
-                  src={assetUrl("/assets/terrain-margin-v1.webp")}
-                  sizes={`${boardSide * zoom}px`}
-                  alt=""
-                  aria-hidden="true"
-                  draggable={false}
-                />
-                <img
-                  className={`board-art board-${game.players.length === 4 ? 4 : 3}`}
-                  style={{
-                    width: `${(1000 / mapBounds(game).w) * 100}%`,
-                    height: `${(1000 / mapBounds(game).h) * 100}%`,
-                    left: `${(-mapBounds(game).x / mapBounds(game).w) * 100}%`,
-                    top: `${(-mapBounds(game).y / mapBounds(game).h) * 100}%`,
-                  }}
-                  src={assetUrl(game.board.image.replace(".webp", "-hd.webp"))}
-                  srcSet={`${assetUrl(game.board.image)} 2400w, ${assetUrl(game.board.image.replace(".webp", "-hd.webp"))} 5000w`}
-                  sizes={`${boardSide * zoom}px`}
-                  alt=""
-                  aria-hidden="true"
-                  draggable={false}
-                />
-                <BoardMap
-                  game={game}
-                  confirm={confirm}
-                  target={target}
-                  placement={plannedPlacement}
-                  placements={placements}
-                  choosePlacement={selectPlacement}
-                  quickPlacement={(choice) => selectPlacement(choice, true)}
-                  boardChoice={boardChoice}
-                  chooseSite={chooseSite}
-                  quickSite={quickSite}
-                  disabled={net.busy || net.status !== "online"}
-                  onInfluenceDrop={(move) => {
-                    const legal =
-                      game.decision?.kind === "shift-to"
-                        ? game.actions.find(
-                            (a) => a.command.optionId === move.to,
-                          )
-                        : game.decision?.kind === "shift-from"
+                >
+                  <img
+                    className="board-terrain"
+                    style={{
+                      width: `${(1000 / mapBounds(game).w) * 100}%`,
+                      height: `${(1000 / mapBounds(game).h) * 100}%`,
+                      left: `${(-mapBounds(game).x / mapBounds(game).w) * 100}%`,
+                      top: `${(-mapBounds(game).y / mapBounds(game).h) * 100}%`,
+                    }}
+                    src={assetUrl("/assets/terrain-margin-v1.webp")}
+                    sizes={`${boardSide * zoom}px`}
+                    alt=""
+                    aria-hidden="true"
+                    draggable={false}
+                  />
+                  <img
+                    className={`board-art board-${game.players.length === 4 ? 4 : 3}`}
+                    style={{
+                      width: `${(1000 / mapBounds(game).w) * 100}%`,
+                      height: `${(1000 / mapBounds(game).h) * 100}%`,
+                      left: `${(-mapBounds(game).x / mapBounds(game).w) * 100}%`,
+                      top: `${(-mapBounds(game).y / mapBounds(game).h) * 100}%`,
+                    }}
+                    src={assetUrl(
+                      game.board.image.replace(".webp", "-hd.webp"),
+                    )}
+                    srcSet={`${assetUrl(game.board.image)} 2400w, ${assetUrl(game.board.image.replace(".webp", "-hd.webp"))} 5000w`}
+                    sizes={`${boardSide * zoom}px`}
+                    alt=""
+                    aria-hidden="true"
+                    draggable={false}
+                  />
+                  <BoardMap
+                    game={game}
+                    confirm={confirm}
+                    target={target}
+                    placement={plannedPlacement}
+                    placements={placements}
+                    choosePlacement={selectPlacement}
+                    quickPlacement={(choice) => selectPlacement(choice, true)}
+                    boardChoice={boardChoice}
+                    chooseSite={pickSite}
+                    quickSite={quickSite}
+                    regionFocus={regionFocus}
+                    disabled={net.busy || net.status !== "online"}
+                    onInfluenceDrop={(move) => {
+                      const legal =
+                        game.decision?.kind === "shift-to"
                           ? game.actions.find(
-                              (a) => a.command.optionId === move.from,
+                              (a) => a.command.optionId === move.to,
+                            )
+                          : game.decision?.kind === "shift-from"
+                            ? game.actions.find(
+                                (a) => a.command.optionId === move.from,
+                              )
+                            : game.actions.find(
+                                (a) =>
+                                  a.command.type === "main" &&
+                                  a.command.action === "shift",
+                              );
+                      if (!legal) return;
+                      setConfirm(legal);
+                      setPlannedCity(null);
+                      setPlannedPlacement(null);
+                      setTarget("");
+                      setPlannedInfluence(move);
+                      showInteraction(null);
+                    }}
+                    onInfluenceKeyboard={(from) => {
+                      const legal =
+                        game.decision?.kind === "shift-from"
+                          ? game.actions.find(
+                              (a) => a.command.optionId === from,
                             )
                           : game.actions.find(
                               (a) =>
                                 a.command.type === "main" &&
                                 a.command.action === "shift",
                             );
-                    if (!legal) return;
-                    setConfirm(legal);
-                    setPlannedCity(null);
-                    setPlannedPlacement(null);
-                    setTarget("");
-                    setPlannedInfluence(move);
-                    showInteraction(null);
-                  }}
-                  onInfluenceKeyboard={(from) => {
-                    const legal =
-                      game.decision?.kind === "shift-from"
-                        ? game.actions.find((a) => a.command.optionId === from)
-                        : game.actions.find(
-                            (a) =>
-                              a.command.type === "main" &&
-                              a.command.action === "shift",
-                          );
-                    if (legal) action(legal);
-                    openAction();
-                  }}
-                  onCityKeyboard={() => {
-                    const city = game.actions.find(
-                      (a) =>
-                        a.command.type === "main" &&
-                        a.command.action === "city",
-                    );
-                    if (city) action(city);
-                    openAction();
-                  }}
-                  onCityDrop={(destination, optionId) => {
-                    if (decision?.kind === "city") {
-                      const option = game.actions.find(
+                      if (legal) action(legal);
+                      openAction();
+                    }}
+                    onCityKeyboard={() => {
+                      const city = game.actions.find(
                         (a) =>
-                          a.command.optionId === optionId &&
-                          a.target === destination,
+                          a.command.type === "main" &&
+                          a.command.action === "city",
                       );
-                      if (option)
-                        submit(option, {
-                          placement: null,
-                          city: null,
-                          influence: null,
-                        });
-                      return;
-                    }
-                    const main = game.actions.find(
-                      (a) =>
-                        a.command.type === "main" &&
-                        a.command.action === "city",
-                    );
-                    const move = game.cityDestinations?.find(
-                      (d) => d.optionId === optionId,
-                    );
-                    if (!main || !move) return;
+                      if (city) action(city);
+                      openAction();
+                    }}
+                    onCityDrop={(destination, optionId) => {
+                      if (decision?.kind === "city") {
+                        const option = game.actions.find(
+                          (a) =>
+                            a.command.optionId === optionId &&
+                            a.target === destination,
+                        );
+                        if (option)
+                          submit(option, {
+                            placement: null,
+                            city: null,
+                            influence: null,
+                          });
+                        return;
+                      }
+                      const main = game.actions.find(
+                        (a) =>
+                          a.command.type === "main" &&
+                          a.command.action === "city",
+                      );
+                      const move = game.cityDestinations?.find(
+                        (d) => d.optionId === optionId,
+                      );
+                      if (!main || !move) return;
+                      submit(main, {
+                        placement: null,
+                        city: move,
+                        influence: null,
+                      });
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+            <RegionInfluencePanel
+              game={game}
+              docked={!phone && zoom === 1 && mapGutter >= 260}
+              focus={regionFocus}
+              onFocus={setRegionFocus}
+            />
+            {siteMenu && (
+              <SiteActionMenu
+                game={game}
+                site={siteMenu.id}
+                anchor={siteMenu.anchor}
+                move={game.cityDestinations?.find(
+                  (d) => d.target === siteMenu.id,
+                )}
+                exploration={game.explorationTargets?.find(
+                  (p) => p.target === siteMenu.id,
+                )}
+                canPlace={placements.some((p) => p.target === siteMenu.id)}
+                composite={
+                  game.compositeMove?.destinations.some(
+                    (d) => d.target === siteMenu.id,
+                  )
+                    ? game.compositeMove.payments
+                    : undefined
+                }
+                onComposite={(rock) => {
+                  const special = game.actions.find(
+                    (a) =>
+                      a.command.type === "special" &&
+                      a.command.patternId === "composite",
+                  );
+                  const move = game.compositeMove?.destinations.find(
+                    (d) => d.target === siteMenu.id,
+                  );
+                  setSiteMenu(null);
+                  if (!special || !move) return;
+                  queuedComposite.current = {
+                    target: move.target,
+                    optionId: move.optionId,
+                    rock,
+                    revision: game.revision,
+                    stage: "pay",
+                  };
+                  submit(special, {
+                    placement: null,
+                    city: null,
+                    influence: null,
+                  });
+                }}
+                onMove={() => {
+                  const main = game.actions.find(
+                    (a) =>
+                      a.command.type === "main" && a.command.action === "city",
+                  );
+                  const move = game.cityDestinations?.find(
+                    (d) => d.target === siteMenu.id,
+                  );
+                  setSiteMenu(null);
+                  if (main && move)
                     submit(main, {
                       placement: null,
                       city: move,
                       influence: null,
                     });
-                  }}
-                />
-              </div>
-            </div>
+                }}
+                onExplore={() => {
+                  setSiteMenu(null);
+                  quickSite(siteMenu.id);
+                }}
+                onPlace={() => {
+                  const placement = placements.find(
+                    (p) => p.target === siteMenu.id,
+                  );
+                  setSiteMenu(null);
+                  if (placement) selectPlacement(placement);
+                }}
+                onClose={() => setSiteMenu(null)}
+              />
+            )}
             <ActiveEntrepreneur game={game} activeId={activeId}>
               {plannedPlacement && !interaction && (
                 <PlacementPreview
                   game={game}
                   selected={plannedPlacement}
                   disabled={net.busy || net.status !== "online"}
-                  onSelect={selectPlacement}
                   onCancel={() => {
                     setPlannedPlacement(null);
                     setConfirm(null);
@@ -1503,7 +1902,7 @@ function GameRoom({
                 onCommit={commit}
               />
             )}
-            <TurnAnnouncement game={game} />
+            {!reviewing && <TurnAnnouncement game={game} />}
             <GameSoundFeedback game={game} error={net.error} />
             <RoleSkillReveal game={game} />
             <RoleHand
@@ -1620,8 +2019,18 @@ function GameRoom({
                 onCity={setCityPlayer}
                 onSupply={() => setDrawer("supply")}
                 onEnterprise={() => setDrawer("enterprise")}
+                onUseDilemma={
+                  reviewing || net.busy || net.status !== "online"
+                    ? undefined
+                    : (a) => {
+                        action(a);
+                        setDrawer(null);
+                        showInteraction("action");
+                      }
+                }
               />
-              <TableFeedback game={game} />
+              {/* The live game: stepping into a review is not a change to report. */}
+              <TableFeedback game={live.game ?? game} />
               {game.phase === "finished" && (
                 <div className="final-summary">
                   <h3>
@@ -1662,7 +2071,7 @@ function GameRoom({
               )}
             </PhonePages>
           </aside>
-          {interaction && (
+          {interaction && summaryRound === null && (
             <Modal
               paged={interaction !== "action"}
               className={
@@ -1756,7 +2165,19 @@ function GameRoom({
               title="感染者 · 企业家档案"
               onClose={() => setDrawer(null)}
             >
-              <OripathyPanel game={game} onDetail={setDetail} />
+              <OripathyPanel
+                game={game}
+                onDetail={setDetail}
+                onUse={
+                  net.busy || net.status !== "online"
+                    ? undefined
+                    : (a) => {
+                        action(a);
+                        setDrawer(null);
+                        showInteraction("action");
+                      }
+                }
+              />
             </Modal>
           )}
           {drawer === "supply" && (
@@ -1788,26 +2209,27 @@ function GameRoom({
               <section className="journal-panel">
                 <div className="section-label">
                   <h2>拓荒日志</h2>
-                  <span>{game.log.length} 条</span>
+                  <span>{live.game!.log.length} 条</span>
                 </div>
+                {canReview && (
+                  <p className="journal-review-hint">
+                    点击任一条记录，回看当时的棋桌（只读）。
+                  </p>
+                )}
                 <div className="journal" ref={scroll}>
-                  {game.log.slice(-100).map((e) => (
-                    <div key={e.seq} className="journal-entry">
-                      <span className="journal-round">
-                        {String(e.round).padStart(2, "0")}
-                      </span>
-                      <p>
-                        {e.actor && (
-                          <strong>
-                            {
-                              game.players.find((p) => p.id === e.actor)?.name
-                            }{" "}
-                          </strong>
-                        )}
-                        {e.text}
-                      </p>
-                    </div>
-                  ))}
+                  <Journal
+                    game={live.game!}
+                    onSummary={training ? undefined : setSummaryRound}
+                    onReview={
+                      canReview
+                        ? (seq) => {
+                            net.requestReview(seq);
+                            setDrawer(null);
+                          }
+                        : undefined
+                    }
+                    reviewing={review?.seq}
+                  />
                 </div>
               </section>
             </Modal>
@@ -1823,7 +2245,7 @@ function GameRoom({
           <InvitationPass
             room={room}
             disabled={net.busy || net.status !== "online"}
-            onAddBot={() => net.send("add-bot")}
+            onAddBot={(profile) => net.send("add-bot", profile)}
             onRemoveBot={(playerId) => net.send("remove-bot", { playerId })}
           />
         </Modal>
@@ -1860,7 +2282,7 @@ function GameRoom({
           />
         </Modal>
       )}
-    </>
+    </NumberTimeline.Provider>
   );
 }
 createRoot(document.getElementById("root")!).render(

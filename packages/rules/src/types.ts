@@ -135,6 +135,11 @@ export type Player = {
   privateRemoved: string[];
   tokenLimit: number;
   roleUsedThisTurn: boolean;
+  /**
+   * The role cards used this round, in order, and how: "strategy", "tactic",
+   * "strategy-tactic" or "tactic-strategy". Public once used; cleared each round.
+   */
+  played?: { role: string; mode: string }[];
   coveredFlows?: string[];
   oripathy?: {
     entrepreneur: string | null;
@@ -157,6 +162,15 @@ export type GameEvent = {
   actor: string | null;
   text: string;
   visibility?: string[];
+  /** The phase the entry was written in; absent in older saves. */
+  phase?: GameState["phase"];
+  /** In the action phase, which of the round's two turns: 1 or 2. */
+  lap?: number;
+  /**
+   * Balances of the players whose resources changed since the last public
+   * entry, as they stand after it. Resource counters are public information.
+   */
+  wallets?: Record<string, Wallet>;
 };
 export type ScoreLine = {
   playerId: string;
@@ -214,6 +228,8 @@ export type GameState = {
   /** Absent in older saves. Independent choices share one completion barrier. */
   parallel?: ParallelPhase | null;
   log: GameEvent[];
+  /** Each player's balance at the last public log entry that recorded it. */
+  logWallets?: Record<string, Wallet>;
   firstOverride: number | null;
   finalScores: ScoreLine[];
   winners: string[];
@@ -252,6 +268,29 @@ export type BatchChoice = {
   label: string;
   limits: Record<string, number>;
 };
+/** Who holds how much influence in one region, as end-game scoring counts it. */
+export type RegionStanding = {
+  region: string;
+  sites: string[];
+  players: {
+    playerId: string;
+    /** Influence on the region's sites and roads. */
+    influence: number;
+    /** 2 for a city parked in the region (more with some entrepreneurs). */
+    city: number;
+    /** Security contracts and gang bonuses. */
+    other: number;
+    total: number;
+  }[];
+  /** Everyone tied for the most, when that is above zero. */
+  leaders: string[];
+  /** Who scores the region now: the sole leader, or a tie-breaker. */
+  winner: string | null;
+  /** What the winner would score at the end, as things stand. */
+  points: number;
+};
+/** The back of a face-down role card: which of the three decks it came from. */
+export type CardBack = "role" | "rhodes" | "flow";
 export type PlayerView = Omit<
   GameState,
   | "queue"
@@ -278,6 +317,8 @@ export type PlayerView = Omit<
     handCount: number;
     selected: string | null;
     availableMarkers: number;
+    /** Backs of this player's face-down role cards; backs are public. */
+    coveredBacks: CardBack[];
   })[];
   decision:
     | (Omit<Decision, "options"> & {
@@ -288,6 +329,8 @@ export type PlayerView = Omit<
   me: string;
   actions: LegalAction[];
   deckCounts: { facility: number; operatives: number };
+  /** Influence by region and who would score it, from public pieces. */
+  regionStandings?: RegionStanding[];
   /** Reachable destinations for a drag preview before starting the city action. */
   cityDestinations?: {
     target: string;
@@ -295,6 +338,19 @@ export type PlayerView = Omit<
     optionId: string;
     label: string;
   }[];
+  /**
+   * 复合动力系统 open as this seat's special action and affordable: the 源岩
+   * counts it can pay with (the rest in 异铁) and where the free move can go.
+   */
+  compositeMove?: {
+    payments: number[];
+    destinations: {
+      target: string;
+      road: string;
+      optionId: string;
+      label: string;
+    }[];
+  };
   /** Legal influence transfers for this seat's current action, without effects. */
   influenceMoves?: { from: string; owner: string; destinations: string[] }[];
   /** Legal slots before choosing deployment as this seat's main action. */

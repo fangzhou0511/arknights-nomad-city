@@ -355,6 +355,11 @@
   border-color: #def3a9;
   background: #475d3c;
 }
+/* A toggle being saved keeps its look; no fade between clicks. */
+.route-target-list button:disabled {
+  opacity: 1;
+  cursor: progress;
+}
 .toll-breakdown {
   list-style: none;
   padding: 0;
@@ -467,8 +472,9 @@
   border-radius: 0 0 6px 6px;
   color: #293b30;
 }
+/* No :focus-within here: the toggle keeps focus after a click, which held
+   the sheet open once it was unpinned. */
 .board-edge-hints:hover .edge-hint-sheet,
-.board-edge-hints:focus-within .edge-hint-sheet,
 .board-edge-hints.pinned .edge-hint-sheet {
   visibility: visible;
   opacity: 1;
@@ -502,6 +508,78 @@
   color: #fff0be;
   font-weight: 800;
   box-shadow: 0 0 0 2px #d5ab5d;
+}
+/* The map and the round rail beside it. */
+.board-stage {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  width: max-content;
+  margin: 0 auto;
+}
+.board-stage > .board-surface {
+  margin: 0;
+}
+.round-rail {
+  position: sticky;
+  left: 0;
+  /* Above the map while panned, below the cards docked over its left side. */
+  z-index: 1;
+  flex: 0 0 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 4px 3px;
+  list-style: none;
+  background: #192724;
+  border: 1px solid #827d5a;
+  border-radius: 4px;
+  box-shadow: 0 4px 14px #0006;
+}
+.round-rail li {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  color: #d2caa9;
+  background: #23382b;
+  border-radius: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  position: relative;
+}
+.round-rail li.red-open {
+  box-shadow: inset 3px 0 0 #b0473a;
+}
+.round-rail li.red-start::after {
+  content: "红";
+  position: absolute;
+  right: -2px;
+  top: -3px;
+  padding: 0 2px;
+  font-size: 9px;
+  line-height: 12px;
+  color: #fff0be;
+  background: #b0473a;
+  border-radius: 2px;
+}
+.round-rail li.past {
+  color: #7d806c;
+  background: #1f2c27;
+}
+.round-rail li.final {
+  color: #e8cf8a;
+  background: #2f3b2c;
+  font-size: 12px;
+}
+.round-rail li.current {
+  color: #fff0be;
+  background: #984a38;
+  font-size: 15px;
+  font-weight: 800;
+  box-shadow: 0 0 0 2px #d5ab5d;
+  z-index: 1;
 }
 .turn-announcement {
   pointer-events: none;

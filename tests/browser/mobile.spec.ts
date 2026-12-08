@@ -413,9 +413,11 @@ test("手机房间与长说明固定一屏，翻页可到末尾并返回", async
   });
   while (await next.isEnabled()) await next.tap();
   await fits(page, journal.getByRole("button", { name: "关闭弹窗" }));
-  await expect(journal.locator(".journal-entry").last()).toBeInViewport({
-    ratio: 1,
-  });
+  const lastEntry = journal.locator(".journal-entry").last();
+  await fits(page, lastEntry);
+  // WebKit rounds the clipped border to a fractional pixel (e.g. 0.9996).
+  // Keep the entire row visible without requiring an exact floating-point 1.
+  await expect(lastEntry).toBeInViewport({ ratio: 0.999 });
   const back = journal.getByRole("button", { name: "← 上一页", exact: true });
   while (await back.isEnabled()) await back.tap();
   expect(await view.evaluate((el) => el.scrollTop)).toBe(0);

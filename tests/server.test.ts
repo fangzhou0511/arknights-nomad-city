@@ -301,8 +301,25 @@ describe("房间服务", () => {
       playerId: room.seats.find((s) => s.bot)!.id,
     });
     expect(server.app.store.get(host.room.id)!.seats).toHaveLength(2);
-    await request(a, "add-bot");
-    await request(a, "add-bot");
+    expect(
+      (await request(a, "add-bot", { persona: "tank" })).response.message,
+    ).toContain("人机风格无效");
+    await request(a, "add-bot", { persona: "aggressive", difficulty: "easy" });
+    await request(a, "add-bot", { persona: "random", difficulty: "random" });
+    room = server.app.store.get(host.room.id)!;
+    expect(room.seats.filter((s) => s.bot).map((s) => s.botProfile)).toEqual([
+      { persona: "aggressive", difficulty: "easy" },
+      { persona: "random", difficulty: "random" },
+    ]);
+    const lobby = await a.next(
+      (m) => m.type === "state" && m.room.seats.length === 4,
+    );
+    expect(
+      lobby.room.seats.filter((s: any) => s.bot).map((s: any) => s.botStyle),
+    ).toEqual([
+      { persona: "aggressive", difficulty: "easy" },
+      { persona: "random", difficulty: "random" },
+    ]);
     expect((await request(a, "add-bot")).response.message).toContain("满员");
     await request(a, "ready", { ready: true });
     await request(b, "ready", { ready: true });
@@ -318,7 +335,9 @@ describe("房间服务", () => {
     expect(
       state.room.seats
         .filter((s: any) => s.bot)
-        .every((s: any) => s.connected && s.ready && !s.tokenHash),
+        .every(
+          (s: any) => s.connected && s.ready && !s.tokenHash && !s.botMemory,
+        ),
     ).toBe(true);
   });
   it("一位真人与人机经真实房间完成八回合，自动行动保存回执", async () => {
@@ -377,7 +396,32 @@ describe("房间服务", () => {
       projectView(room.game!, room.hostId).players.find((p) => p.id === bot.id)!
         .hand,
     ).toEqual([]);
-  }, 20000);
+
+    // Review: the finished game at any journal entry, for this seat only.
+    const rows = server.app.store.history(host.room.id);
+    expect(rows[0].kind).toBe("start");
+    expect(rows.filter((r) => r.kind === "command").length).toBeGreaterThan(20);
+    const revision = room.revision;
+    const review = async (seq: unknown) => {
+      seat.ws.send(JSON.stringify({ type: "review", seq }));
+      return seat.next((m) => m.type === "review" && m.seq === seq);
+    };
+    const middle = room.game!.log.find((e) => e.round === 4 && !e.visibility)!;
+    const shown = await review(middle.seq);
+    expect(shown.view.round).toBe(4);
+    expect(shown.view.actions).toEqual([]);
+    expect(shown.view.me).toBe(room.hostId);
+    expect(shown.view.log.at(-1).seq).toBeGreaterThanOrEqual(middle.seq);
+    expect(shown.view.phase).not.toBe("finished");
+    // The whole game replays, bots' remarks and persona switches included.
+    const last = room.game!.log.findLast((e) => !e.visibility)!;
+    const end = await review(last.seq);
+    expect(end.missing).toBeUndefined();
+    expect(end.view.log.at(-1).seq).toBeGreaterThanOrEqual(last.seq);
+    expect((await review(0)).missing).toContain("没有这条日志");
+    // Reviewing changes nothing.
+    expect(server.app.store.get(host.room.id)!.revision).toBe(revision);
+  }, 30000);
   it("真人离线时暂停人机，服务重启后连接原席位继续待选", async () => {
     const directory = mkdtempSync(join(tmpdir(), "nomad-bots-"));
     const database = join(directory, "rooms.sqlite");

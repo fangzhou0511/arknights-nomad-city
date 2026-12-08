@@ -241,7 +241,11 @@ test("三人地图裁边为完整矩形，补绘、官网背景和立体大总�
     .locator(".active-entrepreneur .president-model")
     .boundingBox())!;
   expect(president.height).toBeGreaterThan(110);
-  await expect(page.locator(".president-depth img")).toHaveCount(7);
+  const statue = page.locator(".active-entrepreneur .president-face");
+  await expect(statue).toBeVisible();
+  await expect
+    .poll(() => statue.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+    .toBeGreaterThanOrEqual(300);
   await expect(
     page.locator(".map-resource-token image").first(),
   ).toHaveAttribute("href", /resource-.*\.webp/);

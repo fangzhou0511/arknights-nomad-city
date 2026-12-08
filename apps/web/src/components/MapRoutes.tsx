@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { assetUrl } from "../resource-media.ts";
 import { RESOURCE_NAMES } from "../../../../packages/rules/src/data.ts";
 import { PhonePages } from "./PhonePages.tsx";
@@ -109,6 +110,17 @@ export function RouteOverlay({
   );
 }
 
+/** The toll a harvest option adds, read from its "总路费 N" label. */
+/** The toll of the plan so far, from its "… · N 金券" label. */
+function planTotal(label: string) {
+  const n = /· (\d+) 金券$/.exec(label)?.[1];
+  return n === undefined ? null : Number(n);
+}
+function routeCost(label: string) {
+  const n = /总路费 (\d+)/.exec(label)?.[1];
+  return n === undefined ? null : Number(n);
+}
+
 export function RoutePanel({
   game,
   selected,
@@ -127,6 +139,57 @@ export function RoutePanel({
   plannedCity: { target: string; label: string } | null;
 }) {
   const d = game.decision;
+  // Harvest sites keep one order for the whole harvest, cheapest toll first,
+  // so picking or dropping one never moves the buttons.
+  const order = useRef<{ key: string; rank: Map<string, number> }>({
+    key: "",
+    rank: new Map(),
+  });
+  // Sites reachable for free are picked once at the start; a site the player
+  // drops is never picked again.
+  const autoPicked = useRef<{ key: string; tried: Set<string> }>({
+    key: "",
+    tried: new Set(),
+  });
+  const harvestKey =
+    d?.kind === "harvest" && d.playerId === game.me
+      ? `${game.round}:${game.me}`
+      : "";
+  if (harvestKey && order.current.key !== harvestKey)
+    order.current = { key: harvestKey, rank: new Map() };
+  if (harvestKey) {
+    const total = planTotal(
+      game.actions.find((a) => a.command.optionId === "done")?.label ?? "",
+    );
+    const fresh = (d?.options ?? [])
+      .filter((o) => o.target && !order.current.rank.has(o.target))
+      .map((o) => ({
+        node: o.target!,
+        cost: (routeCost(o.label) ?? total ?? 0) - (total ?? 0),
+      }))
+      .sort((a, b) => a.cost - b.cost || a.node.localeCompare(b.node));
+    for (const { node, cost } of fresh)
+      order.current.rank.set(node, order.current.rank.size + cost * 1000);
+  }
+  useEffect(() => {
+    if (!harvestKey || disabled) return;
+    if (autoPicked.current.key !== harvestKey)
+      autoPicked.current = { key: harvestKey, tried: new Set() };
+    const total = planTotal(
+      game.actions.find((a) => a.command.optionId === "done")?.label ?? "",
+    );
+    if (total !== 0) return;
+    const free = d?.options.find(
+      (o) =>
+        o.target &&
+        !o.id.startsWith("unselect:") &&
+        routeCost(o.label) === 0 &&
+        !autoPicked.current.tried.has(o.target),
+    );
+    if (!free) return;
+    autoPicked.current.tried.add(free.target!);
+    onChoose(free.target!);
+  }, [harvestKey, disabled, game.revision]);
   if (
     !plannedCity &&
     (!d ||
@@ -143,6 +206,18 @@ export function RoutePanel({
     ? d?.options.find((o) => o.id === "done")?.preview
     : chosen?.preview;
   const tolls = snapshot?.tolls ?? [];
+  // What a site adds to the plan as it stands: a road already paid for by
+  // another chosen site costs nothing more.
+  const planNow = planTotal(done?.label ?? "") ?? 0;
+  const siteToll = (o: NonNullable<typeof d>["options"][number]) => {
+    const exempt = d?.map?.tollExemptNodes?.includes(o.target!);
+    if (o.id.startsWith("unselect:"))
+      return exempt ? " · 帮派免路费 · 已选" : " · 已选";
+    if (exempt) return " · 帮派免路费";
+    const extra = (routeCost(o.label) ?? planNow) - planNow;
+    if (extra > 0) return ` · 再付 ${extra}`;
+    return planNow > 0 ? " · 不加路费" : " · 免路费";
+  };
   const selectedNodes =
     d?.map?.selected ??
     d?.options
@@ -175,6 +250,11 @@ export function RoutePanel({
             <div className="route-target-list">
               {d?.options
                 .filter((o) => o.target)
+                .sort(
+                  (a, b) =>
+                    (order.current.rank.get(a.target!) ?? 1e9) -
+                    (order.current.rank.get(b.target!) ?? 1e9),
+                )
                 .map((o) => (
                   <button
                     key={o.id}
@@ -189,8 +269,7 @@ export function RoutePanel({
                     <small>
                       {game.sites[o.target!].amount}{" "}
                       {RESOURCE_NAMES[game.sites[o.target!].resource!]}
-                      {d.map?.tollExemptNodes?.includes(o.target!) &&
-                        " · 帮派免路费"}
+                      {siteToll(o)}
                     </small>
                   </button>
                 ))}

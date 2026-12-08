@@ -120,7 +120,13 @@ test("大厅添加移除人机，单人开局后人机独立准备并执行回�
           exact: true,
         })
         .click();
-    await page.locator(".action-list .action-button").first().click();
+    // Supply facilities are offered as card tiles rather than a list.
+    await page
+      .locator(
+        ".action-list .action-button, .facility-choice > button:first-child",
+      )
+      .first()
+      .click();
     await page.getByRole("button", { name: "确认选择" }).click();
     await expect(page.locator(".room-toolbar")).not.toHaveAttribute(
       "data-revision",
@@ -206,9 +212,8 @@ test("七课实操使用真实棋桌，刷新继续练习，退出返回原房�
   );
   await page.mouse.move(to.x, to.y, { steps: 12 });
   await page.mouse.up();
-  await expect(guide).toContainText("城市已抵达");
-  await page.locator(".deployment-slot").first().click();
-  await page.getByRole("button", { name: "确认放置" }).click();
+  // The influence goes on the site the city left, by itself (rulebook errata).
+  await expect(page.locator(".placement-panel")).toHaveCount(0);
   await finish();
   await next();
   await page.getByRole("button", { name: "进行行动", exact: true }).click();
@@ -226,8 +231,9 @@ test("七课实操使用真实棋桌，刷新继续练习，退出返回原房�
   );
   await page.getByRole("button", { name: "获得 7 金券", exact: true }).click();
   await page.getByRole("button", { name: "确认选择" }).click();
-  await page.locator(".deployment-slot").first().click();
-  await page.getByRole("button", { name: "确认放置" }).click();
+  // The explored site is the only place left, so the influence goes there
+  // without a click.
+  await expect(page.locator(".placement-panel")).toHaveCount(0);
   await finish();
   await next();
   await page

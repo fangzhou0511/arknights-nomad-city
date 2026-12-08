@@ -20,11 +20,34 @@ import {
   RuleError,
 } from "../../../packages/rules/src/engine.ts";
 import { RULES_VERSION } from "../../../packages/rules/src/data.ts";
-import { chooseBotCommand } from "../../../packages/rules/src/bot.ts";
+import {
+  BotPool,
+  BotQueueFullError,
+  type BotExecutor,
+  type BotPlan,
+} from "./bot-pool.ts";
+import {
+  BOT_DIFFICULTIES,
+  BOT_PERSONAS,
+  DEFAULT_BOT_PROFILE,
+  switchNotice,
+  type BotMemory,
+  type BotPersona,
+  type BotProfile,
+} from "../../../packages/rules/src/bot-personas.ts";
 import type { Command } from "../../../packages/rules/src/types.ts";
 import { RoomStore } from "./store.ts";
+import {
+  commandRows,
+  rebuild,
+  reviewView,
+  snapshotRow,
+  type HistoryRow,
+} from "./history.ts";
 import type { Room, Seat } from "./store.ts";
 import { Matchmaker, lobbyFilters, playerCount } from "./matchmaking.ts";
+import { SeatClaims, type Claim, type ClaimStatus } from "./seat-claims.ts";
+import { TABLE_ACTIONS, activeVote, tableAction } from "./table-actions.ts";
 import { capacity, modeFor } from "../../../packages/shared/lobby.ts";
 import { RESOURCE_PACK_MANIFEST } from "../../../packages/shared/resource-pack.ts";
 import {
@@ -85,6 +108,9 @@ export type ServerOptions = {
   trustProxy?: boolean;
   /** Decision pacing; tests use a short interval with the same rule policy. */
   botDelayMs?: number;
+  botWorkers?: number;
+  /** A local executor may be supplied by integration tests. */
+  botExecutor?: BotExecutor;
   securityLimits?: Partial<SecurityLimits>;
   backupRetention?: number;
 };
@@ -105,6 +131,12 @@ export function createGameServer(options: ServerOptions = {}) {
   const queues = new Map<string, Promise<void>>();
   const queued = new Map<string, number>();
   const botTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const botJobs = new Map<
+    string,
+    { revision: number; controller: AbortController }
+  >();
+  const botExecutor =
+    options.botExecutor ?? new BotPool({ size: options.botWorkers });
   let closing = false;
   function clientAddress(req: IncomingMessage) {
     const forwarded = req.headers["x-forwarded-for"];
@@ -190,6 +222,47 @@ export function createGameServer(options: ServerOptions = {}) {
     maxMatching: gate.limits.maxMatching,
     matchingPerIp: gate.limits.matchingPerIp,
   });
+  const claims = new SeatClaims(store, {
+    online,
+    changed: (id) => broadcast(id),
+    opened: (claim) => {
+      for (const [ws, c] of clients)
+        if (c.roomId === claim.roomId && c.playerId !== claim.seatId)
+          send(ws, claimPrompt(claim));
+    },
+    closed: (claim) => {
+      for (const [ws, c] of clients)
+        if (c.roomId === claim.roomId)
+          send(ws, { type: "seat-claim-closed", requestId: claim.id });
+    },
+    maxPending: gate.limits.maxMatching,
+  });
+  function claimPrompt(claim: Claim) {
+    return {
+      type: "seat-claim",
+      requestId: claim.id,
+      seatId: claim.seatId,
+      seatName: claim.seatName,
+      claimant: claim.claimant,
+      expiresAt: claim.expires,
+    };
+  }
+  /** A claim credential, made by the browser like a match credential. */
+  function claimToken(req: IncomingMessage) {
+    const token = /^Bearer ([a-f0-9]{64})$/.exec(
+      req.headers.authorization ?? "",
+    )?.[1];
+    if (!token) throw new SecurityRejection(401, "认领凭证无效，请重新认领");
+    return token;
+  }
+  /** Approved claims carry the room as the claimed seat now sees it. */
+  function claimReply(status: ClaimStatus) {
+    if (status.state !== "approved") return status;
+    const room = store.get(status.roomId);
+    return room
+      ? { ...status, room: view(room, status.playerId) }
+      : { state: "expired" as const };
+  }
   function matchToken(req: IncomingMessage) {
     const token = /^Bearer ([a-f0-9]{64})$/.exec(
       req.headers.authorization ?? "",
@@ -209,15 +282,27 @@ export function createGameServer(options: ServerOptions = {}) {
       targetPlayers: room.targetPlayers ?? null,
       revision: room.revision,
       phase: room.game?.phase ?? "lobby",
+      round: room.game?.round ?? null,
       rulesVersion:
         room.game?.rulesVersion ??
         (room.oripathy ? ORIPATHY_RULES_VERSION : RULES_VERSION),
-      seats: room.seats.map(({ tokenHash, ...seat }) => ({
+      seats: room.seats.map(({ tokenHash, botMemory, ...seat }) => ({
         ...seat,
+        ...(seat.bot
+          ? { botStyle: publicBotStyle(seat, botMemory, room) }
+          : {}),
         connected: seat.bot === true || online(room.id, seat.id),
       })),
       game: room.game && playerId ? projectView(room.game, playerId) : null,
       me: playerId ?? null,
+      ended: room.ended ?? null,
+      ...(playerId
+        ? {
+            vote: activeVote(room, Date.now()),
+            voteResult: room.voteResult ?? null,
+            saves: store.saves(room.id),
+          }
+        : {}),
     };
   }
   function send(
@@ -291,15 +376,61 @@ export function createGameServer(options: ServerOptions = {}) {
         }),
       );
   }
+  /** Lobby choice for a new bot seat; anything unrecognised is refused. */
+  function botProfile(message: Record<string, unknown>): BotProfile {
+    const persona = message.persona ?? DEFAULT_BOT_PROFILE.persona;
+    const difficulty = message.difficulty ?? DEFAULT_BOT_PROFILE.difficulty;
+    if (
+      ![...BOT_PERSONAS, "random"].includes(persona as string) ||
+      ![...BOT_DIFFICULTIES, "random"].includes(difficulty as string)
+    )
+      throw new RuleError("人机风格无效");
+    return { persona, difficulty } as BotProfile;
+  }
+  /**
+   * The persona other players may see: a chosen persona and its public course
+   * changes; a random persona stays hidden until it changes course or the game ends.
+   */
+  function publicBotStyle(
+    seat: Pick<Seat, "botProfile">,
+    memory: BotMemory | undefined,
+    room: Room,
+  ): { persona: BotPersona | "random"; difficulty: string } {
+    const profile = seat.botProfile ?? DEFAULT_BOT_PROFILE;
+    const revealed =
+      !!memory &&
+      (profile.persona !== "random" ||
+        memory.switches.length > 0 ||
+        room.game?.phase === "finished");
+    return {
+      persona: revealed ? memory!.persona : profile.persona,
+      difficulty:
+        memory && room.game?.phase === "finished"
+          ? memory.difficulty
+          : profile.difficulty,
+    };
+  }
   function scheduleBot(roomId: string) {
-    if (closing || botTimers.has(roomId)) return;
     const room = store.get(roomId);
     if (
+      closing ||
       !room?.game ||
       room.game.phase === "finished" ||
+      room.ended ||
       !room.seats.some((s) => !s.bot && online(roomId, s.id))
-    )
+    ) {
+      clearTimeout(botTimers.get(roomId));
+      botTimers.delete(roomId);
+      botJobs.get(roomId)?.controller.abort();
+      botJobs.delete(roomId);
       return;
+    }
+    const job = botJobs.get(roomId);
+    if (job && job.revision !== room.revision) {
+      job.controller.abort();
+      botJobs.delete(roomId);
+    }
+    if (botTimers.has(roomId) || botJobs.has(roomId)) return;
     const actor = room.seats.find(
       (seat) => seat.bot && projectView(room.game!, seat.id).actions.length,
     );
@@ -311,6 +442,8 @@ export function createGameServer(options: ServerOptions = {}) {
         if (
           closing ||
           !current?.game ||
+          current.ended ||
+          current.game.phase === "finished" ||
           !current.seats.some((s) => !s.bot && online(roomId, s.id))
         )
           return;
@@ -319,12 +452,100 @@ export function createGameServer(options: ServerOptions = {}) {
             seat.bot && projectView(current.game!, seat.id).actions.length,
         );
         if (!bot) return;
-        const command = chooseBotCommand(projectView(current.game, bot.id));
-        if (!command) return;
-        const commandId = `bot-${current.game.revision}-${bot.id}`;
-        current.game = applyCommand(current.game, bot.id, command);
-        current.revision++;
-        current.updatedAt = new Date().toISOString();
+        const job = {
+          revision: current.revision,
+          controller: new AbortController(),
+        };
+        botJobs.set(roomId, job);
+        // Never hold the room's serial queue while a worker thinks: ending,
+        // loading or a simultaneous human choice must remain responsive.
+        void botExecutor
+          .plan(
+            {
+              game: current.game,
+              playerId: bot.id,
+              profile: bot.botProfile ?? DEFAULT_BOT_PROFILE,
+              memory: bot.botMemory,
+              roomId,
+            },
+            job.controller.signal,
+          )
+          .then((plan) => acceptBotPlan(roomId, bot.id, job, plan))
+          .catch((error: unknown) => {
+            if (job.controller.signal.aborted || closing) return;
+            if (!(error instanceof BotQueueFullError)) {
+              console.error(
+                JSON.stringify({
+                  event: "bot-worker-failed",
+                  room: roomId,
+                  revision: job.revision,
+                  error: String(error),
+                }),
+              );
+              // A broken worker must not strand a game; a legal first choice
+              // is the bounded fallback, never another synchronous AI search.
+              acceptBotPlan(roomId, bot.id, job, null);
+            }
+          })
+          .finally(() => {
+            if (botJobs.get(roomId) === job) botJobs.delete(roomId);
+            if (!closing) scheduleBot(roomId);
+          });
+      });
+      if (!accepted) scheduleBot(roomId);
+    }, options.botDelayMs ?? 650);
+    timer.unref();
+    botTimers.set(roomId, timer);
+  }
+  function acceptBotPlan(
+    roomId: string,
+    playerId: string,
+    job: { revision: number; controller: AbortController },
+    plan: BotPlan | null,
+  ) {
+    if (closing) return;
+    serial(roomId, () => {
+      const current = store.get(roomId);
+      if (
+        job.controller.signal.aborted ||
+        !current?.game ||
+        current.ended ||
+        current.game.phase === "finished" ||
+        current.revision !== job.revision ||
+        !current.seats.some((s) => !s.bot && online(roomId, s.id))
+      )
+        return;
+      const bot = current.seats.find((s) => s.id === playerId && s.bot);
+      if (!bot) return;
+      const command = plan
+        ? plan.action?.command
+        : projectView(current.game, bot.id).actions[0]?.command;
+      if (!command) return;
+      // Room revisions are monotonic even when a save restores an old game.
+      const commandId = `bot-room-${current.revision}-${bot.id}`;
+      const before = current.game;
+      current.game = applyCommand(current.game, bot.id, command);
+      // Journal entries the server writes after the command (a bot's persona
+      // switch or remarks) are recorded with it, so a review replays them.
+      const applied = current.game.log.length;
+      if (plan) bot.botMemory = plan.memory;
+      if (plan?.switched)
+        current.game.log.push({
+          seq: current.game.log.length + 1,
+          round: current.game.round,
+          actor: bot.id,
+          text: switchNotice(plan.switched),
+        });
+      for (const remark of plan?.remarks ?? [])
+        current.game.log.push({
+          seq: current.game.log.length + 1,
+          round: current.game.round,
+          actor: bot.id,
+          text: `「${remark}」`,
+        });
+      current.revision++;
+      current.updatedAt = new Date().toISOString();
+      store.atomic(() => {
         store.save(current, {
           playerId: bot.id,
           id: commandId,
@@ -334,12 +555,19 @@ export function createGameServer(options: ServerOptions = {}) {
             revision: current.revision,
           },
         });
-        broadcast(roomId);
+        store.record(
+          current.id,
+          commandRows(
+            before,
+            current.game!,
+            bot.id,
+            command,
+            current.game!.log.slice(applied),
+          ),
+        );
       });
-      if (!accepted) scheduleBot(roomId);
-    }, options.botDelayMs ?? 650);
-    timer.unref();
-    botTimers.set(roomId, timer);
+      broadcast(roomId);
+    });
   }
   function rate(key: string, limit: number) {
     gate.rate(key, limit);
@@ -412,6 +640,25 @@ export function createGameServer(options: ServerOptions = {}) {
           });
           return;
         }
+        const claimPath = /^\/api\/rooms\/([A-Z0-9]{6})\/claim$/.exec(
+          url.pathname,
+        );
+        if (claimPath && (req.method === "GET" || req.method === "DELETE")) {
+          if (req.headers["sec-fetch-site"] === "cross-site")
+            throw new SecurityRejection(403, "请求来源不受信任");
+          rate("claim-poll:" + clientAddress(req), 120);
+          const token = claimToken(req);
+          json(
+            res,
+            200,
+            claimReply(
+              req.method === "DELETE"
+                ? claims.cancel(token, claimPath[1])
+                : claims.poll(token, claimPath[1]),
+            ),
+          );
+          return;
+        }
         if (
           url.pathname === "/api/matchmaking" &&
           (req.method === "GET" || req.method === "DELETE")
@@ -431,7 +678,7 @@ export function createGameServer(options: ServerOptions = {}) {
         }
         if (
           req.method === "POST" &&
-          (/^\/api\/rooms(?:\/[A-Z0-9]{6}\/(?:join|leave))?$/.test(
+          (/^\/api\/rooms(?:\/[A-Z0-9]{6}\/(?:join|leave|claim))?$/.test(
             url.pathname,
           ) ||
             url.pathname === "/api/matchmaking" ||
@@ -544,6 +791,34 @@ export function createGameServer(options: ServerOptions = {}) {
             return;
           }
           const name = nickname(input.name);
+          const claimed = /^\/api\/rooms\/([A-Z0-9]{6})\/claim$/.exec(
+            url.pathname,
+          );
+          if (claimed) {
+            rate("claim:" + clientAddress(req), 12);
+            const token = claimToken(req);
+            const id = claimed[1];
+            const accepted = serial(id, () => {
+              try {
+                const reply = claimReply(
+                  claims.request(token, id, input.seatId, name),
+                );
+                json(res, reply.state === "pending" ? 202 : 200, reply);
+              } catch (error) {
+                json(
+                  res,
+                  error instanceof SecurityRejection ? error.status : 400,
+                  {
+                    error:
+                      error instanceof Error ? error.message : "认领席位失败",
+                  },
+                );
+              }
+            });
+            if (!accepted)
+              json(res, 429, { error: "房间操作较多，请稍后重试" });
+            return;
+          }
           if (url.pathname === "/api/matchmaking") {
             rate(
               "match-register:" + clientAddress(req),
@@ -616,7 +891,12 @@ export function createGameServer(options: ServerOptions = {}) {
                 return;
               }
               if (room.game) {
-                json(res, 409, { error: "对局已开始，席位已锁定" });
+                json(res, 409, {
+                  error: "对局已开始，席位已锁定",
+                  claimable: room.seats
+                    .filter((s) => !s.bot && !online(room.id, s.id))
+                    .map((s) => ({ id: s.id, name: s.name })),
+                });
                 return;
               }
               if (room.seats.length >= capacity(room)) {
@@ -923,6 +1203,9 @@ export function createGameServer(options: ServerOptions = {}) {
           matching.claim(message.token, room.id, seat.id);
           clearTimeout(authTimer);
           broadcast(room.id);
+          // Requests made while this player was away still wait for an answer.
+          for (const claim of claims.open(room.id, seat.id))
+            send(ws, claimPrompt(claim));
         } catch (error) {
           send(ws, {
             type: "error",
@@ -938,12 +1221,83 @@ export function createGameServer(options: ServerOptions = {}) {
         send(ws, { type: "error", message: "请先验证席位" });
         return;
       }
+      if (message.type === "seat-claim-decision") {
+        const requestId = message.requestId;
+        const accepted = serial(client.roomId, () => {
+          try {
+            rate(`seat:${client.playerId}`, 600);
+          } catch (error) {
+            send(ws, {
+              type: "error",
+              message: error instanceof Error ? error.message : "操作过于频繁",
+            });
+            return;
+          }
+          if (
+            !claims.decide(
+              client.roomId,
+              client.playerId,
+              requestId,
+              message.approve === true,
+            )
+          )
+            send(ws, { type: "seat-claim-closed", requestId });
+        });
+        if (!accepted)
+          send(ws, { type: "error", message: "房间操作较多，请稍后重试" });
+        return;
+      }
+      if (message.type === "review") {
+        // Read only: rebuild a finished game at one journal entry and send
+        // it to this player alone. Nothing is saved and no revision moves.
+        const seq = message.seq;
+        try {
+          rate(`review:${client.playerId}`, 240);
+          const room = store.get(client.roomId);
+          if (!room?.game) throw new RuleError("对局尚未开始");
+          if (room.game.phase !== "finished" && !room.ended)
+            throw new RuleError("对局结束后才能复盘");
+          const entry = Number.isSafeInteger(seq)
+            ? room.game.log[seq - 1]
+            : undefined;
+          if (
+            !entry ||
+            (entry.visibility && !entry.visibility.includes(client.playerId))
+          )
+            throw new RuleError("没有这条日志");
+          const state = rebuild(store.history(room.id), room.game, seq);
+          send(
+            ws,
+            state
+              ? {
+                  type: "review",
+                  seq,
+                  view: reviewView(state, client.playerId),
+                }
+              : {
+                  type: "review",
+                  seq,
+                  missing:
+                    "这条记录时的棋桌无法重建：本局的操作记录不完整（例如开局早于复盘功能上线），不能用现在的棋桌代替。",
+                },
+          );
+        } catch (error) {
+          send(ws, {
+            type: "review",
+            seq,
+            missing: error instanceof Error ? error.message : "复盘暂时不可用",
+          });
+        }
+        return;
+      }
       const receivedAt = performance.now();
       const accepted = serial(client.roomId, () => {
         const startedAt = performance.now();
         let saveMs = 0;
         let outcome = "rejected";
         let revision: number | undefined;
+        let writes: (() => void) | undefined;
+        let history: Omit<HistoryRow, "seq">[] = [];
         try {
           rate(`seat:${client.playerId}`, 600);
           if (
@@ -983,7 +1337,8 @@ export function createGameServer(options: ServerOptions = {}) {
           // confirms, or enters another phase, even at the latest room revision.
           if (
             (message.choiceToken !== undefined && !sameChoice) ||
-            (message.revision !== room.revision &&
+            (!TABLE_ACTIONS.includes(message.type) &&
+              message.revision !== room.revision &&
               !(
                 sameChoice &&
                 Number.isSafeInteger(message.revision) &&
@@ -1025,7 +1380,12 @@ export function createGameServer(options: ServerOptions = {}) {
               while (room.seats.some((s) => s.name === `人机企业家 ${number}`))
                 number++;
               const { seat } = credential(`人机企业家 ${number}`);
-              room.seats.push({ ...seat, bot: true, ready: true });
+              room.seats.push({
+                ...seat,
+                bot: true,
+                ready: true,
+                botProfile: botProfile(message),
+              });
             } else {
               const seat = room.seats.find(
                 (s) => s.id === message.playerId && s.bot,
@@ -1054,8 +1414,10 @@ export function createGameServer(options: ServerOptions = {}) {
               expert: room.expert,
               seed: randomBytes(4).readUInt32LE(),
             });
+            history = [snapshotRow("start", room.game)];
           } else if (message.type === "command") {
             if (!room.game) throw new RuleError("对局尚未开始");
+            if (room.ended) throw new RuleError("本局已经结束");
             if (
               ![RULES_VERSION, ORIPATHY_RULES_VERSION].includes(
                 room.game.rulesVersion,
@@ -1066,11 +1428,28 @@ export function createGameServer(options: ServerOptions = {}) {
               );
             if (!message.command || typeof message.command !== "object")
               throw new RuleError("行动指令无效");
+            const before = room.game;
             room.game = applyCommand(
               room.game,
               client.playerId,
               message.command as Command,
             );
+            history = commandRows(
+              before,
+              room.game,
+              client.playerId,
+              message.command as Command,
+            );
+          } else if (TABLE_ACTIONS.includes(message.type)) {
+            const before = room.game;
+            writes = tableAction(room, client.playerId, message, {
+              store,
+              online,
+              now: Date.now,
+            });
+            // Loading a save starts the game again from that snapshot.
+            if (room.game && room.game !== before)
+              history = [snapshotRow("load", room.game)];
           } else throw new RuleError("未知房间操作");
           room.revision++;
           revision = room.revision;
@@ -1081,10 +1460,14 @@ export function createGameServer(options: ServerOptions = {}) {
             revision: room.revision,
           };
           const saveStarted = performance.now();
-          store.save(room, {
-            playerId: client.playerId,
-            id: message.requestId,
-            response,
+          store.atomic(() => {
+            writes?.();
+            store.record(room.id, history);
+            store.save(room, {
+              playerId: client.playerId,
+              id: message.requestId,
+              response,
+            });
           });
           saveMs = performance.now() - saveStarted;
           outcome = "applied";
@@ -1201,6 +1584,8 @@ export function createGameServer(options: ServerOptions = {}) {
       closing = true;
       for (const timer of botTimers.values()) clearTimeout(timer);
       botTimers.clear();
+      for (const job of botJobs.values()) job.controller.abort();
+      botJobs.clear();
       clearInterval(heartbeat);
       clearInterval(matchTimer);
       if (backupTimer) clearInterval(backupTimer);
@@ -1208,6 +1593,7 @@ export function createGameServer(options: ServerOptions = {}) {
       await new Promise<void>((resolve) => wsServer.close(() => resolve()));
       await new Promise<void>((resolve) => http.close(() => resolve()));
       await Promise.all(queues.values());
+      await botExecutor.close();
       await backupTask;
       store.close();
     },

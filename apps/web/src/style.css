@@ -2089,7 +2089,7 @@ label {
   font-size: 13px;
 }
 .artwork-viewport {
-  overflow: auto;
+  overflow: hidden auto;
   max-height: 76dvh;
   background: #d2cdbe;
 }
@@ -2099,10 +2099,16 @@ label {
   max-height: 74dvh;
   object-fit: contain;
 }
+/*
+ * Enlarged: the printed art at its own size, never wider than the column,
+ * so it reads sharp and only scrolls up and down. A fixed 1000px width made
+ * boards blurry and scrolled sideways.
+ */
 .card-artwork.enlarged .artwork-viewport img {
-  width: 1000px;
-  max-width: none;
+  width: auto;
+  max-width: 100%;
   max-height: none;
+  margin-inline: auto;
 }
 .modal .public-supply {
   margin: 0;

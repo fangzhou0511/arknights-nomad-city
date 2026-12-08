@@ -170,7 +170,9 @@ async function serve() {
               ? compressionOptions
               : false;
         // The store was created in a fresh OS temporary directory by this process.
-        app.store.db.exec("DELETE FROM commands; DELETE FROM rooms");
+        app.store.db.exec(
+          "DELETE FROM commands; DELETE FROM room_history; DELETE FROM rooms",
+        );
         const phase = url.searchParams.get("phase") ?? "actions";
         if (phase !== "actions" && phase !== "select")
           throw new Error("Invalid fixture phase");

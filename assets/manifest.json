@@ -2815,18 +2815,18 @@
     "sourceKind": "community-hosted original scan, verified against printed rulebook",
     "processing": "native PDF region rendered at 4×; WebP quality 94",
     "rights": "Original boardgame artwork: Hypergryph; public community digitization: Jakobs. Public access does not grant a redistribution license. Intended project use: private friend play; ownership retained by the respective authors.",
-    "sha256": "eb436a7774a0a3e475014cec2a783860095891010313d515bf6e3be4da825e9b",
-    "bytes": 103794,
+    "sha256": "aca140b63efbc59d4216b25aecb8e3d417790017fe687c59aacf6aaedff4fadd",
+    "bytes": 119632,
     "pdfPage": 22,
     "printedPage": 20,
     "pdfClip": [
-      219.375,
+      243.75,
       138.75,
-      339.375,
+      363.75,
       305.625
     ],
     "size": [
-      481,
+      480,
       668
     ]
   },
@@ -2890,19 +2890,19 @@
     "sourceKind": "community-hosted original scan, verified against printed rulebook",
     "processing": "native PDF region rendered at 4×; WebP quality 94",
     "rights": "Original boardgame artwork: Hypergryph; public community digitization: Jakobs. Public access does not grant a redistribution license. Intended project use: private friend play; ownership retained by the respective authors.",
-    "sha256": "ad89327c3fb1d4841d0ad80d6a8b014476e979128fd95c5ac84150a3dacab367",
-    "bytes": 127272,
+    "sha256": "67dd0acae38e2504abb085b933cc7e8c7996ed51760e03fe7c8f47275183ed11",
+    "bytes": 127978,
     "pdfPage": 22,
     "printedPage": 20,
     "pdfClip": [
-      64.375,
-      511.875,
-      185.0,
-      684.375
+      68.125,
+      511.25,
+      187.5,
+      677.5
     ],
     "size": [
-      483,
-      691
+      478,
+      665
     ]
   },
   {
@@ -2915,19 +2915,19 @@
     "sourceKind": "community-hosted original scan, verified against printed rulebook",
     "processing": "native PDF region rendered at 4×; WebP quality 94",
     "rights": "Original boardgame artwork: Hypergryph; public community digitization: Jakobs. Public access does not grant a redistribution license. Intended project use: private friend play; ownership retained by the respective authors.",
-    "sha256": "ef07274bfd9a823c87bedeeed9f8bff876cf5e4b9eb1822f4229a60ca24fffb2",
-    "bytes": 127596,
+    "sha256": "731c704ebac00b8e67aa3ebc50d1b12d4f8ed3af87550a7909dea18be3e5227f",
+    "bytes": 128364,
     "pdfPage": 22,
     "printedPage": 20,
     "pdfClip": [
       424.375,
-      511.875,
+      509.375,
       545.0,
-      685.0
+      675.625
     ],
     "size": [
       483,
-      693
+      666
     ]
   },
   {

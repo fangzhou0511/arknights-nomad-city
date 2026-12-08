@@ -1,0 +1,1013 @@
+/* Table information: scoring tips, region standings, covered role backs. */
+
+/* The end-game resource exchange, beside the resource tray. */
+.resource-tray:focus-visible {
+  outline: 2px solid #d9ae55;
+  outline-offset: 2px;
+}
+.resource-score-tip {
+  position: fixed;
+  z-index: 80;
+  width: 300px;
+  padding: 12px 14px;
+  color: #3b2b12;
+  font: 13px/1.6 var(--table-reading, system-ui, sans-serif);
+  background: #f6ecd4;
+  border: 1px solid #9c7b3f;
+  border-left: 4px solid #7a5a26;
+  border-radius: 3px;
+  box-shadow: 0 8px 24px #0007;
+  pointer-events: none;
+}
+.resource-score-tip > strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+}
+.resource-score-tip p {
+  margin: 0 0 6px;
+}
+.resource-score-tip p.is-own {
+  color: #7a4b12;
+  font-weight: 600;
+}
+.resource-score-tip table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.resource-score-tip th,
+.resource-score-tip td {
+  padding: 3px 4px;
+  text-align: left;
+  border-bottom: 1px solid #d9c9a3;
+  white-space: nowrap;
+}
+.resource-score-tip thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6d5e45;
+}
+.resource-score-tip tbody th {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+.resource-score-tip .stock-token {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+.resource-score-tip .resource-score-total {
+  margin: 8px 0 0;
+  text-align: right;
+}
+.resource-score-tip .resource-score-total b {
+  font-size: 16px;
+}
+
+/* Region influence: docked right of the map, or behind a button. It is a
+   reference sheet, so it sits just above the map and under every panel and
+   pop-up on the board, such as the harvest route. */
+.app-shell .table-area {
+  position: relative;
+}
+.region-influence {
+  position: absolute;
+  z-index: 1;
+  right: 10px;
+  color: #3b2b12;
+  font: 12px/1.45 var(--table-reading, system-ui, sans-serif);
+  background: #f3e7cbf2;
+  border: 1px solid #9c7b3f;
+  border-top: 3px solid #7a5a26;
+  border-radius: 3px;
+  box-shadow: 0 6px 18px #0006;
+}
+.region-influence.is-docked {
+  top: 72px;
+  width: min(340px, calc(var(--map-gutter, 300px) - 18px));
+}
+.region-influence.is-floating {
+  top: 108px;
+  width: min(340px, calc(100% - 24px));
+  max-height: calc(100% - 96px);
+  overflow: auto;
+}
+.region-influence header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+  padding: 7px 10px 5px;
+  border-bottom: 1px solid #d0bd92;
+}
+.region-influence header strong {
+  font-size: 14px;
+  letter-spacing: 0.08em;
+}
+.region-influence header small {
+  color: #6d5e45;
+  font-size: 11px;
+}
+.region-influence header button {
+  border: 0;
+  background: none;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  color: #5a4a2f;
+}
+/* Under the zoom toolbar, at its width. */
+.region-influence-toggle {
+  position: absolute;
+  z-index: 1;
+  top: 72px;
+  right: 4px;
+  width: min(210px, var(--map-gutter, 210px));
+  padding: 6px 12px;
+  color: #f6ecd4;
+  font: 600 13px/1.3 var(--table-reading, system-ui, sans-serif);
+  letter-spacing: 0.06em;
+  background: #3c3326ee;
+  border: 1px solid #c9a865;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.region-influence-toggle[aria-expanded="true"] {
+  background: #7a5a26;
+}
+.region-influence-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.region-influence-table th,
+.region-influence-table td {
+  padding: 4px 5px;
+  text-align: center;
+  border-bottom: 1px solid #ddcca5;
+}
+.region-influence-table thead th:first-child {
+  width: 36px;
+}
+.region-influence-table thead th:last-child {
+  width: 48px;
+}
+.region-influence-table thead th {
+  font-weight: 600;
+  font-size: 11px;
+  color: #5a4a2f;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.region-player {
+  color: var(--seat-color);
+  font-weight: 700;
+  filter: brightness(0.8);
+}
+.region-chip {
+  min-width: 26px;
+  padding: 1px 6px;
+  color: #fff;
+  font-weight: 700;
+  background: var(--region-color);
+  border: 1px solid #0003;
+  border-radius: 3px;
+  cursor: pointer;
+  text-shadow: 0 1px 1px #0006;
+}
+.region-influence-table tr[data-region="R"] .region-chip {
+  color: #3b2b12;
+  text-shadow: none;
+}
+.region-influence-table td[data-player] {
+  cursor: pointer;
+  font-weight: 600;
+}
+.region-influence-table td.is-scorer {
+  color: #fff;
+  background: var(--seat-color);
+  box-shadow: inset 0 0 0 2px #0002;
+}
+.region-influence-table td.is-tied {
+  outline: 2px dashed var(--seat-color);
+  outline-offset: -3px;
+}
+.region-influence-table tr.is-focus {
+  background: #e4cf9d;
+}
+.region-influence-table td.is-focus {
+  box-shadow: inset 0 0 0 3px #3b2b12;
+}
+.region-owner {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.region-owner-points {
+  display: inline-block;
+  min-width: 34px;
+  padding: 0 4px;
+  color: #fff;
+  font-weight: 700;
+  background: var(--seat-color);
+  border-radius: 2px;
+}
+
+/* The picked region and its player's pieces, on the map. */
+.region-focus-frame {
+  fill: none;
+  stroke: var(--region-color);
+  stroke-width: 5;
+  filter: drop-shadow(0 0 6px var(--region-color));
+}
+.has-region-focus .influence-piece:not(.region-focus-piece) {
+  filter: grayscale(0.85) brightness(0.55);
+}
+.has-region-focus .region-focus-piece {
+  filter: drop-shadow(0 0 5px #fff) drop-shadow(0 0 3px #ffe08a);
+}
+
+/* Face-down role cards, left of each player's portrait. */
+.game-sidebar .player-row-lead {
+  display: flex;
+  grid-column: 1;
+  grid-row: 1 / 3;
+  align-items: center;
+  gap: 3px;
+}
+.covered-backs {
+  position: relative;
+  display: block;
+  flex: none;
+  width: calc(19px + (var(--back-count) - 1) * 8px);
+  height: 27px;
+}
+.covered-back {
+  position: absolute;
+  top: 0;
+  width: 19px;
+  height: 27px;
+  overflow: hidden;
+  border: 1px solid #2b2620;
+  border-radius: 2px;
+  box-shadow: 1px 1px 2px #0007;
+}
+.covered-back:nth-child(2) {
+  left: 8px;
+  top: 2px;
+}
+.covered-back:nth-child(3) {
+  left: 16px;
+  top: 4px;
+}
+.covered-back img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* The Rhodes Island back, marked; flows get the same art recoloured. */
+.covered-back[data-back="rhodes"] {
+  border-color: #1f5fa6;
+}
+.covered-back[data-back="flow"] {
+  border-color: #6a3f9a;
+}
+.covered-back[data-back="flow"] img {
+  filter: hue-rotate(60deg) saturate(1.3);
+}
+.covered-back b {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 1px 0;
+  color: #fff;
+  font-size: 7px;
+  line-height: 1.1;
+  text-align: center;
+  letter-spacing: 0;
+  background: #1f5fa6;
+}
+.covered-back[data-back="flow"] b {
+  background: #6a3f9a;
+}
+
+/* Dilemma cards: usable, used and ongoing tell apart by more than colour. */
+.dossier-counter {
+  flex-wrap: wrap;
+}
+.dossier-counter-note {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  color: #5c4f37;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.dossier-counter-note.is-general {
+  padding-top: 8px;
+  border-top: 1px dashed var(--file-rule, #b6a37a);
+}
+.dossier-decision-card.is-ready {
+  box-shadow:
+    0 0 0 3px #5f8f3e,
+    2px 3px #b3a17b;
+}
+.dossier-decision-card.is-ready .dossier-decision-status {
+  background: #4d7a31;
+  font-weight: 700;
+}
+.dossier-decision-card.is-used img {
+  filter: grayscale(0.85) brightness(0.8);
+}
+.dossier-decision-card.is-used .dossier-decision-status {
+  background: #6b675a;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.dossier-decision-card.is-passive .dossier-decision-status {
+  background: #3d4a5c;
+}
+.dossier-decision-status i {
+  margin-right: 5px;
+  font-style: normal;
+}
+.dossier-used-stamp {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  padding: 3px 12px;
+  color: #a5382a;
+  font-size: 20px;
+  letter-spacing: 0.2em;
+  white-space: nowrap;
+  background: #f4ead2cc;
+  border: 3px double #a5382a;
+  translate: -50% -50%;
+  rotate: -14deg;
+}
+.dossier-use {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 7px 8px;
+  color: #fff6de;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  background: #4d7a31;
+  border: 1px solid #2f4e1c;
+  border-radius: 2px;
+  cursor: pointer;
+}
+.dossier-use.is-main {
+  background: #8a5a1c;
+  border-color: #5c3a10;
+}
+.dossier-use small {
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
+  opacity: 0.85;
+}
+.dossier-use:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.dossier-use-hint {
+  display: block;
+  margin-top: 8px;
+  color: #5c4f37;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* Each player's dilemmas at a glance in the sidebar. */
+.dilemma-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 2px;
+}
+.game-sidebar .entrepreneur-info .dilemma-strip {
+  background: none;
+  border: 0;
+}
+.dilemma-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+  color: #fff;
+  font:
+    700 10px/15px system-ui,
+    sans-serif;
+  border-radius: 2px;
+}
+.dilemma-chip i {
+  font-style: normal;
+  font-size: 9px;
+}
+.dilemma-chip[data-state="ready"] {
+  background: #4d7a31;
+}
+.dilemma-chip[data-state="used"] {
+  color: #e8e2d2;
+  background: #7a7566;
+  text-decoration: line-through;
+}
+.dilemma-chip[data-state="passive"] {
+  background: #3d4a5c;
+}
+
+/* The action list on your turn: a colour and a heading per kind. */
+.action-section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 4px;
+  padding-left: 7px;
+  color: #3b3424;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  border-left: 4px solid var(--kind-color);
+}
+.action-section-title:first-child {
+  margin-top: 2px;
+}
+[data-action-kind] {
+  --kind-color: #8a5a1c;
+}
+[data-action-kind="quick"] {
+  --kind-color: #4d7a31;
+}
+[data-action-kind="expert"] {
+  --kind-color: #7a3b8f;
+}
+.action-section-title {
+  grid-column: 1 / -1;
+}
+.action-button[data-action-kind="main"],
+.action-button[data-action-kind="quick"],
+.action-button[data-action-kind="expert"],
+.dossier-window .action-button[data-action-kind="main"],
+.dossier-window .action-button[data-action-kind="quick"],
+.dossier-window .action-button[data-action-kind="expert"] {
+  border-left: 4px solid var(--kind-color);
+}
+.dossier-window .action-button[data-action-kind="main"] {
+  background: #f3e9d4;
+}
+.dossier-window .action-button[data-action-kind="quick"] {
+  background: #e7eedc;
+}
+.dossier-window .action-button[data-action-kind="expert"] {
+  background: #efe1f1;
+}
+.dossier-window .action-button[data-action-kind]:hover:not(:disabled) {
+  border-left-color: var(--kind-color);
+  filter: brightness(0.96);
+}
+.action-kind-tag {
+  margin-left: auto;
+  padding: 1px 5px;
+  color: #fff;
+  font-size: 10px;
+  font-style: normal;
+  white-space: nowrap;
+  background: var(--kind-color);
+  border-radius: 2px;
+}
+
+/* UI-02: the logistics hub's free extension, picked like a build. */
+.extension-picker .extension-terms {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.interaction-window .extension-picker .extension-terms {
+  grid-column: 2;
+  grid-row: 3;
+}
+.extension-picker .extension-terms p {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 4px solid #4d7a31;
+  background: rgba(77, 122, 49, 0.1);
+  font-size: 13px;
+}
+.extension-picker .build-card[data-hub="red"] > button:first-child {
+  --hub-color: #b5452f;
+}
+.extension-picker .build-card[data-hub="blue"] > button:first-child {
+  --hub-color: #2f6db5;
+}
+.extension-picker .build-card[data-hub="yellow"] > button:first-child {
+  --hub-color: #c09a1c;
+}
+.extension-picker .build-card > button:first-child strong {
+  color: var(--hub-color, inherit);
+}
+
+/* Dilemma tags open their card: a slight lift on hover says they can. */
+.dilemma-chip[role="button"] {
+  cursor: pointer;
+  transition:
+    filter 0.12s,
+    box-shadow 0.12s;
+}
+.dilemma-chip[role="button"]:hover,
+.dilemma-chip[aria-expanded="true"] {
+  filter: brightness(1.14);
+  box-shadow: 0 0 0 1px rgba(255, 246, 222, 0.75);
+}
+.dilemma-chip[role="button"]:focus-visible {
+  outline: 2px solid #c9a24a;
+  outline-offset: 1px;
+}
+.dilemma-popover {
+  position: fixed;
+  z-index: 80;
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  padding: 10px 12px 12px;
+  color: #3b3122;
+  background: #f4ead2;
+  border: 1px solid #a99064;
+  border-top: 3px solid #8a5a1c;
+  box-shadow: 0 10px 28px rgba(20, 16, 10, 0.45);
+  outline: none;
+}
+.dilemma-popover header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dilemma-popover header small {
+  display: block;
+  color: #7a6440;
+  font-size: 11px;
+}
+.dilemma-popover h4 {
+  margin: 2px 0 8px;
+  font-size: 15px;
+}
+.dilemma-popover-close {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: #5c4a2c;
+  font-size: 18px;
+  line-height: 1;
+  background: none;
+  border: 1px solid #c4ad80;
+  cursor: pointer;
+}
+.dilemma-popover-close:hover {
+  background: #e9dcbc;
+}
+.dilemma-popover img {
+  display: block;
+  width: 100%;
+  max-height: 300px;
+  object-fit: contain;
+}
+.dilemma-popover-summary {
+  margin: 8px 0 4px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.dilemma-popover-state {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+}
+.dilemma-popover-state i {
+  font-style: normal;
+}
+.dilemma-popover[data-state="ready"] .dilemma-popover-state {
+  color: #4d7a31;
+}
+.dilemma-popover[data-state="used"] .dilemma-popover-state {
+  color: #7a7566;
+}
+.dilemma-popover[data-state="passive"] .dilemma-popover-state {
+  color: #3d4a5c;
+}
+
+/* The role slot left of the portrait: used cards face up with 策 or 计,
+   face-down ones as backs. One button that says what each one is. */
+.role-slot {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 1px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition:
+    box-shadow 0.12s,
+    background 0.12s;
+}
+.role-slot:hover,
+.role-slot[aria-expanded="true"] {
+  background: rgba(255, 246, 222, 0.16);
+  box-shadow: 0 0 0 1px rgba(201, 162, 74, 0.85);
+}
+.role-slot:focus-visible {
+  outline: 2px solid #c9a24a;
+  outline-offset: 1px;
+}
+.played-role {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 22px;
+  height: 31px;
+  overflow: hidden;
+  border: 1px solid #c9a24a;
+  border-radius: 2px;
+  box-shadow: 1px 1px 2px #0007;
+}
+.played-role img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.played-role b {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 1px 0;
+  color: #fff;
+  font-size: 8px;
+  line-height: 1.1;
+  text-align: center;
+  letter-spacing: 0;
+  background: #8a5a1c;
+}
+.played-role[data-mode="tactic"] b {
+  background: #7a3b8f;
+}
+.played-role[data-mode*="-"] b {
+  background: linear-gradient(90deg, #8a5a1c 50%, #7a3b8f 50%);
+}
+
+/* Lasting roles in the sidebar: name and what they hold, e.g. markers. */
+.lasting-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 2px;
+}
+.game-sidebar .entrepreneur-info .lasting-strip {
+  background: none;
+  border: 0;
+}
+.lasting-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 4px;
+  color: #fff;
+  font:
+    700 10px/15px system-ui,
+    sans-serif;
+  background: #3d4a5c;
+  border-radius: 2px;
+  cursor: pointer;
+  transition:
+    filter 0.12s,
+    box-shadow 0.12s;
+}
+.lasting-chip i {
+  font-style: normal;
+  font-size: 9px;
+}
+.lasting-chip b {
+  min-width: 13px;
+  padding: 0 3px;
+  color: #2b2620;
+  font-size: 9px;
+  line-height: 13px;
+  text-align: center;
+  background: #f4ead2;
+  border-radius: 7px;
+}
+.lasting-chip:hover,
+.lasting-chip[aria-expanded="true"] {
+  filter: brightness(1.18);
+  box-shadow: 0 0 0 1px rgba(255, 246, 222, 0.75);
+}
+.lasting-chip:focus-visible {
+  outline: 2px solid #c9a24a;
+  outline-offset: 1px;
+}
+
+/* The popovers those open. */
+.seat-popover.role-popover {
+  border-top-color: #7a3b8f;
+}
+.seat-popover.lasting-popover {
+  border-top-color: #3d4a5c;
+}
+.seat-popover.lasting-popover > img {
+  max-height: 230px;
+}
+.role-popover-card {
+  display: grid;
+  grid-template-columns: 86px 1fr;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid #dccaa4;
+}
+.role-popover-card:first-of-type {
+  border-top: 0;
+}
+.dilemma-popover .role-popover-card img {
+  width: 86px;
+  max-height: none;
+  align-self: start;
+  border-radius: 3px;
+}
+.role-popover-card strong {
+  display: block;
+  font-size: 14px;
+}
+.role-popover-mode {
+  display: inline-block;
+  margin: 2px 0 4px;
+  padding: 0 6px;
+  color: #fff;
+  font-size: 11px;
+  line-height: 17px;
+  background: #8a5a1c;
+  border-radius: 2px;
+}
+.role-popover-card[data-mode="tactic"] .role-popover-mode {
+  background: #7a3b8f;
+}
+.role-popover-card p {
+  margin: 3px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.role-popover-card p b {
+  display: block;
+  font-size: 11px;
+}
+.role-popover-card p.is-unused {
+  color: #8c7e63;
+}
+.role-popover-card p.is-used b {
+  color: #4d7a31;
+}
+.role-popover-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.lasting-popover-state {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 8px 0 0;
+  color: #3d4a5c;
+  font-size: 13px;
+  font-weight: 700;
+}
+.lasting-popover-state i {
+  font-style: normal;
+}
+.lasting-markers {
+  display: flex;
+  gap: 4px;
+  margin: 6px 0 0;
+}
+.lasting-markers span {
+  width: 14px;
+  height: 14px;
+  border: 1px solid #3d4a5c;
+  border-radius: 50%;
+}
+.lasting-markers span[data-filled="true"] {
+  background: #3d4a5c;
+}
+.lasting-popover-stash {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+
+/* Your own resources in the supply window, beside the prices: the header
+   stays at the top while the cards scroll under it. */
+.supply-intro {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin-top: 0;
+  padding: 8px 0;
+  background: #f1e7cf;
+  border-bottom: 1px solid #cdb98f;
+}
+.own-wallet {
+  display: grid;
+  gap: 2px;
+  width: fit-content;
+  padding: 4px 10px;
+  background: #e6d8b6;
+  border: 1px solid #c4ad80;
+  border-radius: 3px;
+}
+.supply-intro .own-wallet {
+  margin-left: auto;
+}
+.own-wallet small {
+  color: #6d5a38;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+/* In a decision such as selling: under the hint, before the options. */
+.composer-body > .own-wallet {
+  margin: 0 0 12px;
+}
+.own-wallet .player-stock-strip {
+  grid-template-columns: repeat(5, auto);
+  gap: 12px;
+  padding-top: 0;
+  border-top: 0;
+}
+.own-wallet .player-stock {
+  color: #2f281d;
+}
+.own-wallet .player-stock .flip-number,
+.own-wallet .player-stock .flip-number > strong,
+.own-wallet .player-stock .flip-before {
+  font-size: 16px;
+}
+.supply-intro > span {
+  padding-right: 8px;
+  white-space: nowrap;
+}
+/* Facilities picked out of the supply, shown as the cards themselves. */
+.facility-choices {
+  display: grid;
+  gap: 14px;
+}
+.facility-choices .build-cards.facility-choice-cards {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-row: auto;
+  grid-column: auto;
+  gap: 12px;
+}
+.facility-choices .build-card.facility-choice > button:first-child {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  text-align: center;
+  border-radius: 3px;
+  cursor: pointer;
+  transition:
+    border-color 120ms,
+    background 120ms,
+    transform 120ms;
+}
+.facility-choices .build-card.facility-choice > button:first-child:hover {
+  border-color: #9a692a;
+  transform: translateY(-1px);
+}
+.facility-choices .build-card.facility-choice > button.picked {
+  border-color: var(--print-red, #8f3b2c);
+  background: var(--print-tint, #f0deb7);
+  box-shadow: 0 0 0 2px var(--print-red, #8f3b2c);
+}
+.facility-choices .build-card.facility-choice img {
+  width: 100%;
+  height: auto;
+  max-height: 230px;
+  object-fit: contain;
+}
+.facility-choices .build-card.facility-choice strong {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  padding: 2px 0;
+  font-size: 14px;
+}
+.facility-copies {
+  padding: 0 6px;
+  font-size: 12px;
+  font-style: normal;
+  color: #fff6e2;
+  background: #6c5634;
+  border-radius: 8px;
+}
+.facility-picked {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--print-red, #8f3b2c);
+  border-radius: 50%;
+  box-shadow: 0 1px 4px #0006;
+}
+.facility-choice-others {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .facility-choices .build-card.facility-choice > button:first-child {
+    transition: none;
+  }
+}
+/* Martin's subsidy: what the 金券 stands in for, then the whole bill. */
+.subsidy-payment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.subsidy-payment .stock-token,
+.interaction-window .action-button .subsidy-payment img {
+  width: 24px;
+  height: 24px;
+}
+.subsidy-payment b {
+  font-variant-numeric: tabular-nums;
+}
+.subsidy-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.subsidy-lead.is-swap {
+  color: #fff0be;
+  background: #984a38;
+}
+.subsidy-lead.is-plain {
+  color: #3e4a3c;
+  background: #e5dcc4;
+  border: 1px solid #c7b88f;
+}
+.subsidy-lead i {
+  font-style: normal;
+  margin: 0 3px;
+}
+.subsidy-lead s {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  position: relative;
+  text-decoration: none;
+  opacity: 0.85;
+}
+.subsidy-lead s::after {
+  content: "";
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  top: 50%;
+  border-top: 2px solid #fff0be;
+  transform: rotate(-14deg);
+}
+.subsidy-bill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.subsidy-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+.subsidy-part.is-none {
+  opacity: 0.4;
+}
+.subsidy-part.is-changed {
+  box-shadow: inset 0 0 0 1.5px #984a38;
+  background: #984a3818;
+}

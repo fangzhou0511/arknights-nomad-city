@@ -1,4 +1,5 @@
 import {
+  ENTERPRISES,
   ENTERPRISE_IMAGES,
   ENTERPRISE_NAMES,
   ENTERPRISE_TEXT,
@@ -6,6 +7,14 @@ import {
   ROLES,
   facilityText,
 } from "../../../../packages/rules/src/data.ts";
+import {
+  ORIPATHY_ENTERPRISE_TEXT,
+  oripathyEnterpriseImage,
+} from "../../../../packages/rules/src/oripathy-data.ts";
+
+/** 感染者 enterprises use their own board; base ones keep the base board. */
+const baseCompany = (id: string) =>
+  (ENTERPRISES as readonly string[]).includes(id);
 
 export type GuideTopic = {
   id: string;
@@ -59,11 +68,18 @@ export const GUIDE_FEATURES: GuideTopic[] = [
     text: "点击顶部“实操练习”，或在新手教程中点击“进入实操教程”，使用正式棋桌亲自练习。七课分别学习盖放、部署、城市移动、探索、建设、角色策略和并行采集。\n每课准备独立场景，操作按正式规则结算。本机保存进度，支持重练与刷新继续；“退出练习”返回原页面，联机房间状态保持原样。",
   },
   {
+    id: "save-end",
+    title: "存档、读取与结束游戏",
+    category: "操作",
+    keywords: "存档 保存 读取 结束 终止 退出 存档位",
+    text: "对局中顶部的「存档」打开存档界面：12 个存档位，「保存」把当前进度存入下一个空位，房内所有玩家共享。房主可以读取任一存档，房主或保存者可以删除。\n房主点「结束游戏」时会先问是否保存：选「是」进入存档界面，保存后再点「结束游戏」；选「否」直接结束。房里有其他玩家在线时，结束和对局中读取存档都要他们同意。结束后所有人不能再行动，房主读取存档即可继续。",
+  },
+  {
     id: "deploy",
     title: "直接点击地图放置影响力",
     category: "操作",
     keywords: "部署 空位 高亮 主要行动 标记 取消",
-    text: "主要行动可用时，地图会高亮可放置影响力的位置。直接点击高亮处，查看棋子预览，再按企业家立绘上方的“确认放置”。同一地点有多个空格时，可以切换空位。\n点击其他地点改选，按“取消放置”或 Escape 撤回；确认前不消耗主要行动或标记。原来的“行动 → 部署”入口仍然可用。",
+    text: "主要行动可用时，地图会高亮可放置影响力的位置。直接点击高亮处，查看棋子预览，再按企业家立绘上方的“确认放置”。同一地点的空格没有区别，点地点即放在第一个空格。只剩一个地点可放时（例如城市移动后的出发点、卡牌让你在航道放置），直接自动落子，不再询问。\n点击其他地点改选，按“取消放置”或 Escape 撤回；确认前不消耗主要行动或标记。原来的“行动 → 部署”入口仍然可用。",
   },
   {
     id: "move",
@@ -154,9 +170,22 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     title: ENTERPRISE_NAMES[id],
     category: "企业",
     keywords: "合作 等级 奖励",
-    text: ENTERPRISE_TEXT[id],
+    text: baseCompany(id)
+      ? ENTERPRISE_TEXT[id]
+      : (ORIPATHY_ENTERPRISE_TEXT[id] ?? ENTERPRISE_TEXT[id]),
     image: ENTERPRISE_IMAGES[id],
   })),
+  // A base enterprise the 感染者 expansion replaces with a board of its own.
+  ...Object.keys(ORIPATHY_ENTERPRISE_TEXT)
+    .filter(baseCompany)
+    .map((id) => ({
+      id: `company-oripathy:${id}`,
+      title: `${ENTERPRISE_NAMES[id]}（感染者）`,
+      category: "企业",
+      keywords: "合作 等级 奖励 感染者 替换",
+      text: `加入感染者扩展后改用这块企业板。\n${ORIPATHY_ENTERPRISE_TEXT[id]}`,
+      image: oripathyEnterpriseImage(id) ?? ENTERPRISE_IMAGES[id],
+    })),
 ];
 
 export const LESSONS = [

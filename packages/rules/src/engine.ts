@@ -40,6 +40,7 @@ import {
 import { COMPLETE_RHINE_RULES, RHINE_DEPARTMENTS } from "./original-labs.ts";
 import type { OriginalLabReward } from "./original-labs.ts";
 import type {
+  CardBack,
   Command,
   Decision,
   GameState,
@@ -50,6 +51,7 @@ import type {
   PlayerView,
   Resource,
   Reward,
+  RegionStanding,
   ScoreLine,
   Step,
   Wallet,
@@ -138,12 +140,28 @@ function log(
   text: string,
   visibility?: string[],
 ) {
+  // A public entry carries the balances that changed since the last one, so
+  // the journal can show what each payment or gain left behind. A private
+  // entry leaves them for the next public one.
+  const wallets: Record<string, Wallet> = {};
+  if (!visibility) {
+    const marks = (s.logWallets ??= {});
+    for (const p of s.players) {
+      const last = marks[p.id];
+      if (last && RESOURCES.every((r) => last[r] === p.wallet[r])) continue;
+      wallets[p.id] = { ...p.wallet };
+      marks[p.id] = { ...p.wallet };
+    }
+  }
   s.log.push({
     seq: s.log.length + 1,
     round: s.round,
     actor,
     text,
     visibility,
+    phase: s.phase,
+    ...(s.phase === "actions" ? { lap: s.lap } : {}),
+    ...(Object.keys(wallets).length ? { wallets } : {}),
   });
 }
 function prepend(s: GameState, steps: Step[]) {
@@ -1008,8 +1026,9 @@ function roleSteps(
             task("retire-role", id, { role: roleId }),
           ];
     case "closure":
+      // Card face: 获得 1/1/1；选择 1 家企业，触发企业特效（△ icon）.
       return strategy
-        ? [gain(id, { rock: 1, ore: 1, iron: 1 }), task("upgrade", id)]
+        ? [gain(id, { rock: 1, ore: 1, iron: 1 }), task("trigger", id)]
         : [
             task("persistent", id, { role: roleId, markers: 0 }),
             task("market-remove", id, {
@@ -1423,6 +1442,13 @@ function cityOptions(
       ),
   );
 }
+/** 复合动力系统: 1 源石 and 3 源岩/异铁 in any mix, named by its 源岩. */
+function compositeCost(rock: number): Reward {
+  return { ore: 1, rock, iron: 3 - rock };
+}
+function compositePayments(p: Player) {
+  return [0, 1, 2, 3].filter((rock) => canPay(p, compositeCost(rock)));
+}
 function exploreOptions(s: GameState, id: string): Option[] {
   const p = player(s, id);
   return s.board.nodes
@@ -1575,8 +1601,30 @@ function advance(s: GameState) {
   while (!s.parallel && !s.decision && s.queue.length) {
     ensure(++iterations < 10000, "效果链超过上限");
     const current = s.queue.shift()!;
+    const lasting = s.players.map((p) => p.persistent.map((v) => v.roleId));
     execute(s, current);
+    noteLastingEnds(s, lasting);
   }
+}
+/**
+ * Say in the log when a persistent role card leaves the table, and where it
+ * went. Many effects end one, so the step loop compares before and after
+ * rather than each of them saying it.
+ */
+function noteLastingEnds(s: GameState, before: string[][]) {
+  s.players.forEach((p, i) => {
+    for (const role of before[i] ?? []) {
+      if (p.persistent.some((v) => v.roleId === role)) continue;
+      const where = p.removed.includes(role)
+        ? "，角色牌移出游戏"
+        : p.discard.includes(role)
+          ? "，角色牌进入弃牌"
+          : p.hand.includes(role)
+            ? "，角色牌回到手牌"
+            : "";
+      log(s, p.id, `${ROLE_BY_ID[role]?.name ?? role} 的持续效果结束${where}`);
+    }
+  });
 }
 function execute(s: GameState, step: Step) {
   const id = step.actor;
@@ -1821,10 +1869,11 @@ function execute(s: GameState, step: Step) {
         ];
       if (s.expansion && eventId === "red-2")
         options = [
+          // Card face: 失去 1 分 ➡ 选择 1 家企业，提升企业等级，触发企业特效。
           {
-            label: "失去 1 分，提升同一家企业两级",
+            label: "失去 1 分，选择一家企业提升一级并触发其企业特效",
             cost: { score: 1 },
-            effect: "upgrade2",
+            effect: "upgrade-trigger",
           },
           ...options,
         ];
@@ -1852,9 +1901,7 @@ function execute(s: GameState, step: Step) {
                         o.effect === "local-place" ||
                           o.effect === "adjacent-road-place"
                           ? "place"
-                          : o.effect === "upgrade2"
-                            ? "upgrade"
-                            : o.effect,
+                          : o.effect,
                         id,
                         o.effect === "local-place" ||
                           o.effect === "adjacent-road-place"
@@ -1865,9 +1912,7 @@ function execute(s: GameState, step: Step) {
                               ],
                               count: 1,
                             }
-                          : o.effect === "upgrade2"
-                            ? { count: 2 }
-                            : {},
+                          : {},
                       ),
                     ]
                   : []),
@@ -2205,12 +2250,13 @@ function execute(s: GameState, step: Step) {
       log(s, id, `城市从 ${from} 移动到 ${data.to}`);
       if (!s.sites[data.to].resource)
         next.push(task("discover", id, { node: data.to }));
-      next.push(
-        task("place", id, {
-          count: 1,
-          targets: data.placeRoad ? [data.road] : [from, data.to],
-        }),
-      );
+      // The influence goes on the site the city left (铸基者 errata of
+      // 2023-12-15 to rulebook p.7: 「在出发点放置影响力」). A free move is the
+      // same move without its cost, so it places there too; a card that also
+      // places on the road it travelled adds that placement.
+      next.push(task("place", id, { count: 1, targets: [from] }));
+      if (data.placeRoad)
+        next.push(task("place", id, { count: 1, targets: [data.road] }));
       if (data.gavial && displaced) next.push(task("place", id));
       if (p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 5, "A"))
         next.push(gain(id, { ore: 2 }), task("shift", id));
@@ -2472,6 +2518,12 @@ function execute(s: GameState, step: Step) {
     }
     case "least-resource": {
       const min = Math.min(...BASIC.map((r) => p.wallet[r]));
+      const least = BASIC.filter((r) => p.wallet[r] === min);
+      // Only a tie between the lowest resources leaves something to choose.
+      if (least.length === 1) {
+        prepend(s, [gain(id, { [least[0]]: 4 })]);
+        return;
+      }
       decide(
         s,
         id,
@@ -2589,6 +2641,7 @@ function execute(s: GameState, step: Step) {
       const cards = [...p.discard];
       p.hand.push(...cards);
       p.discard = [];
+      if (cards.length) log(s, id, `回收 ${cards.length} 张角色牌`);
       prepend(
         s,
         cards.map(() => task("recall-reward", id)),
@@ -2714,6 +2767,7 @@ function execute(s: GameState, step: Step) {
       log(s, id, `${ROLE_BY_ID[data.role].name} 的持续效果生效`);
       return;
     case "retire-role":
+      log(s, id, `${ROLE_BY_ID[data.role]?.name ?? data.role} 移出游戏`);
       p.removed.push(data.role);
       p.discard = p.discard.filter((r) => r !== data.role);
       if (p.selected === data.role) p.selected = null;
@@ -3083,6 +3137,11 @@ function execute(s: GameState, step: Step) {
       ]);
       return;
     case "rhodes-recall-at":
+      log(
+        s,
+        id,
+        `收回 ${ROLE_BY_ID[data.role]?.name ?? data.role}，其余 ${p.hand.length} 张手牌移入弃牌区`,
+      );
       p.discard = p.discard.filter((r) => r !== data.role);
       p.discard.push(...p.hand);
       p.hand = [data.role];
@@ -3251,9 +3310,9 @@ function execute(s: GameState, step: Step) {
     }
     case "composite-payment": {
       const options: Option[] = [];
-      for (let rock = 0; rock <= 3; rock++) {
-        const cost = { ore: 1, rock, iron: 3 - rock };
-        if (canPay(p, cost) && cityOptions(s, id, { free: true }).length)
+      for (const rock of compositePayments(p)) {
+        const cost = compositeCost(rock);
+        if (cityOptions(s, id, { free: true }).length)
           options.push(
             option(String(rock), `支付 ${moneyText(cost)}`, [
               pay(id, cost),
@@ -3379,6 +3438,8 @@ function execute(s: GameState, step: Step) {
       for (let i = 0; i < s.players.length; i++) {
         const v = s.players[(s.first + i) % s.players.length];
         if (!v.hand.length) {
+          if (v.discard.length)
+            log(s, v.id, `手牌用完，回收 ${v.discard.length} 张角色牌`);
           v.hand.push(...v.discard);
           v.discard = [];
         }
@@ -3524,6 +3585,7 @@ function execute(s: GameState, step: Step) {
           v.selected = null;
         }
         v.revealed = false;
+        v.played = [];
       }
       s.first = s.firstOverride ?? (s.first + 1) % s.players.length;
       s.firstOverride = null;
@@ -3819,6 +3881,7 @@ export function applyCommand(
     }
     p.revealed = flow ? p.revealed : true;
     p.roleUsedThisTurn = true;
+    p.played = [...(p.played ?? []), { role, mode }];
     log(
       s,
       id,
@@ -3872,11 +3935,172 @@ export function applyCommand(
   result.revision++;
   return result;
 }
-export function scoreGame(s: GameState): ScoreLine[] {
+/** How one resource turns into points at the end of the game. */
+export type ResourceRate = {
+  resource: "rock" | "ore" | "iron" | "prime" | "cash";
+  /** What counts towards it: the resource, plus Martin's stacks for iron. */
+  have: number;
+  /** How many make a point; null when this resource scores nothing. */
+  per: number | null;
+  points: number;
+  /** How many more are needed for the next point; null when none is to be had. */
+  toNext: number | null;
+};
+/**
+ * The end-game exchange of resources for points, for one player: the base
+ * rates (9 rock, 8 ore, 6 iron, each pure ore), or Paul's own scoring, and
+ * Martin's stacks counting as iron.
+ */
+export function resourceScoring(
+  p: Pick<Player, "wallet" | "oripathy" | "built">,
+  players: number,
+): ResourceRate[] {
+  const alternate =
+    p.oripathy?.entrepreneur === "paul" && hasDilemma(p, 7, "A");
+  const stacks = Object.values(p.built).filter((v) => v.layers?.length).length;
+  const ironExtra =
+    p.oripathy?.entrepreneur === "martin" && hasDilemma(p, 3, "A") ? stacks : 0;
+  const rate = (
+    resource: ResourceRate["resource"],
+    have: number,
+    per: number | null,
+  ): ResourceRate => ({
+    resource,
+    have,
+    per,
+    points: per ? Math.floor(have / per) : 0,
+    toNext: per ? per - (have % per) : null,
+  });
+  return [
+    rate("rock", p.wallet.rock, alternate ? (players === 3 ? 7 : 6) : 9),
+    rate("ore", p.wallet.ore, alternate ? null : 8),
+    rate(
+      "iron",
+      p.wallet.iron + ironExtra,
+      alternate ? (players === 3 ? 5 : 4) : 6,
+    ),
+    rate("prime", p.wallet.prime, 1),
+    rate("cash", p.wallet.cash, alternate ? (players === 3 ? 30 : 25) : null),
+  ];
+}
+/**
+ * Each region's influence by player and who would score it: pieces on its
+ * sites and roads, 2 for a city parked there, and the Oripathy bonuses. The
+ * end-game scoring and the table's region view both read this.
+ */
+/**
+ * The backs of a player's face-down role cards: the role covered this round
+ * until it is revealed, then any flows covered beside it. Everyone at the table
+ * sees these backs, so they say which deck a card came from but not which card.
+ */
+export function coveredBacks(p: Player): CardBack[] {
+  const back = (role: string): CardBack =>
+    role.startsWith("o-flow-")
+      ? "flow"
+      : ROLE_BY_ID[role]?.operative
+        ? "rhodes"
+        : "role";
+  return [
+    ...(p.selected && !p.revealed ? [back(p.selected)] : []),
+    ...(p.coveredFlows ?? []).map(back),
+  ];
+}
+export type RegionPosition = Pick<GameState, "board" | "sites" | "oripathy"> & {
+  players: Pick<Player, "id" | "city" | "oripathy">[];
+};
+export function regionStandings(
+  s: RegionPosition,
+  deltas: { region: string; playerId: string; count: number }[] = [],
+): RegionStanding[] {
   const regionIds = [
     ...new Set([...s.board.nodes, ...s.board.roads].map((n) => n.region)),
   ];
+  const gangRegions = (p: RegionPosition["players"][number]) =>
+    new Set(
+      (p.oripathy?.gangSlots ?? [])
+        .map(
+          (slot) =>
+            [...s.board.nodes, ...s.board.roads].find(
+              (n) => n.id === slot.slice(0, slot.lastIndexOf(":")),
+            )?.region,
+        )
+        .filter((v): v is string => !!v),
+    );
+  return regionIds.map((region) => {
+    const sites = [...s.board.nodes, ...s.board.roads].filter(
+      (n) => n.region === region,
+    );
+    const security =
+      s.oripathy?.security.filter((slot) =>
+        sites.some((site) => slot.startsWith(`${site.id}:`)),
+      ).length ?? 0;
+    const players = s.players.map((p) => {
+      const influence =
+        sites.reduce(
+          (n, site) =>
+            n + s.sites[site.id].slots.filter((owner) => owner === p.id).length,
+          0,
+        ) +
+        deltas
+          .filter((d) => d.region === region && d.playerId === p.id)
+          .reduce((sum, d) => sum + d.count, 0);
+      const city =
+        s.board.nodes.find((n) => n.id === p.city)?.region === region
+          ? 2 +
+            (p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 7, "B")
+              ? 2
+              : 0)
+          : 0;
+      const other =
+        (s.oripathy?.contracts.includes(p.id) ? Math.floor(security / 2) : 0) +
+        (p.oripathy?.entrepreneur === "paul" &&
+        hasDilemma(p, 5, "A") &&
+        gangRegions(p).has(region)
+          ? 1
+          : 0);
+      return {
+        playerId: p.id,
+        influence,
+        city,
+        other,
+        total: influence + city + other,
+      };
+    });
+    const max = Math.max(...players.map((v) => v.total));
+    const leaders = players
+      .filter((v) => v.total === max && max > 0)
+      .map((v) => v.playerId);
+    const agnes = leaders.find((id) => {
+      const p = s.players.find((p) => p.id === id)!;
+      return p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 7, "A");
+    });
+    const winner = leaders.length === 1 ? leaders[0] : (agnes ?? null);
+    const bonus = s.players.some(
+      (p) =>
+        p.oripathy?.entrepreneur === "paul" &&
+        hasDilemma(p, 7, "B") &&
+        gangRegions(p).has(region),
+    )
+      ? 1
+      : 0;
+    return {
+      region,
+      sites: sites.map((v) => v.id),
+      players,
+      leaders,
+      winner,
+      points: winner
+        ? (["E", "F"].includes(region) ? 4 : 3) +
+          bonus -
+          (leaders.length > 1 ? 2 : 0)
+        : 0,
+    };
+  });
+}
+export function scoreGame(s: GameState): ScoreLine[] {
   const control: Record<string, Record<string, number>> = {};
+  for (const r of regionStandings(s))
+    if (r.winner) (control[r.winner] ??= {})[r.region] = r.points;
   const gangRegions = (p: Player) =>
     new Set(
       (p.oripathy?.gangSlots ?? [])
@@ -3888,57 +4112,6 @@ export function scoreGame(s: GameState): ScoreLine[] {
         )
         .filter((v): v is string => !!v),
     );
-  for (const region of regionIds) {
-    const sites = [...s.board.nodes, ...s.board.roads].filter(
-      (n) => n.region === region,
-    );
-    const security =
-      s.oripathy?.security.filter((slot) =>
-        sites.some((site) => slot.startsWith(`${site.id}:`)),
-      ).length ?? 0;
-    const totals = s.players.map((p) => ({
-      id: p.id,
-      count:
-        sites.reduce(
-          (n, site) =>
-            n + s.sites[site.id].slots.filter((owner) => owner === p.id).length,
-          0,
-        ) +
-        (s.board.nodes.find((n) => n.id === p.city)?.region === region
-          ? 2 +
-            (p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 7, "B")
-              ? 2
-              : 0)
-          : 0) +
-        (s.oripathy?.contracts.includes(p.id) ? Math.floor(security / 2) : 0) +
-        (p.oripathy?.entrepreneur === "paul" &&
-        hasDilemma(p, 5, "A") &&
-        gangRegions(p).has(region)
-          ? 1
-          : 0),
-    }));
-    const max = Math.max(...totals.map((v) => v.count));
-    const winners = totals.filter((v) => v.count === max && max > 0);
-    const agnes = winners.find((v) => {
-      const p = player(s, v.id);
-      return p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 7, "A");
-    });
-    const winner = winners.length === 1 ? winners[0] : agnes;
-    if (winner) {
-      const bonus = s.players.some(
-        (p) =>
-          p.oripathy?.entrepreneur === "paul" &&
-          hasDilemma(p, 7, "B") &&
-          gangRegions(p).has(region),
-      )
-        ? 1
-        : 0;
-      (control[winner.id] ??= {})[region] =
-        (["E", "F"].includes(region) ? 4 : 3) +
-        bonus -
-        (winners.length > 1 ? 2 : 0);
-    }
-  }
   return s.players.map((p) => {
     const regions = control[p.id] ?? {},
       expert: Record<string, number> = {};
@@ -3946,23 +4119,11 @@ export function scoreGame(s: GameState): ScoreLine[] {
       paul = p.oripathy?.entrepreneur === "paul";
     const piles = Object.values(p.built),
       stacks = piles.filter((v) => v.layers?.length).length;
-    const ironExtra = martin && hasDilemma(p, 3, "A") ? stacks : 0;
-    const alternate = paul && hasDilemma(p, 7, "A");
-    const resources: Reward = {
-      rock: Math.floor(
-        p.wallet.rock / (alternate ? (s.players.length === 3 ? 7 : 6) : 9),
-      ),
-      ore: alternate ? 0 : Math.floor(p.wallet.ore / 8),
-      iron: Math.floor(
-        (p.wallet.iron + ironExtra) /
-          (alternate ? (s.players.length === 3 ? 5 : 4) : 6),
-      ),
-      prime: p.wallet.prime,
-    };
-    if (alternate)
-      resources.cash = Math.floor(
-        p.wallet.cash / (s.players.length === 3 ? 30 : 25),
-      );
+    const resources: Reward = Object.fromEntries(
+      resourceScoring(p, s.players.length)
+        .filter((r) => r.resource !== "cash" || r.per)
+        .map((r) => [r.resource, r.points]),
+    );
     if (martin && hasDilemma(p, 3))
       expert[
         hasDilemma(p, 3, "A") ? "设施集群（另获同数异铁）" : "最高设施叠层"
@@ -4083,11 +4244,13 @@ export function projectView(s: GameState, id: string): PlayerView {
       removed: p.removed.filter((role) => !p.privateRemoved.includes(role)),
       tokenLimit: p.tokenLimit,
       roleUsedThisTurn: p.roleUsedThisTurn,
+      played: p.played ?? [],
       hand: p.id === id ? p.hand : [],
       handCount: p.hand.length,
       availableMarkers: stock(s, p.id),
       selected: p.id === id || p.revealed ? p.selected : null,
       coveredFlows: p.id === id ? p.coveredFlows : [],
+      coveredBacks: coveredBacks(p),
       oripathy: p.oripathy,
     })),
     decision: decision
@@ -4237,6 +4400,29 @@ export function projectView(s: GameState, id: string): PlayerView {
           label: o.label,
         }))
       : [],
+    compositeMove: (() => {
+      if (
+        !actions.some(
+          (a) =>
+            a.command.type === "special" &&
+            PATTERN_BY_ID[a.command.patternId!]?.effect === "composite",
+        )
+      )
+        return undefined;
+      const payments = compositePayments(player(s, id));
+      const destinations = cityOptions(s, id, {
+        free: true,
+        placeRoad: true,
+      }).map((o) => ({
+        target: o.target!,
+        road: String(o.steps.find((v) => v.kind === "relocate")!.data!.road),
+        optionId: o.id,
+        label: o.label,
+      }));
+      return payments.length && destinations.length
+        ? { payments, destinations }
+        : undefined;
+    })(),
     explorationTargets: actions.some(
       (a) => a.command.type === "main" && a.command.action === "explore",
     )
@@ -4250,5 +4436,6 @@ export function projectView(s: GameState, id: string): PlayerView {
       facility: facilityDeck.length,
       operatives: operativeDeck.length,
     },
+    regionStandings: regionStandings(s),
   };
 }

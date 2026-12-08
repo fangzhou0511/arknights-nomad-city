@@ -104,7 +104,7 @@ const catalog = {
     {
       id: "red-2",
       image: "/assets/cards-156/6.webp",
-      addedOption: "失去 1 分，提升同一家企业两级",
+      addedOption: "失去 1 分，选择一家企业提升一级并触发其企业特效",
     },
   ],
   patterns: PATTERNS.map((p) => ({

@@ -36,7 +36,7 @@ export const PRACTICE_LESSONS = [
     key: "city",
     title: "移动你的城市",
     goal: "拖起红色城市，沿虚线选择合法停靠点，松手移动。",
-    tip: "本课准备了已探索停靠点。正常移动支付 3 源石；拖到合法落点后松手会直接支付并移动。",
+    tip: "本课准备了已探索停靠点。正常移动支付 3 源石；拖到合法落点后松手会直接支付并移动，影响力自动放在出发点。",
   },
   {
     key: "explore",
@@ -184,6 +184,7 @@ export function practiceView(snapshot: PracticeSnapshot): PlayerView {
         : a.command.type === "main" && a.command.action === key,
     );
   if (key !== "deploy") view.influencePlacements = [];
+  view.compositeMove = undefined;
   if (key !== "city") view.cityDestinations = [];
   else {
     view.cityDestinations = view.cityDestinations?.filter(

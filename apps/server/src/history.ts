@@ -1,0 +1,133 @@
+import {
+  applyCommand,
+  projectView,
+} from "../../../packages/rules/src/engine.ts";
+import type {
+  Command,
+  GameEvent,
+  GameState,
+  PlayerView,
+} from "../../../packages/rules/src/types.ts";
+
+/**
+ * How a room's game came to be, row by row, so a finished game can be shown
+ * as it stood at any journal entry. A game starts from a snapshot (the new
+ * game, or a loaded save), then moves only by commands; the rule engine is
+ * deterministic, its random state lives in the game, so replaying the same
+ * commands from the same snapshot gives the same states. Checkpoints are
+ * snapshots taken at the start of each round, so a replay never runs far.
+ */
+export type HistoryKind = "start" | "load" | "checkpoint" | "command";
+export type HistoryRow = {
+  seq: number;
+  kind: HistoryKind;
+  /** The game's log length after this row. */
+  logLength: number;
+  body: string;
+};
+export type HistoryCommand = {
+  playerId: string;
+  command: Command;
+  /**
+   * Journal entries the server added after the command itself, such as a
+   * bot's remarks; replayed as they were written.
+   */
+  notes?: GameEvent[];
+};
+
+export function snapshotRow(
+  kind: Exclude<HistoryKind, "command">,
+  game: GameState,
+) {
+  return { kind, logLength: game.log.length, body: JSON.stringify(game) };
+}
+export function commandRow(
+  game: GameState,
+  playerId: string,
+  command: Command,
+  notes?: GameEvent[],
+) {
+  return {
+    kind: "command" as const,
+    logLength: game.log.length,
+    body: JSON.stringify({
+      playerId,
+      command,
+      ...(notes?.length ? { notes } : {}),
+    } satisfies HistoryCommand),
+  };
+}
+/** The rows to record after a command moved `before` to `after`. */
+export function commandRows(
+  before: GameState,
+  after: GameState,
+  playerId: string,
+  command: Command,
+  notes?: GameEvent[],
+) {
+  return [
+    commandRow(after, playerId, command, notes),
+    ...(after.round !== before.round && after.phase !== "finished"
+      ? [snapshotRow("checkpoint", after)]
+      : []),
+  ];
+}
+
+const sameEvent = (a: GameEvent, b: GameEvent) =>
+  JSON.stringify(a) === JSON.stringify(b);
+function agrees(log: GameEvent[], final: GameEvent[], from: number) {
+  if (log.length > final.length) return false;
+  for (let i = from; i < log.length; i++)
+    if (!sameEvent(log[i], final[i])) return false;
+  return true;
+}
+
+/**
+ * The game as it stood once journal entry `seq` had been written: the state
+ * after the command (or the start) that wrote it. Only states whose whole
+ * log agrees with the final log count, so a branch abandoned by loading a
+ * save is never shown, and nothing is guessed: if the rows cannot rebuild
+ * that moment, the answer is null.
+ */
+export function rebuild(
+  rows: HistoryRow[],
+  final: GameState,
+  seq: number,
+): GameState | null {
+  if (!Number.isSafeInteger(seq) || seq < 1 || seq > final.log.length)
+    return null;
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const row = rows[i];
+    if (row.kind === "command") continue;
+    // A snapshot already holding the entry is the answer only for the
+    // game's start; later ones came after it was written.
+    if (row.logLength >= seq && row.kind !== "start") continue;
+    let state = JSON.parse(row.body) as GameState;
+    if (!agrees(state.log, final.log, 0)) continue;
+    if (state.log.length >= seq) return state;
+    for (let j = i + 1; j < rows.length; j++) {
+      const next = rows[j];
+      if (next.kind === "start" || next.kind === "load") break;
+      if (next.kind === "checkpoint") continue;
+      const { playerId, command, notes } = JSON.parse(
+        next.body,
+      ) as HistoryCommand;
+      const checked = state.log.length;
+      try {
+        state = applyCommand(state, playerId, command);
+      } catch {
+        break;
+      }
+      if (notes) state = { ...state, log: [...state.log, ...notes] };
+      if (!agrees(state.log, final.log, checked)) break;
+      if (state.log.length >= seq) return state;
+    }
+  }
+  return null;
+}
+
+/** A read-only view of a rebuilt game: nothing in it can be acted on. */
+export function reviewView(state: GameState, playerId: string): PlayerView {
+  const view = projectView(state, playerId);
+  return { ...view, actions: [], decision: null, parallel: null };
+}

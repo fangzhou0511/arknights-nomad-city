@@ -1,4 +1,12 @@
 import { assetUrl } from "../resource-media.ts";
+import {
+  DILEMMA_MARKER_NOTE,
+  DILEMMA_STATE_TEXT,
+  ENTREPRENEUR_MARKER_NAMES,
+  MARKER_NOTES,
+  dilemmaActions,
+  dilemmaState,
+} from "../entrepreneur-markers.ts";
 import { useState, type CSSProperties } from "react";
 import {
   ENTREPRENEURS,
@@ -11,27 +19,28 @@ import {
   ROLE_BY_ID,
   facilityText,
 } from "../../../../packages/rules/src/data.ts";
-import type { PlayerView } from "../../../../packages/rules/src/types.ts";
+import type {
+  LegalAction,
+  PlayerView,
+} from "../../../../packages/rules/src/types.ts";
 import type { CardDetail } from "./ActionComposer.tsx";
 import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
 
 export function EntrepreneurDossier({
   game,
   onDetail,
+  onUse,
 }: {
   game: PlayerView;
   onDetail: (d: CardDetail) => void;
+  /** Start one of this seat's legal actions in the action window. */
+  onUse?: (action: LegalAction) => void;
 }) {
   const [playerId, setPlayerId] = useState(game.me);
   const p = game.players.find((p) => p.id === playerId) ?? game.players[0];
   const e = p.oripathy!;
   const identity = ENTREPRENEURS.find((who) => who.id === e.entrepreneur);
-  const markerName = (
-    { thiago: "声望", agnes: "指令", pioneer: "收集标记" } as Record<
-      string,
-      string
-    >
-  )[e.entrepreneur ?? ""];
+  const markerName = ENTREPRENEUR_MARKER_NAMES[e.entrepreneur ?? ""];
   const hasContract = game.oripathy!.contracts.includes(p.id);
   const cardButton = (
     id: string,
@@ -107,6 +116,9 @@ export function EntrepreneurDossier({
                 <div className="dossier-counter">
                   <span>{markerName}</span>
                   <b>{e.markers}</b>
+                  <p className="dossier-counter-note">
+                    {MARKER_NOTES[e.entrepreneur!]}
+                  </p>
                 </div>
               )}
               {e.entrepreneur === "paul" && (
@@ -116,7 +128,13 @@ export function EntrepreneurDossier({
                     {e.gangSlots.length}
                     <small> / 4</small>
                   </b>
+                  <p className="dossier-counter-note">{MARKER_NOTES.paul}</p>
                 </div>
+              )}
+              {identity && (
+                <p className="dossier-counter-note is-general">
+                  {DILEMMA_MARKER_NOTE}
+                </p>
               )}
               {hasContract && (
                 <div className="security-contract">
@@ -140,7 +158,7 @@ export function EntrepreneurDossier({
             </div>
             <p>
               {identity
-                ? "第 1、3、5、7 回合，各留下一张抉择。点击已归档的牌面查看效果。"
+                ? "第 1、3、5、7 回合，各留下一张抉择。点击已归档的牌面查看效果；可使用的抉择在下方直接发动。"
                 : "本局使用常规规则。专属企业家与抉择可在创建房间时开启。"}
             </p>
             <div className="oripathy-dilemma-history">
@@ -153,15 +171,24 @@ export function EntrepreneurDossier({
                           (d.side === "B" ? "-back" : ""),
                       )
                     : null;
+                const state = d ? dilemmaState(d) : null;
+                const uses =
+                  d && p.id === game.me
+                    ? dilemmaActions(game.actions, round)
+                    : [];
                 return (
-                  <div className="dossier-decision-slot" key={round}>
+                  <div
+                    className="dossier-decision-slot"
+                    key={round}
+                    data-dilemma-state={state ?? undefined}
+                  >
                     <span className="dossier-round">
                       <b>{String(round).padStart(2, "0")}</b> 回合
                     </span>
                     {d && face ? (
                       <button
-                        className={`dossier-decision-card ${d.used ? "is-used" : ""}`}
-                        aria-label={`查看第 ${round} 回合 ${d.side} 方案`}
+                        className={`dossier-decision-card is-${state}`}
+                        aria-label={`查看第 ${round} 回合 ${d.side} 方案（${DILEMMA_STATE_TEXT[state!]}）`}
                         onClick={() =>
                           onDetail({
                             title: `第 ${round} 回合 · ${d.side} 方案`,
@@ -175,12 +202,16 @@ export function EntrepreneurDossier({
                           draggable={false}
                         />
                         <b className="dossier-choice-seal">{d.side}</b>
+                        {state === "used" && (
+                          <b className="dossier-used-stamp" aria-hidden="true">
+                            已使用
+                          </b>
+                        )}
                         <span className="dossier-decision-status">
-                          {d.marker
-                            ? d.used
-                              ? "本回合已使用"
-                              : "本回合可使用"
-                            : "持续效果"}
+                          <i aria-hidden="true">
+                            {{ ready: "●", used: "✓", passive: "∞" }[state!]}
+                          </i>
+                          {DILEMMA_STATE_TEXT[state!]}
                         </span>
                       </button>
                     ) : (
@@ -191,6 +222,24 @@ export function EntrepreneurDossier({
                           {identity ? `第 ${round} 回合开启` : "未启用抉择"}
                         </small>
                       </div>
+                    )}
+                    {uses.map((a) => (
+                      <button
+                        key={a.id}
+                        className={`dossier-use is-${a.group}`}
+                        disabled={!onUse}
+                        onClick={() => onUse?.(a)}
+                      >
+                        <small>
+                          {a.group === "main" ? "主要行动" : "快速行动"}
+                        </small>
+                        去使用：{a.label} →
+                      </button>
+                    ))}
+                    {state === "ready" && p.id === game.me && !uses.length && (
+                      <small className="dossier-use-hint">
+                        现在不能发动。轮到你行动时，会出现在行动安排的「企业家技能」里；收尾阶段的效果会在收尾时询问。
+                      </small>
                     )}
                   </div>
                 );

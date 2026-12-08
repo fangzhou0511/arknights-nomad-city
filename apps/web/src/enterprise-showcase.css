@@ -369,6 +369,21 @@
   height: 15px;
   vertical-align: -2px;
 }
+.score-badge {
+  position: relative;
+  display: inline-block;
+  width: 29px;
+  height: 26px;
+  margin: 0 2px;
+  vertical-align: -8px;
+  filter: drop-shadow(0 1px 1px #332a2045);
+}
+.score-badge svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
 .enterprise-amount b {
   font-weight: 700;
   font-variant-numeric: tabular-nums;

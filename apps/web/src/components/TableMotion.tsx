@@ -1,5 +1,7 @@
 import { assetUrl } from "../resource-media.ts";
 import {
+  createContext,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -27,6 +29,13 @@ function counterDigits(value: number) {
   );
 }
 
+/**
+ * Which timeline the numbers on the table belong to: the live game, or one
+ * moment of a review. When it changes, the whole table was swapped at once,
+ * so a number that differs did not change and is not animated as a change.
+ */
+export const NumberTimeline = createContext("live");
+
 export function FlipNumber({
   value,
   splitDial = false,
@@ -34,22 +43,29 @@ export function FlipNumber({
   value: number;
   splitDial?: boolean;
 }) {
+  const timeline = useContext(NumberTimeline);
   const previous = useRef(value);
+  const previousTimeline = useRef(timeline);
   const [change, setChange] = useState<{ from: number; delta: number } | null>(
     null,
   );
   useLayoutEffect(() => {
     const from = previous.current;
+    const jumped = previousTimeline.current !== timeline;
+    previousTimeline.current = timeline;
     if (from === value) return;
     previous.current = value;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (
+      jumped ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
       setChange(null);
       return;
     }
     setChange({ from, delta: value - from });
     const timer = setTimeout(() => setChange(null), 600);
     return () => clearTimeout(timer);
-  }, [value]);
+  }, [value, timeline]);
   return (
     <span
       className={`flip-number ${change ? (change.delta > 0 ? "number-up" : "number-down") : ""}`}
@@ -189,6 +205,52 @@ export function TurnAnnouncement({ game }: { game: PlayerView }) {
   );
 }
 
+/** The round track, standing along the map's left edge. */
+export function RoundRail({ game }: { game: PlayerView }) {
+  const finished = game.phase === "finished";
+  const red = redZoneOpensAt(game.players.length);
+  return (
+    <ol
+      className="round-rail"
+      aria-label={
+        finished ? "回合轨：已到终局" : `回合轨：第 ${game.round} / 8 回合`
+      }
+    >
+      {Array.from({ length: 8 }, (_, i) => {
+        const round = i + 1;
+        const current = !finished && game.round === round;
+        const past = finished || round < game.round;
+        return (
+          <li
+            key={round}
+            className={[
+              current ? "current" : "",
+              past ? "past" : "",
+              round >= red ? "red-open" : "",
+              round === red ? "red-start" : "",
+            ].join(" ")}
+            aria-current={current ? "step" : undefined}
+            title={
+              round === red
+                ? `第 ${round} 回合起可探索红区`
+                : `第 ${round} 回合`
+            }
+          >
+            {round}
+          </li>
+        );
+      })}
+      <li
+        className={`final ${finished ? "current" : ""}`}
+        aria-current={finished ? "step" : undefined}
+        title="终局计分"
+      >
+        终
+      </li>
+    </ol>
+  );
+}
+
 export function BoardEdgeHints({
   game,
   expanded = false,
@@ -197,8 +259,28 @@ export function BoardEdgeHints({
   expanded?: boolean;
 }) {
   const [pinned, setPinned] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!pinned) return;
+    // A pinned sheet closes on Esc or on a press anywhere else on the table.
+    const away = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setPinned(false);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPinned(false);
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", key);
+    };
+  }, [pinned]);
   return (
-    <div className={`board-edge-hints ${pinned || expanded ? "pinned" : ""}`}>
+    <div
+      ref={root}
+      className={`board-edge-hints ${pinned || expanded ? "pinned" : ""}`}
+    >
       {!expanded && (
         <button
           aria-expanded={pinned}

@@ -20,6 +20,7 @@ import type {
 } from "../../../../packages/rules/src/types.ts";
 import { ResourceStock } from "./ResourceStock.tsx";
 import { PresidentBadge } from "./TableMotion.tsx";
+import { lastingStatus } from "../role-status.ts";
 
 type CityPlayer = PlayerView["players"][number];
 type ShowDetail = (value: {
@@ -373,23 +374,7 @@ function PersistentEffects({
                 />
                 <span>
                   <strong>{role.name}</strong>
-                  <small>
-                    {effect.roleId === "closure"
-                      ? `待建设施 ${effect.stash.length} 张`
-                      : effect.roleId === "o-swire"
-                        ? `合作标记 ${effect.owners?.length ?? 0}`
-                        : effect.roleId === "o-amiya"
-                          ? "下次角色生效时履行合作协议"
-                          : effect.roleId === "o-muelsyse"
-                            ? "每回合可额外盖放一张流形"
-                            : effect.roleId === "o-jessica"
-                              ? `抵押于城市 ${Number(effect.cell) + 1}`
-                              : ["dorothy", "passenger", "o-lin"].includes(
-                                    effect.roleId,
-                                  )
-                                ? `标记 ${effect.markers} / ${effect.roleId === "dorothy" ? 4 : effect.roleId === "o-lin" ? 2 : 5}`
-                                : "每次收尾可发动一次"}
-                  </small>
+                  <small>{lastingStatus(effect)}</small>
                 </span>
               </button>
               <p>{role.tactic}</p>

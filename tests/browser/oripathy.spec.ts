@@ -253,7 +253,8 @@ test("保罗的帮派免路费在棋桌显示，刷新后可以零金券确认�
   const gang = route.getByRole("button", { name: /A-02.*帮派免路费/ });
   await expect(gang).toBeVisible();
   await expect(route.getByRole("button", { name: /A-03/ })).toHaveCount(0);
-  await gang.click();
+  // A site the gang makes free costs nothing, so it is picked by itself.
+  await expect(gang).toHaveClass("picked");
   await expect(route.locator(".route-total")).toContainText(
     "1 个资源点 · 0 金券",
   );

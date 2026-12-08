@@ -4,7 +4,11 @@ import {
   PATTERN_BY_ID,
   RESOURCE_NAMES,
 } from "./data.ts";
-import { ENTREPRENEURS, oripathyArt } from "./oripathy-data.ts";
+import {
+  BLUEPRINT_TITLES,
+  ENTREPRENEURS,
+  oripathyArt,
+} from "./oripathy-data.ts";
 import type { OripathyRuntime } from "./oripathy-effects.ts";
 import type {
   Built,
@@ -16,7 +20,11 @@ import type {
   Step,
 } from "./types.ts";
 
-export const hasDilemma = (p: Player, round: number, side?: string) =>
+export const hasDilemma = (
+  p: Pick<Player, "oripathy">,
+  round: number,
+  side?: string,
+) =>
   !!p.oripathy?.dilemmas.some(
     (v) => v.round === round && (!side || v.side === side),
   );
@@ -38,24 +46,22 @@ export function paulBlocksCityMove(s: GameState, node: string): boolean {
 }
 export const allBuilt = (p: Player): Built[] =>
   Object.values(p.built).flatMap((v) => [v, ...(v.layers ?? [])]);
+/**
+ * Martin's 第五回合 subsidy (card face): an opponent building may pay 1 金券
+ * in place of 1 源岩, 源石 or 异铁 — one swap per build, not one per unit.
+ */
 export function discountCosts(
   p: Player,
   cost: Reward,
   canPay: (p: Player, cost: Reward) => boolean,
 ): Reward[] {
   const out: Reward[] = [];
-  for (let rock = 0; rock <= (cost.rock ?? 0); rock++)
-    for (let ore = 0; ore <= (cost.ore ?? 0); ore++)
-      for (let iron = 0; iron <= (cost.iron ?? 0); iron++) {
-        const reduced = {
-          ...cost,
-          rock: (cost.rock ?? 0) - rock,
-          ore: (cost.ore ?? 0) - ore,
-          iron: (cost.iron ?? 0) - iron,
-          cash: (cost.cash ?? 0) + rock + ore + iron,
-        };
-        if (canPay(p, reduced)) out.push(reduced);
-      }
+  if (canPay(p, cost)) out.push(cost);
+  for (const r of ["rock", "ore", "iron"] as const) {
+    if (!(cost[r] ?? 0)) continue;
+    const swapped = { ...cost, [r]: cost[r]! - 1, cash: (cost.cash ?? 0) + 1 };
+    if (canPay(p, swapped)) out.push(swapped);
+  }
   return out;
 }
 const marked = (who: string, round: number, side: string) =>
@@ -150,7 +156,12 @@ export function expertActions(s: GameState, p: Player): LegalAction[] {
   return actions;
 }
 
-const description = (who: string, round: number, side: string) => {
+/** One line on what a dilemma side does, as the choice and the table show it. */
+export const dilemmaDescription = (
+  who: string,
+  round: number,
+  side: string,
+) => {
   const text: Record<string, string[]> = {
     thiago: [
       "基础资源与低价投资／贷款资金",
@@ -239,6 +250,19 @@ export function executeExpert(
       6: [t("place", id), t("shift", id)],
       7: [t("upgrade", id, { count: 2 })],
     })[value as 0] ?? [];
+  // What each face does, in the words of its steps above, so the choice
+  // shows the effect and not just the number.
+  const diceText = (value: number) =>
+    ({
+      0: "触发一项已解锁的企业特效",
+      1: "替换一个影响力",
+      2: "获得 15 金券",
+      3: "提升一家企业 1 级合作等级",
+      4: "出售资源：源岩、源石各 3 金券，异铁 4 金券，至纯源石 15 金券",
+      5: "获得 2 源岩、2 源石、1 异铁",
+      6: "放置一次并移动一次影响力",
+      7: "提升一家企业 2 级合作等级",
+    })[value as 0] ?? "无效果";
   switch (step.kind) {
     case "o:entrepreneur-draft":
       choice(
@@ -279,7 +303,7 @@ export function executeExpert(
         ["A", "B"].map((side) =>
           o(
             side,
-            description(expert.id, s.round, side),
+            dilemmaDescription(expert.id, s.round, side),
             [t("o:dilemma-at", id, { round: s.round, side })],
             undefined,
             oripathyArt(face + (side === "B" ? "-back" : "")),
@@ -569,7 +593,7 @@ export function executeExpert(
       const gain =
         1 + (h(3, "A") ? 2 : 0) + (h(3, "B") ? 1 : 0) + (h(5, "B") ? 1 : 0);
       choice(
-        "基金投资：可选择获得声望",
+        `基金投资：${data.forced ? "" : `掷出 ${dice.join("、")}，`}可选择获得声望（现有 ${e.markers} 声望）`,
         Array.from({ length: Math.min(gain, c.stock(s, id)) + 1 }, (_, n) =>
           o(String(n), `获得 ${n} 声望`, [
             t("o:markers-gain", id, { count: n }),
@@ -588,10 +612,28 @@ export function executeExpert(
               dice.flatMap((v) => (h(3, "B") ? [v - 1, v, v + 1] : [v])),
             ),
           ];
+      // Dice showing the same value make one option: say so, with the roll,
+      // so three dice and two options read as what they are. When a second
+      // die cannot follow, say so before the player picks.
+      const second = h(3, "A") && !data.extra;
+      const counts = new Map<number, number>();
+      for (const v of dice) counts.set(v, (counts.get(v) ?? 0) + 1);
+      const notes: string[] = [];
+      if (!data.forced && !h(3, "B")) {
+        if (counts.size === 1)
+          notes.push(
+            `骰子都是 ${dice[0]} 点${second && e.markers >= 2 ? "，选完后没有另一颗可发动" : ""}`,
+          );
+        else
+          for (const [v, n] of counts)
+            if (n > 1) notes.push(`${n} 颗 ${v} 点算一个选项`);
+      }
+      if (second && e.markers < 2)
+        notes.push("声望不足 2，选完后不能再发动另一颗骰子");
       choice(
-        "基金投资：选择要发动的点数效果",
+        `基金投资：${data.forced ? "" : `掷出 ${dice.join("、")}，`}选择要发动的点数效果（${notes.map((n) => `${n}；`).join("")}现有 ${e.markers} 声望）`,
         values.map((value) =>
-          o(String(value), `发动点数 ${value} 的效果`, [
+          o(String(value), `点数 ${value}：${diceText(value)}`, [
             ...diceEffect(value),
             ...(h(3, "A") && !data.extra
               ? [t("o:investment-extra", id, { dice, chosen: value })]
@@ -603,19 +645,30 @@ export function executeExpert(
     }
     case "o:investment-extra": {
       const dice: number[] = data.dice;
-      choice("是否支付 2 声望发动另一颗点数不同的骰子", [
-        o("done", "结束本次投资", []),
-        ...(e.markers >= 2
-          ? [...new Set(dice)]
-              .filter((v) => v !== data.chosen)
-              .map((value) =>
-                o(String(value), `支付 2 声望，发动 ${value}`, [
-                  t("o:markers-spend", id, { count: 2 }),
-                  ...diceEffect(value),
-                ]),
-              )
-          : []),
-      ]);
+      const others = [...new Set(dice)].filter((v) => v !== data.chosen);
+      // Nothing to choose: say why in the log instead of an empty question.
+      if (e.markers < 2 || !others.length) {
+        log(
+          s,
+          id,
+          e.markers < 2
+            ? "声望不足 2，未发动另一颗骰子"
+            : "没有点数不同的另一颗骰子，本次投资结束",
+        );
+        return true;
+      }
+      choice(
+        `是否支付 2 声望发动另一颗点数不同的骰子（现有 ${e.markers} 声望）`,
+        [
+          o("done", "结束本次投资", []),
+          ...others.map((value) =>
+            o(String(value), `支付 2 声望，发动点数 ${value}：${diceText(value)}`, [
+              t("o:markers-spend", id, { count: 2 }),
+              ...diceEffect(value),
+            ]),
+          ),
+        ],
+      );
       return true;
     }
     case "o:gang-harvest":
@@ -897,14 +950,17 @@ export function executeExpert(
       return true;
     case "o:build-payment":
       choice(
-        "马丁技术补贴：每份基础资源可改付 1 金券",
-        discountCosts(p, data.cost, c.canPay).map((cost, index) =>
-          o(
+        "马丁技术补贴：可用 1 金券替代 1 个基础资源（每次建设一次）",
+        discountCosts(p, data.cost, c.canPay).map((cost, index) => {
+          const swapped = (["rock", "ore", "iron"] as const).find(
+            (r) => (cost[r] ?? 0) < (data.cost[r] ?? 0),
+          );
+          return o(
             String(index),
-            `${cost.rock ?? 0} 源岩、${cost.ore ?? 0} 源石、${cost.iron ?? 0} 异铁、${cost.cash ?? 0} 金券`,
+            `${swapped ? `1 金券替代 1 ${RESOURCE_NAMES[swapped]}` : "照常支付"}：${cost.rock ?? 0} 源岩、${cost.ore ?? 0} 源石、${cost.iron ?? 0} 异铁、${cost.cash ?? 0} 金券`,
             [pay(id, cost), ...data.steps],
-          ),
-        ),
+          );
+        }),
       );
       return true;
     case "o:settlement-return":
@@ -949,8 +1005,21 @@ export function executeExpert(
       const pool = s.market.filter(
         (v) => FACILITY_BY_ID[v.split("@")[0]].color !== "wild",
       );
+      // The three variants differ in where the blueprint ends up; the title
+      // says which, so the picker can warn before the card is dropped.
+      const mode =
+        step.kind === "o:blueprint-swap"
+          ? "swap"
+          : data.below
+            ? "below"
+            : "above";
+      // Blueprints share a name across colours; the colour tells them apart.
+      const name = (v: string) => {
+        const card = FACILITY_BY_ID[v.split("@")[0]];
+        return `${{ red: "红", blue: "蓝", yellow: "黄" }[card.color as string] ?? ""}色${card.name}`;
+      };
       choice(
-        "选择供应设施及同色建设图纸",
+        BLUEPRINT_TITLES[mode],
         pool.flatMap((market) =>
           e.blueprint
             .filter(
@@ -961,7 +1030,9 @@ export function executeExpert(
             .map((blueprint) =>
               o(
                 `${market}|${blueprint}`,
-                `${FACILITY_BY_ID[market.split("@")[0]].name} ↔ ${FACILITY_BY_ID[blueprint.split("@")[0]].name}`,
+                mode === "swap"
+                  ? `${name(blueprint)} ↔ ${name(market)}`
+                  : `${name(blueprint)} → ${mode === "below" ? "放到" : "盖在"} ${name(market)} ${mode === "below" ? "下方" : "上方"}`,
                 [
                   t("o:blueprint-change", id, {
                     market,

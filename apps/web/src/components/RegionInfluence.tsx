@@ -1,0 +1,240 @@
+import { useState, type CSSProperties } from "react";
+import { PLAYER_COLORS } from "../../../../packages/rules/src/data.ts";
+import type {
+  PlayerView,
+  RegionStanding,
+} from "../../../../packages/rules/src/types.ts";
+
+/** A region and, within it, one player's pieces to pick out on the map. */
+export type RegionFocus = { region: string; playerId: string | null };
+
+/** The region colours printed on the board. */
+export const REGION_COLORS: Record<string, string> = {
+  A: "#2f4f86",
+  B: "#e0703a",
+  C: "#5fae9c",
+  D: "#9a7fd0",
+  E: "#e3a22c",
+  F: "#b8322e",
+  G: "#3e9a63",
+  R: "#c9c2b3",
+};
+const regionName = (region: string) =>
+  region === "R" ? "航道 R" : `${region} 区`;
+
+function breakdown(cell: RegionStanding["players"][number]) {
+  return [
+    `影响力 ${cell.influence}`,
+    cell.city ? `城市 ${cell.city}` : "",
+    cell.other ? `合约／帮派 ${cell.other}` : "",
+  ]
+    .filter(Boolean)
+    .join(" + ");
+}
+
+/**
+ * Every region's influence by player, as the end-game scoring counts it, and
+ * who would score it. Pointing at a row picks the region out on the map with
+ * its leader's pieces; pointing at a cell picks out that player's. When the
+ * game is over the scorer of each region is marked.
+ */
+export function RegionInfluenceTable({
+  game,
+  focus,
+  onFocus,
+}: {
+  game: PlayerView;
+  focus: RegionFocus | null;
+  onFocus: (focus: RegionFocus | null) => void;
+}) {
+  const [pinned, setPinned] = useState<RegionFocus | null>(null);
+  const standings = game.regionStandings ?? [];
+  const finished = game.phase === "finished";
+  const show = (next: RegionFocus | null) => onFocus(next ?? pinned);
+  const pin = (next: RegionFocus) => {
+    const same =
+      pinned?.region === next.region && pinned.playerId === next.playerId;
+    setPinned(same ? null : next);
+    onFocus(same ? null : next);
+  };
+  return (
+    <table className="region-influence-table" onMouseLeave={() => show(null)}>
+      <thead>
+        <tr>
+          <th scope="col">区域</th>
+          {game.players.map((p) => (
+            <th
+              key={p.id}
+              scope="col"
+              title={p.name}
+              style={{ "--seat-color": PLAYER_COLORS[p.seat] } as CSSProperties}
+            >
+              <span className="region-player">{p.name}</span>
+            </th>
+          ))}
+          <th scope="col">{finished ? "得分" : "现归属"}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {standings.map((r) => {
+          const lead = r.winner ?? null;
+          const owner = game.players.find((p) => p.id === lead);
+          const rowFocus = focus?.region === r.region;
+          return (
+            <tr
+              key={r.region}
+              data-region={r.region}
+              className={rowFocus ? "is-focus" : ""}
+              onMouseEnter={() => show({ region: r.region, playerId: lead })}
+            >
+              <th scope="row">
+                <button
+                  className="region-chip"
+                  style={
+                    {
+                      "--region-color": REGION_COLORS[r.region],
+                    } as CSSProperties
+                  }
+                  onClick={() => pin({ region: r.region, playerId: lead })}
+                  onFocus={() => show({ region: r.region, playerId: lead })}
+                  aria-label={`在地图上标出${regionName(r.region)}`}
+                >
+                  {r.region}
+                </button>
+              </th>
+              {r.players.map((cell) => {
+                const p = game.players.find((v) => v.id === cell.playerId)!;
+                const scorer = cell.playerId === r.winner;
+                const tied = !r.winner && r.leaders.includes(cell.playerId);
+                return (
+                  <td
+                    key={cell.playerId}
+                    data-player={cell.playerId}
+                    className={[
+                      scorer ? "is-scorer" : "",
+                      tied ? "is-tied" : "",
+                      rowFocus && focus?.playerId === cell.playerId
+                        ? "is-focus"
+                        : "",
+                    ].join(" ")}
+                    style={
+                      { "--seat-color": PLAYER_COLORS[p.seat] } as CSSProperties
+                    }
+                    onMouseEnter={(e) => {
+                      e.stopPropagation();
+                      show({ region: r.region, playerId: cell.playerId });
+                    }}
+                    onClick={() =>
+                      pin({ region: r.region, playerId: cell.playerId })
+                    }
+                    title={`${p.name} · ${regionName(r.region)}：${breakdown(cell)}`}
+                  >
+                    {cell.total || "·"}
+                  </td>
+                );
+              })}
+              <td
+                className="region-owner"
+                title={
+                  owner
+                    ? `${owner.name}${finished ? "得" : "现可得"} ${r.points} 分`
+                    : r.leaders.length > 1
+                      ? "平局，无人得分"
+                      : "无人有影响力"
+                }
+              >
+                {owner ? (
+                  <span
+                    className="region-owner-points"
+                    style={
+                      {
+                        "--seat-color": PLAYER_COLORS[owner.seat],
+                      } as CSSProperties
+                    }
+                  >
+                    {finished ? `+${r.points}` : `${r.points} 分`}
+                  </span>
+                ) : r.leaders.length > 1 ? (
+                  "平局"
+                ) : (
+                  "—"
+                )}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+/**
+ * The table docked in the empty space right of the map when there is room,
+ * otherwise a button that opens it in a window.
+ */
+export function RegionInfluencePanel({
+  game,
+  docked,
+  focus,
+  onFocus,
+}: {
+  game: PlayerView;
+  docked: boolean;
+  focus: RegionFocus | null;
+  onFocus: (focus: RegionFocus | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!game.regionStandings?.length) return null;
+  const table = (
+    <RegionInfluenceTable game={game} focus={focus} onFocus={onFocus} />
+  );
+  if (docked)
+    return (
+      <aside className="region-influence is-docked" aria-label="区域影响力">
+        <header>
+          <strong>区域影响力</strong>
+          <small>
+            {game.phase === "finished"
+              ? "终局区域得分"
+              : "按终局计分统计 · 指向一格在地图上标出"}
+          </small>
+        </header>
+        {table}
+      </aside>
+    );
+  return (
+    <>
+      <button
+        className="region-influence-toggle"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen(!open);
+          if (open) onFocus(null);
+        }}
+      >
+        区域影响力
+      </button>
+      {open && (
+        <aside
+          className="region-influence is-floating"
+          role="dialog"
+          aria-label="区域影响力"
+        >
+          <header>
+            <strong>区域影响力</strong>
+            <button
+              aria-label="关闭区域影响力"
+              onClick={() => {
+                setOpen(false);
+                onFocus(null);
+              }}
+            >
+              ×
+            </button>
+          </header>
+          {table}
+        </aside>
+      )}
+    </>
+  );
+}
