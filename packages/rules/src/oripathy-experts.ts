@@ -4,7 +4,11 @@ import {
   PATTERN_BY_ID,
   RESOURCE_NAMES,
 } from "./data.ts";
-import { ENTREPRENEURS, oripathyArt } from "./oripathy-data.ts";
+import {
+  BLUEPRINT_TITLES,
+  ENTREPRENEURS,
+  oripathyArt,
+} from "./oripathy-data.ts";
 import type { OripathyRuntime } from "./oripathy-effects.ts";
 import type {
   Built,
@@ -152,7 +156,12 @@ export function expertActions(s: GameState, p: Player): LegalAction[] {
   return actions;
 }
 
-const description = (who: string, round: number, side: string) => {
+/** One line on what a dilemma side does, as the choice and the table show it. */
+export const dilemmaDescription = (
+  who: string,
+  round: number,
+  side: string,
+) => {
   const text: Record<string, string[]> = {
     thiago: [
       "基础资源与低价投资／贷款资金",
@@ -281,7 +290,7 @@ export function executeExpert(
         ["A", "B"].map((side) =>
           o(
             side,
-            description(expert.id, s.round, side),
+            dilemmaDescription(expert.id, s.round, side),
             [t("o:dilemma-at", id, { round: s.round, side })],
             undefined,
             oripathyArt(face + (side === "B" ? "-back" : "")),
@@ -983,8 +992,21 @@ export function executeExpert(
       const pool = s.market.filter(
         (v) => FACILITY_BY_ID[v.split("@")[0]].color !== "wild",
       );
+      // The three variants differ in where the blueprint ends up; the title
+      // says which, so the picker can warn before the card is dropped.
+      const mode =
+        step.kind === "o:blueprint-swap"
+          ? "swap"
+          : data.below
+            ? "below"
+            : "above";
+      // Blueprints share a name across colours; the colour tells them apart.
+      const name = (v: string) => {
+        const card = FACILITY_BY_ID[v.split("@")[0]];
+        return `${{ red: "红", blue: "蓝", yellow: "黄" }[card.color as string] ?? ""}色${card.name}`;
+      };
       choice(
-        "选择供应设施及同色建设图纸",
+        BLUEPRINT_TITLES[mode],
         pool.flatMap((market) =>
           e.blueprint
             .filter(
@@ -995,7 +1017,9 @@ export function executeExpert(
             .map((blueprint) =>
               o(
                 `${market}|${blueprint}`,
-                `${FACILITY_BY_ID[market.split("@")[0]].name} ↔ ${FACILITY_BY_ID[blueprint.split("@")[0]].name}`,
+                mode === "swap"
+                  ? `${name(blueprint)} ↔ ${name(market)}`
+                  : `${name(blueprint)} → ${mode === "below" ? "放到" : "盖在"} ${name(market)} ${mode === "below" ? "下方" : "上方"}`,
                 [
                   t("o:blueprint-change", id, {
                     market,

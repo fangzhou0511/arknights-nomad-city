@@ -21,6 +21,7 @@ import {
   ORIPATHY_OPERATIVES,
   ORIPATHY_RULES_VERSION,
   ENTREPRENEURS,
+  BLUEPRINT_TITLES,
   oripathyEnterpriseImage,
 } from "../packages/rules/src/oripathy-data.ts";
 import type { GameState, Step } from "../packages/rules/src/types.ts";
@@ -1042,5 +1043,52 @@ describe("感染者整局回归", () => {
       initial,
     );
     expect(replay).toEqual(s);
+  });
+});
+
+describe("马丁图纸选择", () => {
+  function martin() {
+    const s = fixture();
+    const e = s.players[0].oripathy!;
+    e.entrepreneur = "martin";
+    e.blueprint = ["o-urban-red@p0-0", "o-urban-blue@p0-0"];
+    const red = Object.keys(FACILITY_BY_ID).find(
+      (id) => FACILITY_BY_ID[id].color === "red" && !id.startsWith("o-urban-"),
+    )!;
+    s.market[0] = `${red}@99`;
+    return { s, market: s.market[0] };
+  }
+  it.each([
+    ["o:blueprint-swap", {}, "swap", "↔"],
+    ["o:blueprint-stack", { below: true }, "below", "放到"],
+    ["o:blueprint-stack", { below: false }, "above", "盖在"],
+  ] as const)("%s %o 的标题与选项写明图纸去向", (kind, data, mode, word) => {
+    const { s: start, market } = martin();
+    const s = effect(start, [step(kind, data)]);
+    expect(s.decision!.title).toBe(BLUEPRINT_TITLES[mode]);
+    const option = s.decision!.options.find(
+      (v) => v.id === `${market}|o-urban-red@p0-0`,
+    )!;
+    expect(option.label).toContain("红色城市化区域");
+    expect(option.label).toContain(word);
+    // Only same-colour pairs are offered.
+    expect(
+      s.decision!.options.some(
+        (v) => v.id.endsWith("|o-urban-blue@p0-0") && v.id.startsWith(market),
+      ),
+    ).toBe(false);
+  });
+  it("盖到上方时图纸成为最上层，放到下方时原设施仍在上", () => {
+    const { s: start, market } = martin();
+    let above = effect(structuredClone(start), [
+      step("o:blueprint-stack", { below: false }),
+    ]);
+    above = choose(above, `${market}|o-urban-red@p0-0`);
+    expect(above.market[0]).toBe("o-urban-red@p0-0");
+    expect(above.oripathy!.marketUnder["o-urban-red@p0-0"]).toEqual([market]);
+    let below = effect(start, [step("o:blueprint-stack", { below: true })]);
+    below = choose(below, `${market}|o-urban-red@p0-0`);
+    expect(below.market[0]).toBe(market);
+    expect(below.oripathy!.marketUnder[market]).toEqual(["o-urban-red@p0-0"]);
   });
 });

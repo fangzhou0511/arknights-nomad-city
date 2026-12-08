@@ -1935,6 +1935,15 @@ function GameRoom({
                 onCity={setCityPlayer}
                 onSupply={() => setDrawer("supply")}
                 onEnterprise={() => setDrawer("enterprise")}
+                onUseDilemma={
+                  reviewing || net.busy || net.status !== "online"
+                    ? undefined
+                    : (a) => {
+                        action(a);
+                        setDrawer(null);
+                        showInteraction("action");
+                      }
+                }
               />
               {/* The live game: stepping into a review is not a change to report. */}
               <TableFeedback game={live.game ?? game} />

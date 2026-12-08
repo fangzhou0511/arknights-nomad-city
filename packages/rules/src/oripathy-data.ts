@@ -304,3 +304,11 @@ export const ENTREPRENEURS = [
     dilemmas: ["1393", "1392", "1391", "1390"],
   },
 ] as const;
+
+/** Titles of Martin's blueprint choices; the client reads the mode from them. */
+export const BLUEPRINT_TITLES = {
+  swap: "马丁：建设图纸与同色供应设施互换",
+  below: "马丁：把建设图纸叠放到同色供应设施下方",
+  above: "马丁：把建设图纸盖在同色供应设施上方",
+} as const;
+export type BlueprintMode = keyof typeof BLUEPRINT_TITLES;

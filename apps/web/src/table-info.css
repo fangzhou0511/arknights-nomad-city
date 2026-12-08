@@ -511,3 +511,94 @@
 .extension-picker .build-card > button:first-child strong {
   color: var(--hub-color, inherit);
 }
+
+/* Dilemma tags open their card: a slight lift on hover says they can. */
+.dilemma-chip[role="button"] {
+  cursor: pointer;
+  transition:
+    filter 0.12s,
+    box-shadow 0.12s;
+}
+.dilemma-chip[role="button"]:hover,
+.dilemma-chip[aria-expanded="true"] {
+  filter: brightness(1.14);
+  box-shadow: 0 0 0 1px rgba(255, 246, 222, 0.75);
+}
+.dilemma-chip[role="button"]:focus-visible {
+  outline: 2px solid #c9a24a;
+  outline-offset: 1px;
+}
+.dilemma-popover {
+  position: fixed;
+  z-index: 80;
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  padding: 10px 12px 12px;
+  color: #3b3122;
+  background: #f4ead2;
+  border: 1px solid #a99064;
+  border-top: 3px solid #8a5a1c;
+  box-shadow: 0 10px 28px rgba(20, 16, 10, 0.45);
+  outline: none;
+}
+.dilemma-popover header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dilemma-popover header small {
+  display: block;
+  color: #7a6440;
+  font-size: 11px;
+}
+.dilemma-popover h4 {
+  margin: 2px 0 8px;
+  font-size: 15px;
+}
+.dilemma-popover-close {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: #5c4a2c;
+  font-size: 18px;
+  line-height: 1;
+  background: none;
+  border: 1px solid #c4ad80;
+  cursor: pointer;
+}
+.dilemma-popover-close:hover {
+  background: #e9dcbc;
+}
+.dilemma-popover img {
+  display: block;
+  width: 100%;
+  max-height: 300px;
+  object-fit: contain;
+}
+.dilemma-popover-summary {
+  margin: 8px 0 4px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.dilemma-popover-state {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+}
+.dilemma-popover-state i {
+  font-style: normal;
+}
+.dilemma-popover[data-state="ready"] .dilemma-popover-state {
+  color: #4d7a31;
+}
+.dilemma-popover[data-state="used"] .dilemma-popover-state {
+  color: #7a7566;
+}
+.dilemma-popover[data-state="passive"] .dilemma-popover-state {
+  color: #3d4a5c;
+}
