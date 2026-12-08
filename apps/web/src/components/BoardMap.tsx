@@ -16,7 +16,7 @@ import type {
   LegalAction,
   PlayerView,
 } from "../../../../packages/rules/src/types.ts";
-import { TablePiece } from "./TablePieces.tsx";
+import { influenceLook, TablePiece } from "./TablePieces.tsx";
 import { RouteOverlay } from "./MapRoutes.tsx";
 import { ScoreTrack } from "./TableMotion.tsx";
 import { OriginiumFog } from "./OriginiumFog.tsx";
@@ -385,9 +385,11 @@ export function BoardMap({
               )}
               {state.slots.map((owner, i) => {
                 if (!owner) return null;
-                const p = game.players.find((p) => p.id === owner) ?? {
-                  seat: 4,
-                };
+                const look = influenceLook(
+                  game.players,
+                  owner,
+                  `${site.id}:${i}`,
+                );
                 const handle = influence.handle(`${site.id}:${i}`);
                 return (
                   <g
@@ -408,14 +410,8 @@ export function BoardMap({
                   >
                     <TablePiece
                       kind="influence"
-                      seat={p.seat}
-                      variant={
-                        game.players.some((v) =>
-                          v.oripathy?.gangSlots.includes(`${site.id}:${i}`),
-                        )
-                          ? "gang"
-                          : undefined
-                      }
+                      seat={look.seat}
+                      variant={look.variant}
                       x={influencePoint(game, `${site.id}:${i}`).x}
                       y={influencePoint(game, `${site.id}:${i}`).y}
                     />

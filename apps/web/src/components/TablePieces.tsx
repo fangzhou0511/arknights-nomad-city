@@ -3,7 +3,11 @@ import {
   PLAYER_COLORS,
   PLAYER_SYMBOLS,
 } from "../../../../packages/rules/src/data.ts";
-import type { Resource } from "../../../../packages/rules/src/types.ts";
+import { SECURITY_PLAYER_ID } from "../../../../packages/rules/src/oripathy-data.ts";
+import type {
+  PlayerView,
+  Resource,
+} from "../../../../packages/rules/src/types.ts";
 import primePiece from "../art/originium-prime.obj?piece";
 import printedNotes from "../art/columbian-notes.svg?no-inline";
 import scoreCounter from "../art/score-counter.svg?no-inline";
@@ -72,6 +76,25 @@ function points(vertices: Point[]) {
     )
     .join(" ");
 }
+/** Stonehoove security: ink-black body and a shield, unlike any seat colour. */
+export const SECURITY_PIECE_COLOR = "#33383d";
+const SHIELD =
+  "M0 -18.6 L4.6 -16.7 V-13.3 C4.6 -10.8 2.5 -9.2 0 -8.2 C-2.5 -9.2 -4.6 -10.8 -4.6 -13.3 V-16.7 Z";
+export type PieceVariant = "gang" | "security";
+/** How an influence piece in a map slot looks: its seat colour, a gang or security. */
+export function influenceLook(
+  players: PlayerView["players"],
+  owner: string,
+  slot: string,
+): { seat: number; variant?: PieceVariant } {
+  if (owner === SECURITY_PLAYER_ID) return { seat: -1, variant: "security" };
+  return {
+    seat: players.find((p) => p.id === owner)?.seat ?? 0,
+    variant: players.some((p) => p.oripathy?.gangSlots.includes(slot))
+      ? "gang"
+      : undefined,
+  };
+}
 export function TablePiece({
   kind,
   seat,
@@ -85,16 +108,23 @@ export function TablePiece({
   x?: number;
   y?: number;
   ghost?: boolean;
-  variant?: "gang";
+  variant?: PieceVariant;
 }) {
   const city = kind === "city";
-  const color = variant === "gang" ? "#9663b8" : PLAYER_COLORS[seat];
+  const security = variant === "security";
+  const color =
+    variant === "gang"
+      ? "#9663b8"
+      : security
+        ? SECURITY_PIECE_COLOR
+        : PLAYER_COLORS[seat];
   return (
     <g
       transform={`translate(${x} ${y})`}
       className={`table-piece piece-${kind} ${ghost ? "ghost-piece" : ""}`}
       pointerEvents="none"
-      data-seat={seat}
+      data-seat={security ? undefined : seat}
+      data-variant={variant}
     >
       <ellipse
         cx="1"
@@ -136,38 +166,49 @@ export function TablePiece({
             )}
             <path
               d="M-8.6 -14 L0 -18.3 L8.6 -14 L0 -9.7 Z"
-              fill={tint(color, 0.65)}
-              stroke="#fff3cd"
+              fill={tint(color, security ? 0.45 : 0.65)}
+              stroke={security ? tint(color, 0.8) : "#fff3cd"}
               strokeWidth=".65"
             />
             <path
               d="M0 -9.7 V-2.5 M-8.6 -14 V-7 M8.6 -14 V-7"
               fill="none"
-              stroke={tint(color, 0.6)}
+              stroke={tint(color, security ? 0.4 : 0.6)}
               strokeWidth=".8"
             />
             <path
               d="M-10.3 0 L0 5.2 L10.3 0"
               fill="none"
-              stroke="#d8bf84"
+              stroke={security ? tint(color, 0.3) : "#d8bf84"}
               strokeWidth="1.2"
             />
           </>
         )}
-        <text
-          x="0"
-          y={city ? 1 : -10.5}
-          className="piece-symbol"
-          textAnchor="middle"
-          fill="#fff8df"
-          fontSize={city ? 12 : 9}
-          fontWeight="800"
-          stroke="#1a2425"
-          strokeWidth="2"
-          paintOrder="stroke"
-        >
-          {PLAYER_SYMBOLS[seat]}
-        </text>
+        {security && !city ? (
+          <path
+            className="piece-symbol piece-shield"
+            d={SHIELD}
+            fill="#e8ecef"
+            stroke="#0d1013"
+            strokeWidth="1.1"
+            strokeLinejoin="round"
+          />
+        ) : (
+          <text
+            x="0"
+            y={city ? 1 : -10.5}
+            className="piece-symbol"
+            textAnchor="middle"
+            fill="#fff8df"
+            fontSize={city ? 12 : 9}
+            fontWeight="800"
+            stroke="#1a2425"
+            strokeWidth="2"
+            paintOrder="stroke"
+          >
+            {PLAYER_SYMBOLS[seat]}
+          </text>
+        )}
       </g>
     </g>
   );
