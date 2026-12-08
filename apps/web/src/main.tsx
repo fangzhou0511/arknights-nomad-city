@@ -81,6 +81,7 @@ import { RoutePanel } from "./components/MapRoutes.tsx";
 import {
   ActiveEntrepreneur,
   BoardEdgeHints,
+  RoundRail,
   NumberTimeline,
   TurnAnnouncement,
 } from "./components/TableMotion.tsx";
@@ -132,6 +133,8 @@ import {
   type InfluenceTransfer,
 } from "./components/InfluenceDrag.tsx";
 
+// Width of the round rail beside the map, gap included.
+const ROUND_RAIL_WIDTH = 34;
 const phaseNames: Record<string, string> = {
   setup: "开局入场",
   select: "角色盖放",
@@ -825,8 +828,9 @@ function GameRoom({
     const node = boardViewport.current;
     if (!node) return;
     const resize = () => {
+      // Off the phone, the round rail stands beside the map.
       const size = Math.min(
-        node.clientWidth,
+        node.clientWidth - (phone ? 0 : ROUND_RAIL_WIDTH),
         node.clientHeight * (game ? mapBounds(game).w / mapBounds(game).h : 1),
       );
       setBoardSide(size);
@@ -836,7 +840,7 @@ function GameRoom({
     observer.observe(node);
     resize();
     return () => observer.disconnect();
-  }, [!!game, game?.players.length, overview]);
+  }, [!!game, game?.players.length, overview, phone]);
   useEffect(() => {
     if (!scroll.current) return;
     // In a review the journal opens at the entry on the table.
@@ -1576,130 +1580,137 @@ function GameRoom({
                 pan.current = null;
               }}
             >
-              <div
-                className="board-surface"
-                style={{
-                  width: `${boardSide * zoom}px`,
-                  aspectRatio: `${mapBounds(game).w} / ${mapBounds(game).h}`,
-                }}
-              >
-                <img
-                  className="board-terrain"
+              <div className="board-stage">
+                {!phone && <RoundRail game={game} />}
+                <div
+                  className="board-surface"
                   style={{
-                    width: `${(1000 / mapBounds(game).w) * 100}%`,
-                    height: `${(1000 / mapBounds(game).h) * 100}%`,
-                    left: `${(-mapBounds(game).x / mapBounds(game).w) * 100}%`,
-                    top: `${(-mapBounds(game).y / mapBounds(game).h) * 100}%`,
+                    width: `${boardSide * zoom}px`,
+                    aspectRatio: `${mapBounds(game).w} / ${mapBounds(game).h}`,
                   }}
-                  src={assetUrl("/assets/terrain-margin-v1.webp")}
-                  sizes={`${boardSide * zoom}px`}
-                  alt=""
-                  aria-hidden="true"
-                  draggable={false}
-                />
-                <img
-                  className={`board-art board-${game.players.length === 4 ? 4 : 3}`}
-                  style={{
-                    width: `${(1000 / mapBounds(game).w) * 100}%`,
-                    height: `${(1000 / mapBounds(game).h) * 100}%`,
-                    left: `${(-mapBounds(game).x / mapBounds(game).w) * 100}%`,
-                    top: `${(-mapBounds(game).y / mapBounds(game).h) * 100}%`,
-                  }}
-                  src={assetUrl(game.board.image.replace(".webp", "-hd.webp"))}
-                  srcSet={`${assetUrl(game.board.image)} 2400w, ${assetUrl(game.board.image.replace(".webp", "-hd.webp"))} 5000w`}
-                  sizes={`${boardSide * zoom}px`}
-                  alt=""
-                  aria-hidden="true"
-                  draggable={false}
-                />
-                <BoardMap
-                  game={game}
-                  confirm={confirm}
-                  target={target}
-                  placement={plannedPlacement}
-                  placements={placements}
-                  choosePlacement={selectPlacement}
-                  quickPlacement={(choice) => selectPlacement(choice, true)}
-                  boardChoice={boardChoice}
-                  chooseSite={pickSite}
-                  quickSite={quickSite}
-                  regionFocus={regionFocus}
-                  disabled={net.busy || net.status !== "online"}
-                  onInfluenceDrop={(move) => {
-                    const legal =
-                      game.decision?.kind === "shift-to"
-                        ? game.actions.find(
-                            (a) => a.command.optionId === move.to,
-                          )
-                        : game.decision?.kind === "shift-from"
+                >
+                  <img
+                    className="board-terrain"
+                    style={{
+                      width: `${(1000 / mapBounds(game).w) * 100}%`,
+                      height: `${(1000 / mapBounds(game).h) * 100}%`,
+                      left: `${(-mapBounds(game).x / mapBounds(game).w) * 100}%`,
+                      top: `${(-mapBounds(game).y / mapBounds(game).h) * 100}%`,
+                    }}
+                    src={assetUrl("/assets/terrain-margin-v1.webp")}
+                    sizes={`${boardSide * zoom}px`}
+                    alt=""
+                    aria-hidden="true"
+                    draggable={false}
+                  />
+                  <img
+                    className={`board-art board-${game.players.length === 4 ? 4 : 3}`}
+                    style={{
+                      width: `${(1000 / mapBounds(game).w) * 100}%`,
+                      height: `${(1000 / mapBounds(game).h) * 100}%`,
+                      left: `${(-mapBounds(game).x / mapBounds(game).w) * 100}%`,
+                      top: `${(-mapBounds(game).y / mapBounds(game).h) * 100}%`,
+                    }}
+                    src={assetUrl(
+                      game.board.image.replace(".webp", "-hd.webp"),
+                    )}
+                    srcSet={`${assetUrl(game.board.image)} 2400w, ${assetUrl(game.board.image.replace(".webp", "-hd.webp"))} 5000w`}
+                    sizes={`${boardSide * zoom}px`}
+                    alt=""
+                    aria-hidden="true"
+                    draggable={false}
+                  />
+                  <BoardMap
+                    game={game}
+                    confirm={confirm}
+                    target={target}
+                    placement={plannedPlacement}
+                    placements={placements}
+                    choosePlacement={selectPlacement}
+                    quickPlacement={(choice) => selectPlacement(choice, true)}
+                    boardChoice={boardChoice}
+                    chooseSite={pickSite}
+                    quickSite={quickSite}
+                    regionFocus={regionFocus}
+                    disabled={net.busy || net.status !== "online"}
+                    onInfluenceDrop={(move) => {
+                      const legal =
+                        game.decision?.kind === "shift-to"
                           ? game.actions.find(
-                              (a) => a.command.optionId === move.from,
+                              (a) => a.command.optionId === move.to,
+                            )
+                          : game.decision?.kind === "shift-from"
+                            ? game.actions.find(
+                                (a) => a.command.optionId === move.from,
+                              )
+                            : game.actions.find(
+                                (a) =>
+                                  a.command.type === "main" &&
+                                  a.command.action === "shift",
+                              );
+                      if (!legal) return;
+                      setConfirm(legal);
+                      setPlannedCity(null);
+                      setPlannedPlacement(null);
+                      setTarget("");
+                      setPlannedInfluence(move);
+                      showInteraction(null);
+                    }}
+                    onInfluenceKeyboard={(from) => {
+                      const legal =
+                        game.decision?.kind === "shift-from"
+                          ? game.actions.find(
+                              (a) => a.command.optionId === from,
                             )
                           : game.actions.find(
                               (a) =>
                                 a.command.type === "main" &&
                                 a.command.action === "shift",
                             );
-                    if (!legal) return;
-                    setConfirm(legal);
-                    setPlannedCity(null);
-                    setPlannedPlacement(null);
-                    setTarget("");
-                    setPlannedInfluence(move);
-                    showInteraction(null);
-                  }}
-                  onInfluenceKeyboard={(from) => {
-                    const legal =
-                      game.decision?.kind === "shift-from"
-                        ? game.actions.find((a) => a.command.optionId === from)
-                        : game.actions.find(
-                            (a) =>
-                              a.command.type === "main" &&
-                              a.command.action === "shift",
-                          );
-                    if (legal) action(legal);
-                    openAction();
-                  }}
-                  onCityKeyboard={() => {
-                    const city = game.actions.find(
-                      (a) =>
-                        a.command.type === "main" &&
-                        a.command.action === "city",
-                    );
-                    if (city) action(city);
-                    openAction();
-                  }}
-                  onCityDrop={(destination, optionId) => {
-                    if (decision?.kind === "city") {
-                      const option = game.actions.find(
+                      if (legal) action(legal);
+                      openAction();
+                    }}
+                    onCityKeyboard={() => {
+                      const city = game.actions.find(
                         (a) =>
-                          a.command.optionId === optionId &&
-                          a.target === destination,
+                          a.command.type === "main" &&
+                          a.command.action === "city",
                       );
-                      if (option)
-                        submit(option, {
-                          placement: null,
-                          city: null,
-                          influence: null,
-                        });
-                      return;
-                    }
-                    const main = game.actions.find(
-                      (a) =>
-                        a.command.type === "main" &&
-                        a.command.action === "city",
-                    );
-                    const move = game.cityDestinations?.find(
-                      (d) => d.optionId === optionId,
-                    );
-                    if (!main || !move) return;
-                    submit(main, {
-                      placement: null,
-                      city: move,
-                      influence: null,
-                    });
-                  }}
-                />
+                      if (city) action(city);
+                      openAction();
+                    }}
+                    onCityDrop={(destination, optionId) => {
+                      if (decision?.kind === "city") {
+                        const option = game.actions.find(
+                          (a) =>
+                            a.command.optionId === optionId &&
+                            a.target === destination,
+                        );
+                        if (option)
+                          submit(option, {
+                            placement: null,
+                            city: null,
+                            influence: null,
+                          });
+                        return;
+                      }
+                      const main = game.actions.find(
+                        (a) =>
+                          a.command.type === "main" &&
+                          a.command.action === "city",
+                      );
+                      const move = game.cityDestinations?.find(
+                        (d) => d.optionId === optionId,
+                      );
+                      if (!main || !move) return;
+                      submit(main, {
+                        placement: null,
+                        city: move,
+                        influence: null,
+                      });
+                    }}
+                  />
+                </div>
               </div>
             </div>
             <RegionInfluencePanel
