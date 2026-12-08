@@ -114,8 +114,8 @@ clips = {
     'dorothy': (22, (390, 222, 582, 489)),
     'silverash': (22, (678, 222, 870, 489)),
     'mudrock': (22, (969, 222, 1161, 489)),
-    'passenger': (22, (109, 819, 302, 1095)),
-    'eunectes': (22, (679, 819, 872, 1096)),
+    'passenger': (22, (109, 818, 300, 1084)),
+    'eunectes': (22, (679, 815, 872, 1081)),
 }
 folder = OUT / 'operatives'
 folder.mkdir(exist_ok=True)
