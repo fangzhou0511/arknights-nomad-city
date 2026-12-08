@@ -8,7 +8,15 @@ const FOUNDERS = [
   ["艾格尼丝·史密斯", "规划与决断"],
 ];
 
-/** Each printed face moves independently; focus and touch can lift a card too. */
+/**
+ * Each printed face moves independently; focus and touch can lift a card too.
+ *
+ * The prints and the buttons are separate layers. A lifted print rises above
+ * its neighbours and would otherwise keep the pointer over the area of the
+ * card behind it, so that card could barely be reached. The buttons stay in
+ * the resting fan order above the prints, so whichever card rests under the
+ * pointer is the one that lifts.
+ */
 export function FoundersDisplay() {
   const [hovered, setHovered] = useState<number | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
@@ -19,10 +27,29 @@ export function FoundersDisplay() {
         105
       </span>
       {FOUNDERS.map(([name, theme], i) => (
+        <span
+          key={name}
+          aria-hidden="true"
+          className={`founder-card founder-card-${i} ${active === i ? "is-lifted" : ""}`}
+        >
+          <span className="founder-print">
+            <img
+              src={assetUrl(`/assets/entrepreneur-${i}.webp`)}
+              alt=""
+              draggable={false}
+            />
+            <span className="founder-card-label">
+              <small>0{i + 1} / FOUNDER</small>
+              <b>{theme}</b>
+            </span>
+          </span>
+        </span>
+      ))}
+      {FOUNDERS.map(([name], i) => (
         <button
           key={name}
           type="button"
-          className={`founder-card founder-card-${i} ${active === i ? "is-lifted" : ""}`}
+          className={`founder-card founder-card-${i} founder-hit ${active === i ? "is-lifted" : ""}`}
           aria-label={`查看企业家 ${name}`}
           aria-pressed={picked === i}
           onPointerEnter={(e) => {
@@ -35,17 +62,12 @@ export function FoundersDisplay() {
           onBlur={() => setHovered(null)}
           onClick={() => setPicked(picked === i ? null : i)}
         >
-          <span className="founder-print">
-            <img
-              src={assetUrl(`/assets/entrepreneur-${i}.webp`)}
-              alt={name}
-              draggable={false}
-            />
-            <span className="founder-card-label">
-              <small>0{i + 1} / FOUNDER</small>
-              <b>{theme}</b>
-            </span>
-          </span>
+          {/* Sizes the button exactly like its print; never shown. */}
+          <img
+            src={assetUrl(`/assets/entrepreneur-${i}.webp`)}
+            alt=""
+            draggable={false}
+          />
         </button>
       ))}
       <div className="founder-caption" aria-live="polite">

@@ -36,6 +36,42 @@
   z-index: 6;
   transform: translateY(-8px) scale(1.018);
 }
+/*
+ * Pointer layer: invisible buttons in the resting fan order, above every
+ * print, so a lifted print never keeps the pointer over the card behind it.
+ */
+.poster-founders .founder-card.founder-hit,
+.poster-founders .founder-card.founder-hit.is-lifted,
+.poster-founders .founder-card.founder-hit:focus-visible {
+  transform: none;
+}
+.poster-founders .founder-hit img {
+  visibility: hidden;
+}
+.poster-founders .founder-hit.founder-card-0,
+.poster-founders .founder-hit.founder-card-0.is-lifted,
+.poster-founders .founder-hit.founder-card-0:focus-visible {
+  z-index: 12;
+}
+.poster-founders .founder-hit.founder-card-1,
+.poster-founders .founder-hit.founder-card-1.is-lifted,
+.poster-founders .founder-hit.founder-card-1:focus-visible {
+  z-index: 13;
+}
+.poster-founders .founder-hit.founder-card-2,
+.poster-founders .founder-hit.founder-card-2.is-lifted,
+.poster-founders .founder-hit.founder-card-2:focus-visible {
+  z-index: 14;
+}
+.poster-founders .founder-hit.founder-card-3,
+.poster-founders .founder-hit.founder-card-3.is-lifted,
+.poster-founders .founder-hit.founder-card-3:focus-visible {
+  z-index: 11;
+}
+/* The print is decoration; it never takes the pointer. */
+.poster-founders span.founder-card {
+  pointer-events: none;
+}
 .founder-card-label {
   position: absolute;
   inset: auto 0 0;

@@ -250,6 +250,19 @@ export function executeExpert(
       6: [t("place", id), t("shift", id)],
       7: [t("upgrade", id, { count: 2 })],
     })[value as 0] ?? [];
+  // What each face does, in the words of its steps above, so the choice
+  // shows the effect and not just the number.
+  const diceText = (value: number) =>
+    ({
+      0: "触发一项已解锁的企业特效",
+      1: "替换一个影响力",
+      2: "获得 15 金券",
+      3: "提升一家企业 1 级合作等级",
+      4: "出售资源：源岩、源石各 3 金券，异铁 4 金券，至纯源石 15 金券",
+      5: "获得 2 源岩、2 源石、1 异铁",
+      6: "放置一次并移动一次影响力",
+      7: "提升一家企业 2 级合作等级",
+    })[value as 0] ?? "无效果";
   switch (step.kind) {
     case "o:entrepreneur-draft":
       choice(
@@ -620,7 +633,7 @@ export function executeExpert(
       choice(
         `基金投资：${data.forced ? "" : `掷出 ${dice.join("、")}，`}选择要发动的点数效果（${notes.map((n) => `${n}；`).join("")}现有 ${e.markers} 声望）`,
         values.map((value) =>
-          o(String(value), `发动点数 ${value} 的效果`, [
+          o(String(value), `点数 ${value}：${diceText(value)}`, [
             ...diceEffect(value),
             ...(h(3, "A") && !data.extra
               ? [t("o:investment-extra", id, { dice, chosen: value })]
@@ -649,7 +662,7 @@ export function executeExpert(
         [
           o("done", "结束本次投资", []),
           ...others.map((value) =>
-            o(String(value), `支付 2 声望，发动 ${value}`, [
+            o(String(value), `支付 2 声望，发动点数 ${value}：${diceText(value)}`, [
               t("o:markers-spend", id, { count: 2 }),
               ...diceEffect(value),
             ]),
