@@ -10,6 +10,8 @@ export function ExpeditionPermit({
   expansion,
   oripathy,
   expert,
+  pendingRulings,
+  onPendingRulings,
   onOripathy,
   onExpert,
   loading,
@@ -32,6 +34,9 @@ export function ExpeditionPermit({
   expansion: boolean;
   oripathy: boolean;
   expert: boolean;
+  /** Trial rulings for 阿米娅, 缪尔赛思 and 百炼嘉维尔, off by default. */
+  pendingRulings: boolean;
+  onPendingRulings: (enabled: boolean) => void;
   onOripathy: (enabled: boolean) => void;
   onExpert: (enabled: boolean) => void;
   loading: boolean;
@@ -158,6 +163,23 @@ export function ExpeditionPermit({
                   企业家与抉择
                   <small>
                     原版可选专家规则 · 逆序选人、A／B 抉择与专属能力
+                  </small>
+                </span>
+              </label>
+            )}
+            {oripathy && (
+              <label className="permit-expert">
+                <input
+                  type="checkbox"
+                  checked={pendingRulings}
+                  onChange={(e) => onPendingRulings(e.target.checked)}
+                  disabled={loading}
+                />
+                <span>
+                  待定角色裁定（试行）
+                  <small>
+                    阿米娅自选回合使用 · 缪尔赛思流形用完进弃牌区 ·
+                    百炼嘉维尔按普通移动距离
                   </small>
                 </span>
               </label>

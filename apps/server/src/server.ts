@@ -278,6 +278,7 @@ export function createGameServer(options: ServerOptions = {}) {
       expansion: room.expansion,
       oripathy: !!room.oripathy,
       expert: !!room.expert,
+      pendingRulings: !!room.pendingRulings,
       isPublic: !!room.isPublic,
       targetPlayers: room.targetPlayers ?? null,
       revision: room.revision,
@@ -855,6 +856,8 @@ export function createGameServer(options: ServerOptions = {}) {
               expansion: input.expansion === true || input.oripathy === true,
               oripathy: input.oripathy === true,
               expert: input.oripathy === true && input.expert === true,
+              pendingRulings:
+                input.oripathy === true && input.pendingRulings === true,
               isPublic: input.isPublic === true,
               targetPlayers: playerCount(input.targetPlayers),
               revision: 0,
@@ -1412,6 +1415,7 @@ export function createGameServer(options: ServerOptions = {}) {
               expansion: room.expansion,
               oripathy: room.oripathy,
               expert: room.expert,
+              pendingRulings: room.pendingRulings,
               seed: randomBytes(4).readUInt32LE(),
             });
             history = [snapshotRow("start", room.game)];

@@ -9,6 +9,7 @@ import {
   ENTREPRENEURS,
   oripathyArt,
 } from "./oripathy-data.ts";
+import { slotText } from "./slot-label.ts";
 import type { OripathyRuntime } from "./oripathy-effects.ts";
 import type {
   Built,
@@ -392,7 +393,7 @@ export function executeExpert(
         ownNormal().map((slot) =>
           o(
             slot,
-            slot,
+            slotText(slot),
             [t("o:dilemma-marker-at", id, { slot, round: data.round })],
             part(slot)[0],
           ),
@@ -462,7 +463,7 @@ export function executeExpert(
           .map((slot) =>
             o(
               slot,
-              slot,
+              slotText(slot),
               [t("remove-at", id, { slot }), ...(data.steps ?? [])],
               part(slot)[0],
             ),
@@ -477,7 +478,7 @@ export function executeExpert(
         slots.map((slot) =>
           o(
             slot,
-            slot,
+            slotText(slot),
             [t("place-at", id, { slot, normal: true, markerChoice: true })],
             part(slot)[0],
           ),
@@ -662,10 +663,11 @@ export function executeExpert(
         [
           o("done", "结束本次投资", []),
           ...others.map((value) =>
-            o(String(value), `支付 2 声望，发动点数 ${value}：${diceText(value)}`, [
-              t("o:markers-spend", id, { count: 2 }),
-              ...diceEffect(value),
-            ]),
+            o(
+              String(value),
+              `支付 2 声望，发动点数 ${value}：${diceText(value)}`,
+              [t("o:markers-spend", id, { count: 2 }), ...diceEffect(value)],
+            ),
           ),
         ],
       );
@@ -679,7 +681,7 @@ export function executeExpert(
           .map((slot) =>
             o(
               slot,
-              slot,
+              slotText(slot),
               [t("o:gang-harvest-at", id, { slot })],
               part(slot)[0],
             ),
@@ -862,7 +864,7 @@ export function executeExpert(
           .map((slot) =>
             o(
               slot,
-              slot,
+              slotText(slot),
               [t("remove-at", id, { slot }), t("place-exact", id, { slot })],
               part(slot)[0],
             ),
@@ -890,7 +892,7 @@ export function executeExpert(
           .map((slot) =>
             o(
               slot,
-              slot,
+              slotText(slot),
               [
                 t("remove-at", id, { slot }),
                 t("o:local-two-remove", id, { count: data.count - 1 }),
@@ -941,7 +943,7 @@ export function executeExpert(
           .map((slot) =>
             o(
               slot,
-              slot,
+              slotText(slot),
               [t("remove-at", id, { slot }), data.construct],
               part(slot)[0],
             ),

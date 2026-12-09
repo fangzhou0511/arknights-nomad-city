@@ -1,7 +1,13 @@
-import { oripathyEnterpriseImage } from "./oripathy-data.ts";
+import {
+  ORIPATHY_ENTERPRISE_TEXT,
+  oripathyEnterpriseImage,
+} from "./oripathy-data.ts";
 import { batchChoice } from "./batch-choices.ts";
+import { ownedSlotText, slotText } from "./slot-label.ts";
+import { uniqueConflict } from "./unique.ts";
 import {
   allBuilt,
+  dilemmaDescription,
   discountCosts,
   expertActions,
   hasDilemma,
@@ -21,11 +27,13 @@ import {
   BASE_ROLES,
   ENTERPRISES,
   ENTERPRISE_NAMES,
+  ENTERPRISE_TEXT,
   ENTERPRISE_IMAGES,
   EVENTS,
   EVENT_BY_ID,
   FACILITIES,
   FACILITY_BY_ID,
+  FACILITY_EFFECT_TEXT,
   OPERATIVES,
   PATTERNS,
   PATTERN_BY_ID,
@@ -44,6 +52,7 @@ import type {
   Command,
   Decision,
   GameState,
+  ActionSource,
   LegalAction,
   Option,
   ParallelPhase,
@@ -345,6 +354,140 @@ function occupied(
             : [],
         ),
   );
+}
+/**
+ * A choice as the journal records it: the question, then the answer, so
+ * "E-02" reads 「嘉维尔：免费移至任意已探索的空闲资源点 → E-02」. Counters
+ * such as 「· 剩 2 次」 are dropped; the next entry shows what is left.
+ */
+function choiceText(title: string, label: string) {
+  const question = title.replace(/ · 剩 \d+ 次$/, "");
+  return label.includes(question) ? label : `${question} → ${label}`;
+}
+/**
+ * Three Oripathy role readings the rulebook leaves open, kept behind one
+ * switch until the co-authors settle them (off keeps the earlier readings):
+ * - 阿米娅's 合作协议 waits for a turn its owner picks: a role may still be
+ *   used on one side, and only using both sides in a row spends the card
+ *   (the earlier reading spends it on the very next role, both sides forced);
+ * - 缪尔赛思 goes to the discard once its last flow has left the game (the
+ *   earlier reading keeps it lasting);
+ * - 百炼嘉维尔's strategy moves the city one road, like a city move (the
+ *   earlier reading moves it to any explored site).
+ */
+export function pendingRulings(s: GameState) {
+  return !!s.oripathy?.pendingRulings;
+}
+/**
+ * 缪尔赛思's ongoing tactic only lets its owner cover flows. Once the last
+ * flow has left the game (its own tactic, or 阿米娅's 干员特派 retiring it,
+ * rulebook p. 8) nothing is left for the card to do, so it ends like any
+ * spent lasting role and goes to its owner's discard.
+ */
+function endSpentMuelsyse(s: GameState, p: Player) {
+  if (
+    !pendingRulings(s) ||
+    !p.persistent.some((v) => v.roleId === "o-muelsyse") ||
+    s.oripathy?.flows.length ||
+    [...p.hand, ...p.discard, ...(p.coveredFlows ?? []), p.selected].some((r) =>
+      r?.startsWith("o-flow-"),
+    )
+  )
+    return;
+  p.persistent = p.persistent.filter((v) => v.roleId !== "o-muelsyse");
+  p.discard.push("o-muelsyse");
+  log(s, p.id, "缪尔赛思 的持续效果结束，三张流形均已移出游戏，进入弃牌区");
+}
+/**
+ * One enterprise level as its board reads, 「莱茵生命 · 1 级：切换为另一科室…」,
+ * so a trigger choice and the journal say what the effect does.
+ */
+function enterpriseLevelText(s: GameState, company: string, level: number) {
+  const table =
+    (s.oripathy && ORIPATHY_ENTERPRISE_TEXT[company]) ||
+    ENTERPRISE_TEXT[company] ||
+    "";
+  const line = table.split("\n").find((v) => {
+    const head = /^([\d、–]+) 级/.exec(v)?.[1] ?? "";
+    const [from, to] = head.split("–").map(Number);
+    return to
+      ? level >= from && level <= to
+      : head.split("、").map(Number).includes(level);
+  });
+  const effect = line?.replace(/^[\d、–]+ 级(解锁特效)?[：:]/, "");
+  return `${ENTERPRISE_NAMES[company]} · ${level} 级${effect ? `：${effect}` : ""}`;
+}
+/**
+ * What an optional payment buys, so 「可选：支付 2 源石」 also says
+ * 「执行一次建设（照常付费）」. A step may name itself with `what`;
+ * otherwise the text is read from its steps, leaving out ones it cannot name.
+ */
+function optionalText(data: Record<string, any>): string {
+  if (data.what) return data.what;
+  return ((data.steps ?? []) as Step[])
+    .map((step) => {
+      const d = (step.data ?? {}) as Record<string, any>;
+      const n = d.count ?? 1;
+      switch (step.kind) {
+        case "gain":
+          return `获得 ${moneyText(d.reward)}`;
+        case "replace":
+          return "替换一个影响力";
+        case "place":
+          return `放置 ${n} 次影响力`;
+        case "remove":
+          return `移除 ${n} 个影响力`;
+        case "shift":
+          return `移动 ${n} 次影响力`;
+        case "city":
+          return d.requiredOwn
+            ? "免费移动城市到相邻且有自己影响力的资源点"
+            : "免费移动城市";
+        case "build":
+          return d.free ? "免费建设一张设施" : "执行一次建设（照常付费）";
+        case "refresh-market":
+          return "洗回并重抽设施供应";
+        case "upgrade":
+          return "提升一家企业的合作等级";
+        case "upgrade-trigger":
+          return "提升一家企业并触发其特效";
+        case "trigger":
+          return "触发一个已解锁的企业特效";
+        case "different-opponents":
+          return `替换 ${n} 个不同对手的影响力`;
+        case "retire-role":
+          return "随后本牌移出游戏";
+        default:
+          return "";
+      }
+    })
+    .filter(Boolean)
+    .join("，");
+}
+/** What a Rhine department reward does, past any cost, in card words. */
+function labRewardText(reward: OriginalLabReward) {
+  const parts: string[] = [];
+  if (reward.gain) parts.push(`获得 ${moneyText(reward.gain)}`);
+  if (reward.effect === "build")
+    parts.push(
+      reward.free
+        ? `从供应区免费建设一张设施${reward.maximumCashPrice === undefined ? "" : `（牌面金券价格不超过 ${reward.maximumCashPrice}）`}`
+        : "按正常费用建设一张设施",
+    );
+  if (reward.chooseOne)
+    parts.push(
+      reward.chooseOne
+        .map(
+          (c) =>
+            `${c.effect === "replace" ? "替换" : "移动"} ${c.count} 次影响力`,
+        )
+        .join("，或"),
+    );
+  if (reward.effect === "choose-place-or-remove")
+    parts.push(`执行 ${reward.count} 次，每次选择放置或移除影响力`);
+  if (reward.effect === "downgrade-and-reward")
+    parts.push("降低 1 级莱茵生命合作等级，再获得降低后等级的奖励");
+  return parts.join("；");
 }
 function slotParts(slot: string): [string, number] {
   const i = slot.lastIndexOf(":");
@@ -674,6 +817,8 @@ export function createGame(
     expansion?: boolean;
     oripathy?: boolean;
     expert?: boolean;
+    /** Trial rulings for three Oripathy roles; see pendingRulings. */
+    pendingRulings?: boolean;
     seed?: number;
   } = {},
 ): GameState {
@@ -698,6 +843,7 @@ export function createGame(
             flows: FLOW_ROLES.map((v) => v.id),
             lock: null,
             gavial: null,
+            ...(config.pendingRulings ? { pendingRulings: true } : {}),
             turn: 0,
             marketUnder: {},
           },
@@ -1346,11 +1492,7 @@ function buildOptions(
       card.cashCost > data.maximumCashPrice
     )
       continue;
-    if (
-      card.unique &&
-      allBuilt(p).some((b) => FACILITY_BY_ID[b.cardId].name === card.name)
-    )
-      continue;
+    if (uniqueConflict(p.built, card.id)) continue;
     if (data.nonWild && card.color === "wild") continue;
     const stackable =
       p.oripathy?.entrepreneur === "martin" &&
@@ -1721,7 +1863,7 @@ function execute(s: GameState, step: Step) {
       decide(
         s,
         id,
-        `可选：支付 ${moneyText(data.cost)}`,
+        `可选：支付 ${moneyText(data.cost)}${optionalText(data) ? `，${optionalText(data)}` : ""}`,
         canPay(p, data.cost)
           ? [
               option("yes", "执行", [pay(id, data.cost), ...data.steps]),
@@ -1983,7 +2125,7 @@ function execute(s: GameState, step: Step) {
         targets.map((slot) =>
           option(
             slot,
-            slot.replace(":", " · 格 "),
+            slotText(slot),
             [
               task("place-at", id, { slot }),
               ...(count > 1
@@ -2031,7 +2173,7 @@ function execute(s: GameState, step: Step) {
         targets.map((slot) =>
           option(
             slot,
-            `${s.sites[slotParts(slot)[0]].slots[slotParts(slot)[1]] ? player(s, s.sites[slotParts(slot)[0]].slots[slotParts(slot)[1]]!).name : "岩蹄安保"} · ${slot}`,
+            ownedSlotText(s, slot),
             [
               task("remove-at", id, { slot }),
               ...(count > 1
@@ -2112,7 +2254,7 @@ function execute(s: GameState, step: Step) {
         possible.map((slot) =>
           option(
             slot,
-            `起点 ${slot}`,
+            `起点 ${ownedSlotText(s, slot)}`,
             [task("shift-target", id, { ...data, owner, slot, count })],
             slotParts(slot)[0],
           ),
@@ -2131,7 +2273,7 @@ function execute(s: GameState, step: Step) {
         slots.map((slot) =>
           option(
             slot,
-            slot,
+            slotText(slot),
             [
               task("shift-at", id, { from: data.slot, to: slot, owner }),
               ...(count > 1
@@ -2177,7 +2319,7 @@ function execute(s: GameState, step: Step) {
         slots.map((slot) =>
           option(
             slot,
-            slot,
+            ownedSlotText(s, slot),
             [
               task("remove-at", id, { slot }),
               task("place-exact", id, { slot }),
@@ -2334,6 +2476,8 @@ function execute(s: GameState, step: Step) {
       p.wallet.score += card.points;
       refill(s);
       log(s, id, `建设 ${card.name}，获得 ${card.points} 分`);
+      if (card.effect !== "none" && FACILITY_EFFECT_TEXT[card.effect])
+        log(s, id, `${card.name} · ${FACILITY_EFFECT_TEXT[card.effect]}`);
       prepend(s, [
         ...entrySteps(s, id, cardId, data.cell),
         ...(p.oripathy?.entrepreneur === "martin" &&
@@ -2711,7 +2855,7 @@ function execute(s: GameState, step: Step) {
         slots.map((slot) =>
           option(
             slot,
-            slot,
+            ownedSlotText(s, slot),
             [
               task("remove-at", id, { slot }),
               task("place-exact", id, { slot }),
@@ -2771,6 +2915,7 @@ function execute(s: GameState, step: Step) {
       p.removed.push(data.role);
       p.discard = p.discard.filter((r) => r !== data.role);
       if (p.selected === data.role) p.selected = null;
+      if (data.role.startsWith("o-flow-")) endSpentMuelsyse(s, p);
       return;
     case "finish-role": {
       if (p.selected && (!data.role || p.selected === data.role)) {
@@ -2865,7 +3010,7 @@ function execute(s: GameState, step: Step) {
           .map((l) =>
             option(
               `${c}:${l}`,
-              `${ENTERPRISE_NAMES[c]} · ${l} 级`,
+              enterpriseLevelText(s, c, l),
               enterpriseSteps(s, id, c, l),
               undefined,
               s.oripathy
@@ -2921,17 +3066,13 @@ function execute(s: GameState, step: Step) {
         id,
         "选择下一个企业特效的结算顺序",
         levels.map((level) =>
-          option(
-            String(level),
-            `${ENTERPRISE_NAMES[data.company]} · ${level} 级`,
-            [
-              ...enterpriseSteps(s, id, data.company, level),
-              task("trigger-order", id, {
-                ...data,
-                levels: levels.filter((l) => l !== level),
-              }),
-            ],
-          ),
+          option(String(level), enterpriseLevelText(s, data.company, level), [
+            ...enterpriseSteps(s, id, data.company, level),
+            task("trigger-order", id, {
+              ...data,
+              levels: levels.filter((l) => l !== level),
+            }),
+          ]),
         ),
         "trigger-order",
       );
@@ -3016,10 +3157,23 @@ function execute(s: GameState, step: Step) {
       const reward = department.rewards[String(data.level)];
       ensure(reward, "科室奖励等级不存在");
       const effects = originalLabSteps(id, department.name, reward);
+      // A reward with a cost names itself in its optional-payment prompt.
+      if (!reward.cost)
+        log(
+          s,
+          id,
+          `莱茵生命${department.name} ${data.level} 级奖励：${labRewardText(reward)}`,
+        );
       prepend(
         s,
         reward.cost
-          ? [task("conditional", id, { cost: reward.cost, steps: effects })]
+          ? [
+              task("conditional", id, {
+                cost: reward.cost,
+                steps: effects,
+                what: `莱茵生命${department.name} ${data.level} 级奖励：${labRewardText(reward)}`,
+              }),
+            ]
           : effects,
       );
       return;
@@ -3107,6 +3261,7 @@ function execute(s: GameState, step: Step) {
         ...data.pool.filter((r: string) => r !== data.role),
       ]);
       log(s, id, `招募 ${ROLE_BY_ID[data.role].name}`);
+      if (data.retire.startsWith("o-flow-")) endSpentMuelsyse(s, p);
       return;
     case "rhodes-recall":
       decide(
@@ -3180,6 +3335,7 @@ function execute(s: GameState, step: Step) {
         patternId: pattern.id,
         cooldown: usedThisRound ? 1 : 0,
         uses: pattern.level === 2 ? (already ? 0 : 2) : -1,
+        cells: [...data.cells],
       });
       p.wallet.score += pattern.score;
       log(s, id, `宣告 ${pattern.name}，获得 ${pattern.score} 分`);
@@ -3712,12 +3868,59 @@ export function getLegalActions(s: GameState, id: string): LegalAction[] {
         });
     }
   }
-  if (p.selected && !s.roleBlocked && !p.oripathy?.turnBlocked) {
-    const modes = p.persistent.some((v) => v.roleId === "o-amiya")
+  // Strategy and tactic in a row may come from more than one source; when
+  // they overlap, say which, and which of them is spent by using it.
+  const amiya = p.persistent.some((v) => v.roleId === "o-amiya");
+  const freeDual = s.active === s.first || !!s.roleDualThisTurn;
+  const optionalAmiya = amiya && pendingRulings(s);
+  const amiyaKept = optionalAmiya && freeDual;
+  const dualSources: ActionSource[] = [
+    ...(amiya
+      ? [
+          {
+            name: "阿米娅 · 合作协议",
+            note: amiyaKept ? "本次保留" : "用后弃置",
+            spent: !amiyaKept,
+          },
+        ]
+      : []),
+    ...(s.active === s.first
+      ? [{ name: "大总统先手", note: "不消耗", spent: false }]
+      : []),
+    ...(s.roleDualThisTurn
+      ? [{ name: "拓荒指挥中枢", note: "不消耗", spent: false }]
+      : []),
+  ];
+  const sourceText = (list: ActionSource[]) =>
+    list.map((v) => `${v.name}（${v.note}）`).join("；");
+  // Shown when sources overlap; with 合作协议 optional, its sole use says it
+  // spends the card, and a single side says the card stays.
+  const dualList =
+    dualSources.length > 1 || optionalAmiya ? dualSources : undefined;
+  const singleList: ActionSource[] | undefined = optionalAmiya
+    ? [{ name: "阿米娅 · 合作协议", note: "保留", spent: false }]
+    : undefined;
+  const modeSources = (mode: string) =>
+    mode.includes("-") ? dualList : singleList;
+  const modeNote = (mode: string) => {
+    const list = modeSources(mode);
+    return list
+      ? {
+          sources: list,
+          hint: mode.includes("-")
+            ? `连续使用的来源：${sourceText(list)}`
+            : sourceText(list),
+        }
+      : {};
+  };
+  const roleModes =
+    amiya && !optionalAmiya
       ? ["strategy-tactic", "tactic-strategy"]
-      : s.active === s.first || s.roleDualThisTurn
+      : freeDual || amiya
         ? ["strategy", "tactic", "strategy-tactic", "tactic-strategy"]
         : ["strategy", "tactic"];
+  if (p.selected && !s.roleBlocked && !p.oripathy?.turnBlocked) {
+    const modes = roleModes;
     for (const mode of modes)
       actions.push({
         id: `role:${mode}`,
@@ -3731,6 +3934,7 @@ export function getLegalActions(s: GameState, id: string): LegalAction[] {
                 : "先计谋后策略",
         group: "quick",
         command: { type: "role", mode },
+        ...modeNote(mode),
       });
   }
   if (p.oripathy?.awards.includes("1184"))
@@ -3742,20 +3946,13 @@ export function getLegalActions(s: GameState, id: string): LegalAction[] {
     });
   if (!s.roleBlocked)
     for (const role of p.coveredFlows ?? [])
-      for (const mode of p.persistent.some((v) => v.roleId === "o-amiya")
-        ? ["strategy-tactic", "tactic-strategy"]
-        : [
-            "strategy",
-            "tactic",
-            ...(s.active === s.first || s.roleDualThisTurn
-              ? ["strategy-tactic", "tactic-strategy"]
-              : []),
-          ])
+      for (const mode of roleModes)
         actions.push({
           id: `role:flow:${role}:${mode}`,
           label: `${ROLE_BY_ID[role].name} · ${mode.includes("-") ? "策略与计谋" : mode === "strategy" ? "策略" : "计谋"}`,
           group: "quick",
           command: { type: "role", mode: `flow|${role}|${mode}` },
+          ...modeNote(mode),
         });
   if (stock(s, id) > 0)
     for (const patternId of s.patterns)
@@ -3857,7 +4054,12 @@ export function applyCommand(
   } else if (command.type === "choose") {
     const decision = currentDecision(s, s.decision)!;
     const selected = decision.options.find((o) => o.id === command.optionId)!;
-    log(s, id, selected.label, decision.private ? [id] : undefined);
+    log(
+      s,
+      id,
+      choiceText(decision.title, selected.label),
+      decision.private ? [id] : undefined,
+    );
     s.decision = null;
     prepend(s, selected.steps);
   } else if (command.type === "main") {
@@ -3883,8 +4085,20 @@ export function applyCommand(
       id,
       `使用 ${ROLE_BY_ID[role].name} · ${{ strategy: "策略", tactic: "计谋", "strategy-tactic": "策略后计谋", "tactic-strategy": "计谋后策略" }[mode]}`,
     );
+    // The card text, so the journal says what the role does without the
+    // reader opening the card.
+    for (const part of mode.split("-") as ("strategy" | "tactic")[])
+      log(
+        s,
+        id,
+        `${ROLE_BY_ID[role].name} · ${part === "strategy" ? "策略" : "计谋"}效果：${ROLE_BY_ID[role][part]}`,
+      );
     prepend(s, [
-      ...(p.persistent.some((v) => v.roleId === "o-amiya") && role !== "o-amiya"
+      ...(p.persistent.some((v) => v.roleId === "o-amiya") &&
+      role !== "o-amiya" &&
+      // Optional 合作协议 is spent only when it is what grants both sides.
+      (!pendingRulings(s) ||
+        (mode.includes("-") && s.active !== s.first && !s.roleDualThisTurn))
         ? [task("o:consume-amiya", id)]
         : []),
       ...mode.split("-").flatMap((mode) => roleSteps(s, id, role, mode)),
@@ -3893,6 +4107,18 @@ export function applyCommand(
   } else if (command.type === "ability") {
     if (command.action === "award:1184") prepend(s, [task("o:award-use", id)]);
     else {
+      // Say which entrepreneur ability was used and what its dilemma side
+      // does; the ability's own steps log their choices after this.
+      const used = expertActions(s, p).find(
+        (a) => a.command.action === command.action,
+      );
+      const round = Number(String(command.action).split(":")[1]);
+      const side = p.oripathy?.dilemmas.find((v) => v.round === round)?.side;
+      log(
+        s,
+        id,
+        `发动 ${used?.label ?? "企业家能力"}${side && p.oripathy?.entrepreneur ? `（第 ${round} 回合抉择 ${dilemmaDescription(p.oripathy.entrepreneur, round, side)}）` : ""}`,
+      );
       if (command.action?.endsWith(":main")) {
         consumeMain(s, true);
       }

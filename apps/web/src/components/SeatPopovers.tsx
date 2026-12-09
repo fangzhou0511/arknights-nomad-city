@@ -223,7 +223,7 @@ export function LastingPopover({
       <img src={assetUrl(role.image)} alt={`${role.name}牌面`} />
       <p className="lasting-popover-state">
         <i aria-hidden="true">∞</i>
-        {lastingStatus(effect)}
+        {lastingStatus(effect, !!game.oripathy?.pendingRulings)}
       </p>
       {cap && (
         <p

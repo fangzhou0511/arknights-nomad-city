@@ -170,3 +170,90 @@
   content: "∞ ";
   color: #3d4a5c;
 }
+
+/* The journal floats beside the table: move it by its heading, size it by its
+   corner, and the map stays usable behind it. */
+.floating-window {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  min-width: 280px;
+  min-height: 220px;
+  overflow: hidden;
+  resize: both;
+  outline: none;
+}
+.floating-heading {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+  border-bottom: 2px solid #50483b;
+}
+.floating-heading h2 {
+  flex: 1;
+  margin: 0;
+  font: 700 18px/1.2 var(--print-serif);
+  letter-spacing: 0.06em;
+}
+.floating-grip {
+  color: var(--print-muted, #8a7a5c);
+  font-size: 15px;
+}
+.floating-heading .icon-button {
+  width: 30px;
+  height: 30px;
+  font-size: 20px;
+  color: var(--print-muted, #8a7a5c);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.floating-heading .icon-button:hover {
+  color: var(--print-ink);
+  background: var(--print-tint);
+}
+.floating-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.journal-window .journal-panel {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  padding: 4px 10px 12px;
+}
+.journal-window .journal-panel > .section-label h2 {
+  display: none;
+}
+.journal-window .journal {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+/* The browser's own sizing corner, made visible on the paper. */
+.floating-window::after {
+  content: "";
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    transparent 45%,
+    #8a7a5c 45% 55%,
+    transparent 55% 70%,
+    #8a7a5c 70% 80%,
+    transparent 80%
+  );
+}

@@ -233,6 +233,38 @@
   filter: drop-shadow(0 0 5px #fff) drop-shadow(0 0 3px #ffe08a);
 }
 
+/* A resource picked in your stock, and the sites you can harvest it from. */
+.resource-focus-frame {
+  fill: #ffe08a22;
+  stroke: #ffd257;
+  stroke-width: 5;
+  filter: drop-shadow(0 0 8px #ffcf4a);
+  animation: resource-focus-pulse 1.4s ease-in-out infinite;
+}
+@keyframes resource-focus-pulse {
+  50% {
+    stroke-opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .resource-focus-frame {
+    animation: none;
+  }
+}
+.stock-counter [data-resource][role="button"] {
+  cursor: pointer;
+}
+.stock-counter [data-resource][role="button"]:hover,
+.stock-counter [data-resource][role="button"]:focus-visible {
+  outline: 2px solid #ffd25799;
+  outline-offset: -2px;
+}
+.stock-counter [data-resource][aria-pressed="true"] {
+  outline: 3px solid #ffd257;
+  outline-offset: -3px;
+  box-shadow: inset 0 0 14px #ffcf4a88;
+}
+
 /* Face-down role cards, left of each player's portrait. */
 .game-sidebar .player-row-lead {
   display: flex;
@@ -482,6 +514,56 @@
   white-space: nowrap;
   background: var(--kind-color);
   border-radius: 2px;
+}
+
+/* A free-text note beside an action. */
+.action-source-tag {
+  max-width: 62%;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.35;
+  background: #6b5428;
+}
+
+/*
+ * Where a role's strategy-and-tactic comes from: one chip per source, red
+ * when using the action spends it, green when it stays.
+ */
+.action-sources {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: 64%;
+  margin-left: auto;
+}
+.action-source {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 7px;
+  color: #48612f;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+  background: #e9efdd;
+  border: 1px solid rgb(72 97 47 / 35%);
+  border-radius: 3px;
+}
+.action-source b {
+  font-size: 10px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+.action-source b::before {
+  margin-right: 5px;
+  content: "·";
+  font-weight: 400;
+}
+.action-source.spent {
+  color: #8f3a26;
+  background: #f7e7de;
+  border-color: rgb(143 58 38 / 40%);
 }
 
 /* UI-02: the logistics hub's free extension, picked like a build. */
@@ -1137,4 +1219,20 @@
 }
 .supply-intro .supply-city-toggle + .own-wallet {
   margin-left: 0;
+}
+
+/* A unique facility you already have (by name, any colour): it cannot be built. */
+.unique-blocked-tag {
+  display: block;
+  padding: 2px 6px;
+  color: #fff3e6;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  background: #8f3b2c;
+  border-radius: 2px;
+}
+.supply-card.unique-blocked img,
+.facility-choice.unique-blocked img {
+  filter: grayscale(0.7) brightness(0.8);
 }

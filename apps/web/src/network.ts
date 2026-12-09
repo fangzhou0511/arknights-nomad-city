@@ -16,6 +16,7 @@ export type RoomView = {
   expansion: boolean;
   oripathy?: boolean;
   expert?: boolean;
+  pendingRulings?: boolean;
   isPublic?: boolean;
   targetPlayers?: PlayerCount;
   phase: string;

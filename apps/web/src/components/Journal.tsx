@@ -50,6 +50,9 @@ const ROLE_EXIT = /^.+ (移出游戏|的持续效果结束(，.+)?)$/;
 const ROLE_LASTING = /^.+ 的持续效果生效$/;
 /** An entry that records a facility actually built, not the action choice. */
 const isBuild = (text: string) => /^建设 (?!·)/.test(text);
+/** Map slots count from one on the table: 「D-03 · 格 0」 reads 「D-03 · 第 1 格」. */
+const readable = (text: string) =>
+  text.replace(/ · 格 (d+)/g, (_, n: string) => ` · 第 ${Number(n) + 1} 格`);
 const PHASES: Record<string, string> = {
   setup: "开局",
   select: "盖放角色",
@@ -156,7 +159,7 @@ function Entry({
         role: "button",
         tabIndex: 0,
         "aria-pressed": reviewing === e.seq,
-        "aria-label": `回看第 ${e.round} 回合：${actor ? `${actor} ` : ""}${e.text}`,
+        "aria-label": `回看第 ${e.round} 回合：${actor ? `${actor} ` : ""}${readable(e.text)}`,
         title: "回看这一条记录时的棋桌",
         onClick: () => onReview(e.seq),
         onKeyDown: (event: KeyboardEvent) => {
@@ -179,7 +182,7 @@ function Entry({
             <PlayerName game={game} id={e.actor} />{" "}
           </>
         )}
-        {e.text}
+        {readable(e.text)}
         <Changes game={game} row={row} />
       </p>
     </div>
@@ -373,7 +376,7 @@ export function RoundSummary({
                   {row.event.actor && (
                     <PlayerName game={game} id={row.event.actor} />
                   )}{" "}
-                  {row.event.text}
+                  {readable(row.event.text)}
                 </li>
               ))}
             </ul>
@@ -391,7 +394,7 @@ export function RoundSummary({
                   }
                 >
                   <PlayerName game={game} id={row.event.actor!} />{" "}
-                  {row.event.text}
+                  {readable(row.event.text)}
                 </li>
               ))}
             </ul>
@@ -451,7 +454,7 @@ export function RoundSummary({
                       key={row.event.seq}
                       className={isBuild(row.event.text) ? "is-build" : ""}
                     >
-                      {row.event.text}
+                      {readable(row.event.text)}
                       <Changes game={game} row={row} />
                     </li>
                   ))}

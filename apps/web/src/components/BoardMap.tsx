@@ -15,6 +15,7 @@ import type {
   InfluencePlacement,
   LegalAction,
   PlayerView,
+  Resource,
 } from "../../../../packages/rules/src/types.ts";
 import { influenceLook, TablePiece } from "./TablePieces.tsx";
 import { RouteOverlay } from "./MapRoutes.tsx";
@@ -50,6 +51,7 @@ export function BoardMap({
   onInfluenceDrop,
   onInfluenceKeyboard,
   regionFocus = null,
+  resourceFocus = null,
 }: {
   game: PlayerView;
   confirm: LegalAction | null;
@@ -68,6 +70,8 @@ export function BoardMap({
   onInfluenceKeyboard: (from: string) => void;
   /** A region, and a player's pieces in it, picked out from the region table. */
   regionFocus?: RegionFocus | null;
+  /** A resource picked in your stock: light the sites you can harvest it from. */
+  resourceFocus?: Resource | null;
 }) {
   game = displayBoard(game);
   const me = game.players.find((p) => p.id === game.me);
@@ -248,7 +252,14 @@ export function BoardMap({
         }}
         role="group"
         aria-label="第 105 号拓荒区棋盘"
-        className={regionFocus ? "has-region-focus" : undefined}
+        className={
+          [
+            regionFocus && "has-region-focus",
+            resourceFocus && "has-resource-focus",
+          ]
+            .filter(Boolean)
+            .join(" ") || undefined
+        }
         data-region-focus={regionFocus?.region}
       >
         <OriginiumFog playerCount={game.players.length} round={game.round} />
@@ -278,6 +289,12 @@ export function BoardMap({
           const layout = siteLayout(game, site.id),
             frame = layout.frame;
           const inFocus = regionFocus?.region === site.region;
+          // Harvest takes every site holding your influence or your city.
+          const harvestFocus =
+            !!resourceFocus &&
+            isNode &&
+            state.resource === resourceFocus &&
+            (state.slots.includes(game.me) || me?.city === site.id);
           const previewSlot =
             placement?.target === site.id
               ? /:(\d+)$/.exec(placement.optionId)?.[1]
@@ -286,6 +303,17 @@ export function BoardMap({
                 : undefined;
           return (
             <g key={site.id}>
+              {harvestFocus && (
+                <rect
+                  className="resource-focus-frame"
+                  pointerEvents="none"
+                  x={frame.x - 6}
+                  y={frame.y - 6}
+                  width={frame.w + 12}
+                  height={frame.h + 12}
+                  rx="8"
+                />
+              )}
               {inFocus && (
                 <rect
                   className="region-focus-frame"

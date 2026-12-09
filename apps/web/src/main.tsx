@@ -10,6 +10,7 @@ import type {
   InfluencePlacement,
   LegalAction,
   PlayerView,
+  Resource,
 } from "../../../packages/rules/src/types.ts";
 import { readCredential, saveCredential, useRoom } from "./network.ts";
 import { ReviewBar, ReviewMissing } from "./components/ReviewBar.tsx";
@@ -116,6 +117,7 @@ import "./frontier-stationery.css";
 import "./seat-claim.css";
 import "./save-screen.css";
 import "./journal.css";
+import { FloatingWindow } from "./components/FloatingWindow.tsx";
 import "./table-info.css";
 import { Journal, RoundSummary } from "./components/Journal.tsx";
 import "./site-menu.css";
@@ -177,6 +179,7 @@ function App() {
   const [expansion, setExpansion] = useState(false);
   const [oripathy, setOripathy] = useState(false);
   const [expert, setExpert] = useState(true);
+  const [pendingRulings, setPendingRulings] = useState(false);
   const [isPublic, setPublic] = useState(false);
   const [targetPlayers, setPlayers] = useState<PlayerCount>(null);
   const [discovery, setDiscovery] = useState<"match" | "rooms" | null>(null);
@@ -287,6 +290,7 @@ function App() {
             expansion,
             oripathy,
             expert,
+            pendingRulings,
             isPublic,
             targetPlayers,
           }),
@@ -466,6 +470,8 @@ function App() {
           expansion={expansion}
           oripathy={oripathy}
           expert={expert}
+          pendingRulings={pendingRulings}
+          onPendingRulings={setPendingRulings}
           isPublic={isPublic}
           targetPlayers={targetPlayers}
           onPublic={setPublic}
@@ -732,8 +738,10 @@ function GameRoom({
   } | null>(null);
   const { receipt, closeReceipt } = useTableReceipt(game, reviewing);
   const [drawer, setDrawer] = useState<
-    "supply" | "enterprise" | "journal" | "oripathy" | null
+    "supply" | "enterprise" | "oripathy" | null
   >(null);
+  // The journal floats beside the table, so the map stays in view in a review.
+  const [journalOpen, setJournalOpen] = useState(false);
   const [interaction, setInteraction] = useState<
     "hand" | "action" | "event" | null
   >(null);
@@ -752,6 +760,8 @@ function GameRoom({
   const [boardSide, setBoardSide] = useState(650);
   const [mapGutter, setMapGutter] = useState(180);
   const [regionFocus, setRegionFocus] = useState<RegionFocus | null>(null);
+  // A resource picked in the stock: its sites you can harvest light up.
+  const [resourceFocus, setResourceFocus] = useState<Resource | null>(null);
   const boardViewport = useRef<HTMLDivElement>(null);
   const pan = useRef<{
     x: number;
@@ -821,6 +831,7 @@ function GameRoom({
       setDetail(null);
       setCityPlayer(null);
       setDrawer(null);
+      setJournalOpen(false);
       showInteraction(null);
     }
   }, [overview]);
@@ -855,7 +866,7 @@ function GameRoom({
       : null;
     if (at) at.scrollIntoView({ block: "center" });
     else scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [live.game?.log.length, drawer]);
+  }, [live.game?.log.length, journalOpen, review?.seq]);
   useEffect(() => {
     const pending = queuedMove.current;
     if (!pending || !game || net.busy || net.status !== "online") return;
@@ -1415,7 +1426,7 @@ function GameRoom({
               game={live.game}
               review={review}
               onStep={net.requestReview}
-              onJournal={() => setDrawer("journal")}
+              onJournal={() => setJournalOpen(true)}
               onExit={net.closeReview}
             />
           )}
@@ -1638,6 +1649,7 @@ function GameRoom({
                     chooseSite={pickSite}
                     quickSite={quickSite}
                     regionFocus={regionFocus}
+                    resourceFocus={resourceFocus}
                     disabled={net.busy || net.status !== "online"}
                     onInfluenceDrop={(move) => {
                       const legal =
@@ -1974,8 +1986,9 @@ function GameRoom({
                 </small>
               </button>
               <button
-                onClick={() => setDrawer("journal")}
+                onClick={() => setJournalOpen((open) => !open)}
                 aria-haspopup="dialog"
+                aria-expanded={journalOpen}
               >
                 <span className="dock-icon" aria-hidden="true">
                   ≡
@@ -2025,6 +2038,8 @@ function GameRoom({
                 onCity={setCityPlayer}
                 onSupply={() => setDrawer("supply")}
                 onEnterprise={() => setDrawer("enterprise")}
+                resourceFocus={resourceFocus}
+                onResourceFocus={setResourceFocus}
                 onUseDilemma={
                   reviewing || net.busy || net.status !== "online"
                     ? undefined
@@ -2210,8 +2225,13 @@ function GameRoom({
               <ReceiptContents receipt={receipt} onClose={closeReceipt} />
             </Modal>
           )}
-          {drawer === "journal" && (
-            <Modal title="拓荒日志" onClose={() => setDrawer(null)}>
+          {journalOpen && (
+            <FloatingWindow
+              title="拓荒日志"
+              storageKey="nomad-journal-window"
+              className="dossier-window journal-window"
+              onClose={() => setJournalOpen(false)}
+            >
               <section className="journal-panel">
                 <div className="section-label">
                   <h2>拓荒日志</h2>
@@ -2219,26 +2239,19 @@ function GameRoom({
                 </div>
                 {canReview && (
                   <p className="journal-review-hint">
-                    点击任一条记录，回看当时的棋桌（只读）。
+                    点击任一条记录，回看当时的棋桌（只读）；窗口可拖动标题栏移动、拖动右下角缩放。
                   </p>
                 )}
                 <div className="journal" ref={scroll}>
                   <Journal
                     game={live.game!}
                     onSummary={training ? undefined : setSummaryRound}
-                    onReview={
-                      canReview
-                        ? (seq) => {
-                            net.requestReview(seq);
-                            setDrawer(null);
-                          }
-                        : undefined
-                    }
+                    onReview={canReview ? net.requestReview : undefined}
                     reviewing={review?.seq}
                   />
                 </div>
               </section>
-            </Modal>
+            </FloatingWindow>
           )}
         </main>
       )}

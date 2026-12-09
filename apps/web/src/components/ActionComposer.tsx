@@ -769,6 +769,7 @@ export function ActionComposer({
         ) : isFacilityChoice ? (
           <FacilityChoices
             actions={actions}
+            built={me.built}
             selected={selected}
             disabled={disabled}
             onSelect={onSelect}
@@ -850,6 +851,25 @@ export function ActionComposer({
                               企业家技能 ·{" "}
                               {a.group === "main" ? "主要" : "快速"}
                             </em>
+                          )}
+                          {a.sources ? (
+                            <span className="action-sources" title={a.hint}>
+                              {a.sources.map((v) => (
+                                <span
+                                  key={v.name}
+                                  className={`action-source${v.spent ? " spent" : ""}`}
+                                >
+                                  {v.name}
+                                  <b>{v.note}</b>
+                                </span>
+                              ))}
+                            </span>
+                          ) : (
+                            a.hint && (
+                              <em className="action-kind-tag action-source-tag">
+                                {a.hint}
+                              </em>
+                            )
                           )}
                           {a.command.type === "role" &&
                             (a.command.mode?.startsWith("flow|")

@@ -3,7 +3,11 @@ import {
   FACILITY_BY_ID,
   facilityText,
 } from "../../../../packages/rules/src/data.ts";
-import type { LegalAction } from "../../../../packages/rules/src/types.ts";
+import type {
+  Built,
+  LegalAction,
+} from "../../../../packages/rules/src/types.ts";
+import { uniqueConflict } from "../../../../packages/rules/src/unique.ts";
 import type { CardDetail } from "./ActionComposer.tsx";
 
 /** Choices that pick a facility out of the public supply, one card each. */
@@ -27,12 +31,15 @@ const cardOf = (action: LegalAction) => {
  */
 export function FacilityChoices({
   actions,
+  built,
   selected,
   disabled,
   onSelect,
   onDetail,
 }: {
   actions: LegalAction[];
+  /** Your city, to mark uniques you could not build anyway. */
+  built?: Record<string, Built>;
   selected: LegalAction | null;
   disabled: boolean;
   onSelect: (a: LegalAction | null) => void;
@@ -57,15 +64,16 @@ export function FacilityChoices({
           const card = FACILITY_BY_ID[cardId];
           const picked = copies.find((a) => a.id === selected?.id);
           const name = named(card);
+          const blocked = built && uniqueConflict(built, cardId);
           return (
             <div
-              className="build-card facility-choice"
+              className={`build-card facility-choice ${blocked ? "unique-blocked" : ""}`}
               key={cardId}
               data-copies={copies.length}
             >
               <button
                 className={picked ? "picked" : ""}
-                aria-label={`选择设施 ${name}${copies.length > 1 ? `（供应中有 ${copies.length} 张）` : ""}`}
+                aria-label={`选择设施 ${name}${copies.length > 1 ? `（供应中有 ${copies.length} 张）` : ""}${blocked ? "，你已建同名唯一设施，无法建设" : ""}`}
                 aria-pressed={!!picked}
                 disabled={disabled}
                 onClick={() => onSelect(picked ?? copies[0])}
@@ -77,6 +85,11 @@ export function FacilityChoices({
                     <em className="facility-copies">×{copies.length}</em>
                   )}
                 </strong>
+                {blocked && (
+                  <small className="unique-blocked-tag">
+                    唯一 · 你已建{FACILITY_BY_ID[blocked].name}，无法建设
+                  </small>
+                )}
                 {picked && (
                   <span className="facility-picked" aria-hidden="true">
                     ✓

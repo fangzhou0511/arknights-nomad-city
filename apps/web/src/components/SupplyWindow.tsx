@@ -14,6 +14,7 @@ import type {
 import type { CardDetail } from "./ActionComposer.tsx";
 import { PatternScoreBadge, ResourceToken, ScoreHex } from "./TablePieces.tsx";
 import { OwnWallet } from "./ResourceStock.tsx";
+import { uniqueConflict } from "../../../../packages/rules/src/unique.ts";
 
 export function SupplyWindow({
   game,
@@ -80,9 +81,10 @@ export function SupplyWindow({
       <div className="supply-cards">
         {[...game.market, ...blueprint].map((instance, i) => {
           const card = FACILITY_BY_ID[instance.split("@")[0]];
+          const blocked = me && uniqueConflict(me.built, card.id);
           return (
             <article
-              className={`supply-card ${card.color}`}
+              className={`supply-card ${card.color} ${blocked ? "unique-blocked" : ""}`}
               key={instance}
               style={{ animationDelay: `${i * 65}ms` }}
             >
@@ -103,6 +105,11 @@ export function SupplyWindow({
                 {card.name}
                 <small> +{card.points} 分</small>
               </strong>
+              {blocked && (
+                <small className="unique-blocked-tag">
+                  唯一 · 你已建{FACILITY_BY_ID[blocked].name}，无法建设
+                </small>
+              )}
               {blueprint.includes(instance) && (
                 <small>马丁 · 私有建设图纸</small>
               )}
@@ -139,10 +146,10 @@ export function SupplyWindow({
               </div>
               <button
                 className="secondary-button"
-                disabled={disabled || !build}
+                disabled={disabled || !build || !!blocked}
                 onClick={() => build && onAction(build, instance)}
               >
-                筹建这座设施 →
+                {blocked ? "已建同名唯一设施" : "筹建这座设施 →"}
               </button>
             </article>
           );

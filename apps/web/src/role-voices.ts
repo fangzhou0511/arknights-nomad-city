@@ -34,7 +34,8 @@ export function voicesForTransition(
         (e.text === "盖放了一张角色牌" ||
           (before.decision?.playerId === next.me &&
             before.decision.kind === "o:hellagur-cover" &&
-            e.text === ROLE_BY_ID[me.selected!]?.name)),
+            (e.text === ROLE_BY_ID[me.selected!]?.name ||
+              e.text.endsWith(` → ${ROLE_BY_ID[me.selected!]?.name}`)))),
     )
   )
     result.push({ roleId: me.selected, kind: "cover" });

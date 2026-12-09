@@ -30,6 +30,8 @@ export type Room = {
   expansion: boolean;
   oripathy?: boolean;
   expert?: boolean;
+  /** Trial rulings for three Oripathy roles (see pendingRulings in the rules). */
+  pendingRulings?: boolean;
   /** Missing fields in existing invitation rooms remain private/unrestricted. */
   isPublic?: boolean;
   targetPlayers?: PlayerCount;

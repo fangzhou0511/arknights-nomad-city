@@ -104,6 +104,8 @@ export type PatternClaim = {
   patternId: string;
   cooldown: number;
   uses: number;
+  /** The city cells whose facilities formed it; absent in older saves. */
+  cells?: number[];
 };
 export type Persistent = {
   roleId: string;
@@ -192,6 +194,13 @@ export type GameState = {
     flows: string[];
     lock: { owner: string; turn: number; region: string } | null;
     gavial: { owner: string; node: string } | null;
+    /**
+     * Trial rulings awaiting the co-authors' decision (see pendingRulings in
+     * engine.ts): 阿米娅's 合作协议 used when its owner chooses, 缪尔赛思
+     * discarded once its flows are spent, 百炼嘉维尔's move limited to one
+     * road. Absent or false keeps the earlier readings.
+     */
+    pendingRulings?: boolean;
     turn: number;
     marketUnder: Record<string, string[]>;
   };
@@ -256,7 +265,19 @@ export type LegalAction = {
   group: string;
   command: Command;
   target?: string;
+  /** A note on the action, read out with it. */
   hint?: string;
+  /**
+   * Where the action's right comes from, when that matters (strategy and
+   * tactic in a row): each source, and whether using the action spends it.
+   */
+  sources?: ActionSource[];
+};
+export type ActionSource = {
+  name: string;
+  /** Short, 「用后弃置」 or 「不消耗」. */
+  note: string;
+  spent: boolean;
 };
 export type InfluencePlacement = {
   target: string;
