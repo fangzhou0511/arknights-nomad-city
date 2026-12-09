@@ -567,6 +567,11 @@ describe("城市样式和收尾边界", () => {
     s = effect(s, [{ kind: "cleanup", actor: "p0" }]);
     expect(s.decision!.kind).toBe("cleanup-order");
     expect(s.decision!.options).toHaveLength(2);
+    // Each option says which effect it is.
+    expect(s.decision!.options.map((o) => o.label)).toEqual([
+      "收回 1 个临时放置的影响力",
+      "泥岩：支付 2 源岩，放置 1 个影响力",
+    ]);
     const next = choose(s, "1");
     const restored = choose(JSON.parse(JSON.stringify(s)), "1");
     expect(restored).toEqual(next);

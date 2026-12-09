@@ -12,7 +12,7 @@ import type {
   Resource,
 } from "../../../../packages/rules/src/types.ts";
 import type { CardDetail } from "./ActionComposer.tsx";
-import { ResourceToken } from "./TablePieces.tsx";
+import { PatternScoreBadge, ResourceToken, ScoreHex } from "./TablePieces.tsx";
 import { OwnWallet } from "./ResourceStock.tsx";
 
 export function SupplyWindow({
@@ -31,6 +31,7 @@ export function SupplyWindow({
   );
   const me = game.players.find((p) => p.id === game.me);
   const blueprint = me?.oripathy?.blueprint ?? [];
+  const [peek, setPeek] = useState(false);
   return (
     <section className="supply-workshop">
       <header className="supply-intro">
@@ -41,6 +42,17 @@ export function SupplyWindow({
         {/* What you hold, beside the prices, and still there scrolled down. */}
         {me && <OwnWallet wallet={me.wallet} />}
         <span>牌堆 {game.deckCounts.facility} 张</span>
+        {me && (
+          <button
+            className={`supply-city-toggle${peek ? " is-open" : ""}`}
+            aria-expanded={peek}
+            onClick={() => setPeek(!peek)}
+          >
+            <span aria-hidden="true">▦</span>
+            {peek ? "收起城市" : "我的城市"}
+          </button>
+        )}
+        {me && peek && <CityPeek built={me.built} />}
       </header>
       <p>
         查看费用与能力，选定设施后依次安排城市格和付款。建设完成后展示补入的新牌。
@@ -268,6 +280,8 @@ export type TableReceipt = {
   cells: string[];
   changes: { type: Resource; value: number }[];
   incoming: string[];
+  /** A declared pattern: its score shows as the card's own badge. */
+  pattern?: boolean;
 };
 /** `quiet`: the table is being reviewed, not played; moving through it is not news. */
 export function useTableReceipt(game?: PlayerView | null, quiet = false) {
@@ -322,6 +336,7 @@ export function useTableReceipt(game?: PlayerView | null, quiet = false) {
         .filter((r) => me.wallet[r] !== old.wallet[r])
         .map((type) => ({ type, value: me.wallet[type] - old.wallet[type] })),
       incoming,
+      pattern: !!claim,
     });
   }, [game?.revision, game?.me, quiet]);
   return { receipt, closeReceipt: () => setReceipt(null) };
@@ -351,7 +366,13 @@ export function ReceiptContents({
         <div className="receipt-changes">
           {receipt.changes.map((c) => (
             <span key={c.type}>
-              <ResourceToken type={c.type} />
+              {receipt.pattern && c.type === "score" ? (
+                <PatternScoreBadge image={receipt.image} />
+              ) : c.type === "score" ? (
+                <ScoreHex value={Math.abs(c.value)} label="分数" />
+              ) : (
+                <ResourceToken type={c.type} />
+              )}
               <b>
                 {c.value > 0 ? "+" : ""}
                 {c.value}
@@ -377,6 +398,64 @@ export function ReceiptContents({
         <button className="primary-button" onClick={onClose}>
           继续拓荒 →
         </button>
+      </div>
+    </div>
+  );
+}
+
+const PEEK_COLORS = [
+  ["red", "红"],
+  ["blue", "蓝"],
+  ["yellow", "黄"],
+  ["wild", "彩"],
+] as const;
+
+/** A look at your own city while choosing what to build: nothing to click. */
+function CityPeek({
+  built,
+}: {
+  built: PlayerView["players"][number]["built"];
+}) {
+  const counts: Record<string, number> = {};
+  for (const b of Object.values(built)) {
+    const color = FACILITY_BY_ID[b.cardId].color;
+    counts[color] = (counts[color] ?? 0) + 1;
+  }
+  const empty = 12 - Object.keys(built).length;
+  return (
+    <div className="supply-city-peek" aria-label="你的城市布局（仅供查看）">
+      <div className="supply-city-grid">
+        {Array.from({ length: 12 }, (_, index) => {
+          const b = built[index];
+          const card = b ? FACILITY_BY_ID[b.cardId] : null;
+          return card ? (
+            <div
+              key={index}
+              className={`supply-city-cell facility-${card.color}${b.used ? " is-used" : ""}`}
+              title={card.name}
+            >
+              <img src={assetUrl(card.image)} alt="" draggable={false} />
+              <span>{card.name}</span>
+            </div>
+          ) : (
+            <div key={index} className="supply-city-cell is-empty">
+              <span>{index + 1}</span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="supply-city-summary">
+        <strong>
+          空格 <b>{empty}</b> / 12
+        </strong>
+        <div>
+          {PEEK_COLORS.filter(([c]) => counts[c]).map(([c, name]) => (
+            <span key={c} className={`facility-${c}`}>
+              {name} {counts[c]}
+            </span>
+          ))}
+        </div>
+        <small>3 列 × 4 行 · 只是看看，建设时再选格位。虚线是空格。</small>
       </div>
     </div>
   );

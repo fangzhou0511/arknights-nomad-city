@@ -3554,17 +3554,13 @@ function execute(s: GameState, step: Step) {
         prepend(s, effects);
         return;
       }
-      const labels: Record<string, string> = {
-        remove: "结算临时部署的影响力回收",
-        conditional: "结算泥岩的持续部署",
-        "dorothy-cleanup": "结算多萝西的标记转化",
-      };
+      const labels = effects.map((effect) => cleanupLabel(s, effect));
       decide(
         s,
         id,
         "选择收尾效果的执行顺序",
         effects.map((effect, index) =>
-          option(String(index), labels[effect.kind] ?? "结算收尾效果", [
+          option(String(index), labels[index], [
             effect,
             task("cleanup-order", id, {
               effects: effects.filter((_, i) => i !== index),
@@ -4438,4 +4434,38 @@ export function projectView(s: GameState, id: string): PlayerView {
     },
     regionStandings: regionStandings(s),
   };
+}
+
+/** What a cleanup effect does, so the order choice can tell effects apart. */
+function cleanupLabel(s: GameState, effect: Step): string {
+  const role = (id: string) => ROLE_BY_ID[id]?.name ?? id;
+  const data = effect.data ?? {};
+  switch (effect.kind) {
+    case "remove":
+      return `收回 ${data.count ?? 1} 个临时放置的影响力`;
+    case "conditional":
+      return `${role("mudrock")}：支付 2 源岩，放置 1 个影响力`;
+    case "dorothy-cleanup":
+      return `${role("dorothy")}：支付两个标记，放置一次影响力`;
+    case "o:swire-cleanup":
+      return `${role("o-swire")}：移除标记，获得 6 金券并提升合作等级`;
+    case "o:gavial-cleanup":
+      return `${role("o-gavial")}：转移到相邻资源点并移动影响力`;
+    case "o:lin-cleanup":
+      return `${role("o-lin")}：可移除标记，取走对手 10 金券`;
+    case "o:mortgage-cleanup":
+      return `${role("o-jessica")}：可赎回抵押，获得 2 分`;
+    case "o:muelsyse-cleanup":
+      return `${role("o-muelsyse")}：放置并移动一次影响力`;
+    case "o:award-cleanup":
+      return "授勋奖励：获得 3 金券、1 个基础资源，移动一次影响力";
+    case "o:entrepreneur-cleanup": {
+      const who = s.players.find((p) => p.id === effect.actor)?.oripathy
+        ?.entrepreneur;
+      const name = ENTREPRENEURS.find((v) => v.id === who)?.name;
+      return name ? `企业家收尾：${name}` : "企业家收尾";
+    }
+    default:
+      return "结算收尾效果";
+  }
 }

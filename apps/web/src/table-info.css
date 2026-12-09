@@ -607,10 +607,12 @@
 
 /* The role slot left of the portrait: used cards face up with 策 or 计,
    face-down ones as backs. One button that says what each one is. */
+/* Stacked, so two cards in a round (with Flow) do not push the seat right. */
 .role-slot {
   display: flex;
   flex: none;
-  align-items: flex-start;
+  flex-direction: column;
+  align-items: center;
   gap: 3px;
   padding: 1px;
   border-radius: 3px;
@@ -1010,4 +1012,122 @@
 .subsidy-part.is-changed {
   box-shadow: inset 0 0 0 1.5px #984a38;
   background: #984a3818;
+}
+
+/* Your own city, opened from the supply header while choosing a facility. */
+.supply-intro {
+  flex-wrap: wrap;
+}
+.supply-city-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  color: #3d3220;
+  background: #e6d8b6;
+  border: 1px solid #b89c64;
+  border-radius: 3px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.supply-city-toggle:hover,
+.supply-city-toggle.is-open {
+  background: #d9c18d;
+}
+.supply-city-peek {
+  flex-basis: 100%;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 10px 12px;
+  background: #2c2a24;
+  border-radius: 4px;
+  animation: supply-peek-in 160ms ease-out;
+}
+@keyframes supply-peek-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.supply-city-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 104px);
+  grid-auto-rows: 54px;
+  gap: 4px;
+}
+.supply-city-cell {
+  position: relative;
+  overflow: hidden;
+  border: 2px solid var(--facility-color, #6b6453);
+  border-radius: 3px;
+  background: #1d1c18;
+}
+.supply-city-cell img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 65% 42%;
+  transform: scale(1.35);
+  opacity: 0.85;
+}
+.supply-city-cell span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 1px 4px;
+  color: #fff;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: linear-gradient(transparent, #000c 40%);
+}
+.supply-city-cell.is-used img {
+  filter: grayscale(0.7);
+}
+.supply-city-cell.is-empty {
+  display: grid;
+  place-items: center;
+  border: 2px dashed #8d846d;
+  background: #3a372e;
+}
+.supply-city-cell.is-empty span {
+  position: static;
+  color: #a69c82;
+  background: none;
+  font-size: 13px;
+}
+.supply-city-summary {
+  display: grid;
+  gap: 8px;
+  color: #e8dfc8;
+}
+.supply-city-summary strong {
+  font-size: 15px;
+}
+.supply-city-summary strong b {
+  color: #ffd98a;
+  font-size: 20px;
+}
+.supply-city-summary div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.supply-city-summary div span {
+  padding: 2px 8px;
+  border-left: 4px solid var(--facility-color);
+  background: #ffffff14;
+  font-size: 13px;
+}
+.supply-city-summary small {
+  max-width: 220px;
+  color: #b4aa90;
+  font-size: 12px;
+  line-height: 1.5;
 }

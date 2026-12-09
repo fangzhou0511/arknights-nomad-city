@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { assetUrl } from "../resource-media.ts";
 import { RESOURCE_NAMES } from "../../../../packages/rules/src/data.ts";
 import { PhonePages } from "./PhonePages.tsx";
+import { roadPath, smoothPath } from "../board-layout.ts";
 import type {
   LegalAction,
   PlayerView,
@@ -70,13 +71,20 @@ export function RouteOverlay({
               data-road={road.id}
               className={active ? "route-selected" : "route-possible"}
             >
-              {nodes.map((n) => (
-                <path
-                  key={n.id}
-                  d={`M${n.x - 8},${n.y} Q${road.x},${n.y} ${road.x},${road.y}`}
-                  className="route-line"
-                />
-              ))}
+              {nodes.map((n) => {
+                const printed = roadPath(game, road.id, n.id);
+                return (
+                  <path
+                    key={n.id}
+                    d={
+                      printed
+                        ? smoothPath(printed)
+                        : `M${n.x - 8},${n.y} Q${road.x},${n.y} ${road.x},${road.y}`
+                    }
+                    className="route-line"
+                  />
+                );
+              })}
               {!dragging && !movePreview && d?.kind !== "city" && (
                 <g
                   className={`route-fee ${active ? "active" : ""}`}

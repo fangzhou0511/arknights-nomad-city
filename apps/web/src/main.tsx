@@ -22,7 +22,10 @@ import {
   TableVotePrompt,
 } from "./components/SaveScreen.tsx";
 import { EnterprisePanel } from "./components/EnterprisePanel.tsx";
-import { ActionComposer } from "./components/ActionComposer.tsx";
+import {
+  ActionComposer,
+  type CardDetail,
+} from "./components/ActionComposer.tsx";
 import { OripathyPanel } from "./components/OripathyPanel.tsx";
 import { EventEncounter } from "./components/EventEncounter.tsx";
 import {
@@ -132,6 +135,13 @@ import {
   InfluencePreview,
   type InfluenceTransfer,
 } from "./components/InfluenceDrag.tsx";
+import { LabLadder } from "./components/LabLadder.tsx";
+import {
+  RHINE_BOARD_IMAGE,
+  RhineLabDetail,
+} from "./components/RhineLabBoard.tsx";
+import { enterpriseForImage } from "./components/EnterpriseChoices.tsx";
+import { enterpriseLadder } from "./components/enterprise-content.ts";
 
 // Width of the round rail beside the map, gap included.
 const ROUND_RAIL_WIDTH = 34;
@@ -676,11 +686,7 @@ function GameRoom({
     !room.vote.approved.includes(room.me)
       ? room.vote
       : null;
-  const [detail, setDetail] = useState<{
-    title: string;
-    image?: string;
-    text?: string;
-  } | null>(null);
+  const [detail, setDetail] = useState<CardDetail | null>(null);
   const [cityPlayer, setCityPlayer] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<LegalAction | null>(null);
   const [batchSelected, setBatchSelected] = useState<string[]>([]);
@@ -2252,20 +2258,46 @@ function GameRoom({
       )}
       {detail && (
         <Modal title={detail.title} onClose={() => setDetail(null)}>
-          <div className="card-detail">
-            {detail.image && (
-              <CardArtwork
-                key={detail.image}
-                src={detail.image}
-                title={detail.title}
-              />
-            )}
-            <div>
-              {detail.text?.split("\n").map((line, i) => (
-                <p key={i}>{line}</p>
-              ))}
+          {detail.rhineLab !== undefined ||
+          detail.image === RHINE_BOARD_IMAGE ? (
+            <RhineLabDetail
+              key={detail.title}
+              game={game}
+              initial={detail.rhineLab}
+              text={detail.text}
+            />
+          ) : (
+            <div className="card-detail">
+              {detail.image && (
+                <CardArtwork
+                  key={detail.image}
+                  src={detail.image}
+                  title={detail.title}
+                />
+              )}
+              <div>
+                {detail.text?.split("\n").map((line, i) => (
+                  <p key={i}>{line}</p>
+                ))}
+                {detail.ladder ? (
+                  <LabLadder rows={detail.ladder} />
+                ) : (
+                  game &&
+                  enterpriseForImage(detail.image) && (
+                    <>
+                      <h4 className="rhine-lab-ladder-title">各玩家合作等级</h4>
+                      <LabLadder
+                        rows={enterpriseLadder(
+                          game,
+                          enterpriseForImage(detail.image)!,
+                        )}
+                      />
+                    </>
+                  )
+                )}
+              </div>
             </div>
-          </div>
+          )}
         </Modal>
       )}
       {cityPlayer && game && (

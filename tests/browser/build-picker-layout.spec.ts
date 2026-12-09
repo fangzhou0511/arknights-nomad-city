@@ -54,6 +54,13 @@ test("建造时设施很多，选了列表靠下的设施后，城市格和付�
     animations: "disabled",
   });
   await payment.click();
+  // Scrolled down to the pattern list, the steps column stays above it
+  // instead of sticking over it.
+  const patterns = picker.locator(".build-patterns");
+  await patterns.scrollIntoViewIfNeeded();
+  const steps = (await picker.locator(".build-steps").boundingBox())!;
+  const listed = (await patterns.boundingBox())!;
+  expect(steps.y + steps.height).toBeLessThanOrEqual(listed.y + 1);
   await expect(page.locator(".commit-tray strong")).not.toHaveText(
     "选择设施 → 城市格 → 付款方式",
   );

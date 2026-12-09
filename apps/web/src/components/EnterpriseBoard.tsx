@@ -14,6 +14,7 @@ import type { PlayerView } from "../../../../packages/rules/src/types.ts";
 import { highResolutionArt } from "../art.ts";
 import { departmentDetail, type CardDetail } from "./enterprise-content.ts";
 import { EnterpriseTrack } from "./EnterpriseTrack.tsx";
+import { RhineLabBoard } from "./RhineLabBoard.tsx";
 
 export function EnterpriseBoard({
   game,
@@ -31,9 +32,9 @@ export function EnterpriseBoard({
   const active =
     game.activeLab == null ? null : RHINE_DEPARTMENTS[game.activeLab];
   const preview = lab == null ? null : RHINE_DEPARTMENTS[lab];
-  const previewDetail = lab == null ? null : departmentDetail(lab);
+  const previewDetail = lab == null ? null : departmentDetail(lab, game);
   const currentDetail =
-    game.activeLab == null ? null : departmentDetail(game.activeLab);
+    game.activeLab == null ? null : departmentDetail(game.activeLab, game);
   return (
     <div className="enterprise-desk">
       <figure className="enterprise-original-board">
@@ -55,24 +56,32 @@ export function EnterpriseBoard({
               ]
                 .filter(Boolean)
                 .join("\n"),
+              ...(company === "rhine" && lab != null ? { rhineLab: lab } : {}),
             })
           }
         >
-          <img
-            src={assetUrl(
-              highResolutionArt(
-                game.oripathy
-                  ? (oripathyEnterpriseImage(company) ??
-                      ENTERPRISE_IMAGES[company])
-                  : ENTERPRISE_IMAGES[company],
-              ),
-            )}
-            alt={`${ENTERPRISE_NAMES[company]}原版企业板`}
-            draggable={false}
-          />
+          {company === "rhine" && lab != null ? (
+            <RhineLabBoard lab={lab} />
+          ) : (
+            <img
+              src={assetUrl(
+                highResolutionArt(
+                  game.oripathy
+                    ? (oripathyEnterpriseImage(company) ??
+                        ENTERPRISE_IMAGES[company])
+                    : ENTERPRISE_IMAGES[company],
+                ),
+              )}
+              alt={`${ENTERPRISE_NAMES[company]}原版企业板`}
+              draggable={false}
+            />
+          )}
         </button>
         <figcaption>
-          原版企业板<span>点击放大 ↗</span>
+          {company === "rhine" && preview
+            ? `企业板 + ${preview.name}科室板`
+            : "原版企业板"}
+          <span>点击放大 ↗</span>
         </figcaption>
       </figure>
       <div className="enterprise-capabilities">
