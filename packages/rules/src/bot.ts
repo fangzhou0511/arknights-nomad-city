@@ -61,6 +61,7 @@ import {
   startFlavor,
   type FlavorState,
 } from "./bot-flavor.ts";
+import { enterpriseScore } from "./bot-enterprise.ts";
 import {
   DEFAULT_BOT_PROFILE,
   personaBonus,
@@ -272,6 +273,11 @@ export function rankBotActions(
   };
   const baseScore = (action: LegalAction, id: string) => {
     const option = options.find((o) => o.id === id);
+    // The company seat reads what each enterprise effect actually pays.
+    if (style.persona === "company" && view.expansion) {
+      const worth = enterpriseScore(view, kind ?? "", id, action.label, value);
+      if (worth !== undefined) return worth;
+    }
     const special = style.insight
       ? scoreChoice({
           view,
@@ -606,20 +612,22 @@ const PATTERN_ROUTES: Record<
   "base" | "oripathy",
   Record<BotPersona, { late: number; early: number }>
 > = {
+  // The aggressive seat has no patience for level II patterns; the builder
+  // seeks them out.
   base: {
     balanced: { late: 0.05, early: 0.03 },
-    aggressive: { late: 0.05, early: 0.03 },
+    aggressive: { late: 0, early: 0 },
     conservative: { late: 0.05, early: 0.03 },
     company: { late: 0.05, early: 0.03 },
     // 0.15/0.10 left the builder at 0.56 against the standard bot at hard.
-    builder: { late: 0.06, early: 0.04 },
+    builder: { late: 0.1, early: 0.06 },
   },
   oripathy: {
     balanced: { late: 0.12, early: 0.08 },
-    aggressive: { late: 0.12, early: 0.08 },
+    aggressive: { late: 0, early: 0 },
     conservative: { late: 0.12, early: 0.08 },
     company: { late: 0.18, early: 0.12 },
-    builder: { late: 0.27, early: 0.18 },
+    builder: { late: 0.4, early: 0.25 },
   },
 };
 

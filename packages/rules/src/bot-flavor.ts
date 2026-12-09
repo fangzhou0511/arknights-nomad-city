@@ -183,6 +183,12 @@ export function budgetScale(
 ): Partial<Record<Resource, number>> {
   const scale: Partial<Record<Resource, number>> = {};
   if (persona === "conservative") scale.cash = 1.3;
+  // The company seat keeps what its enterprises bring in.
+  if (persona === "company") {
+    scale.rock = 1.1;
+    scale.ore = 1.1;
+    scale.iron = 1.1;
+  }
   if (persona === "aggressive" && expansion) scale.cash = 0.8;
   if (quirk === "hoarder") {
     scale.rock = 1.15;

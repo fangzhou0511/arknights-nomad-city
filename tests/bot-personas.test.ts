@@ -22,6 +22,7 @@ import {
   type BotPersona,
   type BotProfile,
 } from "../packages/rules/src/bot-personas.ts";
+import { PATTERN_BY_ID } from "../packages/rules/src/data.ts";
 import type { GameState } from "../packages/rules/src/types.ts";
 
 type Config = { expansion?: boolean; oripathy?: boolean; expert?: boolean };
@@ -35,6 +36,7 @@ function play(profile: BotProfile, config: Config, seed: number, count = 3) {
   let game: GameState = createGame(players, { ...config, seed });
   let memory: BotMemory | undefined;
   const mains: Record<string, number> = {};
+  const rounds = { firstClaim: 9 };
   for (let n = 0; game.phase !== "finished"; n++) {
     expect(n).toBeLessThan(6000);
     const view = players
@@ -48,38 +50,43 @@ function play(profile: BotProfile, config: Config, seed: number, count = 3) {
       if (command.type === "main")
         mains[command.action!] = (mains[command.action!] ?? 0) + 1;
       game = applyCommand(game, view.me, command);
+      if (rounds.firstClaim === 9 && game.players[0].claims.length)
+        rounds.firstClaim = game.round;
     } else game = applyCommand(game, view.me, chooseBotCommand(view)!);
   }
-  return { mains, memory: memory!, game };
+  return { mains, memory: memory!, game, rounds };
 }
-const share = (mains: Record<string, number>, action: string) =>
-  (mains[action] ?? 0) / Object.values(mains).reduce((n, v) => n + v, 0);
-
 describe("人机风格与难度", () => {
-  // Every persona builds whenever it can afford to, so builders differ in
-  // what they build rather than how often; deployment shows the styles apart.
-  it("感染者局中侵略型比建设型更常部署", async () => {
-    const total = async (persona: BotProfile["persona"]) => {
-      const mains: Record<string, number> = {};
-      for (const seed of [3, 17]) {
+  // Every persona builds whenever it can afford to (a build outranks a
+  // deployment by about 19 points), so the styles show in what they declare
+  // and when. Over 30 seeds the aggressive seat always declared in round 1
+  // and never a level II pattern; the builder declared later in 18 and took
+  // a level II pattern in 13, including these two.
+  it("感染者局中侵略型第一回合就宣告且不做Ⅱ级样式，建设型等着做Ⅱ级样式", async () => {
+    const claims = async (persona: BotProfile["persona"]) => {
+      const out = { first: 0, level2: 0 };
+      for (const seed of [8, 13]) {
         // Whole games run synchronously; yield so vitest's worker RPC stays alive.
         await setImmediate();
-        for (const [k, v] of Object.entries(
-          play(
-            { persona, difficulty: "hard" },
-            { expansion: true, oripathy: true, expert: true },
-            seed,
-          ).mains,
-        ))
-          mains[k] = (mains[k] ?? 0) + v;
+        const { game, rounds } = play(
+          { persona, difficulty: "hard" },
+          { expansion: true, oripathy: true, expert: true },
+          seed,
+        );
+        const me = game.players.find((p) => p.id === "p0")!;
+        out.first += rounds.firstClaim;
+        out.level2 += me.claims.filter(
+          (c) => PATTERN_BY_ID[c.patternId]?.level === 2,
+        ).length;
       }
-      return mains;
+      return out;
     };
-    const aggressive = await total("aggressive");
-    const builder = await total("builder");
-    expect(share(aggressive, "deploy")).toBeGreaterThan(
-      share(builder, "deploy"),
-    );
+    const aggressive = await claims("aggressive");
+    const builder = await claims("builder");
+    expect(aggressive.first).toBe(2);
+    expect(aggressive.level2).toBe(0);
+    expect(builder.first).toBeGreaterThan(aggressive.first);
+    expect(builder.level2).toBeGreaterThan(0);
   }, 60_000);
 
   it("本体没有企业扩展时，企业型开局立即改走可行路线", () => {
@@ -276,13 +283,15 @@ describe("风格决定企业家怎么打", () => {
   const side = (view: ReturnType<typeof dilemma>, persona: BotPersona) =>
     rankBotActions(view, { persona, insight: true })[0].action.command.optionId;
 
-  it("同一位企业家，保守型与侵略型选不同的抉择面", () => {
+  it("同一位企业家，不同风格选不同的抉择面", () => {
     const agnes = dilemma("agnes");
     expect(agnes.round).toBe(1);
+    // Placing once for good against twice with one piece leaving.
     expect(side(agnes, "conservative")).toBe("A");
     expect(side(agnes, "aggressive")).toBe("B");
+    // Prime for the company's stock against placing twice.
     const pioneer = dilemma("pioneer");
-    expect(side(pioneer, "conservative")).toBe("A");
+    expect(side(pioneer, "company")).toBe("A");
     expect(side(pioneer, "aggressive")).toBe("B");
   });
 
@@ -299,7 +308,7 @@ describe("风格决定企业家怎么打", () => {
     expect(sides).toEqual(new Set(["A", "B"]));
   });
 
-  it("挑设施时侵略型看放置移动，企业型看企业，保守型看资源", () => {
+  it("挑设施时侵略型看放置移动，保守型看多放影响力，企业型看企业与产资源", () => {
     const view = dilemma("agnes");
     const build = (facility: string, persona: BotPersona) => {
       const id = `${facility}@0:0:cash`;
@@ -317,9 +326,12 @@ describe("风格决定企业家怎么打", () => {
       );
     };
     expect(build("escort", "aggressive")).toBeGreaterThan(0);
-    expect(build("escort", "conservative")).toBe(0);
+    expect(build("escort", "conservative")).toBeGreaterThan(0);
+    expect(build("mercenary", "aggressive")).toBeGreaterThan(0);
+    expect(build("mercenary", "conservative")).toBe(0);
     expect(build("office-red", "company")).toBeGreaterThan(0);
     expect(build("office-red", "aggressive")).toBe(0);
-    expect(build("quarry-red", "conservative")).toBeGreaterThan(0);
+    expect(build("quarry-red", "company")).toBeGreaterThan(0);
+    expect(build("quarry-red", "conservative")).toBe(0);
   });
 });

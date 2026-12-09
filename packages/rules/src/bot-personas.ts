@@ -1,5 +1,31 @@
-import { FACILITY_BY_ID, ROLE_BY_ID } from "./data.ts";
+import { FACILITY_BY_ID, PATTERN_BY_ID, ROLE_BY_ID } from "./data.ts";
 import { regionCounts } from "./bot-choices.ts";
+import { colourFits } from "./bot-patterns.ts";
+import { roleSidePreference } from "./bot-enterprise.ts";
+import {
+  bestStrike,
+  buildNeeds,
+  cityRoad,
+  enterprisePatternsOut,
+  ENTERPRISE_PATTERNS,
+  hopsFromCity,
+  inHomeRegion,
+  INFLUENCE_PATTERNS,
+  moveStrike,
+  panelFull,
+  patternLevel,
+  PRODUCES,
+  reachesScoreStep,
+  CASH_PATTERNS,
+  MARKET_CYCLERS,
+  regionWorth,
+  scoreStepsLost,
+  sharedSite,
+  siteHops,
+  valuableOffers,
+  regionMargin,
+  regionStanding,
+} from "./bot-traits.ts";
 import type { LegalAction, PlayerView, Resource } from "./types.ts";
 import type { FlavorState } from "./bot-flavor.ts";
 import type { PlanState } from "./bot-plans.ts";
@@ -40,22 +66,22 @@ export const PERSONA_INFO: Record<
   },
   aggressive: {
     name: "侵略型",
-    motto: "抢占区块，替换并移除对手影响力",
+    motto: "远探索、移城拆点、急着宣告，区块抢到就走",
     path: "区块争夺",
   },
   conservative: {
     name: "保守型",
-    motto: "稳健采集，囤积资源，少付路费",
+    motto: "围城探索，掌控航道，区块领先两个以上才安心",
     path: "稳健积累",
   },
   builder: {
     name: "建设型",
-    motto: "优先建设设施，经营城市样式",
+    motto: "按设施缺口找资源，钟爱Ⅱ级样式，只守城市所在区块",
     path: "城市建设",
   },
   company: {
     name: "企业型",
-    motto: "提升合作等级，连锁触发企业特效",
+    motto: "冲企业等级与企业样式，囤资源、精算资源分",
     path: "企业合作",
   },
 };
@@ -428,9 +454,16 @@ export function personaCurves(
       // A light deploy lean keeps the style (about 14% of main actions are
       // deployments, against 2% for the standard bot) without the cost of
       // the earlier +8/+20, which measured 0.61–0.63 against 0.48–0.52.
-      return { deploy: -3, shift: 8, deployRank: 3 };
+      // With Oripathy the many card effects crowd deployment out, so the
+      // lean is a little stronger there.
+      return { deploy: -3, shift: 8, deployRank: oripathy ? 4 : 3 };
     case "conservative":
-      return { explore: 1, city: -1, deploy: 2 };
+      // Deploys to keep its regions safe; the city only moves for a reason
+      // (see clearCityTarget), not for spare ore.
+      return { explore: 1, deploy: -1 };
+    case "builder":
+      // Influence waits until the panel fills (see the place bonus).
+      return { deploy: 4 };
     default:
       return {};
   }
@@ -440,15 +473,15 @@ const EXTRA_ACTION_BONUS: Record<
   Partial<Record<string, number>>
 > = {
   balanced: {},
-  aggressive: { deploy: 2, shift: 2 },
-  conservative: { explore: 2, city: 2 },
+  aggressive: { deploy: 2, shift: 2, city: 1 },
+  conservative: { deploy: 2, explore: 1 },
   builder: { build: 2 },
-  company: {},
+  company: { build: 1 },
 };
 const ROLE_WORDS: Record<BotPersona, RegExp | null> = {
   balanced: null,
   aggressive: /影响力|移除|替换|区块/,
-  conservative: /源岩|源石|异铁|金券|资源/,
+  conservative: /放置|航道/,
   // Measured: steering the builder towards building roles cost it about 0.06
   // in average finishing place, so it picks roles like the standard bot.
   builder: null,
@@ -465,7 +498,7 @@ type Leaning = Exclude<BotPersona, "balanced">;
 const DILEMMA_LEANINGS: Record<string, [Leaning[], Leaning[]][]> = {
   thiago: [
     // Basic resources and cheap investment / a cash loan.
-    [["conservative", "builder"], []],
+    [["company", "builder"], []],
     [[], []],
     [[], []],
     [[], []],
@@ -474,39 +507,39 @@ const DILEMMA_LEANINGS: Record<string, [Leaning[], Leaning[]][]> = {
     // Tactic: place once and 5 cash / place twice, one leaves at cleanup.
     [["conservative"], ["aggressive"]],
     // Resource tactic / four commands, two enterprise upgrades, remove-place.
-    [["conservative"], ["company", "aggressive"]],
+    [["builder"], ["company", "aggressive"]],
     // Ore and a shift after city moves / a shift-or-remove cleanup tactic.
-    [["conservative"], ["aggressive"]],
+    [["builder", "company"], ["aggressive"]],
     // Region ties and region score / stronger city, 4 prime, chained moves.
-    [["aggressive"], ["conservative"]],
+    [["conservative"], ["aggressive"]],
   ],
   paul: [
     [[], []],
     // Gang deployment / toll-free harvest on gang sites.
-    [["aggressive"], ["conservative"]],
+    [["aggressive"], ["builder", "company"]],
     // Gang region control / protected strongholds and an operative.
     [["aggressive"], ["conservative", "company"]],
     // Leftover resources score / gang regions score.
-    [["conservative"], ["aggressive"]],
+    [["company"], ["conservative", "aggressive"]],
   ],
   martin: [
     // Exploration and blueprint swaps / moving and stacking supply.
-    [["conservative"], ["builder"]],
+    [["aggressive"], ["builder"]],
     // Facility clusters / highest stack and a free extension.
     [[], ["builder"]],
     // Place influence and 10 cash / blueprint main action.
-    [["aggressive"], ["builder"]],
+    [["aggressive", "conservative"], ["builder"]],
     // Demolish for resources / build with prime.
-    [["conservative"], ["builder"]],
+    [["company"], ["builder"]],
   ],
   pioneer: [
     // Prime / place twice.
-    [["conservative"], ["aggressive"]],
+    [["company"], ["aggressive", "conservative"]],
     [[], []],
     // Trade influence for prime / place twice.
-    [["conservative"], ["aggressive"]],
+    [["company"], ["aggressive", "conservative"]],
     // Prime reserve score / controlled regions score.
-    [["conservative"], ["aggressive"]],
+    [["company"], ["conservative", "aggressive"]],
   ],
 };
 /** Facility entry effects each persona reaches for when choosing what to build. */
@@ -518,7 +551,11 @@ const FACILITY_LEANINGS: Record<Leaning, string[]> = {
     "free-move",
     "o-urban-place",
   ],
-  conservative: [
+  // Several influence at once; replacing is not its way.
+  conservative: ["place2", "o-urban-place"],
+  company: [
+    "enterprise",
+    "o-rhodes-office",
     "rock7",
     "ore6",
     "iron4",
@@ -527,14 +564,13 @@ const FACILITY_LEANINGS: Record<Leaning, string[]> = {
     "o-urban-cash",
     "trade",
   ],
-  company: ["enterprise", "o-rhodes-office"],
   builder: [],
 };
 /** Exploration rewards each persona leans to, by the option text. */
 const EVENT_WORDS: Record<Leaning, RegExp> = {
   aggressive: /影响力|移除|替换/,
-  conservative: /源岩|源石|异铁|金券/,
-  company: /企业|合作等级|特效|干员/,
+  conservative: /影响力|航道/,
+  company: /企业|合作等级|特效|干员|源岩|源石|异铁|金券/,
   builder: /设施|建设|图纸/,
 };
 const ENTERPRISE_KINDS = [
@@ -544,8 +580,43 @@ const ENTERPRISE_KINDS = [
   "trigger",
   "trigger-all-company",
   "o:low-trigger",
-  "o:rhodes-office",
 ];
+/** Choices where a company seat without enterprise patterns plays mixed. */
+const MIXED_KINDS = [
+  "build",
+  "place",
+  "shift-to",
+  "o:normal-place",
+  "remove",
+  "replace",
+  "city",
+  "explore",
+];
+const PLACE_KINDS = ["place", "shift-to", "o:normal-place"];
+
+/**
+ * Whether a conservative city has somewhere worth moving: a site that takes
+ * or ties a region with the city's two influence, or a rich site of its own.
+ */
+function clearCityTarget(view: PlayerView) {
+  const city = view.players.find((p) => p.id === view.me)?.city;
+  if (!city) return true;
+  return view.board.roads.some(
+    (road) =>
+      road.nodes.includes(city) &&
+      road.nodes.some((node) => {
+        if (node === city) return false;
+        if (view.players.some((p) => p.id !== view.me && p.city === node))
+          return false;
+        const site = view.sites[node];
+        const margin = regionMargin(view, node);
+        return (
+          (margin >= -2 && margin <= 0) ||
+          (!!site?.resource && site.amount * WORTH[site.resource] >= 6)
+        );
+      }),
+  );
+}
 
 /** Extra score a persona gives an action on top of the base heuristic. */
 export function personaBonus(
@@ -556,22 +627,100 @@ export function personaBonus(
   id: string,
 ): number {
   if (persona === "balanced") return 0;
+  const own = ownBonus(persona, view, action, kind, id);
+  // Without enterprise patterns a company seat plays between the builder
+  // and the aggressive seat on the map and in its city.
+  if (
+    persona === "company" &&
+    !enterprisePatternsOut(view) &&
+    (MIXED_KINDS.includes(kind) || action.command.type === "declare")
+  )
+    return (
+      own +
+      0.5 * ownBonus("aggressive", view, action, kind, id) +
+      0.5 * ownBonus("builder", view, action, kind, id)
+    );
+  return own;
+}
+
+function ownBonus(
+  persona: Leaning,
+  view: PlayerView,
+  action: LegalAction,
+  kind: string,
+  id: string,
+): number {
   const command = action.command;
-  // Main actions follow the persona's curves (see personaCurves).
-  if (command.type === "main") return 0;
+  if (command.type === "main") {
+    // Main actions follow the persona's curves (see personaCurves); the city
+    // move also answers to what it would achieve.
+    if (command.action !== "city") return 0;
+    if (persona === "aggressive") {
+      const strike = bestStrike(view);
+      return strike >= 2 ? 4 : strike;
+    }
+    if (persona === "conservative") return clearCityTarget(view) ? 0 : -3;
+    return 0;
+  }
+  // Which side of an enterprise role the company seat plays.
+  if (command.type === "role" && persona === "company") {
+    const side = roleSidePreference(view);
+    return side && command.mode === side ? 8 : 0;
+  }
   if (["o:extra-action", "garage"].includes(kind))
     return EXTRA_ACTION_BONUS[persona][id] ?? 0;
-  if (command.type === "declare") return persona === "builder" ? 10 : 0;
+  if (command.type === "declare") {
+    const pattern = command.patternId;
+    const level2 = patternLevel(pattern) === 2;
+    const influence = INFLUENCE_PATTERNS.includes(pattern ?? "");
+    switch (persona) {
+      case "aggressive":
+        // In a hurry for what helps at once: influence, and early on the
+        // money that pays its long explore routes.
+        if (level2) return -4;
+        if (influence) return 5;
+        if (CASH_PATTERNS.includes(pattern ?? ""))
+          return view.round <= 3 ? 5 : 2;
+        return 1;
+      case "conservative":
+        return influence ? 3 : 0;
+      case "builder":
+        // Level II first; otherwise the pattern worth most.
+        return level2
+          ? 12
+          : 8 + (PATTERN_BY_ID[pattern ?? ""]?.score ?? 0) * 0.5;
+      case "company":
+        return ENTERPRISE_PATTERNS.includes(pattern ?? "") ? 5 : 0;
+    }
+  }
   if (
     ["select-role", "trim", "operative-draw", "operative-retire"].includes(kind)
   ) {
     const role = ROLE_BY_ID[id];
+    // A builder facing a supply of zero-point cards wants it turned over.
+    if (
+      persona === "builder" &&
+      kind === "select-role" &&
+      MARKET_CYCLERS.includes(id) &&
+      valuableOffers(view).length === 0
+    )
+      return 3;
     const words = ROLE_WORDS[persona];
     if (!role || !words) return 0;
     // Influence roles cost the aggressive seat 0.06 in the base game, where
-    // the strategy sides that place influence compete with richer ones.
-    if (persona === "aggressive" && !view.expansion) return 0;
-    const bonus = words.test(role.strategy + role.tactic) ? 2 : 0;
+    // the strategy sides that place influence compete with richer ones, and
+    // the conservative seat 0.08 (180 games each).
+    if (["aggressive", "conservative"].includes(persona) && !view.expansion)
+      return 0;
+    const text = role.strategy + role.tactic;
+    // The company seat goes out of its way for roles that raise levels in
+    // the first rounds and for those that fire effects later.
+    const bonus = words.test(text)
+      ? persona === "company" &&
+        (view.round <= 4 ? /提升|合作等级/ : /触发/).test(text)
+        ? 4
+        : 2
+      : 0;
     return ["trim", "operative-retire"].includes(kind) ? -bonus : bonus;
   }
   if (kind === "o:dilemma") {
@@ -586,48 +735,169 @@ export function personaBonus(
   if (kind === "build") {
     const card = FACILITY_BY_ID[id.split("@")[0]];
     if (!card) return 0;
-    if (persona === "builder") return 1 + card.points * 0.5;
+    if (persona === "builder") {
+      // Higher points pull harder. A facility that yields what the valuable
+      // cards still need comes next, even at no points, and so does any
+      // producer when nothing worth points is on offer; never one whose
+      // colour would break the seat's own pattern.
+      const cell = Number(id.split(":")[1]);
+      const fits = colourFits(view, card.id, cell);
+      const produces = PRODUCES[card.effect] ?? [];
+      const needs = buildNeeds(view);
+      const paving =
+        produces.some((r) => (needs[r] ?? 0) >= 1) ||
+        (produces.length > 0 && valuableOffers(view).length === 0);
+      return 1 + ([0, 1, 2.5, 4][card.points] ?? 4) + (paving && fits ? 3 : 0);
+    }
+    if (persona === "company" && view.round >= 8) {
+      // Last round: a build is still worth it unless the resources spent
+      // cost more final points than the facility brings.
+      const lost = scoreStepsLost(view, action.label);
+      if (lost > card.points) return -3 * (lost - card.points);
+    }
+    if (persona === "company")
+      return ["enterprise", "o-rhodes-office"].includes(card.effect)
+        ? 4
+        : FACILITY_LEANINGS.company.includes(card.effect)
+          ? 2
+          : 0;
     return FACILITY_LEANINGS[persona].includes(card.effect) ? 2 : 0;
   }
   if (kind === "event")
     return EVENT_WORDS[persona].test(action.label) ? 1.5 : 0;
-  if (ENTERPRISE_KINDS.includes(kind) || kind === "company-draft")
-    return persona === "company" && !["done", "skip", "no"].includes(id)
-      ? 4
-      : 0;
+  if (ENTERPRISE_KINDS.includes(kind) || kind === "company-draft") {
+    if (persona !== "company" || ["done", "skip", "no"].includes(id)) return 0;
+    // Levels are filled up before the game ends.
+    return view.round >= 6 && kind !== "trigger" ? 6 : 4;
+  }
+  if (kind === "explore" && action.target) {
+    const hops = hopsFromCity(view, action.target);
+    // The aggressive seat reaches as far as it can pay for, thinking twice
+    // about two tolls or more; the conservative one combs the ground around
+    // its city first.
+    if (persona === "aggressive") {
+      const toll = Number(/路费 (\d+)/.exec(action.label)?.[1] ?? 0);
+      return Math.min(4, hops - 1) - (toll >= 6 ? 2 + (toll - 6) * 0.5 : 0);
+    }
+    if (persona === "conservative")
+      return hops <= 1 ? 3 : hops === 2 ? 1.5 : hops >= 4 ? -2 : 0;
+    return 0;
+  }
+  if (kind === "city" && action.target) {
+    const road = id.split(":")[0];
+    if (persona === "aggressive")
+      return 2.5 * moveStrike(view, road, action.target);
+    if (persona === "conservative") {
+      const margin = regionMargin(view, action.target);
+      const site = view.sites[action.target];
+      return (margin >= -2 && margin <= 0) ||
+        (site?.resource && site.amount * WORTH[site.resource] >= 6)
+        ? 2
+        : 0;
+    }
+    if (persona === "builder") {
+      const site = view.sites[action.target];
+      return site?.resource && (buildNeeds(view)[site.resource] ?? 0) > 0
+        ? 2
+        : 0;
+    }
+    return 0;
+  }
   if (
-    persona === "aggressive" &&
     ["remove", "replace", "opponent", "forced-loss"].includes(kind) &&
     action.target
   ) {
     const owner =
       view.sites[action.target]?.slots[Number(id.split(":").at(-1))];
-    return owner && owner !== view.me ? 5 : 0;
+    if (!owner || owner === view.me) return 0;
+    if (persona === "aggressive") return 5;
+    // A builder shares resource sites and leaves rivals there alone unless
+    // provoked (grudges add their own pull).
+    if (persona === "builder" && view.sites[action.target]?.resource) return -3;
+    // Only to save a region it is about to lose or win.
+    if (persona === "conservative" && ["remove", "replace"].includes(kind)) {
+      const margin = regionMargin(view, action.target);
+      return margin >= -1 && margin <= 1 ? 1 : -3;
+    }
+    return 0;
   }
-  if (["place", "shift-to", "o:normal-place"].includes(kind) && action.target) {
-    const site = view.sites[action.target];
-    if (persona === "aggressive") {
-      const region = [...view.board.nodes, ...view.board.roads].find(
-        (s) => s.id === action.target,
-      )?.region;
-      const { counts, security } = regionCounts(view, region);
-      const mine = counts.get(view.me) ?? 0;
-      const strongest = Math.max(
-        security,
-        ...[...counts].filter(([o]) => o !== view.me).map(([, n]) => n),
-      );
-      // Fight where one more piece takes or holds the region; a region the
-      // seat trails by two or more is not worth feeding.
-      return strongest > 0 && strongest - mine >= -1 && strongest - mine <= 0
-        ? 3
-        : 0;
+  if (PLACE_KINDS.includes(kind) && action.target) {
+    const { mine, strongest } = regionStanding(view, action.target);
+    const margin = mine - strongest;
+    switch (persona) {
+      case "aggressive":
+        // Fight where a rival holds the region and one more piece takes or
+        // ties it; a lead is left thin, a region two behind is not worth it.
+        return strongest > 0 && margin >= -1 && margin <= 0 ? 3 : 0;
+      case "conservative": {
+        // Deepen the regions it already holds or contests until the lead is
+        // two or more, rather than spreading. Pieces go around the city,
+        // where a city move can still rescue them; far away only in the
+        // richer regions, and the road-only region is easy to hold.
+        const hops = siteHops(view, action.target);
+        const worth = regionWorth(view, action.target);
+        const depth =
+          mine > 0 && margin >= -1 && margin <= 1
+            ? 4
+            : margin >= 2
+              ? -2
+              : mine === 0
+                ? -1
+                : 0;
+        const reach =
+          hops <= 1 ? 2 : hops === 2 ? 1 : worth.points >= 4 ? 0 : -1;
+        return (
+          depth +
+          reach +
+          (worth.roadsOnly ? 2 : 0) +
+          (cityRoad(view, action.target) ? 1 : 0)
+        );
+      }
+      case "builder": {
+        // Joins a resource site a rival opened when there is room, above
+        // all one yielding what it needs.
+        const site = view.sites[action.target];
+        const share =
+          site?.resource && sharedSite(view, action.target)
+            ? (buildNeeds(view)[site.resource] ?? 0) > 0
+              ? 3
+              : 1.5
+            : 0;
+        if (panelFull(view))
+          return share + (margin >= -1 && margin <= 1 ? 2 : 0);
+        return share || (inHomeRegion(view, action.target) ? 2 : -1);
+      }
+      default:
+        return 0;
     }
   }
-  if (kind === "harvest" && persona === "conservative" && action.target) {
+  if (kind === "harvest" && action.target) {
     const site = view.sites[action.target];
-    return site?.resource ? site.amount * WORTH[site.resource] * 0.3 : 0;
+    if (!site?.resource) return 0;
+    if (persona === "company")
+      return (
+        site.amount * WORTH[site.resource] * 0.3 +
+        // In the last round, reaching the next resource score step counts.
+        (view.round >= 8 && reachesScoreStep(view, site.resource, site.amount)
+          ? 2
+          : 0)
+      );
+    if (persona === "builder")
+      return (buildNeeds(view)[site.resource] ?? 0) > 0 ? 1.5 : 0;
+    return 0;
   }
-  if (kind === "sell" && persona === "conservative")
+  // A builder with nothing worth points on offer sends zero-point cards
+  // away to draw new ones.
+  if (
+    persona === "builder" &&
+    ["market-remove", "o:market-bottom"].includes(kind) &&
+    id !== "skip"
+  ) {
+    const card = FACILITY_BY_ID[id.split("@")[0]];
+    if (card && valuableOffers(view).length === 0)
+      return card.points === 0 ? 4 : -4;
+  }
+  if (kind === "sell" && persona === "company")
     return ["done", "skip", "no"].includes(id) ? 2 : 0;
   return 0;
 }
