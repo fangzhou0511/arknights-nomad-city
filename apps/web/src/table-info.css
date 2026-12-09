@@ -1131,3 +1131,10 @@
   font-size: 12px;
   line-height: 1.5;
 }
+/* The city button leads the right-hand group, before your resources. */
+.supply-intro .supply-city-toggle {
+  margin-left: auto;
+}
+.supply-intro .supply-city-toggle + .own-wallet {
+  margin-left: 0;
+}

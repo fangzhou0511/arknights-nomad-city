@@ -1,5 +1,5 @@
 import { assetUrl } from "../resource-media.ts";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   FACILITY_BY_ID,
   PATTERN_BY_ID,
@@ -32,16 +32,33 @@ export function SupplyWindow({
   const me = game.players.find((p) => p.id === game.me);
   const blueprint = me?.oripathy?.blueprint ?? [];
   const [peek, setPeek] = useState(false);
+  const section = useRef<HTMLElement>(null);
+  // The window's title bar stays pinned while the cards scroll; the header
+  // sticks just under it, so it needs the bar's height. Phone pages scroll
+  // below the bar already, so there the header sticks at the top.
+  useLayoutEffect(() => {
+    if (section.current?.closest(".phone-page-viewport")) return;
+    const heading = section.current
+      ?.closest("dialog")
+      ?.querySelector<HTMLElement>(".modal-heading");
+    if (!heading) return;
+    const measure = () =>
+      section.current?.style.setProperty(
+        "--modal-heading-height",
+        `${heading.offsetHeight}px`,
+      );
+    measure();
+    const resize = new ResizeObserver(measure);
+    resize.observe(heading);
+    return () => resize.disconnect();
+  }, []);
   return (
-    <section className="supply-workshop">
+    <section className="supply-workshop" ref={section}>
       <header className="supply-intro">
         <div>
           <small>公共设施供应</small>
           <h3>为城市挑选下一座设施</h3>
         </div>
-        {/* What you hold, beside the prices, and still there scrolled down. */}
-        {me && <OwnWallet wallet={me.wallet} />}
-        <span>牌堆 {game.deckCounts.facility} 张</span>
         {me && (
           <button
             className={`supply-city-toggle${peek ? " is-open" : ""}`}
@@ -52,6 +69,9 @@ export function SupplyWindow({
             {peek ? "收起城市" : "我的城市"}
           </button>
         )}
+        {/* What you hold, beside the prices, and still there scrolled down. */}
+        {me && <OwnWallet wallet={me.wallet} />}
+        <span>牌堆 {game.deckCounts.facility} 张</span>
         {me && peek && <CityPeek built={me.built} />}
       </header>
       <p>

@@ -631,3 +631,18 @@
     transform: none;
   }
 }
+
+/* Scrolling the supply: the title bar (back and close) stays pinned, and the
+   header with your resources sticks right under it, across the full width so
+   the cards do not show at its sides. */
+.dossier-window:has(.supply-workshop) .modal-heading {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+}
+.dossier-window .supply-intro {
+  top: var(--modal-heading-height, 0px);
+  margin-inline: -24px;
+  padding: 10px 24px;
+  box-shadow: 0 6px 10px -8px #3b2c1866;
+}
