@@ -22,11 +22,34 @@ export const REGION_COLORS: Record<string, string> = {
 const regionName = (region: string) =>
   region === "R" ? "航道 R" : `${region} 区`;
 
-function breakdown(cell: RegionStanding["players"][number]) {
+/**
+ * What a player's count in a region is made of, naming where each piece
+ * sits: 「影响力 2（A-02、A-1 帮派）+ 城市 2（A-02）+ 保罗帮派加成 1」.
+ */
+export function breakdown(cell: RegionStanding["players"][number]) {
+  const d = cell.detail;
+  if (!d)
+    return [
+      `影响力 ${cell.influence}`,
+      cell.city ? `城市 ${cell.city}` : "",
+      cell.other ? `合约／帮派 ${cell.other}` : "",
+    ]
+      .filter(Boolean)
+      .join(" + ");
+  // Two pieces on one site read 「A-01 ×2」; gang pieces are named apart.
+  const counts = new Map<string, number>();
+  const gang = [...d.gang];
+  for (const site of d.sites) {
+    const i = gang.indexOf(site);
+    if (i >= 0) gang.splice(i, 1);
+    const key = i >= 0 ? `${site} 帮派` : site;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const where = [...counts].map(([key, n]) => (n > 1 ? `${key} ×${n}` : key));
   return [
-    `影响力 ${cell.influence}`,
-    cell.city ? `城市 ${cell.city}` : "",
-    cell.other ? `合约／帮派 ${cell.other}` : "",
+    `影响力 ${cell.influence}${where.length ? `（${where.join("、")}）` : ""}`,
+    cell.city ? `城市 2${d.city ? `（${d.city}）` : ""}` : "",
+    ...d.bonuses.map((b) => `${b.name} ${b.value}`),
   ]
     .filter(Boolean)
     .join(" + ");

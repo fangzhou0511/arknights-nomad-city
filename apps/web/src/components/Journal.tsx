@@ -52,7 +52,42 @@ const ROLE_LASTING = /^.+ 的持续效果生效$/;
 const isBuild = (text: string) => /^建设 (?!·)/.test(text);
 /** Map slots count from one on the table: 「D-03 · 格 0」 reads 「D-03 · 第 1 格」. */
 const readable = (text: string) =>
-  text.replace(/ · 格 (d+)/g, (_, n: string) => ` · 第 ${Number(n) + 1} 格`);
+  text.replace(/ · 格 (\d+)/g, (_, n: string) => ` · 第 ${Number(n) + 1} 格`);
+
+/**
+ * What a placement, removal, move or swap of influence did, picked out with
+ * its own mark and colour so the four read apart at a glance. The colours
+ * (violet, raspberry, ink, olive) stay clear of the players' own colours.
+ */
+const INFLUENCE_VERBS = {
+  放置: { verb: "place", mark: "＋" },
+  移除: { verb: "remove", mark: "－" },
+  移动: { verb: "move", mark: "→" },
+  替换: { verb: "replace", mark: "⇄" },
+} as const;
+const INFLUENCE_PHRASE =
+  /((?:放置|移除|移动|替换)(?:一次|两次|一个|\s*\d+\s*次|\s*\d+\s*个|岩蹄安保|帮派)?影响力)/;
+export function JournalText({ text }: { text: string }) {
+  const parts = readable(text).split(INFLUENCE_PHRASE);
+  return (
+    <>
+      {parts.map((part, i) => {
+        const kind =
+          i % 2
+            ? INFLUENCE_VERBS[part.slice(0, 2) as keyof typeof INFLUENCE_VERBS]
+            : undefined;
+        return kind ? (
+          <span key={i} className="influence-verb" data-verb={kind.verb}>
+            <i aria-hidden="true">{kind.mark}</i>
+            {part}
+          </span>
+        ) : (
+          part
+        );
+      })}
+    </>
+  );
+}
 const PHASES: Record<string, string> = {
   setup: "开局",
   select: "盖放角色",
@@ -182,7 +217,7 @@ function Entry({
             <PlayerName game={game} id={e.actor} />{" "}
           </>
         )}
-        {readable(e.text)}
+        <JournalText text={e.text} />
         <Changes game={game} row={row} />
       </p>
     </div>
@@ -376,7 +411,7 @@ export function RoundSummary({
                   {row.event.actor && (
                     <PlayerName game={game} id={row.event.actor} />
                   )}{" "}
-                  {readable(row.event.text)}
+                  <JournalText text={row.event.text} />
                 </li>
               ))}
             </ul>
@@ -394,7 +429,7 @@ export function RoundSummary({
                   }
                 >
                   <PlayerName game={game} id={row.event.actor!} />{" "}
-                  {readable(row.event.text)}
+                  <JournalText text={row.event.text} />
                 </li>
               ))}
             </ul>
@@ -454,7 +489,7 @@ export function RoundSummary({
                       key={row.event.seq}
                       className={isBuild(row.event.text) ? "is-build" : ""}
                     >
-                      {readable(row.event.text)}
+                      <JournalText text={row.event.text} />
                       <Changes game={game} row={row} />
                     </li>
                   ))}

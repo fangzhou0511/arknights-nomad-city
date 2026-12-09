@@ -104,8 +104,11 @@ export type PatternClaim = {
   patternId: string;
   cooldown: number;
   uses: number;
-  /** The city cells whose facilities formed it; absent in older saves. */
-  cells?: number[];
+  /**
+   * The city cells whose facilities formed it, as keys of built ("7");
+   * absent in older saves.
+   */
+  cells?: (string | number)[];
 };
 export type Persistent = {
   roleId: string;
@@ -217,6 +220,11 @@ export type GameState = {
   extraOnly: boolean;
   roleBlocked: boolean;
   roleDualThisTurn: boolean;
+  /**
+   * The action now resolving and who took it (「W · 策略」, 「城市移动」), so a
+   * player whose influence it removes is told why. Absent in older saves.
+   */
+  cause?: { actor: string; text: string } | null;
   players: Player[];
   board: BoardDef;
   sites: Record<string, Site>;
@@ -302,6 +310,18 @@ export type RegionStanding = {
     /** Security contracts and gang bonuses. */
     other: number;
     total: number;
+    /**
+     * Where the count comes from, for the table's hover text: the sites
+     * holding this player's influence (a site twice for two pieces), which of
+     * those are gang pieces, where the city is parked, and each bonus by name.
+     * Absent from callers that predate it.
+     */
+    detail?: {
+      sites: string[];
+      gang: string[];
+      city: string | null;
+      bonuses: { name: string; value: number }[];
+    };
   }[];
   /** Everyone tied for the most, when that is above zero. */
   leaders: string[];

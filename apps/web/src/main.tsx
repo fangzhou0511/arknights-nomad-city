@@ -94,6 +94,7 @@ import {
   useTableReceipt,
   ReceiptContents,
 } from "./components/SupplyWindow.tsx";
+import { DiceNotice, useDiceNotice } from "./components/DiceRoll.tsx";
 import "./style.css";
 import "./table-windows.css";
 import "./table-motion.css";
@@ -631,6 +632,19 @@ function App() {
     </div>
   );
 }
+/**
+ * The journal always opens just right of the round track, near the top of the
+ * screen, so it is found in the same place every time. The spot is on the
+ * screen, not on the map: zooming or panning the map does not move it.
+ */
+function journalSpot() {
+  const rail = document.querySelector(".round-rail")?.getBoundingClientRect();
+  return {
+    x: Math.round((rail?.right ?? 48) + 10),
+    y: Math.round(Math.max(rail?.top ?? 0, window.innerHeight * 0.1)),
+  };
+}
+
 function GameRoom({
   net,
   training,
@@ -737,6 +751,7 @@ function GameRoom({
     stage: "pay" | "city";
   } | null>(null);
   const { receipt, closeReceipt } = useTableReceipt(game, reviewing);
+  const { roll, closeRoll } = useDiceNotice(game, reviewing);
   const [drawer, setDrawer] = useState<
     "supply" | "enterprise" | "oripathy" | null
   >(null);
@@ -770,6 +785,27 @@ function GameRoom({
     top: number;
   } | null>(null);
   const scroll = useRef<HTMLDivElement>(null);
+  // The journal follows new entries while it sits at the bottom. Scrolled up,
+  // it stays where the reader is and counts what arrives below.
+  const following = useRef(true);
+  const journalTop = useRef(0);
+  const seenLog = useRef(0);
+  const [journalPinned, setJournalPinned] = useState(true);
+  const [journalUnread, setJournalUnread] = useState(0);
+  const followJournal = () => {
+    following.current = true;
+    setJournalPinned(true);
+    setJournalUnread(0);
+  };
+  const onJournalScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const n = e.currentTarget;
+    if (n.scrollHeight - n.scrollTop - n.clientHeight < 24) followJournal();
+    else if (n.scrollTop < journalTop.current - 1) {
+      following.current = false;
+      setJournalPinned(false);
+    }
+    journalTop.current = n.scrollTop;
+  };
   // Other seats can update readiness without dismissing this player's preview.
   const choiceContext = game?.parallel
     ? (game.parallel.choiceToken ?? `${game.parallel.id}:ready`)
@@ -859,13 +895,20 @@ function GameRoom({
     return () => observer.disconnect();
   }, [!!game, game?.players.length, overview, phone]);
   useEffect(() => {
-    if (!scroll.current) return;
+    // Opening the journal starts at the latest entry, following.
+    if (journalOpen) followJournal();
+  }, [journalOpen]);
+  useEffect(() => {
+    const count = live.game?.log.length ?? 0;
+    const added = count - seenLog.current;
+    seenLog.current = count;
+    const node = scroll.current;
+    if (!node) return;
     // In a review the journal opens at the entry on the table.
-    const at = review
-      ? scroll.current.querySelector(`[data-seq="${review.seq}"]`)
-      : null;
+    const at = review ? node.querySelector(`[data-seq="${review.seq}"]`) : null;
     if (at) at.scrollIntoView({ block: "center" });
-    else scroll.current.scrollTop = scroll.current.scrollHeight;
+    else if (following.current) node.scrollTop = node.scrollHeight;
+    else if (added > 0) setJournalUnread((n) => n + added);
   }, [live.game?.log.length, journalOpen, review?.seq]);
   useEffect(() => {
     const pending = queuedMove.current;
@@ -1639,6 +1682,7 @@ function GameRoom({
                   />
                   <BoardMap
                     game={game}
+                    quiet={reviewing}
                     confirm={confirm}
                     target={target}
                     placement={plannedPlacement}
@@ -1906,6 +1950,10 @@ function GameRoom({
                 }
               }}
               onCommit={commit}
+              onSend={(a) => {
+                if (!net.busy && net.status === "online")
+                  net.send("command", { command: a.command });
+              }}
               plannedCity={plannedCity}
             />
             {plannedInfluence && (
@@ -2225,10 +2273,20 @@ function GameRoom({
               <ReceiptContents receipt={receipt} onClose={closeReceipt} />
             </Modal>
           )}
+          {roll && !receipt && (
+            <Modal
+              title="掷骰结果"
+              className="dossier-window receipt-window dice-window"
+              onClose={closeRoll}
+            >
+              <DiceNotice game={game!} roll={roll} onClose={closeRoll} />
+            </Modal>
+          )}
           {journalOpen && (
             <FloatingWindow
               title="拓荒日志"
               storageKey="nomad-journal-window"
+              place={journalSpot}
               className="dossier-window journal-window"
               onClose={() => setJournalOpen(false)}
             >
@@ -2242,13 +2300,36 @@ function GameRoom({
                     点击任一条记录，回看当时的棋桌（只读）；窗口可拖动标题栏移动、拖动右下角缩放。
                   </p>
                 )}
-                <div className="journal" ref={scroll}>
-                  <Journal
-                    game={live.game!}
-                    onSummary={training ? undefined : setSummaryRound}
-                    onReview={canReview ? net.requestReview : undefined}
-                    reviewing={review?.seq}
-                  />
+                <div className="journal-scroll">
+                  <div
+                    className="journal"
+                    ref={scroll}
+                    onScroll={onJournalScroll}
+                  >
+                    <Journal
+                      game={live.game!}
+                      onSummary={training ? undefined : setSummaryRound}
+                      onReview={canReview ? net.requestReview : undefined}
+                      reviewing={review?.seq}
+                    />
+                  </div>
+                  {!journalPinned && (
+                    <button
+                      className="journal-jump"
+                      onClick={() => {
+                        followJournal();
+                        scroll.current?.scrollTo({
+                          top: scroll.current.scrollHeight,
+                          behavior: "smooth",
+                        });
+                      }}
+                    >
+                      ↓{" "}
+                      {journalUnread > 0
+                        ? `${journalUnread} 条新记录 · 回到最新`
+                        : "回到最新"}
+                    </button>
+                  )}
                 </div>
               </section>
             </FloatingWindow>

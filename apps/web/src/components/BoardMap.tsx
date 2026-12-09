@@ -19,6 +19,7 @@ import type {
 } from "../../../../packages/rules/src/types.ts";
 import { influenceLook, TablePiece } from "./TablePieces.tsx";
 import { RouteOverlay } from "./MapRoutes.tsx";
+import { RemovalAlerts } from "./RemovalAlerts.tsx";
 import { ScoreTrack } from "./TableMotion.tsx";
 import { OriginiumFog } from "./OriginiumFog.tsx";
 import { OripathyMapMarkers } from "./OripathyMapMarkers.tsx";
@@ -52,6 +53,7 @@ export function BoardMap({
   onInfluenceKeyboard,
   regionFocus = null,
   resourceFocus = null,
+  quiet = false,
 }: {
   game: PlayerView;
   confirm: LegalAction | null;
@@ -72,6 +74,8 @@ export function BoardMap({
   regionFocus?: RegionFocus | null;
   /** A resource picked in your stock: light the sites you can harvest it from. */
   resourceFocus?: Resource | null;
+  /** In a review: no note when the table changes. */
+  quiet?: boolean;
 }) {
   game = displayBoard(game);
   const me = game.players.find((p) => p.id === game.me);
@@ -661,6 +665,7 @@ export function BoardMap({
         )}
         {influence.overlay}
         {travel.overlay}
+        <RemovalAlerts game={game} quiet={quiet} />
         <ScoreTrack game={game} bounds={bounds} />
       </svg>
     </>

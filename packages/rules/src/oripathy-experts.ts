@@ -440,7 +440,7 @@ export function executeExpert(
       return true;
     case "o:removed-marker": {
       const dorothy = p.persistent.find((v) => v.roleId === "dorothy");
-      choice("选择被移除玩家标记的去向", [
+      choice(`${c.removalText(s, id, data)}选择被移除玩家标记的去向`, [
         o("supply", "返回供应堆", []),
         ...(e.entrepreneur === "pioneer"
           ? [
@@ -818,7 +818,10 @@ export function executeExpert(
                 t("place", id, { count: 2 }),
                 t("schedule", id, {
                   at: "cleanup",
-                  step: t("remove", id, { who: "self" }),
+                  step: t("remove", id, {
+                    who: "self",
+                    source: "第 1 回合战术",
+                  }),
                 }),
               ],
         );

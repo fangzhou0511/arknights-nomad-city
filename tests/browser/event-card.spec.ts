@@ -196,7 +196,7 @@ test("三个结果完整排列，费用不足不展示非法按钮，支付后�
   );
   expect(wallet(id).cash).toBe(cash - 4);
   await expect(event).toHaveCount(0);
-  await expect(page.locator(".map-decision-title")).toContainText("移除影响力");
+  await expect(page.locator(".map-decision-title")).toContainText("放置影响力");
 });
 
 test("企业扩展事件展示替换原卡，第三选项和扣分升级均接续企业选择", async ({

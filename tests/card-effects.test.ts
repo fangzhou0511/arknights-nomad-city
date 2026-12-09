@@ -9,6 +9,7 @@ import {
   FACILITIES,
   PATTERNS,
   ROLES,
+  ROLE_BY_ID,
   VERIFIED_ENTERPRISES,
 } from "../packages/rules/src/data.ts";
 import type { GameState, Resource, Step } from "../packages/rules/src/types.ts";
@@ -576,6 +577,36 @@ describe("城市样式和收尾边界", () => {
     const restored = choose(JSON.parse(JSON.stringify(s)), "1");
     expect(restored).toEqual(next);
     expect(next.decision!.kind).toBe("optional");
+  });
+  it("收尾顺序和收回时都标出效果来源，例如 W 策略的收尾移除", () => {
+    let s = fixture();
+    s.players[0].selected = "w";
+    s = settle(applyCommand(s, "p0", { type: "role", mode: "strategy" }));
+    const w = ROLE_BY_ID.w.name;
+    expect(s.scheduled.map((v) => v.step.data?.source)).toEqual([
+      `${w} · 策略`,
+    ]);
+    s.players[0].persistent = [{ roleId: "mudrock", markers: 0, stash: [] }];
+    s = effect(s, [{ kind: "cleanup", actor: "p0" }]);
+    expect(s.decision!.options.map((o) => o.label)).toEqual([
+      `${w} · 策略：收回 2 个临时放置的影响力`,
+      "泥岩：支付 2 源岩，放置 1 个影响力",
+    ]);
+    s = choose(s, "0");
+    expect(s.decision!.title).toBe(`${w} · 策略 · 移除影响力 · 剩 2 次`);
+  });
+  it("影响力被移除后，多萝西的存入提示写明谁用什么移除了哪里的影响力", () => {
+    let s = fixture();
+    s.players[1].persistent = [{ roleId: "dorothy", markers: 0, stash: [] }];
+    s.sites["A-02"].slots[0] = "p1";
+    s = effect(s, [
+      { kind: "cause", actor: "p0", data: { text: "W · 策略" } },
+      { kind: "remove-at", actor: "p0", data: { slot: "A-02:0" } },
+    ]);
+    expect(s.decision!.playerId).toBe("p1");
+    expect(s.decision!.title).toBe(
+      `${s.players[0].name} 用 W · 策略 移除了你在 A-02 的影响力 · 多萝西：是否将被移除的影响力存入角色牌`,
+    );
   });
   it("最终同分按金券、至纯源石决定，共同胜利也可复现", () => {
     let s = fixture();

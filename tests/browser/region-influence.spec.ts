@@ -67,7 +67,8 @@ test("区域影响力表按终局计分统计各区影响力，指向一格在�
   );
   // A city parked in a region counts 2, and E scores 4.
   await expect(cell("E", seat[2])).toHaveText("2");
-  await expect(cell("E", seat[2])).toHaveAttribute("title", /城市 2/);
+  // The hover text names where the city is parked.
+  await expect(cell("E", seat[2])).toHaveAttribute("title", /城市 2（E-\d+）/);
   await expect(row("E").locator(".region-owner")).toContainText("4 分");
 
   const map = page.locator("svg[data-region-focus]");

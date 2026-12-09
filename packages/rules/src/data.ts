@@ -474,7 +474,8 @@ export const OPERATIVES: Role[] = [
     id: "closure",
     name: "可露希尔",
     image: "/assets/operatives/closure.webp",
-    strategy: "获得 1 源岩、1 源石、1 异铁；选择一家企业，触发其一个已解锁特效。",
+    strategy:
+      "获得 1 源岩、1 源石、1 异铁；选择一家企业，触发其一个已解锁特效。",
     tactic: "取走供应区至多两张名称不同的设施保留，之后可支付费用建设；持续。",
     operative: true,
   },
@@ -845,7 +846,7 @@ export const EVENTS: EventCard[] = [
     { label: "获得 4 源石", gain: { ore: 4 } },
   ]),
   ev("yellow", 3, "锈锤领地", "ore", 1, [
-    { label: "支付 4 金券，移除影响力", cost: { cash: 4 }, effect: "remove" },
+    { label: "支付 4 金券，放置影响力", cost: { cash: 4 }, effect: "place" },
     { label: "获得 10 金券", gain: { cash: 10 } },
     { label: "获得 4 源石", gain: { ore: 4 } },
   ]),

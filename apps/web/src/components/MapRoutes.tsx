@@ -1,12 +1,20 @@
 import { useEffect, useRef } from "react";
 import { assetUrl } from "../resource-media.ts";
-import { RESOURCE_NAMES } from "../../../../packages/rules/src/data.ts";
+import type { CSSProperties } from "react";
+import {
+  PLAYER_COLORS,
+  RESOURCE_NAMES,
+} from "../../../../packages/rules/src/data.ts";
 import { PhonePages } from "./PhonePages.tsx";
 import { roadPath, smoothPath } from "../board-layout.ts";
 import type {
   LegalAction,
   PlayerView,
 } from "../../../../packages/rules/src/types.ts";
+
+const FREE_ROAD = "#c8f5a2";
+const BANK_GOLD = "#e9c46a";
+const CHOICE_CREAM = "#f4ead0";
 
 export function RouteOverlay({
   game,
@@ -51,6 +59,10 @@ export function RouteOverlay({
   const roadTolls = new Map(
     options.flatMap((o) => o.preview?.tolls ?? []).map((t) => [t.road, t]),
   );
+  const payeeColor = (id: string) => {
+    const seat = game.players.find((p) => p.id === id)?.seat;
+    return seat === undefined ? BANK_GOLD : PLAYER_COLORS[seat];
+  };
   return (
     <g
       className={`route-overlay ${dragging ? "dragging-routes" : ""}`}
@@ -65,24 +77,41 @@ export function RouteOverlay({
           );
           const toll = roadTolls.get(road.id);
           const active = focused.has(road.id) || selected.has(road.id);
+          const payees = !toll?.amount
+            ? []
+            : toll.recipients.length
+              ? toll.recipients.map(payeeColor)
+              : [BANK_GOLD];
+          // A toll road wears the colour of whoever is paid: a player's seat
+          // colour, gold for the bank, cream when the payer picks; free is green.
+          const color = !toll
+            ? undefined
+            : !toll.amount
+              ? FREE_ROAD
+              : payees.length === 1
+                ? payees[0]
+                : CHOICE_CREAM;
           return (
             <g
               key={road.id}
               data-road={road.id}
               className={active ? "route-selected" : "route-possible"}
+              style={
+                color
+                  ? ({ "--route-color": color } as CSSProperties)
+                  : undefined
+              }
             >
               {nodes.map((n) => {
                 const printed = roadPath(game, road.id, n.id);
+                const path = printed
+                  ? smoothPath(printed)
+                  : `M${n.x - 8},${n.y} Q${road.x},${n.y} ${road.x},${road.y}`;
                 return (
-                  <path
-                    key={n.id}
-                    d={
-                      printed
-                        ? smoothPath(printed)
-                        : `M${n.x - 8},${n.y} Q${road.x},${n.y} ${road.x},${road.y}`
-                    }
-                    className="route-line"
-                  />
+                  <g key={n.id}>
+                    <path d={path} className="route-outline" />
+                    <path d={path} className="route-line" />
+                  </g>
                 );
               })}
               {!dragging && !movePreview && d?.kind !== "city" && (
@@ -90,10 +119,26 @@ export function RouteOverlay({
                   className={`route-fee ${active ? "active" : ""}`}
                   transform={`translate(${road.x - 15} ${road.y - 22})`}
                 >
-                  <rect x="-18" y="-10" width="43" height="20" rx="10" />
+                  <rect
+                    x="-18"
+                    y="-10"
+                    width={43 + payees.length * 9}
+                    height="20"
+                    rx="10"
+                  />
                   <text textAnchor="middle" y="4" x="3">
                     {toll?.amount === 0 ? "免费" : "2 券"}
                   </text>
+                  {payees.map((c, i) => (
+                    <circle
+                      key={i}
+                      className="route-payee"
+                      cx={27 + i * 9}
+                      cy="0"
+                      r="3.5"
+                      fill={c}
+                    />
+                  ))}
                 </g>
               )}
             </g>
@@ -136,6 +181,7 @@ export function RoutePanel({
   onChoose,
   onSelect,
   onCommit,
+  onSend,
   plannedCity,
 }: {
   game: PlayerView;
@@ -144,6 +190,8 @@ export function RoutePanel({
   onChoose: (id: string) => void;
   onSelect: (a: LegalAction | null) => void;
   onCommit: () => void;
+  /** Send one choice at once, e.g. another road to a chosen harvest site. */
+  onSend?: (a: LegalAction) => void;
   plannedCity: { target: string; label: string } | null;
 }) {
   const d = game.decision;
@@ -282,6 +330,24 @@ export function RoutePanel({
                   </button>
                 ))}
             </div>
+            {game.actions.some((a) =>
+              a.command.optionId?.startsWith("route:"),
+            ) && (
+              <div className="route-alternatives">
+                <small>同样的路费，也可以换一条航道：</small>
+                {game.actions
+                  .filter((a) => a.command.optionId?.startsWith("route:"))
+                  .map((a) => (
+                    <button
+                      key={a.id}
+                      disabled={disabled}
+                      onClick={() => onSend?.(a)}
+                    >
+                      {a.label.replace(/^改走另一条航道 · /, "")}
+                    </button>
+                  ))}
+              </div>
+            )}
             <strong className="route-total">{done?.label}</strong>
           </>
         )}

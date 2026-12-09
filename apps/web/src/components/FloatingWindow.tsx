@@ -42,33 +42,36 @@ function fit(frame: Frame): Frame {
 
 /**
  * A window that leaves the table usable behind it: drag its heading to move
- * it, its corner to size it. Where it stood is remembered on this device.
+ * it, its corner to size it. Its size is remembered on this device; where it
+ * stood is too, unless `place` puts it at the same spot on every opening.
  */
 export function FloatingWindow({
   title,
   storageKey,
   className = "",
+  place,
   onClose,
   children,
 }: {
   title: string;
   storageKey: string;
   className?: string;
+  /** Where the window opens, in screen pixels, whatever was remembered. */
+  place?: () => { x: number; y: number };
   onClose: () => void;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLElement>(null);
   const headingId = useId();
-  const [frame, setFrame] = useState<Frame>(() =>
-    fit(
-      readFrame(storageKey) ?? {
-        w: 420,
-        h: Math.round(window.innerHeight * 0.7),
-        x: window.innerWidth - 440,
-        y: Math.round(window.innerHeight * 0.15),
-      },
-    ),
-  );
+  const [frame, setFrame] = useState<Frame>(() => {
+    const saved = readFrame(storageKey) ?? {
+      w: 420,
+      h: Math.round(window.innerHeight * 0.7),
+      x: window.innerWidth - 440,
+      y: Math.round(window.innerHeight * 0.15),
+    };
+    return fit(place ? { ...saved, ...place() } : saved);
+  });
   const drag = useRef<{ dx: number; dy: number } | null>(null);
   const latest = useRef(frame);
   latest.current = frame;
@@ -88,6 +91,8 @@ export function FloatingWindow({
       const w = node.offsetWidth,
         h = node.offsetHeight;
       const now = latest.current;
+      // A hidden window measures 0 × 0; that is not a size to remember.
+      if (!w || !h) return;
       if (Math.abs(w - now.w) > 1 || Math.abs(h - now.h) > 1)
         setFrame({ ...now, w, h });
     });

@@ -646,3 +646,148 @@
   padding: 10px 24px;
   box-shadow: 0 6px 10px -8px #3b2c1866;
 }
+
+/* A player's name inside a choice, in that player's colour, as in the journal. */
+.named-player {
+  color: var(--seat-color);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.named-player::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 4px 1px 0;
+  border-radius: 50%;
+  background: var(--seat-color);
+}
+
+/* A role's die: the window that shows a fresh roll, and the rolled range
+   picked out on the card wherever it is shown. */
+.dice-notice {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 24px;
+  padding: 22px 26px;
+  align-items: start;
+}
+.dice-notice img {
+  width: 100%;
+  border-radius: 5px;
+}
+.dice-notice small {
+  color: #7a6747;
+}
+.dice-notice h3 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0 14px;
+  font-size: 26px;
+  color: #775423;
+}
+.dice-notice .dice-tactic {
+  margin-bottom: 18px;
+}
+.dice-notice .primary-button {
+  margin-top: 4px;
+}
+.die-face {
+  display: inline-grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  width: 1.15em;
+  height: 1.15em;
+  padding: 2px;
+  vertical-align: -0.2em;
+  border: 1px solid #6b5333;
+  border-radius: 3px;
+  background: #fffaf0;
+}
+.die-face.is-large {
+  width: 44px;
+  height: 44px;
+  padding: 5px;
+  gap: 3px;
+  border-width: 2px;
+  border-radius: 7px;
+}
+.die-face i {
+  border-radius: 50%;
+}
+.die-face i[data-pip] {
+  background: #4d3b24;
+}
+.dice-tactic {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.dice-rolled-badge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: 3px;
+  background: #8a5a1c;
+  color: #fff6e4;
+  font-weight: 700;
+}
+.dice-band {
+  padding: 2px 6px;
+  border-left: 3px solid transparent;
+  opacity: 0.55;
+}
+.dice-band.is-rolled {
+  border-left-color: #c58a2a;
+  background: #f3d58c;
+  color: #3d2c14;
+  font-weight: 700;
+  opacity: 1;
+}
+/* The window says the roll in its heading already. */
+.dice-notice .dice-rolled-badge {
+  display: none;
+}
+/* A facility already used in a declared pattern cannot join another one. */
+.build-city-grid button.is-declared {
+  border: 2px solid #a8285a;
+}
+.build-city-grid button.is-declared img {
+  filter: grayscale(0.6) brightness(0.85);
+}
+.build-city-grid .declared-label {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  color: #fff;
+  background: #a8285a;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+.declared-hint {
+  margin: 6px 0 0;
+  padding: 5px 8px;
+  border-left: 3px solid #a8285a;
+  color: #6b2a44;
+  background: #a8285a14;
+  font-size: 12px;
+  line-height: 1.5;
+}
+/* A special action's second line says what it does this time. */
+.special-action-label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.special-action-label .special-effect {
+  color: #8a4a1f;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+}

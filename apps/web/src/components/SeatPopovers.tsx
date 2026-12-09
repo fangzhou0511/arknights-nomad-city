@@ -18,6 +18,7 @@ import {
   lastingStatus,
 } from "../role-status.ts";
 import { coveredText } from "./CoveredBacks.tsx";
+import { DiceTactic, rollThisRound } from "./DiceRoll.tsx";
 
 const WIDTH = 300;
 
@@ -147,6 +148,7 @@ export function RolePopover({
         const role = ROLE_BY_ID[v.role];
         if (!role) return null;
         const used = v.mode.split("-");
+        const rolled = rollThisRound(game, p.id, v.role);
         return (
           <article
             key={`${v.role}-${i}`}
@@ -168,7 +170,11 @@ export function RolePopover({
                     {side === "strategy" ? "策略" : "计谋"}
                     {used.includes(side) ? " · 已发动" : ""}
                   </b>
-                  {role[side]}
+                  {side === "tactic" && rolled ? (
+                    <DiceTactic text={role.tactic} die={rolled.die} />
+                  ) : (
+                    role[side]
+                  )}
                 </p>
               ))}
             </div>

@@ -23,6 +23,7 @@ import { highResolutionArt } from "../art.ts";
 import { PatternPicker } from "./SupplyWindow.tsx";
 import { EnterpriseChoices, enterpriseForImage } from "./EnterpriseChoices.tsx";
 import { ActionEmblem } from "./ActionEmblem.tsx";
+import { NamedText } from "./NamedText.tsx";
 import { SubsidyPayment } from "./SubsidyPayment.tsx";
 import { OwnWallet } from "./ResourceStock.tsx";
 import { FACILITY_CHOICE_KINDS, FacilityChoices } from "./FacilityChoices.tsx";
@@ -192,9 +193,9 @@ function BuildPicker({
                     <button
                       key={i}
                       disabled={disabled || !legal}
-                      aria-label={`城市 ${i + 1}${built ? `，已有${FACILITY_BY_ID[built.cardId].name}` : "，空地"}`}
+                      aria-label={`城市 ${i + 1}${built ? `，已有${FACILITY_BY_ID[built.cardId].name}${built.used ? "，已用于宣告" : ""}` : "，空地"}`}
                       aria-pressed={cell === String(i)}
-                      className={`${cell === String(i) ? "picked" : ""} ${built && legal ? "can-overbuild" : ""}`}
+                      className={`${cell === String(i) ? "picked" : ""} ${built && legal ? "can-overbuild" : ""} ${built?.used ? "is-declared" : ""}`}
                       onClick={() => {
                         setCell(String(i));
                         onSelect(null);
@@ -209,6 +210,9 @@ function BuildPicker({
                         <span>{cell === String(i) ? "◆" : "+"}</span>
                       )}
                       <small>{i + 1}</small>
+                      {built?.used && (
+                        <span className="declared-label">已宣告</span>
+                      )}
                       {built && legal && (
                         <span className="overbuild-label">叠建</span>
                       )}
@@ -216,6 +220,11 @@ function BuildPicker({
                   );
                 })}
               </div>
+              {Object.values(player.built).some((b) => b?.used) && (
+                <p className="declared-hint">
+                  标「已宣告」的设施已经用于宣告过样式，不能再参与新的样式宣告；规划样式时请避开这些格子。
+                </p>
+              )}
             </>
           )}
           {cell !== "" && (
@@ -353,9 +362,9 @@ function ExtensionPicker({
             <button
               key={i}
               disabled={disabled || !option}
-              aria-label={`城市 ${i + 1}${built ? `，已有${FACILITY_BY_ID[built.cardId].name}` : "，空地"}`}
+              aria-label={`城市 ${i + 1}${built ? `，已有${FACILITY_BY_ID[built.cardId].name}${built.used ? "，已用于宣告" : ""}` : "，空地"}`}
               aria-pressed={isPicked}
-              className={isPicked ? "picked" : ""}
+              className={`${isPicked ? "picked" : ""} ${built?.used ? "is-declared" : ""}`}
               onClick={() => option && onSelect(option.action)}
             >
               {built ? (
@@ -369,6 +378,7 @@ function ExtensionPicker({
                 <span>+</span>
               )}
               <small>{i + 1}</small>
+              {built?.used && <span className="declared-label">已宣告</span>}
             </button>
           );
         })}
@@ -453,9 +463,9 @@ function CorePicker({
             <button
               key={i}
               disabled={disabled || !option}
-              aria-label={`城市 ${i + 1}${built ? `，已有${FACILITY_BY_ID[built.cardId].name}` : "，空地"}`}
+              aria-label={`城市 ${i + 1}${built ? `，已有${FACILITY_BY_ID[built.cardId].name}${built.used ? "，已用于宣告" : ""}` : "，空地"}`}
               aria-pressed={isPicked}
-              className={isPicked ? "picked" : ""}
+              className={`${isPicked ? "picked" : ""} ${built?.used ? "is-declared" : ""}`}
               onClick={() => option && onSelect(option)}
             >
               {built ? (
@@ -469,6 +479,7 @@ function CorePicker({
                 <span>+</span>
               )}
               <small>{i + 1}</small>
+              {built?.used && <span className="declared-label">已宣告</span>}
             </button>
           );
         })}
@@ -841,7 +852,7 @@ export function ActionComposer({
                           {decision?.kind === "o:build-payment" ? (
                             <SubsidyPayment label={a.label} />
                           ) : (
-                            <span>{label(a.label)}</span>
+                            <SpecialLabel game={game} text={label(a.label)} />
                           )}
                           {decision?.kind === "lab" && o && (
                             <LabSwitchGain game={game} lab={Number(o.id)} />
@@ -921,15 +932,17 @@ export function ActionComposer({
           {selected ? "已选 · 等你确认" : "等待你选牌或落子"}
         </span>
         <strong>
-          {selected
-            ? label(selected.label)
-            : isBuild
-              ? "选择设施 → 城市格 → 付款方式"
-              : isExtend
-                ? "选择延伸枢纽 → 城市格"
-                : isCore
-                  ? "选择城市格 → 确认放置"
-                  : "先选择，再执行"}
+          {selected ? (
+            <NamedText game={game} text={label(selected.label)} />
+          ) : isBuild ? (
+            "选择设施 → 城市格 → 付款方式"
+          ) : isExtend ? (
+            "选择延伸枢纽 → 城市格"
+          ) : isCore ? (
+            "选择城市格 → 确认放置"
+          ) : (
+            "先选择，再执行"
+          )}
         </strong>
         <div>
           <button
@@ -955,5 +968,25 @@ export function ActionComposer({
         </div>
       </div>
     </>
+  );
+}
+
+/**
+ * A pattern's special action names the pattern, then what it does this time
+ * ("放置 3 个影响力"), which goes on its own line.
+ */
+function SpecialLabel({ game, text }: { game: PlayerView; text: string }) {
+  const [kind, name, ...effect] = text.split(" · ");
+  if (kind !== "特殊行动" || !effect.length)
+    return (
+      <span>
+        <NamedText game={game} text={text} />
+      </span>
+    );
+  return (
+    <span className="special-action-label">
+      <NamedText game={game} text={`${kind} · ${name}`} />
+      <small className="special-effect">{effect.join(" · ")}</small>
+    </span>
   );
 }

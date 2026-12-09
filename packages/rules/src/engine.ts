@@ -5,6 +5,7 @@ import {
 import { batchChoice } from "./batch-choices.ts";
 import { ownedSlotText, slotText } from "./slot-label.ts";
 import { uniqueConflict } from "./unique.ts";
+import { specialLabel } from "./special-label.ts";
 import {
   allBuilt,
   dilemmaDescription,
@@ -208,10 +209,11 @@ function removeInfluence(s: GameState, siteId: string, index: number): Step[] {
       steps.push(task("o:normal-place", owner, { targets: [p.city] }));
   }
   const dorothy = p.persistent.find((v) => v.roleId === "dorothy");
+  const removed = { slot, by: s.cause?.actor, how: s.cause?.text };
   if (!gang && p.oripathy?.entrepreneur === "pioneer")
-    steps.push(task("o:removed-marker", owner));
+    steps.push(task("o:removed-marker", owner, removed));
   else if (!gang && dorothy && dorothy.markers < 4)
-    steps.push(task("capture-marker", owner));
+    steps.push(task("capture-marker", owner, removed));
   if (p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 3, "A"))
     steps.push(task("o:commands", owner, { count: 1 }));
   return steps;
@@ -360,6 +362,25 @@ function occupied(
  * "E-02" reads 「嘉维尔：免费移至任意已探索的空闲资源点 → E-02」. Counters
  * such as 「· 剩 2 次」 are dropped; the next entry shows what is left.
  */
+/**
+ * Who removed a player's influence, with what, and where, so a prompt that
+ * follows the removal can say so: 「拓荒朋友 1 用 W · 策略 移除了你在 A-02 的影响力 · 」.
+ */
+export function removalText(
+  s: GameState,
+  id: string,
+  data: { slot?: string; by?: string; how?: string },
+): string {
+  if (!data.slot) return "";
+  const site = data.slot.slice(0, data.slot.lastIndexOf(":"));
+  const by =
+    data.by === id
+      ? "你"
+      : (s.players.find((v) => v.id === data.by)?.name ?? "");
+  const how = data.how ? `用 ${data.how} ` : "";
+  const gap = by && by !== "你" ? " " : "";
+  return `${by}${gap}${how}移除了你在 ${site} 的影响力 · `;
+}
 function choiceText(title: string, label: string) {
   const question = title.replace(/ · 剩 \d+ 次$/, "");
   return label.includes(question) ? label : `${question} → ${label}`;
@@ -552,6 +573,85 @@ export function routeTo(
   }
   throw new RuleError("资源点无法连接");
 }
+/**
+ * Every cheapest way to a site that pays its tolls on a different set of
+ * roads, so the player picks whom they pay: an opponent's road or one whose
+ * toll goes to the bank. The first is the route routeTo picks; a few at most.
+ */
+export function cheapestRoutes(
+  s: GameState,
+  id: string,
+  target: string,
+  paidRoads: string[] = [],
+): { roads: string[]; cost: number }[] {
+  const best = routeTo(s, id, target, paidRoads);
+  const cost = (road: string) =>
+    paidRoads.includes(road) ? 0 : roadCost(s, id, road);
+  const tolled = (roads: string[]) =>
+    [...new Set(roads.filter((r) => cost(r) > 0))].sort().join("|");
+  const found = new Map([[tolled(best.roads), best]]);
+  const longest = best.roads.length + 3;
+  let budget = 20000;
+  const walk = (
+    node: string,
+    roads: string[],
+    spent: number,
+    seen: string[],
+  ) => {
+    if (spent > best.cost || roads.length > longest || found.size >= 4) return;
+    if (--budget < 0) return;
+    if (node === target) {
+      const key = tolled(roads);
+      const old = found.get(key);
+      if (!old || roads.length < old.roads.length)
+        found.set(key, { roads, cost: spent });
+      return;
+    }
+    for (const road of roadsFor(s, node))
+      for (const next of road.nodes)
+        if (!seen.includes(next))
+          walk(next, [...roads, road.id], spent + cost(road.id), [
+            ...seen,
+            next,
+          ]);
+  };
+  walk(player(s, id).city!, [], 0, [player(s, id).city!]);
+  // Keep routeTo's choice first and its exact roads.
+  found.set(tolled(best.roads), best);
+  return [
+    best,
+    ...[...found.values()].filter(
+      (r) => tolled(r.roads) !== tolled(best.roads),
+    ),
+  ];
+}
+/** Who a route's new tolls go to, e.g. 「经 F-2 付人机企业家 2」. */
+function routeNote(
+  s: GameState,
+  id: string,
+  roads: string[],
+  paidRoads: string[] = [],
+) {
+  const tolls = [...new Set(roads)].filter(
+    (r) => !paidRoads.includes(r) && roadCost(s, id, r) > 0,
+  );
+  if (!tolls.length) return "不付新路费";
+  return tolls
+    .map((r) => {
+      const owners = [
+        ...new Set(
+          s.sites[r].slots.filter((v): v is string => !!v && v !== id),
+        ),
+      ].map((v) => player(s, v).name);
+      if (
+        !owners.length ||
+        s.oripathy?.security.some((slot) => slot.startsWith(`${r}:`))
+      )
+        owners.push("银行");
+      return `经 ${r} 付${owners.join("或")}`;
+    })
+    .join("，");
+}
 function tollSteps(
   s: GameState,
   id: string,
@@ -659,6 +759,38 @@ function planHarvest(
     options.push(
       option("reset", "清空本次采集选择", [task("harvest", id, { free })]),
     );
+  }
+  // The same toll can often be paid on another road: offer each other way to
+  // a chosen site that costs no more, so the player picks whom they pay.
+  if (!free) {
+    const tolled = (rs: string[]) =>
+      [...new Set(rs)]
+        .filter((r) => roadCost(s, id, r) > 0)
+        .sort()
+        .join("|");
+    const seen = new Set([tolled(roads)]);
+    const payable = selected.filter((n) => !tollExemptNodes?.includes(n));
+    for (const node of payable) {
+      const others = payable.filter((n) => n !== node);
+      const base = pruneHarvestRoads(s, id, others, roads);
+      for (const alt of cheapestRoutes(s, id, node, base)) {
+        const next = pruneHarvestRoads(s, id, payable, [
+          ...base,
+          ...alt.roads.filter((r) => !base.includes(r)),
+        ]);
+        const cost = next.reduce((sum, r) => sum + roadCost(s, id, r), 0);
+        const key = tolled(next);
+        if (cost > total || seen.has(key)) continue;
+        seen.add(key);
+        options.push(
+          option(
+            `route:${seen.size - 1}`,
+            `改走另一条航道 · ${routeNote(s, id, next)} · 总路费 ${cost}`,
+            [task("harvest", id, { free, selected, roads: next })],
+          ),
+        );
+      }
+    }
   }
   for (const { id: node } of s.board.nodes) {
     const site = s.sites[node];
@@ -1075,7 +1207,11 @@ function roleSteps(
             task("place", id, { count: 2 }),
             task("schedule", id, {
               at: "cleanup",
-              step: task("remove", id, { count: 1, who: "self" }),
+              step: task("remove", id, {
+                count: 1,
+                who: "self",
+                source: `${ROLE_BY_ID.liskarm.name} · 策略`,
+              }),
             }),
           ]
         : [
@@ -1152,7 +1288,11 @@ function roleSteps(
             task("place", id, { count: 3 }),
             task("schedule", id, {
               at: "cleanup",
-              step: task("remove", id, { count: 2, who: "self" }),
+              step: task("remove", id, {
+                count: 2,
+                who: "self",
+                source: `${ROLE_BY_ID.w.name} · 策略`,
+              }),
             }),
           ]
         : [
@@ -1797,6 +1937,7 @@ function execute(s: GameState, step: Step) {
       entrySteps,
       freeCells,
       removeInfluence,
+      removalText,
       cityOptions,
     });
     return;
@@ -1875,6 +2016,9 @@ function execute(s: GameState, step: Step) {
       return;
     case "schedule":
       s.scheduled.push({ at: data.at, step: data.step });
+      return;
+    case "cause":
+      s.cause = { actor: id, text: data.text };
       return;
     case "draft-company": {
       const pool: string[] =
@@ -2169,7 +2313,7 @@ function execute(s: GameState, step: Step) {
       decide(
         s,
         id,
-        `移除影响力 · 剩 ${count} 次`,
+        `${data.source ? `${data.source} · ` : ""}移除影响力 · 剩 ${count} 次`,
         targets.map((slot) =>
           option(
             slot,
@@ -2203,7 +2347,7 @@ function execute(s: GameState, step: Step) {
       decide(
         s,
         id,
-        "多萝西：是否将被移除的影响力存入角色牌",
+        `${removalText(s, id, data)}多萝西：是否将被移除的影响力存入角色牌`,
         [
           option("yes", "存入一个标记", [task("capture-marker-at", id)]),
           option("no", "放回供应堆", []),
@@ -3717,6 +3861,11 @@ function execute(s: GameState, step: Step) {
         "选择收尾效果的执行顺序",
         effects.map((effect, index) =>
           option(String(index), labels[index], [
+            task("cause", id, {
+              text: labels[index].includes("：")
+                ? labels[index].split("：")[0]
+                : labels[index],
+            }),
             effect,
             task("cleanup-order", id, {
               effects: effects.filter((_, i) => i !== index),
@@ -3862,7 +4011,7 @@ export function getLegalActions(s: GameState, id: string): LegalAction[] {
       if (!actions.some((a) => a.id === `special:${pattern.id}`))
         actions.push({
           id: `special:${pattern.id}`,
-          label: `特殊行动 · ${pattern.name}`,
+          label: specialLabel(p, pattern.id),
           group: "main",
           command: { type: "special", patternId: pattern.id },
         });
@@ -4065,6 +4214,7 @@ export function applyCommand(
   } else if (command.type === "main") {
     const selected = mainOptions(s, id).find((o) => o.id === command.action)!;
     consumeMain(s, false);
+    s.cause = { actor: id, text: selected.label.split(" · ")[0] };
     log(s, id, selected.label);
     prepend(s, selected.steps);
   } else if (command.type === "role") {
@@ -4080,6 +4230,10 @@ export function applyCommand(
     p.revealed = flow ? p.revealed : true;
     p.roleUsedThisTurn = true;
     p.played = [...(p.played ?? []), { role, mode }];
+    s.cause = {
+      actor: id,
+      text: `${ROLE_BY_ID[role].name} · ${{ strategy: "策略", tactic: "计谋", "strategy-tactic": "策略后计谋", "tactic-strategy": "计谋后策略" }[mode]}`,
+    };
     log(
       s,
       id,
@@ -4113,6 +4267,7 @@ export function applyCommand(
         (a) => a.command.action === command.action,
       );
       const round = Number(String(command.action).split(":")[1]);
+      s.cause = { actor: id, text: used?.label ?? "企业家能力" };
       const side = p.oripathy?.dilemmas.find((v) => v.round === round)?.side;
       log(
         s,
@@ -4124,12 +4279,21 @@ export function applyCommand(
       }
       prepend(s, [task("o:ability", id, { action: command.action })]);
     }
-  } else if (command.type === "declare")
+  } else if (command.type === "declare") {
+    s.cause = {
+      actor: id,
+      text: `宣告 ${PATTERN_BY_ID[command.patternId!].name}`,
+    };
     prepend(s, [task("pattern-declare", id, { pattern: command.patternId })]);
-  else if (command.type === "special") {
+  } else if (command.type === "special") {
+    s.cause = {
+      actor: id,
+      text: `特殊行动 · ${PATTERN_BY_ID[command.patternId!].name}`,
+    };
     consumeMain(s, true);
     prepend(s, [task("special", id, { pattern: command.patternId })]);
   } else if (command.type === "end") {
+    s.cause = null;
     const next = (s.active + 1) % s.players.length;
     if (next === s.first && s.lap === 2) {
       s.phase = "harvest";
@@ -4257,6 +4421,11 @@ export function regionStandings(
         sites.some((site) => slot.startsWith(`${site.id}:`)),
       ).length ?? 0;
     const players = s.players.map((p) => {
+      const held: string[] = [];
+      for (const site of sites)
+        s.sites[site.id].slots.forEach((owner, index) => {
+          if (owner === p.id) held.push(`${site.id}:${index}`);
+        });
       const influence =
         sites.reduce(
           (n, site) =>
@@ -4273,19 +4442,36 @@ export function regionStandings(
               ? 2
               : 0)
           : 0;
-      const other =
-        (s.oripathy?.contracts.includes(p.id) ? Math.floor(security / 2) : 0) +
-        (p.oripathy?.entrepreneur === "paul" &&
+      const contract = s.oripathy?.contracts.includes(p.id)
+        ? Math.floor(security / 2)
+        : 0;
+      const gangBonus =
+        p.oripathy?.entrepreneur === "paul" &&
         hasDilemma(p, 5, "A") &&
         gangRegions(p).has(region)
           ? 1
-          : 0);
+          : 0;
+      const other = contract + gangBonus;
+      const bonuses = [
+        ...(contract ? [{ name: "岩蹄安保合约", value: contract }] : []),
+        ...(gangBonus ? [{ name: "保罗帮派加成", value: gangBonus }] : []),
+        ...(city > 2 ? [{ name: "艾格尼丝城市加成", value: city - 2 }] : []),
+      ];
+      const gang = p.oripathy?.gangSlots ?? [];
       return {
         playerId: p.id,
         influence,
         city,
         other,
         total: influence + city + other,
+        detail: {
+          sites: held.map((slot) => slot.slice(0, slot.lastIndexOf(":"))),
+          gang: held
+            .filter((slot) => gang.includes(slot))
+            .map((slot) => slot.slice(0, slot.lastIndexOf(":"))),
+          city: city ? p.city : null,
+          bonuses,
+        },
       };
     });
     const max = Math.max(...players.map((v) => v.total));
@@ -4668,7 +4854,7 @@ function cleanupLabel(s: GameState, effect: Step): string {
   const data = effect.data ?? {};
   switch (effect.kind) {
     case "remove":
-      return `收回 ${data.count ?? 1} 个临时放置的影响力`;
+      return `${data.source ? `${data.source}：` : ""}收回 ${data.count ?? 1} 个临时放置的影响力`;
     case "conditional":
       return `${role("mudrock")}：支付 2 源岩，放置 1 个影响力`;
     case "dorothy-cleanup":

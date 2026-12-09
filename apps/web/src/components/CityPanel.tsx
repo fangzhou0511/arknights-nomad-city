@@ -104,8 +104,11 @@ function CityContents({
   const gridRef = useRef<HTMLDivElement>(null);
   // A declared pattern picked below: its facilities light up in the grid.
   const [claimFocus, setClaimFocus] = useState<number | null>(null);
+  // The rules record cells as the city's keys ("7"); the grid counts 0–11.
   const claimCells = new Set(
-    claimFocus === null ? [] : (p.claims[claimFocus]?.cells ?? []),
+    (claimFocus === null ? [] : (p.claims[claimFocus]?.cells ?? [])).map(
+      Number,
+    ),
   );
   const built = p.built[inspected];
   const card = built ? FACILITY_BY_ID[built.cardId] : null;
@@ -217,6 +220,9 @@ function CityContents({
                     <span className="city-cell-used" aria-hidden="true">
                       已宣告
                     </span>
+                  )}
+                  {!facility && claimCells.has(index) && (
+                    <span className="claim-gone">设施已移出城市</span>
                   )}
                 </button>
               );

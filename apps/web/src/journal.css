@@ -257,3 +257,61 @@
     transparent 80%
   );
 }
+
+/* Placing, removing, moving and swapping influence each read apart, in
+   colours none of the players use. */
+.influence-verb {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  padding: 0 6px 0 4px;
+  border-radius: 3px;
+  color: #fff;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.influence-verb i {
+  font-style: normal;
+  font-weight: 800;
+}
+.influence-verb[data-verb="place"] {
+  background: #6b46a8;
+}
+.influence-verb[data-verb="remove"] {
+  background: #a8285a;
+}
+.influence-verb[data-verb="move"] {
+  background: #2b3550;
+}
+.influence-verb[data-verb="replace"] {
+  background: #5a6b1e;
+}
+/* The journal scrolls inside this frame; the jump button floats over its
+   bottom middle while the reader is scrolled up. */
+.journal-scroll {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.journal-jump {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  padding: 5px 14px;
+  border: 1px solid #8a6a36;
+  border-radius: 999px;
+  color: #fff7e2;
+  background: #5b4322ee;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px #0005;
+  cursor: pointer;
+}
+.journal-jump:hover {
+  background: #73552b;
+}

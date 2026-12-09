@@ -526,6 +526,20 @@
   border-color: #a68c57;
   border-radius: 2px;
 }
+/* The global hover paints a pale paper; keep the text dark-on-light. */
+.claim-card .secondary-button:hover:not(:disabled) {
+  color: #2f2414;
+  background: #e8cf8e;
+  border-color: #e8cf8e;
+}
+/* A claimed facility that has left the city, e.g. 临时聚居点 sent back. */
+.city-cell.claim-member .claim-gone {
+  position: absolute;
+  inset: auto 4px 22px;
+  color: #ffd257;
+  font-size: 11px;
+  text-align: center;
+}
 .city-grid.has-claim-focus .city-cell:not(.claim-member) {
   filter: grayscale(0.8) brightness(0.6);
 }

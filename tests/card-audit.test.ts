@@ -278,7 +278,11 @@ describe("原牌复核：角色与选择数量", () => {
       );
       expect(s.scheduled).toContainEqual({
         at: "cleanup",
-        step: { kind: "remove", actor: "p0", data: { count: 1, who: "self" } },
+        step: {
+          kind: "remove",
+          actor: "p0",
+          data: { count: 1, who: "self", source: "雷蛇 · 策略" },
+        },
       });
     },
   );
@@ -732,5 +736,36 @@ describe("原牌复核：奖励时机、事件范围与额外主要行动", () =
     ).toBe(true);
     s = settle(applyCommand(s, "p0", { type: "main", action: "deploy" }));
     expect(s.mainDone).toBe(true);
+  });
+});
+
+describe("影响力被移除后的标记去向", () => {
+  it("拓荒企业家的去向弹窗写明谁用什么移除了哪里的影响力", () => {
+    let s = fixture(true);
+    s.players[1].oripathy!.entrepreneur = "pioneer";
+    s.sites["A-02"].slots[0] = "p1";
+    s.decision = {
+      playerId: "p0",
+      kind: "fixture",
+      title: "规则场景",
+      options: [
+        {
+          id: "run",
+          label: "执行",
+          steps: [
+            { kind: "cause", actor: "p0", data: { text: "W · 策略" } },
+            { kind: "remove-at", actor: "p0", data: { slot: "A-02:0" } },
+          ],
+        },
+      ],
+    };
+    s = choose(s, "run");
+    expect(s.decision!.playerId).toBe("p1");
+    expect(s.decision!.title).toBe(
+      "玩家0 用 W · 策略 移除了你在 A-02 的影响力 · 选择被移除玩家标记的去向",
+    );
+    expect(s.decision!.options.map((o) => o.label)).toContain(
+      "保存在企业家牌上",
+    );
   });
 });

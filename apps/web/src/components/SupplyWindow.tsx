@@ -449,6 +449,7 @@ function CityPeek({
     counts[color] = (counts[color] ?? 0) + 1;
   }
   const empty = 12 - Object.keys(built).length;
+  const declared = Object.values(built).filter((b) => b.used).length;
   return (
     <div className="supply-city-peek" aria-label="你的城市布局（仅供查看）">
       <div className="supply-city-grid">
@@ -459,9 +460,11 @@ function CityPeek({
             <div
               key={index}
               className={`supply-city-cell facility-${card.color}${b.used ? " is-used" : ""}`}
-              title={card.name}
+              title={b.used ? `${card.name}（已用于宣告）` : card.name}
+              aria-label={b.used ? `${card.name}，已用于宣告` : card.name}
             >
               <img src={assetUrl(card.image)} alt="" draggable={false} />
+              {b.used && <em className="supply-declared">已宣告</em>}
               <span>{card.name}</span>
             </div>
           ) : (
@@ -482,6 +485,12 @@ function CityPeek({
             </span>
           ))}
         </div>
+        {declared > 0 && (
+          <p className="supply-declared-hint">
+            <em>已宣告</em> {declared}{" "}
+            座：已经用于宣告过样式，不能再参与新的样式宣告。
+          </p>
+        )}
         <small>3 列 × 4 行 · 只是看看，建设时再选格位。虚线是空格。</small>
       </div>
     </div>

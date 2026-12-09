@@ -12,6 +12,7 @@ import {
   RESOURCE_NAMES,
   ROLE_BY_ID,
 } from "./data.ts";
+import { specialLabel } from "./special-label.ts";
 import {
   ENTREPRENEURS,
   FLOW_ROLES,
@@ -32,6 +33,11 @@ export type OripathyRuntime = {
   ) => Step[];
   freeCells: (p: Player) => string[];
   removeInfluence: (s: GameState, site: string, index: number) => Step[];
+  removalText: (
+    s: GameState,
+    id: string,
+    data: { slot?: string; by?: string; how?: string },
+  ) => string;
   cityOptions: (
     s: GameState,
     id: string,
@@ -125,7 +131,11 @@ export function oripathyRoleSteps(
             t("blacksteel-action", id, { count: 3 }),
             t("schedule", id, {
               at: "cleanup",
-              step: t("remove", id, { count: 2, who: "self" }),
+              step: t("remove", id, {
+                count: 2,
+                who: "self",
+                source: `${ROLE_BY_ID["o-hellagur"].name} · 策略`,
+              }),
             }),
           ]
         : [t("o:hellagur-discard", id)];
@@ -274,7 +284,7 @@ export function executeOripathy(
               .map((claim) =>
                 o(
                   claim.patternId,
-                  `特殊行动 · ${PATTERN_BY_ID[claim.patternId].name}`,
+                  specialLabel(p, claim.patternId),
                   [t("special", id, { pattern: claim.patternId })],
                   undefined,
                   PATTERN_BY_ID[claim.patternId].image,
