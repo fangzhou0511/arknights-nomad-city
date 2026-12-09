@@ -71,3 +71,24 @@ describe("人机的口味与角色疲劳", () => {
       ).toBe(true);
   });
 });
+
+describe("企业家随机挑选", () => {
+  it("不同房间的人机挑到不同企业家，同一房间可复现", () => {
+    const { view } = until("o:entrepreneur-draft", "p0", {
+      seed: 23,
+      expansion: true,
+      oripathy: true,
+      expert: true,
+    });
+    const profile = { persona: "balanced", difficulty: "hard" } as const;
+    const pick = (seed: string) => {
+      const r = planBotTurn(view, profile, undefined, seed);
+      return r.action!.command.optionId ?? r.action!.id;
+    };
+    expect(pick("room-1")).toBe(pick("room-1"));
+    const picks = new Set(
+      Array.from({ length: 24 }, (_, i) => pick(`room-${i}`)),
+    );
+    expect(picks.size).toBe(view.actions.length);
+  });
+});

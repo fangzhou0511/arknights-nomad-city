@@ -20,6 +20,22 @@ export const DEFAULT_WEIGHTS = {
   role_mlynar: 9,
   role_cannott: 5,
   role_other: 5,
+  /**
+   * Rhodes operatives (干员特派), each by its own two sides rather than the
+   * shared role_other: W places three and replaces two rivals; Kal'tsit
+   * raises one enterprise twice or fires all its effects; Closure pays a
+   * resource of each kind and an effect; Mudrock builds again; Passenger
+   * takes four of a resource and a point; Dorothy only repositions;
+   * SilverAsh and Eunectes trade on rivals and the city.
+   */
+  role_kaltsit: 8.5,
+  role_mudrock: 7.5,
+  role_w: 7,
+  role_closure: 7,
+  role_passenger: 7,
+  role_silverash: 6,
+  role_eunectes: 6,
+  role_dorothy: 5.5,
   /** Extra worth of Mlynar and Mountain once enterprises are in play. */
   role_expansion: 4,
   "role_o-amiya": 6.55,

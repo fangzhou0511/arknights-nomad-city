@@ -9,14 +9,17 @@ import {
   chooseBotAction,
   chooseBotCommand,
   planBotTurn,
+  rankBotActions,
 } from "../packages/rules/src/bot.ts";
 import { DEFAULT_WEIGHTS } from "../packages/rules/src/bot-weights.ts";
 import {
   measure,
+  personaBonus,
   reviewPlan,
   startMemory,
   switchNotice,
   type BotMemory,
+  type BotPersona,
   type BotProfile,
 } from "../packages/rules/src/bot-personas.ts";
 import type { GameState } from "../packages/rules/src/types.ts";
@@ -245,5 +248,78 @@ describe("人机权重表", () => {
       game = applyCommand(game, view.me, chooseBotCommand(view)!);
     }
     expect(checked).toBeGreaterThan(0);
+  });
+});
+
+describe("风格决定企业家怎么打", () => {
+  /** p0's first dilemma choice in an Oripathy game with entrepreneurs. */
+  function dilemma(entrepreneur: string, seed = 23) {
+    const players = ["p0", "p1", "p2"].map((id) => ({ id, name: id }));
+    let game: GameState = createGame(players, {
+      expansion: true,
+      oripathy: true,
+      expert: true,
+      seed,
+    });
+    for (;;) {
+      const view = players
+        .map((p) => projectView(game, p.id))
+        .find((v) => v.actions.length)!;
+      if (view.me === "p0" && view.decision?.kind === "o:dilemma") {
+        view.players.find((p) => p.id === "p0")!.oripathy!.entrepreneur =
+          entrepreneur;
+        return view;
+      }
+      game = applyCommand(game, view.me, chooseBotCommand(view)!);
+    }
+  }
+  const side = (view: ReturnType<typeof dilemma>, persona: BotPersona) =>
+    rankBotActions(view, { persona, insight: true })[0].action.command.optionId;
+
+  it("同一位企业家，保守型与侵略型选不同的抉择面", () => {
+    const agnes = dilemma("agnes");
+    expect(agnes.round).toBe(1);
+    expect(side(agnes, "conservative")).toBe("A");
+    expect(side(agnes, "aggressive")).toBe("B");
+    const pioneer = dilemma("pioneer");
+    expect(side(pioneer, "conservative")).toBe("A");
+    expect(side(pioneer, "aggressive")).toBe("B");
+  });
+
+  it("两面差不多时各局抽到的面不同，明显更强的一面总是选它", () => {
+    // Pioneer's first board is even, its last clearly favours B.
+    const sides = new Set<string | undefined>();
+    for (const seed of [23, 24, 25, 26, 27, 28, 29, 30]) {
+      const view = dilemma("pioneer", seed);
+      sides.add(side(view, "balanced"));
+      view.round = 7;
+      expect(side(view, "balanced")).toBe("B");
+      expect(side(view, "conservative")).toBe("B");
+    }
+    expect(sides).toEqual(new Set(["A", "B"]));
+  });
+
+  it("挑设施时侵略型看放置移动，企业型看企业，保守型看资源", () => {
+    const view = dilemma("agnes");
+    const build = (facility: string, persona: BotPersona) => {
+      const id = `${facility}@0:0:cash`;
+      return personaBonus(
+        persona,
+        view,
+        {
+          id,
+          label: id,
+          group: "choice",
+          command: { type: "choose", optionId: id },
+        },
+        "build",
+        id,
+      );
+    };
+    expect(build("escort", "aggressive")).toBeGreaterThan(0);
+    expect(build("escort", "conservative")).toBe(0);
+    expect(build("office-red", "company")).toBeGreaterThan(0);
+    expect(build("office-red", "aggressive")).toBe(0);
+    expect(build("quarry-red", "conservative")).toBeGreaterThan(0);
   });
 });

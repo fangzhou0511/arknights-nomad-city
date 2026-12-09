@@ -454,6 +454,89 @@ const ROLE_WORDS: Record<BotPersona, RegExp | null> = {
   builder: null,
   company: /企业|合作等级|特效/,
 };
+type Leaning = Exclude<BotPersona, "balanced">;
+/**
+ * Which personas each dilemma side suits, by entrepreneur and round (1, 3, 5,
+ * 7): A side first, then B. A persona takes its side over the measured one
+ * (see DILEMMA_MODEL in bot-choices.ts), so the same entrepreneur plays
+ * differently under different personas. Sides that suit no persona, or suit
+ * the seat on both faces, keep the measured choice.
+ */
+const DILEMMA_LEANINGS: Record<string, [Leaning[], Leaning[]][]> = {
+  thiago: [
+    // Basic resources and cheap investment / a cash loan.
+    [["conservative", "builder"], []],
+    [[], []],
+    [[], []],
+    [[], []],
+  ],
+  agnes: [
+    // Tactic: place once and 5 cash / place twice, one leaves at cleanup.
+    [["conservative"], ["aggressive"]],
+    // Resource tactic / four commands, two enterprise upgrades, remove-place.
+    [["conservative"], ["company", "aggressive"]],
+    // Ore and a shift after city moves / a shift-or-remove cleanup tactic.
+    [["conservative"], ["aggressive"]],
+    // Region ties and region score / stronger city, 4 prime, chained moves.
+    [["aggressive"], ["conservative"]],
+  ],
+  paul: [
+    [[], []],
+    // Gang deployment / toll-free harvest on gang sites.
+    [["aggressive"], ["conservative"]],
+    // Gang region control / protected strongholds and an operative.
+    [["aggressive"], ["conservative", "company"]],
+    // Leftover resources score / gang regions score.
+    [["conservative"], ["aggressive"]],
+  ],
+  martin: [
+    // Exploration and blueprint swaps / moving and stacking supply.
+    [["conservative"], ["builder"]],
+    // Facility clusters / highest stack and a free extension.
+    [[], ["builder"]],
+    // Place influence and 10 cash / blueprint main action.
+    [["aggressive"], ["builder"]],
+    // Demolish for resources / build with prime.
+    [["conservative"], ["builder"]],
+  ],
+  pioneer: [
+    // Prime / place twice.
+    [["conservative"], ["aggressive"]],
+    [[], []],
+    // Trade influence for prime / place twice.
+    [["conservative"], ["aggressive"]],
+    // Prime reserve score / controlled regions score.
+    [["conservative"], ["aggressive"]],
+  ],
+};
+/** Facility entry effects each persona reaches for when choosing what to build. */
+const FACILITY_LEANINGS: Record<Leaning, string[]> = {
+  aggressive: [
+    "place2",
+    "replace-or-place",
+    "remove-move-explore",
+    "free-move",
+    "o-urban-place",
+  ],
+  conservative: [
+    "rock7",
+    "ore6",
+    "iron4",
+    "basic5",
+    "adjacent-cash",
+    "o-urban-cash",
+    "trade",
+  ],
+  company: ["enterprise", "o-rhodes-office"],
+  builder: [],
+};
+/** Exploration rewards each persona leans to, by the option text. */
+const EVENT_WORDS: Record<Leaning, RegExp> = {
+  aggressive: /影响力|移除|替换/,
+  conservative: /源岩|源石|异铁|金券/,
+  company: /企业|合作等级|特效|干员/,
+  builder: /设施|建设|图纸/,
+};
 const ENTERPRISE_KINDS = [
   "enterprise",
   "upgrade",
@@ -491,10 +574,23 @@ export function personaBonus(
     const bonus = words.test(role.strategy + role.tactic) ? 2 : 0;
     return ["trim", "operative-retire"].includes(kind) ? -bonus : bonus;
   }
-  if (kind === "build" && persona === "builder") {
-    const card = FACILITY_BY_ID[id.split("@")[0]];
-    return card ? 1 + card.points * 0.5 : 0;
+  if (kind === "o:dilemma") {
+    const who = view.players.find((p) => p.id === view.me)?.oripathy
+      ?.entrepreneur;
+    const sides = who ? DILEMMA_LEANINGS[who]?.[(view.round - 1) / 2] : null;
+    if (!sides) return 0;
+    const [a, b] = sides.map((s) => s.includes(persona));
+    // 1.5 outweighs a small measured edge, not a clear one (see DILEMMA_MODEL).
+    return a !== b && (id === "A" ? a : b) ? 1.5 : 0;
   }
+  if (kind === "build") {
+    const card = FACILITY_BY_ID[id.split("@")[0]];
+    if (!card) return 0;
+    if (persona === "builder") return 1 + card.points * 0.5;
+    return FACILITY_LEANINGS[persona].includes(card.effect) ? 2 : 0;
+  }
+  if (kind === "event")
+    return EVENT_WORDS[persona].test(action.label) ? 1.5 : 0;
   if (ENTERPRISE_KINDS.includes(kind) || kind === "company-draft")
     return persona === "company" && !["done", "skip", "no"].includes(id)
       ? 4

@@ -39,7 +39,7 @@ function addCurves(a: PersonaCurves, b: PersonaCurves): PersonaCurves {
     sum[key] = (sum[key] ?? 0) + value;
   return sum;
 }
-import { scoreChoice } from "./bot-choices.ts";
+import { rhineGain, scoreChoice } from "./bot-choices.ts";
 import {
   flipTargets,
   REMOVAL_COMPANIES,
@@ -109,13 +109,14 @@ const MAP_TARGET_KINDS = ["city", "starting-city", "initial-node"];
 /**
  * Taste applies to the choices that shape a seat's game for the long run:
  * which roles to keep when trimming, which operatives to recruit or retire,
- * which enterprise to draft. Measured on the same seeds, this costs nothing
+ * which entrepreneur and enterprise to draft. Measured on the same seeds, this costs nothing
  * (balanced seat 0.484/0.512 base, 0.486/0.511 Oripathy). Leaning on the
  * round-by-round role choice itself cost 0.15–0.2, since when a role is
  * played matters a great deal, so that choice only feels fatigue: each
  * earlier use of the same role lowers it, which rotates the hand.
  */
 const TASTE_KINDS = [
+  "o:entrepreneur-draft",
   "operative-draw",
   "company-draft",
   "trim",
@@ -401,6 +402,14 @@ export function rankBotActions(
       return (
         (me.enterprise[company] ?? 0) * w.ent_level +
         (lookup(w, `ent_${company}`) ?? w.ent_other) +
+        (company === "rhine"
+          ? (kind === "trigger" || kind === "trigger-all-company"
+              ? 0
+              : rhineGain(view, "upgrade", value)) +
+            (kind === "upgrade" || kind === "enterprise"
+              ? 0
+              : rhineGain(view, "trigger", value))
+          : 0) +
         (REMOVAL_COMPANIES.includes(company)
           ? w.removal_company * removalNeed(view)
           : 0)
