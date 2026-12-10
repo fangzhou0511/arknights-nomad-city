@@ -341,7 +341,7 @@ export function BoardMap({
               )}
               <rect
                 className={`board-hit ${actions.length || reachable || deployable || explorable ? "legal" : ""} ${explorable ? "explorable" : ""} ${deployable ? "deployable" : ""} ${drag?.target === site.id ? "drop-target" : ""} ${confirm?.target === site.id || target === site.id ? "selected" : ""}`}
-                x={frame.x}
+                x={frame.x - 1}
                 y={frame.y}
                 width={frame.w}
                 height={frame.h}
@@ -468,18 +468,21 @@ export function BoardMap({
                 );
               })}
               {state.publicRoad && (
-                <g pointerEvents="none">
+                // Over the printed box, starting just right of the region
+                // triangle printed at its left end (which reaches further in
+                // on a two-slot box).
+                <g pointerEvents="none" className="public-road-tag">
                   <rect
-                    x={site.x - 27}
-                    y={site.y - 10}
-                    width="57"
-                    height="25"
+                    x={frame.x + (frame.w > 40 ? 3 : -1)}
+                    y={frame.y}
+                    width="42"
+                    height={frame.h}
                     fill="#222b2b"
                     stroke="#d2b25c"
                   />
                   <text
-                    x={site.x + 2}
-                    y={site.y + 7}
+                    x={frame.x + (frame.w > 40 ? 24 : 20)}
+                    y={frame.y + frame.h / 2 + 4}
                     className="board-resource"
                   >
                     公路 ▰

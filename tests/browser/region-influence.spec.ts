@@ -151,7 +151,7 @@ test.describe("宽屏", () => {
 for (const finished of [false, true]) {
   test.describe(finished ? "宽屏 · 终局" : "宽屏 · 对局中", () => {
     test.use({ viewport: { width: 1920, height: 1080 } });
-    test(`点选一格后，点表格以外任意处或按 Esc 会取消选择（${finished ? "终局" : "对局中"}）`, async ({
+    test(`点选一格后固定不随指向变化，点别的格切换，点表格以外任意处或按 Esc 取消（${finished ? "终局" : "对局中"}）`, async ({
       page,
     }) => {
       const { id } = await fixture(page, "actions", 2);
@@ -166,11 +166,21 @@ for (const finished of [false, true]) {
           `tr[data-region="${region}"] td[data-player="${player}"]`,
         );
       const focus = page.locator("svg[data-region-focus]");
-      // Click a cell: it stays picked after the pointer leaves the table.
+      // Click a cell: it stays picked after the pointer leaves the table,
+      // and pointing at other cells no longer moves it.
       await cell("A", seat[0]).click();
+      await cell("F", seat[1]).hover();
+      await expect(page.locator('svg[data-region-focus="A"]')).toHaveCount(1);
+      await expect(cell("F", seat[1])).not.toHaveClass(/is-focus/);
       await page.mouse.move(5, 5);
       await expect(page.locator('svg[data-region-focus="A"]')).toHaveCount(1);
       await expect(cell("A", seat[0])).toHaveClass(/is-focus/);
+      // Clicking another cell moves the pick there.
+      await cell("F", seat[1]).click();
+      await cell("A", seat[0]).hover();
+      await expect(page.locator('svg[data-region-focus="F"]')).toHaveCount(1);
+      await cell("A", seat[0]).click();
+      await expect(page.locator('svg[data-region-focus="A"]')).toHaveCount(1);
       // A click anywhere else lets it go.
       const side = (await page.locator(".game-sidebar").boundingBox())!;
       await page.mouse.click(

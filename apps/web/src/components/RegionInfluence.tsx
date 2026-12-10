@@ -73,7 +73,11 @@ export function RegionInfluenceTable({
   const [pinned, setPinned] = useState<RegionFocus | null>(null);
   const standings = game.regionStandings ?? [];
   const finished = game.phase === "finished";
-  const show = (next: RegionFocus | null) => onFocus(next ?? pinned);
+  // Pointing previews a region; once one is clicked it stays put until
+  // another is clicked, the same one is clicked again, or it is let go.
+  const show = (next: RegionFocus | null) => {
+    if (!pinned) onFocus(next);
+  };
   const pin = (next: RegionFocus) => {
     const same =
       pinned?.region === next.region && pinned.playerId === next.playerId;
