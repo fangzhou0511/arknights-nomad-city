@@ -62,7 +62,7 @@ test("对手移除我的影响力时地图上提醒，悬停时保留；日志�
 
   // Held while the pointer is on it, gone a second after it leaves.
   await alert.locator(".removal-ring").hover({ force: true });
-  await page.waitForTimeout(2600);
+  await page.waitForTimeout(5600);
   await expect(alert).toHaveCount(1);
   await page.screenshot({
     path: `test-results/${info.project.name}-removal-alert.png`,
@@ -82,7 +82,7 @@ test("对手移除我的影响力时地图上提醒，悬停时保留；日志�
   });
 });
 
-test("对手没动我的影响力时，提醒两秒后自己消失", async ({ page }) => {
+test("对手没动我的影响力时，提醒五秒后自己消失", async ({ page }) => {
   const { id } = await fixture(page, "actions", 2);
   const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
   try {
@@ -114,12 +114,12 @@ test("对手没动我的影响力时，提醒两秒后自己消失", async ({ pa
   await page.getByRole("button", { name: "确认选择" }).click();
   const alert = page.locator(".removal-alert");
   await expect(alert).toHaveCount(1);
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(4000);
   await expect(alert).toHaveCount(1);
-  await expect(alert).toHaveCount(0, { timeout: 1500 });
+  await expect(alert).toHaveCount(0, { timeout: 2000 });
 });
 
-test("遮暗棋桌的弹窗开着时提醒不计时，关闭后才开始两秒", async ({ page }) => {
+test("遮暗棋桌的弹窗开着时提醒不计时，关闭后才开始五秒", async ({ page }) => {
   const { id } = await fixture(page, "actions", 2);
   const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
   try {
@@ -154,13 +154,13 @@ test("遮暗棋桌的弹窗开着时提醒不计时，关闭后才开始两秒",
   const alert = page.locator(".removal-alert");
   await expect(alert).toHaveCount(1);
   await expect(page.locator("dialog.modal[open]")).toHaveCount(1);
-  await page.waitForTimeout(2800);
+  await page.waitForTimeout(5800);
   await expect(alert).toHaveCount(1);
   await page.getByRole("button", { name: "关闭弹窗" }).click();
   await expect(page.locator("dialog.modal[open]")).toHaveCount(0);
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(4000);
   await expect(alert).toHaveCount(1);
-  await expect(alert).toHaveCount(0, { timeout: 1500 });
+  await expect(alert).toHaveCount(0, { timeout: 2000 });
 });
 
 test("建设时城市格标出已用于宣告的设施", async ({ page }, info) => {

@@ -4,7 +4,7 @@ import { PLAYER_COLORS } from "../../../../packages/rules/src/data.ts";
 import { influencePoint } from "./InfluenceDrag.tsx";
 
 /** How long a note stays, and how long after the pointer leaves it. */
-export const ALERT_MS = 2000;
+export const ALERT_MS = 5000;
 export const ALERT_AFTER_HOVER_MS = 1000;
 
 type Alert = { key: string; slot: string; by: string };
@@ -81,7 +81,7 @@ function RemovalAlert({
   alert: Alert;
   onDone: () => void;
 }) {
-  // Two seconds at first; held while the pointer is on it, then one more.
+  // Five seconds at first; held while the pointer is on it, then one more.
   // A popup that dims the table hides the map, so the clock starts once it
   // closes.
   const [hover, setHover] = useState(false);
