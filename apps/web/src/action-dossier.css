@@ -693,6 +693,7 @@
 .dice-notice .primary-button {
   margin-top: 4px;
 }
+/* Ceobe's die: yellow plastic with black pips. */
 .die-face {
   display: inline-grid;
   grid-template-columns: repeat(3, 1fr);
@@ -701,23 +702,59 @@
   height: 1.15em;
   padding: 2px;
   vertical-align: -0.2em;
-  border: 1px solid #6b5333;
+  border: 1px solid #a8860a;
   border-radius: 3px;
-  background: #fffaf0;
+  background: linear-gradient(145deg, #ffeb6b 0%, #f5cd1c 100%);
 }
 .die-face.is-large {
   width: 44px;
   height: 44px;
-  padding: 5px;
+  padding: 6px;
   gap: 3px;
-  border-width: 2px;
-  border-radius: 7px;
+  border-width: 1px;
+  border-radius: 9px;
+  box-shadow:
+    inset 2px 2px 3px rgba(255, 255, 255, 0.55),
+    inset -2px -3px 4px rgba(160, 110, 0, 0.35),
+    0 2px 4px rgba(77, 59, 36, 0.3);
 }
 .die-face i {
   border-radius: 50%;
 }
 .die-face i[data-pip] {
-  background: #4d3b24;
+  background: radial-gradient(circle at 40% 35%, #3a3a3a 0%, #111 70%);
+}
+/*
+ * The entrepreneur's die: dark green with cream engravings, a wine glass
+ * for the 1 and numerals for the rest.
+ */
+.entrepreneur-die {
+  display: inline-block;
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.2em;
+  border-radius: 18%;
+  background: radial-gradient(
+    circle at 30% 25%,
+    #5f8f4c 0%,
+    #335f2b 62%,
+    #26481f 100%
+  );
+  box-shadow: inset 0 0 0 1px rgba(20, 40, 15, 0.6);
+}
+.entrepreneur-die svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.entrepreneur-die.is-large {
+  width: 44px;
+  height: 44px;
+  box-shadow:
+    inset 2px 2px 3px rgba(255, 255, 255, 0.22),
+    inset -2px -3px 5px rgba(0, 0, 0, 0.35),
+    0 2px 4px rgba(30, 40, 20, 0.35);
 }
 .dice-tactic {
   display: flex;
@@ -790,4 +827,221 @@
   font-size: 12px;
   font-weight: 600;
   line-height: 1.35;
+}
+
+/* Thiago's fund investment: its own window while the investment lasts. */
+.investment-window .modal-body,
+.investment-window .window-composer {
+  min-width: 0;
+}
+.investment-desk {
+  display: grid;
+  gap: 14px;
+  padding: 18px 22px 20px;
+  color: #3d2f1c;
+}
+.investment-head {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+}
+.investment-head img {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  object-position: 50% 18%;
+  border: 2px solid #b48a4a;
+  border-radius: 50%;
+  background: #efe2c4;
+}
+.investment-head small {
+  color: #7a6747;
+}
+.investment-head h3 {
+  margin: 2px 0 0;
+  font-size: 24px;
+  color: #775423;
+}
+.investment-reputation {
+  padding: 5px 12px;
+  border: 1px solid #c9a462;
+  border-radius: 4px;
+  background: #fbf1da;
+  color: #7a5a26;
+  white-space: nowrap;
+}
+.investment-reputation b {
+  font-size: 20px;
+  color: #8a5a1c;
+}
+.investment-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: investment-step;
+}
+.investment-steps li {
+  counter-increment: investment-step;
+  padding: 5px 8px;
+  border-bottom: 3px solid #e0d2b2;
+  color: #9a8a6c;
+  font-size: 13px;
+  text-align: center;
+}
+.investment-steps li::before {
+  content: counter(investment-step) " · ";
+}
+.investment-steps li.is-done {
+  border-color: #b9975a;
+  color: #7a6747;
+}
+.investment-steps li.is-done::before {
+  content: "✓ ";
+}
+.investment-steps li.is-current {
+  border-color: #8a5a1c;
+  color: #5c3c12;
+  font-weight: 700;
+}
+.investment-dice {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  padding: 14px 0;
+  border-radius: 6px;
+  background: radial-gradient(ellipse at center, #f6e6c0 0%, transparent 72%);
+}
+.investment-die .entrepreneur-die.is-large {
+  width: 68px;
+  height: 68px;
+  box-shadow:
+    inset 2px 2px 3px rgba(255, 255, 255, 0.22),
+    inset -2px -3px 5px rgba(0, 0, 0, 0.35),
+    0 3px 0 #22401c,
+    0 6px 14px rgba(30, 40, 20, 0.3);
+}
+/* Only the roll itself tumbles; later steps show the dice at rest. */
+.investment-dice.is-rolling .entrepreneur-die.is-large {
+  animation: investment-roll 520ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.investment-die:nth-child(2) .entrepreneur-die {
+  animation-delay: 90ms;
+}
+.investment-die:nth-child(3) .entrepreneur-die {
+  animation-delay: 180ms;
+}
+.investment-die.is-spent {
+  opacity: 0.38;
+}
+@keyframes investment-roll {
+  from {
+    transform: translateY(-14px) rotate(-200deg) scale(0.6);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .investment-dice.is-rolling .entrepreneur-die.is-large {
+    animation: none;
+  }
+}
+.investment-fixed,
+.investment-question {
+  margin: 0;
+  color: #6b5333;
+}
+.investment-fixed {
+  font-weight: 700;
+  color: #8a5a1c;
+}
+.investment-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.investment-options.is-values {
+  grid-template-columns: repeat(auto-fit, minmax(230px, 300px));
+  justify-content: center;
+}
+.investment-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.investment-desk .investment-option > .entrepreneur-die {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+.investment-desk .investment-option > span:last-child {
+  flex: 1;
+  color: #6b5333;
+  text-align: left;
+}
+.investment-option strong {
+  display: block;
+}
+.investment-option em {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: #8a5a1c;
+  color: #fff6e4;
+  font-size: 12px;
+  font-style: normal;
+}
+.investment-table {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 14px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px dashed #d3bd8c;
+  border-radius: 5px;
+  list-style: none;
+  font-size: 13px;
+  color: #8a7a5c;
+}
+.investment-table li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 4px;
+  border-radius: 3px;
+}
+.investment-table li.is-rolled {
+  background: #f3dfae;
+  color: #4a3417;
+  font-weight: 700;
+}
+.investment-confirm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+  padding-top: 12px;
+  border-top: 1px solid #e0d2b2;
+}
+.investment-confirm p {
+  display: grid;
+  margin: 0;
+}
+.investment-confirm span {
+  color: #9a8a6c;
+  font-size: 12px;
+}
+@media (max-width: 640px) {
+  .investment-confirm {
+    grid-template-columns: 1fr 1fr;
+  }
+  .investment-confirm p {
+    grid-column: 1 / -1;
+  }
+  .investment-table {
+    grid-template-columns: 1fr;
+  }
 }

@@ -29,6 +29,7 @@ import {
 } from "./components/ActionComposer.tsx";
 import { OripathyPanel } from "./components/OripathyPanel.tsx";
 import { EventEncounter } from "./components/EventEncounter.tsx";
+import { InvestmentDesk, isInvestment } from "./components/InvestmentDesk.tsx";
 import {
   PlacementPreview,
   placementOptions,
@@ -1165,6 +1166,12 @@ function GameRoom({
   const choosingHand =
     decision?.playerId === room.me &&
     ["select-role", "trim", "o:cover-flow"].includes(decision.kind);
+  // A fund investment (Thiago) gets a window of its own while it lasts.
+  const investing =
+    interaction === "action" &&
+    !waiting &&
+    decision?.playerId === room.me &&
+    isInvestment(decision);
   const boardChoice =
     decision?.kind !== "event" &&
     (game?.actions.some((a) => a.target) ?? false);
@@ -2146,14 +2153,16 @@ function GameRoom({
               className={
                 interaction === "event"
                   ? "event-window event-card-window"
-                  : `dossier-window interaction-window ${interaction}-window ${interaction === "hand" && choosingHand ? "picking-hand" : ""}`
+                  : `dossier-window interaction-window ${interaction}-window ${interaction === "hand" && choosingHand ? "picking-hand" : ""}${investing ? " investment-window" : ""}`
               }
               title={
                 interaction === "hand"
                   ? "角色手牌"
                   : interaction === "event"
                     ? "探索事件"
-                    : "行动安排"
+                    : investing
+                      ? "基金投资"
+                      : "行动安排"
               }
               onClose={() => showInteraction(null)}
             >
@@ -2188,9 +2197,20 @@ function GameRoom({
                         ← 返回地图选择位置
                       </button>
                     )}
-                    {decision?.batch &&
-                    decision.batch.count > 1 &&
-                    decision.kind !== "trim" ? (
+                    {investing ? (
+                      <InvestmentDesk
+                        key={game.revision}
+                        game={game}
+                        selected={confirm}
+                        disabled={net.busy || net.status !== "online"}
+                        onSelect={(value) =>
+                          value ? action(value) : setConfirm(null)
+                        }
+                        onCommit={commit}
+                      />
+                    ) : decision?.batch &&
+                      decision.batch.count > 1 &&
+                      decision.kind !== "trim" ? (
                       <BatchChoices
                         game={game}
                         selected={batchSelected}

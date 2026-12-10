@@ -21,6 +21,18 @@ import type {
   Step,
 } from "./types.ts";
 
+/** What each value of a fund investment die does (0 and 7 only by adjustment). */
+export const INVESTMENT_EFFECTS: Record<number, string> = {
+  0: "触发一项已解锁的企业特效",
+  1: "替换一个影响力",
+  2: "获得 15 金券",
+  3: "提升一家企业 1 级合作等级",
+  4: "出售资源：源岩、源石各 3 金券，异铁 4 金券，至纯源石 15 金券",
+  5: "获得 2 源岩、2 源石、1 异铁",
+  6: "放置一次并移动一次影响力",
+  7: "提升一家企业 2 级合作等级",
+};
+
 export const hasDilemma = (
   p: Pick<Player, "oripathy">,
   round: number,
@@ -253,17 +265,7 @@ export function executeExpert(
     })[value as 0] ?? [];
   // What each face does, in the words of its steps above, so the choice
   // shows the effect and not just the number.
-  const diceText = (value: number) =>
-    ({
-      0: "触发一项已解锁的企业特效",
-      1: "替换一个影响力",
-      2: "获得 15 金券",
-      3: "提升一家企业 1 级合作等级",
-      4: "出售资源：源岩、源石各 3 金券，异铁 4 金券，至纯源石 15 金券",
-      5: "获得 2 源岩、2 源石、1 异铁",
-      6: "放置一次并移动一次影响力",
-      7: "提升一家企业 2 级合作等级",
-    })[value as 0] ?? "无效果";
+  const diceText = (value: number) => INVESTMENT_EFFECTS[value] ?? "无效果";
   switch (step.kind) {
     case "o:entrepreneur-draft":
       choice(

@@ -112,6 +112,95 @@ export function DieFace({ die, large }: { die: number; large?: boolean }) {
   );
 }
 
+const INK = "#f0cba2";
+/** Corner strokes and chevrons, turned to face the centre from each corner. */
+const CORNERS = [
+  { x: 25, y: 25, turn: -45, line: "9,21 21,9" },
+  { x: 75, y: 25, turn: 45, line: "79,9 91,21" },
+  { x: 25, y: 75, turn: -135, line: "9,79 21,91" },
+  { x: 75, y: 75, turn: 135, line: "79,91 91,79" },
+];
+
+/**
+ * The entrepreneur's die, after the physical one: dark green with cream
+ * engravings in the corners, a wine glass for the 1 and the numeral for
+ * every other value (0 and 7 come only from adjusting a roll). Small dice
+ * drop the engravings so the value stays readable.
+ */
+export function EntrepreneurDie({
+  value,
+  large,
+}: {
+  value: number;
+  large?: boolean;
+}) {
+  return (
+    <span
+      className={`entrepreneur-die${large ? " is-large" : ""}`}
+      role="img"
+      aria-label={`${value} 点`}
+    >
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <g
+          stroke={INK}
+          strokeWidth={large ? 4 : 6}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        >
+          {large &&
+            CORNERS.map((c) => (
+              <g key={c.line}>
+                <polyline points={c.line} />
+                <g
+                  transform={`translate(${c.x} ${c.y}) rotate(${c.turn})`}
+                  strokeWidth={2.8}
+                >
+                  {[-4, 0, 4].map((d) => (
+                    <polyline
+                      key={d}
+                      points={`-4,${d - 1.5} 0,${d + 1.5} 4,${d - 1.5}`}
+                    />
+                  ))}
+                </g>
+              </g>
+            ))}
+          {value === 1 && (
+            // A slender stemmed glass, tall like the numeral it stands for.
+            <g strokeWidth={large ? 3.4 : 5.5}>
+              <path d="M42 14 H58 L57 29 Q55.5 40 50 42 Q44.5 40 43 29 Z" />
+              <path d="M50 42 V80 M40 84 Q50 79 60 84" />
+            </g>
+          )}
+        </g>
+        {value === 1 ? (
+          large && (
+            <polygon
+              fill={INK}
+              points="50,20 51,23.6 54.8,23.6 51.7,25.8 52.9,29.4 50,27.2 47.1,29.4 48.3,25.8 45.2,23.6 49,23.6"
+            />
+          )
+        ) : (
+          // Lining figures (Georgia's sit at different heights) so every
+          // numeral is the same size.
+          <text
+            x="50"
+            y="53"
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill={INK}
+            fontSize={large ? 54 : 74}
+            fontFamily='Cambria, "Times New Roman", serif'
+            style={{ fontVariantNumeric: "lining-nums" }}
+          >
+            {value}
+          </text>
+        )}
+      </svg>
+    </span>
+  );
+}
+
 /**
  * A roll that just happened at the table, to show once in a window: the
  * roller can't miss what came up, and nor can anyone else. Rolls already in
