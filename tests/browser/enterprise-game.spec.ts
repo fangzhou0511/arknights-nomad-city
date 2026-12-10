@@ -125,9 +125,9 @@ for (const count of [2, 3, 4])
           action,
           `缺少合法行动：${game.phase} / ${choice?.kind}`,
         ).toBeDefined();
-        current = await tab.evaluate(
+        const sent = await tab.evaluate(
           ({ command, revision }) =>
-            new Promise<RoomView>((resolve, reject) => {
+            new Promise<RoomView | null>((resolve, reject) => {
               const socket: WebSocket = (window as any).__gameSocket;
               const timer = setTimeout(() => {
                 socket.removeEventListener("message", receive);
@@ -138,7 +138,11 @@ for (const count of [2, 3, 4])
                 if (message.type === "error") {
                   clearTimeout(timer);
                   socket.removeEventListener("message", receive);
-                  reject(new Error(message.message));
+                  // The client moved first (it picks free harvest sites and
+                  // a last placement by itself): read the new state instead.
+                  if (String(message.message).includes("房间状态已更新"))
+                    resolve(null);
+                  else reject(new Error(message.message));
                 }
                 if (
                   (message.type === "state" ||
@@ -162,6 +166,14 @@ for (const count of [2, 3, 4])
             }),
           { command: action!.command, revision: view.revision },
         );
+        if (sent) current = sent;
+        else {
+          await tab.waitForFunction(
+            (revision) => (window as any).__gameRoom?.revision > revision,
+            view.revision,
+          );
+          current = await tab.evaluate(() => (window as any).__gameRoom);
+        }
       }
       if (count !== 3) {
         expect(current.game!.activeEnterprises).toContain("rhine");

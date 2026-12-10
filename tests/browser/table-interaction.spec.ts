@@ -164,8 +164,15 @@ test("棋桌占满窗口，原图、放大、拖动与牌面全文可用", async
   await page.getByRole("button", { name: "复位", exact: true }).click();
   await page.getByRole("button", { name: "全屏棋桌", exact: true }).click();
   await expect
-    .poll(() => page.evaluate(() => document.fullscreenElement?.className))
-    .toBe("game-layout");
+    // The whole page goes full screen, so windows opened over the table
+    // (they live outside the board) stay visible.
+    .poll(() =>
+      page.evaluate(
+        () => document.fullscreenElement === document.documentElement,
+      ),
+    )
+    .toBe(true);
+  await expect(page.locator(".game-layout")).toBeVisible();
   await page.getByRole("button", { name: "我的城市", exact: true }).click();
   await expect(page.locator(".city-grid .city-cell")).toHaveCount(12);
   await expect(page.locator(".city-grid")).toBeVisible();
@@ -178,7 +185,10 @@ test("棋桌占满窗口，原图、放大、拖动与牌面全文可用", async
   await page.getByRole("button", { name: /^角色手牌 / }).click();
   await page.keyboard.press("Tab");
   await expect(page.locator(".hand-card").first()).toBeFocused();
-  await page.locator(".hand-detail").first().click();
+  // From the keyboard, the next stop is the card's full-effect button.
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".hand-detail").first()).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(page.locator(".card-detail")).toContainText("策略：");
   await expect(page.locator(".card-detail")).toContainText("计谋：");
   expect(
@@ -395,5 +405,50 @@ test("朋友行动时扇形手牌保持展开，剩余手牌与席位同步", as
     await expect(page.locator(".player-row").nth(1)).toContainText("手牌 4");
   } finally {
     await context.close();
+  }
+});
+
+test("鼠标从抬起的手牌移到下方「完整效果」，中间的缝隙不会换成相邻的牌", async ({
+  page,
+}) => {
+  await fixture(page, "actions", 4);
+  await page.getByRole("button", { name: /^角色手牌 / }).click();
+  const aimed = () =>
+    page.evaluate(() =>
+      document.querySelector(".hand-slot.is-aimed")?.getAttribute("data-index"),
+    );
+  await expect(page.locator(".role-hand")).toHaveClass(/is-expanded/);
+  const count = await page.locator(".hand-slot").count();
+  for (let i = 0; i < count; i++) {
+    // Open the fan if it folded and let it settle.
+    if (!(await page.locator(".role-hand.is-expanded").count()))
+      await page.getByRole("button", { name: /^角色手牌 / }).click();
+    await page.waitForTimeout(600);
+    // Raise card i from a point of its own at rest.
+    const rest = (await page.locator(".hand-hitbox").nth(i).boundingBox())!;
+    for (const fx of [0.85, 0.7, 0.5, 0.3, 0.15]) {
+      await page.mouse.move(
+        rest.x + rest.width * fx,
+        rest.y + rest.height * 0.6,
+        {
+          steps: 6,
+        },
+      );
+      await page.waitForTimeout(300);
+      if ((await aimed()) === String(i)) break;
+    }
+    expect(await aimed()).toBe(String(i));
+    // Then slowly down to its button, crossing the seam under the card.
+    const button = page.locator(".hand-detail").nth(i);
+    const box = (await button.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, {
+      steps: 40,
+    });
+    expect(await aimed()).toBe(String(i));
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(page.locator(".card-detail")).toContainText("策略：");
+    await page.getByRole("button", { name: "关闭弹窗", exact: true }).click();
+    await expect(page.locator(".card-detail")).toHaveCount(0);
   }
 });

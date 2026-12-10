@@ -14,6 +14,7 @@ import {
   hasDilemma,
   paulBlocksCityMove,
   takeMarket,
+  withoutStaleDilemmaMarkers,
 } from "./oripathy-experts.ts";
 import {
   AMIYA,
@@ -149,6 +150,7 @@ function log(
   actor: string | null,
   text: string,
   visibility?: string[],
+  answer?: number,
 ) {
   // A public entry carries the balances that changed since the last one, so
   // the journal can show what each payment or gain left behind. A private
@@ -172,6 +174,7 @@ function log(
     phase: s.phase,
     ...(s.phase === "actions" ? { lap: s.lap } : {}),
     ...(Object.keys(wallets).length ? { wallets } : {}),
+    ...(answer ? { answer } : {}),
   });
 }
 function prepend(s: GameState, steps: Step[]) {
@@ -364,7 +367,9 @@ function occupied(
  */
 /**
  * Who removed a player's influence, with what, and where, so a prompt that
- * follows the removal can say so: 「拓荒朋友 1 用 W · 策略 移除了你在 A-02 的影响力 · 」.
+ * follows the removal can say so: 「在 A-02 的影响力被拓荒朋友 1（W · 策略）移除 · 」.
+ * Worded without 你, so the log, which puts the deciding player's name in
+ * front, reads 「人机 3 在 A-02 的影响力被拓荒朋友 1（W · 策略）移除」.
  */
 export function removalText(
   s: GameState,
@@ -375,15 +380,17 @@ export function removalText(
   const site = data.slot.slice(0, data.slot.lastIndexOf(":"));
   const by =
     data.by === id
-      ? "你"
+      ? "自己"
       : (s.players.find((v) => v.id === data.by)?.name ?? "");
-  const how = data.how ? `用 ${data.how} ` : "";
-  const gap = by && by !== "你" ? " " : "";
-  return `${by}${gap}${how}移除了你在 ${site} 的影响力 · `;
+  const how = data.how ? `（${data.how}）` : "";
+  return `在 ${site} 的影响力被${by && ` ${by}`}${how}移除 · `;
 }
+/** A choice as the log reads it, and where the chosen option starts. */
 function choiceText(title: string, label: string) {
   const question = title.replace(/ · 剩 \d+ 次$/, "");
-  return label.includes(question) ? label : `${question} → ${label}`;
+  return label.includes(question)
+    ? { text: label, answer: undefined }
+    : { text: `${question} → ${label}`, answer: question.length + 3 };
 }
 /**
  * Three Oripathy role readings the rulebook leaves open, kept behind one
@@ -395,6 +402,12 @@ function choiceText(title: string, label: string) {
  *   earlier reading keeps it lasting);
  * - 百炼嘉维尔's strategy moves the city one road, like a city move (the
  *   earlier reading moves it to any explored site).
+ *
+ * 2026-12-10: the co-authors settled 阿米娅 (forced on the next role) and
+ * 百炼嘉维尔 (no distance limit) on the earlier readings, and keep the
+ * earlier 缪尔赛思 for now. The lobby's switch is hidden (ExpeditionPermit),
+ * so new rooms play the earlier readings; the trial code stays here, tested,
+ * for old saves and in case a reading is tried again.
  */
 export function pendingRulings(s: GameState) {
   return !!s.oripathy?.pendingRulings;
@@ -952,6 +965,13 @@ export function createGame(
     /** Trial rulings for three Oripathy roles; see pendingRulings. */
     pendingRulings?: boolean;
     seed?: number;
+    /**
+     * Seat index of the first round's starting player (大总统). Defaults to
+     * seat 0 so fixtures and tools stay reproducible; the server draws it at
+     * random. Setup order, starting funds and the two-player second-seat
+     * compensation all count from this seat, as at the physical table.
+     */
+    first?: number;
   } = {},
 ): GameState {
   ensure(players.length >= 2 && players.length <= 4, "需要 2–4 位玩家");
@@ -959,6 +979,13 @@ export function createGame(
     new Set(players.map((p) => p.id)).size === players.length,
     "玩家席位重复",
   );
+  const first = config.first ?? 0;
+  ensure(
+    Number.isInteger(first) && first >= 0 && first < players.length,
+    "起始玩家席位无效",
+  );
+  // Seats in turn order from the starting player.
+  const order = players.map((_, i) => players[(first + i) % players.length]);
   const expansion = !!config.expansion || !!config.oripathy;
   const board = boardFor(players.length);
   const s: GameState = {
@@ -985,8 +1012,8 @@ export function createGame(
     phase: "setup",
     round: 1,
     lap: 1,
-    first: 0,
-    active: 0,
+    first,
+    active: first,
     mainDone: false,
     mainRemaining: 1,
     extraOnly: false,
@@ -1102,25 +1129,23 @@ export function createGame(
     );
     if (s.oripathy?.expert)
       s.queue.push(
-        ...[...s.players]
-          .reverse()
-          .map((p) => task("o:entrepreneur-draft", p.id)),
+        ...[...order].reverse().map((p) => task("o:entrepreneur-draft", p.id)),
       );
     s.queue.push(
-      ...s.players.map((p) =>
+      ...order.map((p) =>
         task("draft-company", p.id, { count: players.length === 2 ? 2 : 1 }),
       ),
-      task("finalize-companies", players[0].id),
+      task("finalize-companies", order[0].id),
     );
   }
-  for (const p of s.players) {
+  for (const p of order) {
     s.queue.push(task("initial-node", p.id));
     if (s.expansion)
       s.queue.push(task("trim-hand", p.id, { count: s.oripathy ? 3 : 2 }));
   }
   if (players.length === 2)
-    s.queue.push(task("place", players[1].id, { count: 1 }));
-  s.queue.push(task("start-round", players[0].id));
+    s.queue.push(task("place", order[1].id, { count: 1 }));
+  s.queue.push(task("start-round", order[0].id));
   log(s, null, "企业家们抵达第 105 号拓荒区。");
   advance(s);
   return s;
@@ -1843,7 +1868,8 @@ function beginParallel(
 }
 
 /** Upgrade pending legacy rounds without changing already paid fees or placed cards. */
-function withParallelPhase(original: GameState): GameState {
+function withParallelPhase(saved: GameState): GameState {
+  const original = withoutStaleDilemmaMarkers(saved);
   if (original.parallel || !original.decision) return original;
   const kind =
     original.phase === "select"
@@ -3695,9 +3721,12 @@ function execute(s: GameState, step: Step) {
             : s.players.length === 3
               ? [10, 12, 18]
               : [10, 18];
+        // Funds grow with the place in turn order, counted from the first
+        // round's starting player.
         s.players.forEach((v, i) => {
-          v.wallet.cash += funds[i];
-          if (s.players.length === 2 && i === 1) v.wallet.score += 3;
+          const place = (i - s.first + s.players.length) % s.players.length;
+          v.wallet.cash += funds[place];
+          if (s.players.length === 2 && place === 1) v.wallet.score += 3;
         });
       }
       s.phase = "select";
@@ -4203,12 +4232,8 @@ export function applyCommand(
   } else if (command.type === "choose") {
     const decision = currentDecision(s, s.decision)!;
     const selected = decision.options.find((o) => o.id === command.optionId)!;
-    log(
-      s,
-      id,
-      choiceText(decision.title, selected.label),
-      decision.private ? [id] : undefined,
-    );
+    const choice = choiceText(decision.title, selected.label);
+    log(s, id, choice.text, decision.private ? [id] : undefined, choice.answer);
     s.decision = null;
     prepend(s, selected.steps);
   } else if (command.type === "main") {

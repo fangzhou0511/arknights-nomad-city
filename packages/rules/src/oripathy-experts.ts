@@ -77,16 +77,50 @@ export function discountCosts(
   }
   return out;
 }
+/**
+ * Agnes's tactics: rounds 1 and 3 on either side, round 5 only on B
+ * (收尾战术). Round 5 A has none, only commands, scoring and a city-move bonus.
+ */
+const agnesTactic = (round: number, side: string) =>
+  round < 5 || (round === 5 && side === "B");
+/** What each of Agnes's tactics does, to name it on its buttons. */
+const AGNES_TACTICS: Record<string, string> = {
+  "1A": "放置 1 个影响力，得 5 金券",
+  "1B": "放置 2 个影响力，收尾移除 1 个",
+  "3A": "执行黑钢行动，得 1 份基础资源",
+  "3B": "付 2 源石，移除并放置 1 个影响力",
+  "5B": "移动或移除影响力，得 1 指令",
+};
 const marked = (who: string, round: number, side: string) =>
   who === "thiago"
     ? round === 7
     : who === "agnes"
-      ? round < 7 || side === "B"
+      ? agnesTactic(round, side) || (round === 7 && side === "B")
       : who === "paul"
         ? round === 1 || round === 5 || (round === 3 && side === "A")
         : who === "martin"
           ? round !== 3
           : false;
+
+/**
+ * Older saves took a marker for dilemma sides that have no tactic (Agnes's
+ * round 5 A). Clear those so the chip reads as a lasting effect and the
+ * influence marker returns to stock; returns the state unchanged otherwise.
+ */
+export function withoutStaleDilemmaMarkers(original: GameState): GameState {
+  const stale = (p: Player) =>
+    p.oripathy?.dilemmas.some(
+      (d) =>
+        d.marker && !marked(p.oripathy!.entrepreneur ?? "", d.round, d.side),
+    );
+  if (!original.players.some(stale)) return original;
+  const s = structuredClone(original);
+  for (const p of s.players.filter(stale))
+    for (const d of p.oripathy!.dilemmas)
+      if (!marked(p.oripathy!.entrepreneur ?? "", d.round, d.side))
+        d.marker = false;
+  return s;
+}
 
 /** Remove a visible supply card and expose its first underlying card before refilling. */
 export function takeMarket(s: GameState, instance: string): boolean {
@@ -124,11 +158,23 @@ export function expertActions(s: GameState, p: Player): LegalAction[] {
     )
       add(`${key}:quick`, "企业家 · 立即基金投资");
     if (e.entrepreneur === "agnes") {
-      if (d.round < 7) {
+      if (agnesTactic(d.round, d.side)) {
+        // One tactic, two ways to use it (the entrepreneur card): a quick
+        // action for 2 commands, or a special action that also gains 10 cash.
+        const name = `战术 ${d.round}${d.side} · ${AGNES_TACTICS[`${d.round}${d.side}`]}`;
         if (e.markers >= 2)
-          add(`tactical:${d.round}:quick`, `战术 ${d.round} · 支付 2 指令`);
-        add(`tactical:${d.round}:main`, `战术 ${d.round} · 获得 10 金券`, true);
-      } else if (d.side === "B" && p.wallet.prime >= 1 && !p.roleUsedThisTurn)
+          add(`tactical:${d.round}:quick`, `${name}（快速行动：付 2 指令）`);
+        add(
+          `tactical:${d.round}:main`,
+          `${name}（特殊行动：另得 10 金券）`,
+          true,
+        );
+      } else if (
+        d.round === 7 &&
+        d.side === "B" &&
+        p.wallet.prime >= 1 &&
+        !p.roleUsedThisTurn
+      )
         add(`${key}:main`, "企业家 · 连续城市移动", true);
     }
     if (e.entrepreneur === "paul") {
@@ -169,7 +215,10 @@ export function expertActions(s: GameState, p: Player): LegalAction[] {
   return actions;
 }
 
-/** One line on what a dilemma side does, as the choice and the table show it. */
+/**
+ * One line on what a dilemma side does, as the choice and the table show it.
+ * A line written "A part／B part" differs by side: each side shows its own.
+ */
 export const dilemmaDescription = (
   who: string,
   round: number,
@@ -191,7 +240,7 @@ export const dilemmaDescription = (
     paul: [
       "帮派被移除时返还普通影响力，解锁调度",
       `改用帮派部署，解锁资源收获${side === "B" ? "。采集有帮派影响力的资源点免路费" : ""}`,
-      "取得资金，强化帮派区控／保护据点",
+      "取得资金，强化帮派区控／取得资金，保护据点",
       "改变剩余资源计分／强化帮派区块得分",
     ],
     martin: [
@@ -202,12 +251,14 @@ export const dilemmaDescription = (
     ],
     pioneer: [
       "取得至纯源石／部署两次",
-      "取得至纯源石／资金，所有玩家提升企业",
-      "干员特派，移除换至纯源石／部署两次",
+      "取得至纯源石，所有玩家提升企业／取得资金，所有玩家提升企业",
+      "干员特派，移除换至纯源石／干员特派，部署两次",
       "按至纯源石／控制区块额外计分",
     ],
   };
-  return `${side} 方案 · ${text[who]?.[(round - 1) / 2] ?? "查看牌面"}`;
+  const line = text[who]?.[(round - 1) / 2];
+  const own = line?.split("／")[line.includes("／") && side === "B" ? 1 : 0];
+  return `${side} 方案 · ${own ?? "查看牌面"}`;
 };
 
 export function executeExpert(
@@ -709,7 +760,7 @@ export function executeExpert(
       choice(
         "选择尚未使用的战术行动",
         e.dilemmas
-          .filter((v) => v.round < 7 && v.marker && !v.used)
+          .filter((v) => agnesTactic(v.round, v.side) && v.marker && !v.used)
           .map((v) =>
             o(String(v.round), `第 ${v.round} 回合战术`, [
               t("o:markers-spend", id, { count: 2 }),
@@ -725,6 +776,8 @@ export function executeExpert(
       if (!d || d.used || !d.marker)
         throw new Error("本回合能力已使用或缺少标记");
       if (kind === "tactical") {
+        if (!agnesTactic(d.round, d.side))
+          throw new Error("这张抉择牌没有战术");
         if (mode === "quick") {
           if (e.markers < 2) throw new Error("指令不足");
           e.markers -= 2;
@@ -832,13 +885,14 @@ export function executeExpert(
           s,
           d.side === "A"
             ? [
-                t("blacksteel-action", id),
+                t("blacksteel-action", id, { sourceName: "第 3 回合战术" }),
                 t("allocate", id, { count: 1, resources: BASIC }),
               ]
             : [
                 t("conditional", id, {
                   cost: { ore: 2 },
-                  steps: [t("remove", id), t("place", id, { count: 2 })],
+                  // The card: pay 2 源石, remove one influence, place one.
+                  steps: [t("remove", id), t("place", id)],
                 }),
               ],
         );

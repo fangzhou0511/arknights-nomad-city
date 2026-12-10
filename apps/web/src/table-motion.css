@@ -784,6 +784,45 @@
   font-size: 12px;
   color: #d7c493;
 }
+/* Who declared the pattern: a seat-coloured dot, the name and the count. */
+.pattern-declarers {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: "Segoe UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.pattern-declarers.is-empty {
+  color: #a39573;
+}
+.pattern-declarers li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  color: #f1e6c8;
+}
+.pattern-declarers li b {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+}
+.pattern-declarers li b::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--seat-color, #9a8a6a);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5);
+}
+.supply-patterns .pattern-declarers li span {
+  color: #d7c493;
+  font-size: 12px;
+}
 .supply-patterns .secondary-button {
   font-size: 11px;
   padding: 6px;

@@ -12,9 +12,11 @@ import {
 } from "../../../../packages/rules/src/data.ts";
 import type {
   LegalAction,
+  Player,
   PlayerView,
   Resource,
 } from "../../../../packages/rules/src/types.ts";
+import { patternMatches } from "../../../../packages/rules/src/engine.ts";
 import { ResourceToken } from "./TablePieces.tsx";
 import { BuildPatterns } from "./BuildPatterns.tsx";
 import { departmentDetail, type CardDetail } from "./EnterprisePanel.tsx";
@@ -25,12 +27,15 @@ import { EnterpriseChoices, enterpriseForImage } from "./EnterpriseChoices.tsx";
 import { ActionEmblem } from "./ActionEmblem.tsx";
 import { NamedText } from "./NamedText.tsx";
 import { SubsidyPayment } from "./SubsidyPayment.tsx";
-import { OwnWallet } from "./ResourceStock.tsx";
+import { OwnWallet, PlayerResourceStrip } from "./ResourceStock.tsx";
 import { FACILITY_CHOICE_KINDS, FacilityChoices } from "./FacilityChoices.tsx";
 
 /** Option text that spends, gains or trades resources (至纯源石 included). */
 const WALLET_WORDS = /源岩|源石|异铁|金券/;
-import { ORIPATHY_ENTERPRISE_TEXT } from "../../../../packages/rules/src/oripathy-data.ts";
+import {
+  ORIPATHY_ENTERPRISE_TEXT,
+  oripathyEnterpriseImage,
+} from "../../../../packages/rules/src/oripathy-data.ts";
 import { OripathyChoices } from "./OripathyPanel.tsx";
 import { BlueprintPicker, blueprintMode } from "./BlueprintPicker.tsx";
 
@@ -48,7 +53,23 @@ type Choice = NonNullable<PlayerView["decision"]>["options"][number];
 const displayLabel = (label: string) =>
   label.replace(/ · 格 (\d+)/g, (_, n: string) => ` · 第 ${Number(n) + 1} 格`);
 
-export function choiceDetail(game: PlayerView, option: Choice): CardDetail {
+/**
+ * A company named by a choice that has no card of its own, such as one of
+ * the companies to upgrade: its board, so its levels are a click away.
+ */
+function companyImage(game: PlayerView, option: Choice) {
+  if (option.image || !game.activeEnterprises.includes(option.id)) return;
+  if (ENTERPRISE_NAMES[option.id] !== option.label) return;
+  return game.oripathy
+    ? (oripathyEnterpriseImage(option.id) ?? ENTERPRISE_IMAGES[option.id])
+    : ENTERPRISE_IMAGES[option.id];
+}
+
+export function choiceDetail(game: PlayerView, choice: Choice): CardDetail {
+  const option = {
+    ...choice,
+    image: choice.image ?? companyImage(game, choice),
+  };
   if (game.decision?.kind === "lab") {
     const lab = departmentDetail(Number(option.id), game);
     if (lab) return { ...lab, text: `本次选择：${option.label}\n${lab.text}` };
@@ -125,6 +146,13 @@ function BuildPicker({
   });
   const cards = [...new Set(options.map((o) => o.instance))];
   const player = game.players.find((p) => p.id === game.me)!;
+  // Where a card comes from when it is not the public supply.
+  const source = (id: string) => {
+    const holder = player.persistent.find((v) => v.stash.includes(id));
+    if (holder) return `${ROLE_BY_ID[holder.roleId]?.name ?? "角色"}暂存`;
+    if (player.oripathy?.blueprint.includes(id)) return "马丁 · 私有图纸";
+    return "";
+  };
   return (
     <div className="build-picker">
       {/* A long supply (Martin's blueprints, stacked builds) must not push
@@ -138,11 +166,12 @@ function BuildPicker({
           <div className="build-cards">
             {cards.map((id) => {
               const card = FACILITY_BY_ID[id.split("@")[0]];
+              const from = source(id);
               return (
                 <div className="build-card" key={id}>
                   <button
                     className={instance === id ? "picked" : ""}
-                    aria-label={`选择设施 ${card.name}`}
+                    aria-label={`选择设施 ${card.name}${from ? `（${from}）` : ""}`}
                     aria-pressed={instance === id}
                     disabled={disabled}
                     onClick={() => {
@@ -153,6 +182,7 @@ function BuildPicker({
                   >
                     <img src={assetUrl(card.image)} alt="" />
                     <strong>{card.name}</strong>
+                    {from && <span className="supply-held-tag">{from}</span>}
                   </button>
                   <button
                     className="subtle-button"
@@ -231,6 +261,14 @@ function BuildPicker({
             <>
               <h3>
                 <b>3</b> 选择付款方式
+                {/* What you hold, to weigh the two prices against. */}
+                <span
+                  className="payment-wallet"
+                  role="group"
+                  aria-label="你的资源"
+                >
+                  <PlayerResourceStrip wallet={player.wallet} />
+                </span>
               </h3>
               <div className="action-list payment-options">
                 {options
@@ -262,6 +300,7 @@ function BuildPicker({
         game={game}
         instance={instance}
         cell={cell}
+        onDetail={onDetail}
         cells={[
           ...new Set(
             options.filter((o) => o.instance === instance).map((o) => o.cell),
@@ -500,6 +539,31 @@ const ACTION_SECTION_TITLES: Partial<Record<ActionKind, string>> = {
   quick: "快速行动 · 不占主要行动",
   expert: "企业家技能 · 抉择与专属能力",
 };
+/**
+ * A skill offered both ways (Agnes's tactics: a special action, or a quick
+ * one for 2 commands) shares an id up to its last part. Returns that shared
+ * stem, or null for a skill offered only one way.
+ */
+function skillPair(a: LegalAction, all: LegalAction[]) {
+  const way = /:(main|quick)$/.exec(a.id);
+  if (!way) return null;
+  const stem = a.id.slice(0, -way[0].length);
+  const other = `${stem}:${way[1] === "main" ? "quick" : "main"}`;
+  return all.some((b) => b.id === other) ? stem : null;
+}
+/** Each pair main first, so the special use sits left and the quick right. */
+function pairSkills(items: LegalAction[]) {
+  const rank = (a: LegalAction) =>
+    skillPair(a, items) && a.group === "quick" ? 1 : 0;
+  const stem = (a: LegalAction) => skillPair(a, items) ?? a.id;
+  const first = new Map<string, number>();
+  items.forEach((a, i) => {
+    if (!first.has(stem(a))) first.set(stem(a), i);
+  });
+  return [...items].sort(
+    (a, b) => first.get(stem(a))! - first.get(stem(b))! || rank(a) - rank(b),
+  );
+}
 function actionKind(a: LegalAction): ActionKind {
   if (a.id.startsWith("expert:")) return "expert";
   return a.group === "main" || a.group === "quick" || a.group === "end"
@@ -550,7 +614,10 @@ export function ActionComposer({
       ? [{ kind: "choice" as ActionKind, items: actions }]
       : ACTION_KINDS.map((kind) => ({
           kind,
-          items: actions.filter((a) => actionKind(a) === kind),
+          items:
+            kind === "expert"
+              ? pairSkills(actions.filter((a) => actionKind(a) === kind))
+              : actions.filter((a) => actionKind(a) === kind),
         }))
   ).filter((v) => v.items.length);
   const titled =
@@ -653,6 +720,7 @@ export function ActionComposer({
                           ? "点选牌面或选项，查看效果后确认。"
                           : "选择主要行动，也可以先发动角色能力。"}
         </p>
+        {!decision && <DeclareBlocked game={game} />}
         {showsWallet && <OwnWallet wallet={me.wallet} />}
         {selected &&
           !isBuild &&
@@ -833,8 +901,14 @@ export function ActionComposer({
                     const o = decision?.options.find(
                       (o) => o.id === a.command.optionId,
                     );
+                    const paired =
+                      section.kind === "expert" &&
+                      skillPair(a, section.items) !== null;
                     return (
-                      <div className="action-row" key={a.id}>
+                      <div
+                        className={`action-row${paired ? ` skill-pair-${a.group}` : ""}`}
+                        key={a.id}
+                      >
                         <button
                           className={`action-button ${selected?.id === a.id ? "picked" : ""} ${a.group === "end" ? "end-action" : ""} ${a.group === "quick" ? "quick-action" : ""}`}
                           data-action-kind={
@@ -851,17 +925,17 @@ export function ActionComposer({
                           )}
                           {decision?.kind === "o:build-payment" ? (
                             <SubsidyPayment label={a.label} />
+                          ) : !decision && actionKind(a) === "expert" ? (
+                            <SkillLabel
+                              game={game}
+                              text={label(a.label)}
+                              way={a.group === "main" ? "main" : "quick"}
+                            />
                           ) : (
                             <SpecialLabel game={game} text={label(a.label)} />
                           )}
                           {decision?.kind === "lab" && o && (
                             <LabSwitchGain game={game} lab={Number(o.id)} />
-                          )}
-                          {!decision && actionKind(a) === "expert" && (
-                            <em className="action-kind-tag">
-                              企业家技能 ·{" "}
-                              {a.group === "main" ? "主要" : "快速"}
-                            </em>
                           )}
                           {a.sources ? (
                             <span className="action-sources" title={a.hint}>
@@ -908,11 +982,16 @@ export function ActionComposer({
                         </button>
                         {o &&
                           (o.image ||
+                            companyImage(game, o) ||
                             (decision?.kind === "lab" &&
                               departmentDetail(Number(o.id)))) && (
                             <button
                               className="choice-detail-button"
-                              aria-label={`查看${o.label}的牌面`}
+                              aria-label={
+                                companyImage(game, o)
+                                  ? `查看${o.label}的企业板`
+                                  : `查看${o.label}的牌面`
+                              }
                               onClick={() => onDetail(choiceDetail(game, o))}
                             >
                               ↗
@@ -975,6 +1054,64 @@ export function ActionComposer({
  * A pattern's special action names the pattern, then what it does this time
  * ("放置 3 个影响力"), which goes on its own line.
  */
+/**
+ * A pattern the city already forms but cannot be declared: declaring puts a
+ * marker on the pattern card, and none is left. Without this the declare
+ * action is simply missing, with nothing to say why.
+ */
+function DeclareBlocked({ game }: { game: PlayerView }) {
+  const me = game.players.find((p) => p.id === game.me);
+  if (!me || me.availableMarkers > 0 || !game.actions.length) return null;
+  const formed = game.patterns.filter(
+    (id) =>
+      PATTERN_BY_ID[id] &&
+      patternMatches(me as unknown as Player, id).length > 0,
+  );
+  if (!formed.length) return null;
+  // Agnes keeps her commands as markers: paying them frees markers.
+  const commands =
+    me.oripathy?.entrepreneur === "agnes" ? me.oripathy.markers : 0;
+  return (
+    <p className="declare-blocked" role="note">
+      <b>
+        已拼出{formed.map((id) => `「${PATTERN_BY_ID[id].name}」`).join("")}
+        ，但暂时不能宣告
+      </b>
+      <span>
+        宣告要在样式卡上放 1 个标记，你的可用标记已经用完。
+        {commands > 0
+          ? "支付指令会把标记退回手里，腾出 1 个就能宣告。"
+          : "等有标记回到手里，就能宣告。"}
+      </span>
+    </p>
+  );
+}
+
+/**
+ * An entrepreneur skill: its effect, and under it which action it takes and
+ * what that way costs or adds, in the colour of that kind of action.
+ */
+function SkillLabel({
+  game,
+  text,
+  way,
+}: {
+  game: PlayerView;
+  text: string;
+  way: "main" | "quick";
+}) {
+  const note = /^(.*)（(?:快速行动|特殊行动)：(.+)）$/.exec(text);
+  return (
+    <span className="skill-label">
+      <NamedText game={game} text={note ? note[1] : text} />
+      <small className="skill-way" data-way={way}>
+        {way === "main" ? "主要行动" : "快速行动"}
+        {note && ` · ${note[2]}`}
+      </small>
+    </span>
+  );
+}
+
 function SpecialLabel({ game, text }: { game: PlayerView; text: string }) {
   const [kind, name, ...effect] = text.split(" · ");
   if (kind !== "特殊行动" || !effect.length)

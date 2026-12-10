@@ -6,6 +6,7 @@ import type {
   Player,
   PlayerView,
 } from "../../../../packages/rules/src/types.ts";
+import type { CardDetail } from "./EnterprisePanel.tsx";
 
 type Built = PlayerView["players"][number]["built"];
 
@@ -19,6 +20,7 @@ export function BuildPatterns({
   instance,
   cell,
   cells,
+  onDetail,
 }: {
   game: PlayerView;
   /** The chosen facility, as "cardId@n", or "" before one is chosen. */
@@ -27,6 +29,8 @@ export function BuildPatterns({
   cell: string;
   /** Cells the chosen facility may go in. */
   cells: string[];
+  /** Opens a pattern's card face: a double click on its row, or its button. */
+  onDetail?: (detail: CardDetail) => void;
 }) {
   const [open, setOpen] = useState(false);
   const me = game.players.find((p) => p.id === game.me)!;
@@ -72,9 +76,17 @@ export function BuildPatterns({
           {rows.map((row) => {
             const pattern = PATTERN_BY_ID[row.id];
             const here = cell !== "" && row.after.includes(cell);
+            const face = () =>
+              onDetail?.({
+                title: pattern.name,
+                image: pattern.image,
+                text: pattern.description,
+              });
             return (
               <li
                 key={row.id}
+                title={onDetail ? "双击查看牌面" : undefined}
+                onDoubleClick={face}
                 className={
                   row.now || here
                     ? "is-ready"
@@ -104,6 +116,16 @@ export function BuildPatterns({
                             : "先选择设施，查看建在哪一格能组成"}
                   </em>
                 </span>
+                {onDetail && (
+                  <button
+                    type="button"
+                    className="subtle-button build-pattern-face"
+                    aria-label={`查看${pattern.name}的牌面`}
+                    onClick={face}
+                  >
+                    牌面 ↗
+                  </button>
+                )}
               </li>
             );
           })}

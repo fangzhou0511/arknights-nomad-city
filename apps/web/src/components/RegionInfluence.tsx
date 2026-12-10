@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { PLAYER_COLORS } from "../../../../packages/rules/src/data.ts";
 import type {
   PlayerView,
@@ -80,8 +80,36 @@ export function RegionInfluenceTable({
     setPinned(same ? null : next);
     onFocus(same ? null : next);
   };
+  // A picked region stays picked only while you work in the table: a press
+  // anywhere else, or Escape, lets it go.
+  const table = useRef<HTMLTableElement>(null);
+  const release = useRef(onFocus);
+  release.current = onFocus;
+  useEffect(() => {
+    if (!pinned) return;
+    const drop = () => {
+      setPinned(null);
+      release.current(null);
+    };
+    const press = (e: PointerEvent) => {
+      if (!table.current?.contains(e.target as Node)) drop();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") drop();
+    };
+    document.addEventListener("pointerdown", press, true);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", press, true);
+      document.removeEventListener("keydown", key);
+    };
+  }, [pinned]);
   return (
-    <table className="region-influence-table" onMouseLeave={() => show(null)}>
+    <table
+      ref={table}
+      className="region-influence-table"
+      onMouseLeave={() => show(null)}
+    >
       <thead>
         <tr>
           <th scope="col">区域</th>

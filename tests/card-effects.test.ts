@@ -605,7 +605,7 @@ describe("城市样式和收尾边界", () => {
     ]);
     expect(s.decision!.playerId).toBe("p1");
     expect(s.decision!.title).toBe(
-      `${s.players[0].name} 用 W · 策略 移除了你在 A-02 的影响力 · 多萝西：是否将被移除的影响力存入角色牌`,
+      `在 A-02 的影响力被 ${s.players[0].name}（W · 策略）移除 · 多萝西：是否将被移除的影响力存入角色牌`,
     );
   });
   it("最终同分按金券、至纯源石决定，共同胜利也可复现", () => {

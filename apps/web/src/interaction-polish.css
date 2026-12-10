@@ -487,6 +487,21 @@
   border-radius: 3px;
   opacity: 0.72;
 }
+/* A double click on a row opens its card face; so does its button. */
+.build-patterns li[title] {
+  cursor: zoom-in;
+  user-select: none;
+}
+.build-patterns li > span {
+  flex: 1;
+  min-width: 0;
+}
+.build-patterns .build-pattern-face {
+  flex: none;
+  align-self: center;
+  padding: 4px 6px;
+  white-space: nowrap;
+}
 .build-patterns li.is-possible {
   opacity: 1;
   border-color: #c9a24f;

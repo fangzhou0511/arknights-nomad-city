@@ -502,6 +502,34 @@
   font-size: 12px;
   font-weight: 600;
 }
+/* The chosen level's effect: the one thing the card has to say. */
+.enterprise-offer-effect {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 10px 12px 11px;
+  border-left: 3px solid var(--brand-color);
+  background: color-mix(in srgb, var(--brand-color), #fffaf0 90%);
+}
+.app-shell .enterprise-offer-effect-level {
+  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--brand-color), #241b10 45%);
+}
+.app-shell .enterprise-offer-effect-text {
+  font-family: var(--table-reading, "Microsoft YaHei", sans-serif);
+  font-size: 15px;
+  line-height: 1.6;
+  color: #2f2616;
+  overflow-wrap: anywhere;
+}
+.enterprise-offer-effect-text img {
+  width: 1.25em;
+  height: 1.25em;
+  vertical-align: -0.25em;
+}
 .enterprise-offer-feature {
   display: grid;
   gap: 6px;

@@ -207,10 +207,20 @@ export function RoutePanel({
     key: "",
     tried: new Set(),
   });
-  const harvestKey =
-    d?.kind === "harvest" && d.playerId === game.me
-      ? `${game.round}:${game.me}`
-      : "";
+  // Each harvest is its own plan: the round's harvest, and every extra one an
+  // ability grants earlier in the round (雷姆必拓 and the like), so the sites
+  // tried in one are offered again in the next.
+  const mine = d?.kind === "harvest" && d.playerId === game.me;
+  const together = game.parallel?.kind === "harvest";
+  const alone = useRef({ open: false, count: 0 });
+  if (mine && !together && !alone.current.open)
+    alone.current = { open: true, count: alone.current.count + 1 };
+  if (!(mine && !together)) alone.current.open = false;
+  const harvestKey = !mine
+    ? ""
+    : together
+      ? `${game.parallel!.id}:${game.me}`
+      : `${game.round}:${alone.current.count}:${game.me}`;
   if (harvestKey && order.current.key !== harvestKey)
     order.current = { key: harvestKey, rank: new Map() };
   if (harvestKey) {

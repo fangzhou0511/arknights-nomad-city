@@ -762,7 +762,7 @@ describe("影响力被移除后的标记去向", () => {
     s = choose(s, "run");
     expect(s.decision!.playerId).toBe("p1");
     expect(s.decision!.title).toBe(
-      "玩家0 用 W · 策略 移除了你在 A-02 的影响力 · 选择被移除玩家标记的去向",
+      "在 A-02 的影响力被 玩家0（W · 策略）移除 · 选择被移除玩家标记的去向",
     );
     expect(s.decision!.options.map((o) => o.label)).toContain(
       "保存在企业家牌上",

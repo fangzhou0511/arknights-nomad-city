@@ -139,3 +139,126 @@ test("回合结束弹出小结，日志按行动轮分段并标出剩余资源",
     "第 1 回合 ·",
   );
 });
+
+test("日志搜索逐条跳转并高亮，选择只标出选中的一项，正文里的玩家名带席位颜色", async ({
+  page,
+}, info) => {
+  const { id } = await fixture(page, "actions", 2);
+  await expect(page.locator(".room-toolbar")).toBeVisible();
+  const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  let rival = "";
+  try {
+    const room = store.get(id)!;
+    const game = room.game!;
+    const [me, other] = game.players;
+    rival = other.name;
+    // The 佣兵指挥部 entry as the engine writes it: the card's effect, the
+    // choice between replacing and placing, and which piece was replaced.
+    const choice = "佣兵指挥部：替换或放置一次影响力";
+    const pick = "选择要替换的影响力";
+    const add = (text: string, answer?: number) =>
+      game.log.push({
+        seq: game.log.length + 1,
+        round: game.round,
+        actor: me.id,
+        text,
+        phase: "actions",
+        lap: 1,
+        ...(answer ? { answer } : {}),
+      });
+    add("佣兵指挥部 · 入场：选择替换一个影响力，或放置一个自己的影响力。");
+    add(`${choice} → 替换一个影响力`, choice.length + 3);
+    add(`${pick} → ${rival} 的影响力 · B-01 · 格 0`, pick.length + 3);
+    room.revision++;
+    store.save(room);
+  } finally {
+    store.close();
+  }
+  await page.reload();
+  await expect(page.locator(".room-toolbar")).toBeVisible();
+  await page.getByRole("button", { name: "拓荒日志" }).click();
+  const journal = page.getByRole("dialog", { name: "拓荒日志" });
+  const entries = journal.locator(".journal-entry");
+  const effect = entries.filter({ hasText: "佣兵指挥部 · 入场" });
+  const chose = entries.filter({ hasText: "替换或放置一次影响力" });
+  const target = entries.filter({ hasText: "选择要替换的影响力" });
+  // Both options of the card are picked out; the choice shows only what was
+  // chosen, with words in place of the arrow; picking the piece shows none.
+  await expect(effect.locator(".influence-verb")).toHaveText([
+    "⇄替换一个影响力",
+    "＋放置一个自己的影响力",
+  ]);
+  await expect(chose.locator(".influence-verb")).toHaveText([
+    "⇄替换一个影响力",
+  ]);
+  await expect(chose).toContainText("佣兵指挥部：替换或放置一次影响力，选了");
+  await expect(chose).not.toContainText("→");
+  await expect(target.locator(".influence-verb")).toHaveCount(0);
+  await expect(target).toContainText("第 1 格");
+  // The rival named in the text wears their seat colour.
+  const name = target.locator(".journal-name", { hasText: rival });
+  await expect(name).toHaveCount(1);
+  await expect(name).not.toHaveCSS("color", "rgb(67, 52, 31)");
+  // The coloured band hugs the words rather than the whole line.
+  const fit = await effect.evaluate((el) => {
+    const chip = el.querySelector(".influence-verb")!;
+    const p = el.querySelector("p")!;
+    return {
+      chip: chip.getBoundingClientRect().height,
+      font: parseFloat(getComputedStyle(p).fontSize),
+      line: parseFloat(getComputedStyle(p).lineHeight),
+    };
+  });
+  expect(fit.chip).toBeLessThanOrEqual(fit.font * 1.4);
+  expect(fit.chip).toBeLessThan(fit.line);
+
+  // Find works like the browser's: a count, arrows and Enter to step.
+  const find = journal.getByRole("searchbox", { name: "搜索拓荒日志" });
+  const count = journal.locator(".journal-find output");
+  await find.fill("替换");
+  await expect(count).toHaveText(/^1\/\d+$/);
+  const total = Number((await count.textContent())!.split("/")[1]);
+  expect(total).toBeGreaterThanOrEqual(4);
+  await find.press("Enter");
+  await expect(count).toHaveText(`2/${total}`);
+  await journal.getByRole("button", { name: "上一个结果" }).click();
+  await expect(count).toHaveText(`1/${total}`);
+  await journal.getByRole("button", { name: "上一个结果" }).click();
+  await expect(count).toHaveText(`${total}/${total}`);
+  await find.press("Shift+Enter");
+  await expect(count).toHaveText(`${total - 1}/${total}`);
+  await expect(journal.locator(".journal-entry.is-find-current")).toHaveCount(
+    1,
+  );
+  const painted = await page.evaluate(() => {
+    const registry = (
+      CSS as unknown as { highlights?: Map<string, Set<Range>> }
+    ).highlights;
+    return registry
+      ? [
+          registry.get("journal-find")?.size ?? 0,
+          registry.get("journal-find-current")?.size ?? 0,
+        ]
+      : null;
+  });
+  if (painted) expect(painted).toEqual([total, 1]);
+  await journal.locator(".journal-find").screenshot({
+    path: `test-results/${info.project.name}-journal-find-bar.png`,
+    animations: "disabled",
+  });
+  await journal.locator(".journal").screenshot({
+    path: `test-results/${info.project.name}-journal-find.png`,
+    animations: "disabled",
+  });
+  await find.fill("没有这几个字");
+  await expect(count).toHaveText("无结果");
+  await expect(
+    journal.getByRole("button", { name: "下一个结果" }),
+  ).toBeDisabled();
+  await find.press("Escape");
+  await expect(find).toHaveValue("");
+  await expect(count).toHaveCount(0);
+  await find.fill("替换");
+  await journal.getByRole("button", { name: "清空搜索" }).click();
+  await expect(find).toHaveValue("");
+});

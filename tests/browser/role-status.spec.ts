@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "./fixtures/test.ts";
 import { RoomStore } from "../../apps/server/src/store.ts";
 import { applyCommand, projectView } from "../../packages/rules/src/engine.ts";
-import { ROLE_BY_ID } from "../../packages/rules/src/data.ts";
+import { FACILITY_BY_ID, ROLE_BY_ID } from "../../packages/rules/src/data.ts";
 import type { GameState } from "../../packages/rules/src/types.ts";
 import { fixture } from "./fixtures/table.ts";
 
@@ -158,7 +158,21 @@ test("持续角色在侧栏有小标和标记数，人人可点开看牌面与�
   await chips.nth(1).click();
   const closure = page.getByRole("dialog", { name: /的持续角色：/ });
   await expect(closure).toContainText("待建设施 1 张");
-  await expect(closure).toContainText("暂存：");
+  // What the held facilities are, and each one's card a click away.
+  await expect(closure).toContainText(
+    `只有 ${friend} 能在建设时选用，公共供应里已经没有这几张`,
+  );
+  const garage = FACILITY_BY_ID.garage.name;
+  await closure.getByRole("button", { name: `查看${garage}的牌面` }).click();
+  const face = page.getByRole("dialog", { name: garage, exact: true });
+  await expect(face).toBeVisible();
+  await page.screenshot({
+    path: `test-results/${info.project.name}-closure-stash.png`,
+  });
+  await page.keyboard.press("Escape");
+  await expect(face).toBeHidden();
+  if (!(await closure.isVisible())) await chips.nth(1).click();
+  await expect(closure).toBeVisible();
   const box = (await closure.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height + 60, {

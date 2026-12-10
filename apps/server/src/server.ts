@@ -7,6 +7,7 @@ import { mediaRange } from "./media-range.ts";
 import { resolve, sep, extname } from "node:path";
 import {
   randomBytes,
+  randomInt,
   randomUUID,
   createHash,
   timingSafeEqual,
@@ -1417,6 +1418,8 @@ export function createGameServer(options: ServerOptions = {}) {
               expert: room.expert,
               pendingRulings: room.pendingRulings,
               seed: randomBytes(4).readUInt32LE(),
+              // Seats follow join order, so the host would always start.
+              first: randomInt(room.seats.length),
             });
             history = [snapshotRow("start", room.game)];
           } else if (message.type === "command") {

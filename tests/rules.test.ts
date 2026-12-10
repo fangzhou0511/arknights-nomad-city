@@ -122,6 +122,36 @@ describe("规则引擎", () => {
       expect(s.players[1].wallet.score).toBe(3);
     }
   });
+  it("指定起始席位后，开局顺序、起始资金与两人后手补偿都从该席位算起", () => {
+    const seats = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `玩家${i}` }));
+    let s = createGame(seats(3), { seed: 42, first: 2 });
+    expect(s.first).toBe(2);
+    const picks: string[] = [];
+    while (s.round === 1 && s.phase === "setup" && s.decision) {
+      if (s.decision.kind === "initial-node") picks.push(s.decision.playerId);
+      s = choose(s);
+    }
+    expect(picks).toEqual(["p2", "p0", "p1"]);
+    expect(s.phase).toBe("select");
+    expect(s.players.map((p) => p.wallet.cash)).toEqual([12, 18, 10]);
+
+    let two = createGame(seats(2), { seed: 42, first: 1 });
+    while (two.phase === "setup" || two.decision?.kind !== "select-role")
+      two = choose(two);
+    expect(two.players[0].wallet.score).toBe(3);
+    expect(two.players[1].wallet.score).toBe(0);
+
+    const expert = createGame(seats(3), {
+      oripathy: true,
+      expert: true,
+      seed: 42,
+      first: 1,
+    });
+    // Entrepreneurs are drafted from the last seat in turn order backwards.
+    expect(expert.decision?.playerId).toBe("p0");
+    expect(() => createGame(seats(3), { first: 3 })).toThrow();
+  });
   it("拒绝越权行动且原状态保持不变", () => {
     const s = fixture();
     const before = JSON.stringify(s);

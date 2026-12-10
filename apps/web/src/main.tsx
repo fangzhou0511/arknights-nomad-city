@@ -122,6 +122,7 @@ import "./journal.css";
 import { FloatingWindow } from "./components/FloatingWindow.tsx";
 import "./table-info.css";
 import { Journal, RoundSummary } from "./components/Journal.tsx";
+import { JournalFind } from "./components/JournalFind.tsx";
 import "./site-menu.css";
 import "./entrepreneur-dossier.css";
 import "./interaction-polish.css";
@@ -181,6 +182,7 @@ function App() {
   const [expansion, setExpansion] = useState(false);
   const [oripathy, setOripathy] = useState(false);
   const [expert, setExpert] = useState(true);
+  // Stays false while the lobby's trial-rulings switch is hidden (see ExpeditionPermit).
   const [pendingRulings, setPendingRulings] = useState(false);
   const [isPublic, setPublic] = useState(false);
   const [targetPlayers, setPlayers] = useState<PlayerCount>(null);
@@ -758,6 +760,7 @@ function GameRoom({
   >(null);
   // The journal floats beside the table, so the map stays in view in a review.
   const [journalOpen, setJournalOpen] = useState(false);
+  const [journalQuery, setJournalQuery] = useState("");
   const [interaction, setInteraction] = useState<
     "hand" | "action" | "event" | null
   >(null);
@@ -1280,6 +1283,19 @@ function GameRoom({
   };
   const quickSite = (id: string) => {
     if (!game || net.busy || net.status !== "online") return;
+    // A double click only acts when the site offers one thing to do. Where it
+    // offers more, such as moving the city there or placing influence, it
+    // opens the same choice a single click does, however often it is pressed.
+    const offers = [
+      placements.some((p) => p.target === id),
+      game.cityDestinations?.some((d) => d.target === id),
+      game.compositeMove?.destinations.some((d) => d.target === id),
+      game.explorationTargets?.some((p) => p.target === id),
+    ].filter(Boolean).length;
+    if (offers > 1) {
+      pickSite(id);
+      return;
+    }
     const exploration = game.explorationTargets?.find((p) => p.target === id);
     if (exploration) {
       const main = game.actions.find(
@@ -2093,6 +2109,7 @@ function GameRoom({
                 onCity={setCityPlayer}
                 onSupply={() => setDrawer("supply")}
                 onEnterprise={() => setDrawer("enterprise")}
+                onDetail={setDetail}
                 resourceFocus={resourceFocus}
                 onResourceFocus={setResourceFocus}
                 onUseDilemma={
@@ -2320,6 +2337,12 @@ function GameRoom({
                     点击任一条记录，回看当时的棋桌（只读）；窗口可拖动标题栏移动、拖动右下角缩放。
                   </p>
                 )}
+                <JournalFind
+                  container={scroll}
+                  query={journalQuery}
+                  onQuery={setJournalQuery}
+                  version={`${live.game!.log.length}|${review?.seq ?? ""}`}
+                />
                 <div className="journal-scroll">
                   <div
                     className="journal"
@@ -2328,6 +2351,7 @@ function GameRoom({
                   >
                     <Journal
                       game={live.game!}
+                      showAll={!!journalQuery.trim()}
                       onSummary={training ? undefined : setSummaryRound}
                       onReview={canReview ? net.requestReview : undefined}
                       reviewing={review?.seq}

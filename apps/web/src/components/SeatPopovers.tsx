@@ -10,7 +10,9 @@ import { assetUrl } from "../resource-media.ts";
 import {
   FACILITY_BY_ID,
   ROLE_BY_ID,
+  facilityText,
 } from "../../../../packages/rules/src/data.ts";
+import type { CardDetail } from "./EnterprisePanel.tsx";
 import type { PlayerView } from "../../../../packages/rules/src/types.ts";
 import {
   LASTING_MARKER_CAP,
@@ -205,12 +207,15 @@ export function LastingPopover({
   roleId,
   anchor,
   onClose,
+  onDetail,
 }: {
   game: PlayerView;
   playerId: string;
   roleId: string;
   anchor: DOMRect;
   onClose: () => void;
+  /** Opens a held facility's card face. */
+  onDetail?: (detail: CardDetail) => void;
 }) {
   const p = game.players.find((v) => v.id === playerId);
   const effect = p?.persistent.find((v) => v.roleId === roleId);
@@ -242,12 +247,42 @@ export function LastingPopover({
         </p>
       )}
       {effect.stash.length > 0 && (
-        <p className="lasting-popover-stash">
-          暂存：
-          {effect.stash
-            .map((v) => FACILITY_BY_ID[v.split("@")[0]]?.name ?? v)
-            .join("、")}
-        </p>
+        <div className="lasting-popover-stash">
+          <p>
+            暂存在牌下的设施：从供应区取走后放在这里，
+            {p.id === game.me ? "只有你" : `只有 ${p.name} `}
+            能在建设时选用，公共供应里已经没有这几张。
+          </p>
+          <ul aria-label={`${role.name}暂存的设施`}>
+            {effect.stash.map((instance) => {
+              const card = FACILITY_BY_ID[instance.split("@")[0]];
+              if (!card) return null;
+              return (
+                <li key={instance}>
+                  <button
+                    type="button"
+                    disabled={!onDetail}
+                    aria-label={`查看${card.name}的牌面`}
+                    onClick={() =>
+                      onDetail?.({
+                        title: card.name,
+                        image: card.image,
+                        text: facilityText(card.id),
+                      })
+                    }
+                  >
+                    {card.name}
+                    <small>
+                      {card.points >= 0 ? "+" : ""}
+                      {card.points} 分
+                    </small>
+                    {onDetail && <i aria-hidden="true">↗</i>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
       <p className="dilemma-popover-summary">
         <b>计谋（持续）：</b>

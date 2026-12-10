@@ -127,10 +127,16 @@ export function RoleHand({
       const lifted = hand.current.querySelectorAll(
         `.hand-slot[data-index="${aim}"] :is(.hand-lift, .hand-detail)`,
       );
-      for (const el of lifted) {
-        const r = el.getBoundingClientRect();
-        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)
-          return aim;
+      // The card and the button hung under it count as one area, so the thin
+      // gap between them does not hand the aim to the card behind.
+      const rects = [...lifted].map((el) => el.getBoundingClientRect());
+      if (rects.length) {
+        const pad = 6;
+        const left = Math.min(...rects.map((r) => r.left)) - pad,
+          right = Math.max(...rects.map((r) => r.right)) + pad,
+          top = Math.min(...rects.map((r) => r.top)),
+          bottom = Math.max(...rects.map((r) => r.bottom)) + pad;
+        if (x >= left && x <= right && y >= top && y <= bottom) return aim;
       }
     }
     const hits = document

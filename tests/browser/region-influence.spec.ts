@@ -147,3 +147,44 @@ test.describe("宽屏", () => {
     });
   });
 });
+
+for (const finished of [false, true]) {
+  test.describe(finished ? "宽屏 · 终局" : "宽屏 · 对局中", () => {
+    test.use({ viewport: { width: 1920, height: 1080 } });
+    test(`点选一格后，点表格以外任意处或按 Esc 会取消选择（${finished ? "终局" : "对局中"}）`, async ({
+      page,
+    }) => {
+      const { id } = await fixture(page, "actions", 2);
+      const seat = await seed(page, id, (g, seat) => {
+        g.sites["A-01"].slots[0] = seat[0];
+        g.sites["F-01"].slots[0] = seat[1];
+        if (finished) g.phase = "finished";
+      });
+      const panel = await openPanel(page);
+      const cell = (region: string, player: string) =>
+        panel.locator(
+          `tr[data-region="${region}"] td[data-player="${player}"]`,
+        );
+      const focus = page.locator("svg[data-region-focus]");
+      // Click a cell: it stays picked after the pointer leaves the table.
+      await cell("A", seat[0]).click();
+      await page.mouse.move(5, 5);
+      await expect(page.locator('svg[data-region-focus="A"]')).toHaveCount(1);
+      await expect(cell("A", seat[0])).toHaveClass(/is-focus/);
+      // A click anywhere else lets it go.
+      const side = (await page.locator(".game-sidebar").boundingBox())!;
+      await page.mouse.click(
+        side.x + side.width / 2,
+        side.y + side.height - 40,
+      );
+      await expect(focus).toHaveCount(0);
+      await expect(cell("A", seat[0])).not.toHaveClass(/is-focus/);
+      // Clicking inside the table picks another cell, Escape lets it go.
+      await cell("F", seat[1]).click();
+      await page.mouse.move(5, 5);
+      await expect(page.locator('svg[data-region-focus="F"]')).toHaveCount(1);
+      await page.keyboard.press("Escape");
+      await expect(focus).toHaveCount(0);
+    });
+  });
+}

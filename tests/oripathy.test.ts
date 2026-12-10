@@ -26,6 +26,7 @@ import {
 } from "../packages/rules/src/oripathy-data.ts";
 import type { GameState, Step } from "../packages/rules/src/types.ts";
 import { chooseBotAction } from "../packages/rules/src/bot.ts";
+import { dilemmaDescription } from "../packages/rules/src/oripathy-experts.ts";
 
 const players = (n: number) =>
   Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `企业家 ${i}` }));
@@ -541,6 +542,68 @@ describe("新增设施、企业与叠层", () => {
 });
 
 describe("企业家时机与计分", () => {
+  it("艾格尼丝第 3 回合 B 战术：付 2 源石，移除一个影响力后只放置一个", () => {
+    let s = fixture(3, true);
+    const p = s.players[0];
+    p.oripathy!.entrepreneur = "agnes";
+    p.oripathy!.dilemmas = [{ round: 3, side: "B", used: false, marker: true }];
+    const ore = p.wallet.ore;
+    s = effect(s, [step("o:tactical", { round: 3 })]);
+    const kinds: string[] = [];
+    for (let i = 0; s.decision && i < 20; i++) {
+      kinds.push(s.decision.kind);
+      s = choose(s, s.decision.kind === "optional" ? "yes" : undefined);
+    }
+    expect(s.players[0].wallet.ore).toBe(ore - 2);
+    expect(kinds.filter((k) => k === "place")).toHaveLength(1);
+    expect(kinds.filter((k) => k === "remove")).toHaveLength(1);
+  });
+  it("艾格尼丝第 5 回合 A 方案没有战术：不占标记、不给战术行动，B 方案才有收尾战术", () => {
+    const pick = (side: "A" | "B") => {
+      let s = fixture(3, true);
+      const p = s.players[0];
+      p.oripathy!.entrepreneur = "agnes";
+      p.oripathy!.dilemmas = [];
+      p.oripathy!.markers = 4;
+      s.active = s.players.findIndex((v) => v.id === "p0");
+      s = effect(s, [step("o:dilemma-at", { round: 5, side })]);
+      while (s.decision?.playerId === "p0") s = choose(s);
+      return s;
+    };
+    const tactics = (s: GameState) =>
+      getLegalActions(s, "p0")
+        .map((a) => a.id)
+        .filter((id) => id.startsWith("expert:tactical:5"));
+    const a = pick("A");
+    expect(a.players[0].oripathy!.dilemmas[0].marker).toBe(false);
+    expect(tactics(a)).toEqual([]);
+    const b = pick("B");
+    expect(b.players[0].oripathy!.dilemmas[0].marker).toBe(true);
+    expect(tactics(b).length).toBeGreaterThan(0);
+    // Each side names only its own effect.
+    expect(dilemmaDescription("agnes", 5, "A")).toBe(
+      "A 方案 · 影响力终局奖励与城市移动",
+    );
+    expect(dilemmaDescription("agnes", 5, "B")).toBe("B 方案 · 收尾战术");
+    expect(dilemmaDescription("agnes", 1, "B")).toBe(
+      "B 方案 · 取得指令，解锁部署战术",
+    );
+    // A save from before the fix, with a marker on 5A, still has no tactic.
+    a.players[0].oripathy!.dilemmas[0].marker = true;
+    expect(tactics(a)).toEqual([]);
+    expect(() =>
+      applyCommand(a, "p0", { type: "ability", action: "tactical:5:main" }),
+    ).toThrow();
+    // Opening that save clears the stray marker: the chip reads as a lasting
+    // effect and the influence marker is back in stock.
+    const view = projectView(a, "p0");
+    const mine = view.players.find((v) => v.id === "p0")!;
+    expect(mine.oripathy!.dilemmas[0].marker).toBe(false);
+    expect(mine.availableMarkers).toBe(
+      projectView(pick("A"), "p0").players.find((v) => v.id === "p0")!
+        .availableMarkers,
+    );
+  });
   it("指令费用在第 3 回合起逐个支付，允许只拿可负担的部分", () => {
     let s = fixture();
     s.players[0].oripathy!.entrepreneur = "agnes";

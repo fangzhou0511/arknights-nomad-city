@@ -1,7 +1,10 @@
 import { test, expect } from "./fixtures/test.ts";
 import { RoomStore } from "../../apps/server/src/store.ts";
-import { applyCommand } from "../../packages/rules/src/engine.ts";
-import { ENTERPRISES } from "../../packages/rules/src/data.ts";
+import { applyCommand, createGame } from "../../packages/rules/src/engine.ts";
+import {
+  ENTERPRISES,
+  ENTERPRISE_NAMES,
+} from "../../packages/rules/src/data.ts";
 import { fixture } from "./fixtures/table.ts";
 
 test("企业档案保留同企业不同等级的选择，键盘确认只执行所选能力", async ({
@@ -65,18 +68,26 @@ test("企业档案保留同企业不同等级的选择，键盘确认只执行�
     "已解锁的企业特效",
   );
   const first = page.getByRole("button", {
-    name: "富森银行 · 1 级",
-    exact: true,
+    name: /^富森银行 · 1 级(：|$)/,
   });
   const third = page.getByRole("button", {
-    name: "富森银行 · 3 级",
-    exact: true,
+    name: /^富森银行 · 3 级(：|$)/,
   });
-  await expect(first).toContainText("合作 · 1 级");
+  await expect(first).toContainText("合作 1 级");
   await expect(first).toContainText("8 金券");
-  await expect(third).toContainText("合作 · 3 级");
+  await expect(third).toContainText("合作 3 级");
   await expect(third).toContainText("20 金券");
   await expect(third).toContainText("其他玩家各获得");
+  // Each card says the level it fires and what it does, and nothing about
+  // other levels.
+  await expect(first.locator(".enterprise-offer-effect-level")).toHaveText(
+    "合作 1 级 · 企业特效",
+  );
+  await expect(page.locator(".enterprise-offer-feature")).toHaveCount(0);
+  await page.screenshot({
+    path: `test-results/${info.project.name}-trigger-cards.png`,
+    animations: "disabled",
+  });
   await third.click();
   await expect(page.locator(".room-toolbar")).toHaveAttribute(
     "data-revision",
@@ -87,7 +98,7 @@ test("企业档案保留同企业不同等级的选择，键盘确认只执行�
   await first.focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(".commit-tray > strong")).toHaveText(
-    "富森银行 · 1 级",
+    /^富森银行 · 1 级/,
   );
   await page.getByRole("button", { name: "确认选择" }).click();
   await expect(page.locator(".stock-cash strong")).toHaveText(String(cash + 8));
@@ -125,8 +136,7 @@ test("企业档案保留同企业不同等级的选择，键盘确认只执行�
     page.locator(".enterprise-offer-art img").last(),
   ).toHaveJSProperty("naturalWidth", 650);
   const upgrade = page.getByRole("button", {
-    name: "富森银行 · 3 → 4",
-    exact: true,
+    name: /^富森银行 · 3 → 4/,
   });
   await expect(upgrade).toContainText("合作 · 3 → 4");
   await expect(upgrade).toContainText("4 级");
@@ -165,4 +175,70 @@ test("企业档案保留同企业不同等级的选择，键盘确认只执行�
   } finally {
     verified.close();
   }
+});
+
+test("选择提升的企业时，每个企业右边可打开它的企业板，看各玩家合作等级", async ({
+  page,
+}, info) => {
+  const { id } = await fixture(page);
+  const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  let companies: string[] = [];
+  try {
+    const room = store.get(id)!;
+    let game = createGame(room.seats, { oripathy: true, seed: 42 });
+    while (game.phase !== "actions")
+      game = applyCommand(game, game.decision!.playerId, {
+        type: "choose",
+        optionId: game.decision!.options[0].id,
+      });
+    game.queue = [];
+    // The choice 罗德岛办事处 asks: plain company names, no cards.
+    game.decision = {
+      playerId: room.seats[0].id,
+      kind: "fixture",
+      title: "受控场景准备",
+      options: [
+        {
+          id: "go",
+          label: "提升两家不同企业",
+          steps: [
+            {
+              kind: "o:distinct-upgrade",
+              actor: room.seats[0].id,
+              data: { count: 2, excluded: [] },
+            },
+          ],
+        },
+      ],
+    };
+    room.game = applyCommand(game, room.seats[0].id, {
+      type: "choose",
+      optionId: "go",
+    });
+    companies = room.game.decision!.options.map((o) => o.id);
+    room.revision++;
+    store.save(room);
+  } finally {
+    store.close();
+  }
+  await page.reload();
+  await expect(page.locator(".decision-title")).toContainText(
+    "选择提升的不同企业",
+  );
+  const name = ENTERPRISE_NAMES[companies[0]];
+  await expect(
+    page.getByRole("button", { name: /^查看.+的企业板$/ }),
+  ).toHaveCount(companies.length);
+  await page.screenshot({
+    path: `test-results/${info.project.name}-company-choice.png`,
+    animations: "disabled",
+  });
+  await page.getByRole("button", { name: `查看${name}的企业板` }).click();
+  const board = page.getByRole("dialog", { name, exact: true });
+  await expect(board).toBeVisible();
+  await expect(board).toContainText("各玩家合作等级");
+  await page.screenshot({
+    path: `test-results/${info.project.name}-company-board.png`,
+    animations: "disabled",
+  });
 });

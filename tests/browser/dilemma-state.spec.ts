@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "./fixtures/test.ts";
 import { RoomStore } from "../../apps/server/src/store.ts";
 import { fixture } from "./fixtures/table.ts";
+import { FACILITIES } from "../../packages/rules/src/data.ts";
 
 /** Martin for this seat, Agnes for the friend, with a few dilemmas taken. */
 async function seedExperts(page: Page, id: string) {
@@ -80,9 +81,7 @@ test("抉择牌标出可用、已使用与持续效果，自己可用的牌能�
   const expert = page.locator('.action-button[data-action-kind="expert"]');
   await expect(expert).toHaveCount(1);
   await expect(expert).toContainText("马丁 · 技术与拓荒");
-  await expect(expert.locator(".action-kind-tag")).toHaveText(
-    "企业家技能 · 主要",
-  );
+  await expect(expert.locator(".skill-way")).toHaveText("主要行动");
   await expect(
     page.locator('.action-section-title[data-action-kind="main"]'),
   ).toHaveText("主要行动");
@@ -133,4 +132,172 @@ test("抉择牌标出可用、已使用与持续效果，自己可用的牌能�
   await expect(dossier.locator(".dossier-counter-note").first()).toContainText(
     "支付 2 指令",
   );
+});
+
+test("艾格尼丝的战术：同一战术的两种用法并排，主要在左、快速在右，按钮里第二行写明用法与代价", async ({
+  page,
+}, info) => {
+  const { id } = await fixture(page, "actions", 2);
+  const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  try {
+    const room = store.get(id)!;
+    const g = room.game!;
+    g.oripathy = {
+      expert: true,
+      entrepreneurs: [],
+      security: [],
+      contracts: [],
+      awards: [],
+      flows: [],
+      lock: null,
+      gavial: null,
+      turn: 0,
+      marketUnder: {},
+    };
+    g.round = 7;
+    g.players[0].wallet.prime = 2;
+    g.players[0].wallet.ore = 4;
+    g.players[0].oripathy = {
+      awards: [],
+      blueprint: [],
+      gangSlots: [],
+      entrepreneur: "agnes",
+      markers: 3,
+      dilemmas: [
+        { round: 1, side: "A", marker: true, used: false },
+        { round: 3, side: "B", marker: true, used: false },
+        { round: 7, side: "B", marker: true, used: false },
+      ],
+    };
+    room.revision++;
+    store.save(room);
+  } finally {
+    store.close();
+  }
+  await page.reload();
+  await page.getByRole("button", { name: "进行行动", exact: true }).click();
+  await expect(
+    page.getByRole("dialog", { name: "行动安排", exact: true }),
+  ).toBeVisible();
+  await page.waitForTimeout(600);
+  const skill = (name: RegExp) =>
+    page.locator(".action-row").filter({
+      has: page.locator('.action-button[data-action-kind="expert"]', {
+        hasText: name,
+      }),
+    });
+  for (const tactic of ["1A", "3B"]) {
+    const main = skill(new RegExp(`战术 ${tactic}.*另得 10 金券`));
+    const quick = skill(new RegExp(`战术 ${tactic}.*付 2 指令`));
+    const m = (await main.boundingBox())!;
+    const q = (await quick.boundingBox())!;
+    expect(Math.abs(m.y - q.y)).toBeLessThan(2);
+    expect(m.x).toBeLessThan(q.x);
+    // The effect on top, the way and its cost on a line of their own.
+    await expect(main.locator(".skill-way")).toHaveText(
+      "主要行动 · 另得 10 金券",
+    );
+    await expect(quick.locator(".skill-way")).toHaveText(
+      "快速行动 · 付 2 指令",
+    );
+    await expect(main.locator(".skill-label")).not.toContainText("（");
+  }
+  await expect(skill(/连续城市移动/).locator(".skill-way")).toHaveText(
+    "主要行动",
+  );
+  // Coloured like the main and quick action sections above.
+  const colour = (row: ReturnType<typeof skill>) =>
+    row.locator(".skill-way").evaluate((e) => getComputedStyle(e).color);
+  const section = (kind: string) =>
+    page
+      .locator(`.action-button[data-action-kind="${kind}"]`)
+      .first()
+      .evaluate((e) => getComputedStyle(e).borderLeftColor);
+  expect(await colour(skill(/战术 1A.*另得 10 金券/))).toBe(
+    await section("main"),
+  );
+  expect(await colour(skill(/战术 1A.*付 2 指令/))).not.toBe(
+    await colour(skill(/战术 1A.*另得 10 金券/)),
+  );
+  await page
+    .locator(".action-row")
+    .filter({ hasText: "连续城市移动" })
+    .scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: `test-results/${info.project.name}-agnes-tactics.png`,
+  });
+});
+
+test("城市拼出样式但标记用完时，行动窗口说明为什么不能宣告；腾出标记后宣告出现、说明消失", async ({
+  page,
+}) => {
+  const { id } = await fixture(page, "actions", 2);
+  const seed = (free: number) => {
+    const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+    try {
+      const room = store.get(id)!;
+      const g = room.game!;
+      g.oripathy = {
+        expert: true,
+        entrepreneurs: [],
+        security: [],
+        contracts: [],
+        awards: [],
+        flows: [],
+        lock: null,
+        gavial: null,
+        turn: 0,
+        marketUnder: {},
+      };
+      g.round = 7;
+      g.patterns = ["outpost", ...g.patterns.filter((v) => v !== "outpost")];
+      const me = g.players[0];
+      const card = (color: string) =>
+        FACILITIES.find((c) => c.color === color)!.id;
+      // 拓荒者据点: a blue facility, and a yellow one down and to its right.
+      me.built = {
+        "0": { cardId: card("blue"), used: false },
+        "4": { cardId: card("yellow"), used: false },
+      };
+      me.claims = [];
+      me.enterprise = {};
+      me.persistent = [];
+      me.oripathy = {
+        awards: [],
+        blueprint: [],
+        gangSlots: [],
+        entrepreneur: "agnes",
+        markers: 2,
+        dilemmas: [{ round: 1, side: "A", marker: true, used: false }],
+      };
+      const onBoard = Object.values(g.sites).reduce(
+        (n, s) => n + s.slots.filter((v) => v === me.id).length,
+        0,
+      );
+      me.tokenLimit = onBoard + 2 + 1 + free;
+      room.revision++;
+      store.save(room);
+    } finally {
+      store.close();
+    }
+  };
+  seed(0);
+  await page.reload();
+  await page.getByRole("button", { name: "进行行动", exact: true }).click();
+  const note = page.locator(".declare-blocked");
+  await expect(note).toContainText("已拼出「拓荒者据点」，但暂时不能宣告");
+  await expect(note).toContainText("支付指令会把标记退回手里");
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: "test-results/edge-1366-declare-blocked.png" });
+  await expect(
+    page.locator(".action-button", { hasText: "宣告 · 拓荒者据点" }),
+  ).toHaveCount(0);
+
+  seed(1);
+  await page.reload();
+  await page.getByRole("button", { name: "进行行动", exact: true }).click();
+  await expect(
+    page.locator(".action-button", { hasText: "宣告 · 拓荒者据点" }),
+  ).toBeVisible();
+  await expect(note).toHaveCount(0);
 });

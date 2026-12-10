@@ -22,7 +22,11 @@ import { RouteOverlay } from "./MapRoutes.tsx";
 import { RemovalAlerts } from "./RemovalAlerts.tsx";
 import { ScoreTrack } from "./TableMotion.tsx";
 import { OriginiumFog } from "./OriginiumFog.tsx";
-import { OripathyMapMarkers } from "./OripathyMapMarkers.tsx";
+import {
+  OripathyLockTip,
+  OripathyMapMarkers,
+  type LockTip,
+} from "./OripathyMapMarkers.tsx";
 import { REGION_COLORS, type RegionFocus } from "./RegionInfluence.tsx";
 import {
   useInfluenceDrag,
@@ -85,6 +89,7 @@ export function BoardMap({
   const previousCities = useRef(
     Object.fromEntries(game.players.map((p) => [p.id, p.city])),
   );
+  const [lockTip, setLockTip] = useState<LockTip | null>(null);
   const [landings, setLandings] = useState<
     Record<
       string,
@@ -498,7 +503,7 @@ export function BoardMap({
             </g>
           );
         })}
-        <OripathyMapMarkers game={game} />
+        <OripathyMapMarkers game={game} tip={lockTip} onTip={setLockTip} />
         {game.players
           .filter((p) => p.city)
           .map((p) => {
@@ -668,6 +673,7 @@ export function BoardMap({
         <RemovalAlerts game={game} quiet={quiet} />
         <ScoreTrack game={game} bounds={bounds} />
       </svg>
+      <OripathyLockTip game={game} tip={lockTip} />
     </>
   );
 }

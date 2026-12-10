@@ -176,6 +176,12 @@ export type GameEvent = {
    * entry, as they stand after it. Resource counters are public information.
    */
   wallets?: Record<string, Wallet>;
+  /**
+   * For a choice, where the chosen option starts in the text: the part
+   * before it is the question. Absent when the option says it all, and in
+   * older saves.
+   */
+  answer?: number;
 };
 export type ScoreLine = {
   playerId: string;

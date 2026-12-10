@@ -33,6 +33,7 @@ import { ResourceScoreTip } from "./ResourceScoreTip.tsx";
 import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
 import { RoleSlot } from "./CoveredBacks.tsx";
 import { LastingPopover, RolePopover } from "./SeatPopovers.tsx";
+import type { CardDetail } from "./EnterprisePanel.tsx";
 import { lastingCount, lastingStatus, roleName } from "../role-status.ts";
 import { oripathyEnterpriseImage } from "../../../../packages/rules/src/oripathy-data.ts";
 
@@ -63,6 +64,7 @@ export function TableDashboard({
   onUseDilemma,
   resourceFocus = null,
   onResourceFocus,
+  onDetail,
 }: {
   game: PlayerView;
   activeId?: string;
@@ -75,6 +77,8 @@ export function TableDashboard({
   /** The resource whose harvestable sites are lit on the map. */
   resourceFocus?: Resource | null;
   onResourceFocus?: (type: Resource | null) => void;
+  /** Opens a card face, such as a facility held under a lasting role. */
+  onDetail?: (detail: CardDetail) => void;
 }) {
   const me = game.players.find((p) => p.id === game.me)!;
   // The dilemma card opened from a seat's tag, shown beside the tag.
@@ -317,6 +321,7 @@ export function TableDashboard({
               roleId={seatPop.roleId}
               anchor={seatPop.anchor}
               onClose={closeSeatPop}
+              onDetail={onDetail}
             />
           ) : (
             <RolePopover

@@ -91,8 +91,24 @@ export function EnterpriseChoices({
               game.decision?.kind === "company-draft"
                 ? 1
                 : Number(
-                    /(?:→\s*| · )([1-5])(?: 级)?$/.exec(option!.label)?.[1],
+                    /(?:→\s*| · )([1-5])(?: 级)?(?:：|$)/.exec(
+                      option!.label,
+                    )?.[1],
                   );
+            // 「雷姆必拓 · 4 级：可失去 1 分…」 already names the level and what
+            // it does: that is the card's message, nothing else is needed.
+            const effect = /^.+? · ([1-5]) 级：(.+)$/.exec(option!.label);
+            const effectLevel = effect
+              ? levels.find((level) => level.level === Number(effect[1]))
+              : undefined;
+            const kindName = (kind?: string) =>
+              kind === "reward"
+                ? "升级奖励"
+                : kind === "lab"
+                  ? "科室奖励"
+                  : kind === "empty"
+                    ? "合作等级"
+                    : "企业特效";
             const feature =
               (targetLevel
                 ? levels.find((level) => level.level === targetLevel)
@@ -138,29 +154,35 @@ export function EnterpriseChoices({
                     <span className="enterprise-offer-profile">
                       {profiles[id]}
                     </span>
-                    {option!.label !== ENTERPRISE_NAMES[id] && (
-                      <span className="enterprise-offer-action">
-                        {option!.label.replace(
-                          `${ENTERPRISE_NAMES[id]} · `,
-                          "合作 · ",
-                        )}
+                    {effect ? (
+                      <span className="enterprise-offer-effect">
+                        <span className="enterprise-offer-effect-level">
+                          合作 {effect[1]} 级 · {kindName(effectLevel?.kind)}
+                        </span>
+                        <span className="enterprise-offer-effect-text">
+                          <EnterpriseRuleText text={effect[2]} />
+                        </span>
+                      </span>
+                    ) : (
+                      option!.label !== ENTERPRISE_NAMES[id] && (
+                        <span className="enterprise-offer-action">
+                          {option!.label.replace(
+                            `${ENTERPRISE_NAMES[id]} · `,
+                            "合作 · ",
+                          )}
+                        </span>
+                      )
+                    )}
+                    {!effect && (
+                      <span className="enterprise-offer-feature">
+                        <span className="enterprise-offer-level">
+                          {feature.level} 级 · {kindName(feature.kind)}
+                        </span>
+                        <span>
+                          <EnterpriseRuleText text={feature.text} />
+                        </span>
                       </span>
                     )}
-                    <span className="enterprise-offer-feature">
-                      <span className="enterprise-offer-level">
-                        {feature.level} 级 ·{" "}
-                        {feature.kind === "reward"
-                          ? "升级奖励"
-                          : feature.kind === "lab"
-                            ? "科室奖励"
-                            : feature.kind === "empty"
-                              ? "合作等级"
-                              : "企业特效"}
-                      </span>
-                      <span>
-                        <EnterpriseRuleText text={feature.text} />
-                      </span>
-                    </span>
                   </span>
                 </button>
                 <button
