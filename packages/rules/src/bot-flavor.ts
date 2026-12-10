@@ -221,13 +221,16 @@ export function humanSlip(
   ranked: Ranked[],
   difficulty: BotDifficulty,
   roll: (salt: string) => number,
+  /** Overrides the tier's chance of a slip. */
+  slip?: number,
 ): Ranked | undefined {
   const best = ranked[0];
   const sensible = ranked.filter((r) => r.score > -50);
   if (!best || sensible.length < 2) return best;
   if (difficulty === "hard") return best;
   const chance =
-    difficulty === "beginner" ? 0.45 : difficulty === "easy" ? 0.3 : 0.12;
+    slip ??
+    (difficulty === "beginner" ? 0.45 : difficulty === "easy" ? 0.3 : 0.12);
   if (roll("slip") >= chance) return best;
   // A beginner seat simply picks among its first few sensible options.
   if (difficulty === "beginner") {

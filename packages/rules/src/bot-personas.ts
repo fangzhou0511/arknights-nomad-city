@@ -30,6 +30,106 @@ import type { LegalAction, PlayerView, Resource } from "./types.ts";
 import type { FlavorState } from "./bot-flavor.ts";
 import type { PlanState } from "./bot-plans.ts";
 
+/*
+ * ═══ 人机四种人设（设计者原意；改任何人格相关代码前先读这里）═══
+ *
+ * 来源：设计者 2026-12-09 的人设描述和当天的补充、企业型的几轮讨论。
+ * 代码里各人格的倾向和权重，都应能对回下面某一条。实测会明显削弱强度的
+ * 偏好已经调弱或去掉，记在各条的「实测取舍」里，不要原样加回去。
+ * 强度的衡量：困难难度、带推演，对标准人机的名次比例，0.5 = 持平，越低越强。
+ *
+ * 【通用】
+ * - 像红警的指挥官：风格和难度可以指定，也可以随机；随机风格保密，换路线或
+ *   终局时揭晓。
+ * - 避免「坦克指挥官遇上海图」：每回合检查路线进展。困难、普通连续 2 回合，
+ *   简单连续 3 回合受挫，就改走当前最可行的风格，并在日志里公开原因；
+ *   第 7 回合起不再换。
+ * - 同一个企业家在不同人格下打法不同，不要一看到某个企业家就默认某种打法：
+ *   - 侵略型拿到马丁，看设施里有没有移动城市、放影响力的；
+ *   - 保守型拿到艾格尼丝，选能保住区块的 A/B 面和战术；
+ *   - 企业型看设施和探索奖励里与企业有关的。
+ * - 企业家 A/B 面按路径整体评估，例如 1A-2A、1A-2B，也可以是 1A-3B 这样的
+ *   短路径。当前局势下单独一面的收益大于整条路径时，才放弃路径。
+ * - 本体局（没有企业扩展）禁用企业型：不能选，随机也不会抽到。
+ *
+ * 【侵略型 · 区块争夺】
+ * - 开局爱探索，越远越好；但路费到 2 份（6 金券）以上要掂量。代价是资源点
+ *   连成一条长线，别人在线上的航道放影响力就能一直收钱。
+ * - 攻击性强：移动城市能一次拆掉 2～3 个影响力，就倾向这么走；替换影响力
+ *   既伤对手、自己也得利，就替换。
+ * - 建设求快，急着宣告拿分。第一回合就宣告对自己有利的样式：放影响力的，
+ *   以及前期能拿钱付路费的。
+ * - 偏爱能多放置或替换影响力、免费移动城市的设施。
+ * - 区块控制不稳，领先差距小，容易被阴。对Ⅱ级样式没兴趣。
+ * - 实测取舍：
+ *   - 硬拉部署倾向会明显变弱（打分里建设比部署高约 19 分），只留轻微的
+ *     部署倾向；
+ *   - 本体局偏好「放置影响力」类角色会掉名次，已关闭。
+ *
+ * 【保守型 · 稳健积累】
+ * - 探索像蛛网，先把城市周围探一遍。
+ * - 对航道掌控欲强，因为自己的航道免路费。只有航道的 R 区块好控制，也会去
+ *   布局。
+ * - 城市只为明确目标移动：控制区块、抢别人的高产资源点等。
+ * - 区块经营得固若金汤：对手要两次行动才能动摇控制权，和别人的区域影响力差
+ *   一般在 2 以上。
+ *   - 周围探完后，影响力布在城市周围，因为真被抢了，可以把城市撞过去保住；
+ *   - 离城市远的区块要抢就得放更多影响力，只考虑高价值区块（核心区 E、F）。
+ * - 建造偏好能放多个影响力的设施和城市样式。替换意愿比侵略型低，除非被逼到
+ *   快守不住区块。
+ * - 对Ⅱ级样式兴趣不高，非常强时才做。
+ * - 实测取舍（2026-12-10，各 270 局）：
+ *   - 本体局一律偏好「放置影响力、航道」类角色会掉约 0.08 名次；现在只在
+ *     这类角色和最优角色分差不超过 1 时才选，选角节奏和标准人机拉开，
+ *     强度不变；
+ *   - 影响力围城的权重加倍（城市旁 4，远处低价值区块 -2），城市周围的
+ *     影响力占比从 52% 升到 58%，强度不变；
+ *   - 有企业扩展时（含感染者局）原本是最强风格（名次 0.30，其余风格
+ *     0.39～0.49），优势几乎全来自区块分。这时关掉角色偏好，「先探城市
+ *     一圈」的加分减半。改后企业扩展局 0.37，感染者局 0.48。
+ *
+ * 【建设型 · 城市建设】
+ * - 探索和资源点都围绕想建的设施所需的资源：缺什么，就掌控或共享对应的
+ *   资源点。
+ * - 想要 1～3 分的设施，分越高越想要，因为高分牌少，而且有唯一效果。
+ *   - 供应区全是 0 分设施时，先用角色牌等办法把牌放走，刷新供应区；
+ *   - 实在不行，建能产出所缺资源的 0 分设施铺路，但颜色要相符，不能打乱
+ *     自己正在凑的样式。
+ * - 共享资源点：别人探出的资源点上还有空位，就放一个影响力进去。只要对方
+ *   不赶它走，它一般不替换或拔掉对方的影响力。
+ * - 对Ⅱ级样式很感兴趣；Ⅱ级太弱就挑分值高的样式，哪怕特效从来不用。
+ * - 区控只保自己城市所在的区块，但资源一定要够建设；城市面板快建满时，才把
+ *   注意力转到区控。
+ * - 实测取舍：
+ *   - 偏向建造类角色掉约 0.06 名次，所以角色选择和标准人机一样；
+ *   - 本体局Ⅱ级样式路线走得太多，会从 0.50 掉到 0.69，本体局已调低。
+ *
+ * 【企业型 · 企业合作】（只在有企业扩展的局里出现）
+ * - 探索和区控与建设型相近，但非常看重企业带来的高收益。
+ *   - 对企业相关的样式非常感兴趣；
+ *   - 局里没有企业样式时，打法介于建设型和侵略型之间。
+ * - 非常看重企业等级，升级速度和总等级都要高过其他风格。企业能给分、给至纯
+ *   源石，多触发效果，就能拿到别人拿不到的收益。
+ * - 优先只提升自己的路线：凯尔希、山的战术面、入场「两家企业各升一级」、
+ *   宣告大型企业园让同一家升两级。玛恩纳的策略面会让所有玩家一起升级，
+ *   设计者决定暂不调整它。
+ * - 热衷干员特派挑企业类干员（如凯尔希）。凯尔希、玛恩纳倾向策略面和计谋
+ *   配合着用；计谋挑当前收益最高的企业触发。
+ * - 节奏：
+ *   - 前期比别人更早升高企业，早触发高级特效，滚雪球；
+ *   - 中期企业满了，慢慢做别的；
+ *   - 后期单纯触发高级特效。
+ * - 资源：
+ *   - 企业得来的资源囤起来，也能救急，例如想移动城市但缺源石，就触发能给
+ *     源石的企业；
+ *   - 建设偏向能产大量资源的设施，0 分也要；
+ *   - 开局有企业样式时，快速攒资源，再连续建造、宣告。
+ * - 企业组合整体评估，例如富森拿钱后去约翰老妈买分，不盲猜开局。遇到没见过
+ *   的自制企业，按通用估值，评估整体强度和第几级收益最大。
+ * - 终局把高价值企业升满拿企业分。精算资源分：最后一回合，花掉资源掉的分比
+ *   设施分多才不建。
+ */
+
 /**
  * Bot personalities and difficulty. A persona adds preferences on top of the
  * base heuristic; it never makes an illegal or hidden-information choice.
@@ -325,16 +425,30 @@ function fnv(text: string) {
   return (h >>> 0) / 4294967296;
 }
 
+/**
+ * Personas a seat may play in this game. The company persona is banned from
+ * games without enterprises: there it had no plan of its own and only fell
+ * back to another persona.
+ */
+export function personasFor(expansion: boolean): BotPersona[] {
+  return BOT_PERSONAS.filter((p) => expansion || p !== "company");
+}
+
 /** Resolves random choices once per seat, deterministically from the seed text. */
 export function startMemory(
   view: PlayerView,
   profile: BotProfile,
   seed: string,
 ): BotMemory {
-  const persona =
-    profile.persona === "random"
-      ? BOT_PERSONAS[1 + Math.floor(fnv(`${seed}:${view.me}:persona`) * 4)]
-      : profile.persona;
+  // A company seat in a game without enterprises (an old save, a tool) is
+  // drawn like a random one.
+  const drawn =
+    profile.persona === "random" ||
+    (profile.persona === "company" && !view.expansion);
+  const pool = personasFor(view.expansion).filter((p) => p !== "balanced");
+  const persona = drawn
+    ? pool[Math.floor(fnv(`${seed}:${view.me}:persona`) * pool.length)]
+    : (profile.persona as BotPersona);
   const difficulty =
     profile.difficulty === "random"
       ? // Random play is a contest: the teaching tier is only chosen on purpose.
@@ -349,17 +463,6 @@ export function startMemory(
     strikes: 0,
     switches: [],
   };
-}
-
-/**
- * Where a company seat goes in a game without enterprises. Going by the
- * opening position sent 49 of 56 to the aggressive path, the weakest one in
- * the base game (0.59 against the standard bot at hard, conservative 0.40),
- * so the seat draws from its seed instead, leaning conservative.
- */
-function companyFallback(view: PlayerView): BotPersona {
-  const roll = fnv(`${view.me}:${view.players.length}:company-fallback`);
-  return roll < 0.5 ? "conservative" : roll < 0.8 ? "builder" : "aggressive";
 }
 
 function switchTo(
@@ -390,11 +493,6 @@ function switchTo(
  */
 export function reviewPlan(view: PlayerView, memory: BotMemory): BotMemory {
   let next = memory;
-  if (
-    personaFit(view, next.persona) === -Infinity &&
-    next.persona === "company"
-  )
-    return switchTo(view, next, "本局没有企业扩展", companyFallback(view));
   if (view.round <= next.round) return next;
   const plan = PLAN[next.persona];
   const now = measure(view);
@@ -625,9 +723,10 @@ export function personaBonus(
   action: LegalAction,
   kind: string,
   id: string,
+  gap = 0,
 ): number {
   if (persona === "balanced") return 0;
-  const own = ownBonus(persona, view, action, kind, id);
+  const own = ownBonus(persona, view, action, kind, id, gap);
   // Without enterprise patterns a company seat plays between the builder
   // and the aggressive seat on the map and in its city.
   if (
@@ -643,12 +742,16 @@ export function personaBonus(
   return own;
 }
 
+/** How far below the best role a conservative seat's favoured role may score
+ * in the base game and still be taken (`gap` is best minus this action). */
+const ROLE_TIE = 1;
 function ownBonus(
   persona: Leaning,
   view: PlayerView,
   action: LegalAction,
   kind: string,
   id: string,
+  gap = 0,
 ): number {
   const command = action.command;
   if (command.type === "main") {
@@ -709,8 +812,18 @@ function ownBonus(
     if (!role || !words) return 0;
     // Influence roles cost the aggressive seat 0.06 in the base game, where
     // the strategy sides that place influence compete with richer ones, and
-    // the conservative seat 0.08 (180 games each).
-    if (["aggressive", "conservative"].includes(persona) && !view.expansion)
+    // the conservative seat 0.08 (180 games each). The conservative seat
+    // still takes one there when it is within ROLE_TIE of the best role,
+    // which keeps its role timing apart from the standard bot's at no cost.
+    // With the expansion the leaning made it far the strongest seat (rank
+    // 0.30 against 0.39 to 0.49 for the others, 270 games each), so it is
+    // off there.
+    if (
+      (!view.expansion &&
+        (persona === "aggressive" ||
+          (persona === "conservative" && gap > ROLE_TIE))) ||
+      (persona === "conservative" && view.expansion)
+    )
       return 0;
     const text = role.strategy + role.tactic;
     // The company seat goes out of its way for roles that raise levels in
@@ -774,13 +887,17 @@ function ownBonus(
     const hops = hopsFromCity(view, action.target);
     // The aggressive seat reaches as far as it can pay for, thinking twice
     // about two tolls or more; the conservative one combs the ground around
-    // its city first.
+    // its city first, half as keenly with the expansion, where the ring was
+    // worth 0.04 of its lead.
     if (persona === "aggressive") {
       const toll = Number(/路费 (\d+)/.exec(action.label)?.[1] ?? 0);
       return Math.min(4, hops - 1) - (toll >= 6 ? 2 + (toll - 6) * 0.5 : 0);
     }
     if (persona === "conservative")
-      return hops <= 1 ? 3 : hops === 2 ? 1.5 : hops >= 4 ? -2 : 0;
+      return (
+        (hops <= 1 ? 3 : hops === 2 ? 1.5 : hops >= 4 ? -2 : 0) *
+        (view.expansion ? 0.5 : 1)
+      );
     return 0;
   }
   if (kind === "city" && action.target) {
@@ -833,7 +950,10 @@ function ownBonus(
         // Deepen the regions it already holds or contests until the lead is
         // two or more, rather than spreading. Pieces go around the city,
         // where a city move can still rescue them; far away only in the
-        // richer regions, and the road-only region is easy to hold.
+        // richer regions, and the road-only region is easy to hold. The
+        // ring weighs double what it did (4 next to the city, -2 far off in
+        // a poor region), which put 58% of its pieces there instead of 52%
+        // at the same strength.
         const hops = siteHops(view, action.target);
         const worth = regionWorth(view, action.target);
         const depth =
@@ -845,7 +965,7 @@ function ownBonus(
                 ? -1
                 : 0;
         const reach =
-          hops <= 1 ? 2 : hops === 2 ? 1 : worth.points >= 4 ? 0 : -1;
+          hops <= 1 ? 4 : hops === 2 ? 1 : worth.points >= 4 ? 0 : -2;
         return (
           depth +
           reach +

@@ -17,7 +17,7 @@ import {
   personaBonus,
   reviewPlan,
   startMemory,
-  switchNotice,
+  personasFor,
   type BotMemory,
   type BotPersona,
   type BotProfile,
@@ -89,7 +89,7 @@ describe("人机风格与难度", () => {
     expect(builder.level2).toBeGreaterThan(0);
   }, 60_000);
 
-  it("本体没有企业扩展时，企业型开局立即改走可行路线", () => {
+  it("本体局禁用企业型：随机不会抽到，指定的也按随机抽取且不公开换路线", () => {
     const game = createGame(
       [
         { id: "p0", name: "人机" },
@@ -104,14 +104,19 @@ describe("人机风格与难度", () => {
       "room",
     );
     expect(plan.memory.persona).not.toBe("company");
-    expect(plan.switched).toMatchObject({
-      from: "company",
-      reason: "本局没有企业扩展",
-    });
-    expect(switchNotice(plan.switched!)).toBe(
-      "本局没有企业扩展，由企业合作改走" +
-        switchNotice(plan.switched!).split("改走")[1],
-    );
+    expect(plan.memory.initial).toBe(plan.memory.persona);
+    expect(plan.switched).toBeUndefined();
+    expect(personasFor(false)).not.toContain("company");
+    expect(personasFor(true)).toContain("company");
+    for (const seed of ["a", "b", "c", "d", "e", "f", "g", "h"]) {
+      const random = planBotTurn(
+        projectView(game, "p0"),
+        { persona: "random", difficulty: "hard" },
+        undefined,
+        seed,
+      );
+      expect(random.memory.persona).not.toBe("company");
+    }
   });
 
   it("侵略型连续两回合失去阵地时改换路线，一回合受阻不切换", () => {
@@ -333,5 +338,34 @@ describe("风格决定企业家怎么打", () => {
     expect(build("office-red", "aggressive")).toBe(0);
     expect(build("quarry-red", "company")).toBeGreaterThan(0);
     expect(build("quarry-red", "conservative")).toBe(0);
+  });
+
+  it("保守型的放置类角色偏好：本体局只在分差 1 以内选，有企业扩展时关闭", () => {
+    const players = ["p0", "p1", "p2"].map((id) => ({ id, name: id }));
+    const role = (expansion: boolean, persona: BotPersona, gap: number) => {
+      const view = projectView(
+        createGame(players, { expansion, seed: 5 }),
+        "p0",
+      );
+      return personaBonus(
+        persona,
+        view,
+        {
+          id: "liskarm",
+          label: "liskarm",
+          group: "choice",
+          command: { type: "choose", optionId: "liskarm" },
+        },
+        "select-role",
+        "liskarm",
+        gap,
+      );
+    };
+    expect(role(false, "conservative", 0)).toBeGreaterThan(0);
+    expect(role(false, "conservative", 1)).toBeGreaterThan(0);
+    expect(role(false, "conservative", 2)).toBe(0);
+    expect(role(false, "aggressive", 0)).toBe(0);
+    expect(role(true, "conservative", 0)).toBe(0);
+    expect(role(true, "aggressive", 0)).toBeGreaterThan(0);
   });
 });

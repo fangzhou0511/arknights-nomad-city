@@ -3,7 +3,7 @@ import { createGame, projectView } from "../packages/rules/src/engine.ts";
 import { planBotTurn } from "../packages/rules/src/bot.ts";
 
 describe("本体局的企业型人机", () => {
-  it("开局改走其他路线，按席位抽取且多数走保守型", () => {
+  it("按种子抽取其他风格，不同席位会走不同路线", () => {
     const routes: string[] = [];
     for (let n = 2; n <= 4; n++) {
       const game = createGame(
@@ -21,7 +21,7 @@ describe("本体局的企业型人机", () => {
           "s",
         );
         expect(result.memory.persona).not.toBe("company");
-        expect(result.memory.switches[0]?.reason).toBe("本局没有企业扩展");
+        expect(result.memory.switches).toHaveLength(0);
         routes.push(result.memory.persona);
       }
     }

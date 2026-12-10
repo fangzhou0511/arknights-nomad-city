@@ -1,3 +1,5 @@
+// 人机人格的设计原意写在 bot-personas.ts 开头的「人机四种人设」，
+// 改任何人格相关的倾向或权重前先读那里。
 import { FACILITY_BY_ID, PATTERN_BY_ID, ROLE_BY_ID } from "./data.ts";
 import type {
   Command,
@@ -102,6 +104,8 @@ export type BotStyle = {
   budget?: Partial<Record<Resource, number>>;
   /** Level II pattern this seat saves panel cells for (see bot-patterns.ts). */
   patternPlan?: PatternPlan;
+  /** How strongly the persona's leanings count (1 = in full). */
+  personaScale?: number;
 };
 const STANDARD: BotStyle = { persona: "balanced", insight: true };
 const PERSONA_WINDOW = 6;
@@ -559,7 +563,9 @@ export function rankBotActions(
               action,
               kind ?? "",
               action.command.optionId ?? action.id,
-            ) +
+              best - base[index],
+            ) *
+              (style.personaScale ?? 1) +
             flavorBonus(
               style.flavor,
               view,
@@ -642,6 +648,27 @@ function lookaheadPrior(persona: BotPersona, oripathy: boolean) {
   // the standard bot, 120 games each: 0.306 → 0.319); at 2 by 0.168 but 0.365.
   return persona === "balanced" ? 0.15 : 1;
 }
+
+/**
+ * Normal seats play without the hard tier's lookahead, which keeps a
+ * persona's leanings in check, so on normal some personas drift apart:
+ * `scale` tempers a persona's leanings and `slip` sets its chance of taking
+ * a close second choice (0.12 otherwise). Hard seats never read this.
+ */
+const NORMAL_TUNING: Record<
+  "base" | "exp" | "ori",
+  Partial<Record<BotPersona, { scale?: number; slip?: number }>>
+> = {
+  base: {},
+  // Rank share against standard bots (0 = always first, 0.5 = even, lower
+  // is stronger; 270 games a cell). The company seat ran well ahead of the
+  // other personas on normal (.404); at 0.6 it came to .447 and at 0.3 to
+  // .483, in with the rest. Tempering the base game's aggressive seat (.656 →
+  // .645 at 0) or the expansion's balanced slip (.538 → .535 at 0) barely
+  // moved them, so those stay as they are.
+  exp: { company: { scale: 0.3 } },
+  ori: {},
+};
 
 /** Taste strength by difficulty: harder seats stay closer to the best pick. */
 const TASTE_AMPLITUDE = { beginner: 6, easy: 6, normal: 5, hard: 4 } as const;
@@ -774,6 +801,13 @@ export function planBotTurn(
       ...weights,
     },
   };
+  const tuning =
+    next.difficulty === "normal"
+      ? NORMAL_TUNING[view.oripathy ? "ori" : view.expansion ? "exp" : "base"][
+          next.persona
+        ]
+      : undefined;
+  if (tuning?.scale !== undefined) style.personaScale = tuning.scale;
   const ranked = rankBotActions(view, style);
   const roll = slipRoll(view, seed);
   if (next.difficulty === "hard" && state && canLookAhead(state)) {
@@ -791,7 +825,7 @@ export function planBotTurn(
     noteRole(next, view, action ?? undefined);
     return { action, memory: next, switched, remarks };
   }
-  const pick = humanSlip(ranked, next.difficulty, roll);
+  const pick = humanSlip(ranked, next.difficulty, roll, tuning?.slip);
   noteRole(next, view, pick?.action);
   // The teaching tier explains one of its choices each round.
   if (beginner && pick && !next.taught?.includes(view.round)) {
