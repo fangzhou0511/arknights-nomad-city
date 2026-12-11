@@ -210,7 +210,9 @@ function removeInfluence(s: GameState, siteId: string, index: number): Step[] {
   if (gang) {
     p.oripathy!.gangSlots = p.oripathy!.gangSlots.filter((v) => v !== slot);
     if (hasDilemma(p, 1) && p.city)
-      steps.push(task("o:normal-place", owner, { targets: [p.city] }));
+      steps.push(
+        task("o:normal-place", owner, { targets: [p.city], city: true }),
+      );
   }
   const dorothy = p.persistent.find((v) => v.roleId === "dorothy");
   const removed = { slot, by: s.cause?.actor, how: s.cause?.text };

@@ -767,6 +767,50 @@ describe("企业家时机与计分", () => {
 });
 
 describe("官方牌面时机、费用与抉择覆盖", () => {
+  it.each([
+    ["B", "普通", 0],
+    ["A", "普通", 0],
+    ["B", "帮派", 1],
+    ["A", "帮派", 1],
+  ] as const)(
+    "保罗第一回合 %s：用帮派替换自己的%s影响力后，城市所在资源点补放 %i 个普通影响力（只有帮派被移除或替换才补放）",
+    (side, was, expected) => {
+      let s = fixture();
+      const p = s.players[0];
+      const e = p.oripathy!;
+      e.entrepreneur = "paul";
+      e.dilemmas = [{ round: 1, side, used: false, marker: true }];
+      if (was === "帮派") e.gangSlots = ["A-1:0"];
+      const city = p.city!;
+      s.sites[city].slots = s.sites[city].slots.map(() => null);
+      s = effect(s, [step("o:replace-own")]);
+      s = choose(s, "A-1:0");
+      while (s.decision?.kind === "o:paul-marker") s = choose(s, "gang");
+      // 城市所在资源点自动放置，不再弹出选格。
+      expect(s.decision?.kind).not.toBe("o:normal-place");
+      expect(s.players[0].oripathy!.gangSlots).toEqual(["A-1:0"]);
+      expect(s.sites[city].slots.filter((v) => v === "p0")).toHaveLength(
+        expected,
+      );
+    },
+  );
+  it("保罗第一回合：城市所在资源点没有空位时不放置，并在日志里提醒", () => {
+    let s = fixture();
+    const p = s.players[0];
+    p.oripathy!.entrepreneur = "paul";
+    p.oripathy!.dilemmas = [{ round: 1, side: "B", used: false, marker: true }];
+    p.oripathy!.gangSlots = ["A-1:0"];
+    const city = p.city!;
+    s.sites[city].slots = s.sites[city].slots.map(() => "p1");
+    s = effect(s, [step("o:replace-own")]);
+    s = choose(s, "A-1:0");
+    while (s.decision?.kind === "o:paul-marker") s = choose(s, "gang");
+    expect(s.decision?.kind).not.toBe("o:normal-place");
+    expect(s.sites[city].slots.every((v) => v === "p1")).toBe(true);
+    expect(
+      s.log.some((v) => v.text.includes(`城市所在的 ${city} 没有空位`)),
+    ).toBe(true);
+  });
   it.each(["A", "B"])("保罗第三回合 %s：岩蹄四级仍只放普通影响力", (side) => {
     let s = fixture();
     const e = s.players[0].oripathy!;

@@ -534,8 +534,26 @@ export function executeExpert(
       );
       return true;
     case "o:normal-place": {
-      if (c.stock(s, id) <= 0) return true;
+      const city = !!data.city;
+      if (c.stock(s, id) <= 0) {
+        if (city) log(s, id, "普通影响力已用完，城市所在资源点未放置影响力");
+        return true;
+      }
       const slots = c.emptySlots(s, id, data.targets, { normal: true });
+      // 保罗第一回合：只能放在城市所在的那个资源点，格位之间没有区别，
+      // 有空位就直接放，不让玩家再选一次。
+      if (city) {
+        if (slots.length)
+          prepend(s, [
+            t("place-at", id, {
+              slot: slots[0],
+              normal: true,
+              markerChoice: true,
+            }),
+          ]);
+        else log(s, id, `城市所在的 ${data.targets[0]} 没有空位，未放置影响力`);
+        return true;
+      }
       choice(
         "放置一个普通影响力",
         slots.map((slot) =>
