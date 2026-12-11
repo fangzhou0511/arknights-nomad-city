@@ -660,12 +660,15 @@ type TierTuning = {
   slip?: number;
   /** Offsets added to the persona's main-action curves. */
   curves?: PersonaCurves;
+  /** Hard seats: how much of the ranking the search keeps (see lookaheadPrior). */
+  prior?: number;
 };
 /**
  * Per-tier corrections by mode, for a persona or for `all` of them. Seats
  * below hard play without the lookahead, which keeps a persona's leanings
- * in check, so there some personas drift apart. Hard seats read only
- * `scale` and `curves`, which shape the ranking the lookahead starts from.
+ * in check, so there some personas drift apart. Hard seats read `scale`
+ * and `curves`, which shape the ranking the lookahead starts from, and
+ * `prior`, how far the search may overrule that ranking.
  *
  * Rank share against standard bots (0 = always first, 0.5 = even, lower is
  * stronger; 270 games a cell):
@@ -678,6 +681,13 @@ type TierTuning = {
  *   actions were deployments and exploration fell to 16%. Without it: 3.5%
  *   deployments, 21% exploration, .656 → .600 (balanced is about .60).
  *   Dropping its deploy curve as well changed nothing.
+ * - Hard, expansion: the balanced seat played like the standard bot (2.9%
+ *   deployments against about 10% for the other personas) and was the
+ *   weakest hard seat (.490 over 540 games; company and conservative about
+ *   .375). The conservative seat's prior of 0.5 with a deploy lean brings it
+ *   to .438 (paired −.052 ± .044 over two seed sets); the lean alone gave
+ *   −.031 ± .023, the prior alone −.035 ± .063 on one set. It deploys about
+ *   9% of its main actions and hardly moves its city.
  */
 const TIER_TUNING: Partial<
   Record<
@@ -688,6 +698,11 @@ const TIER_TUNING: Partial<
     >
   >
 > = {
+  hard: {
+    base: {},
+    exp: { balanced: { prior: 0.5, curves: { deploy: -1, deployRank: 2 } } },
+    ori: {},
+  },
   normal: {
     base: { aggressive: { curves: { deployRank: -3 } } },
     exp: { company: { scale: 0.3 } },
@@ -851,7 +866,7 @@ export function planBotTurn(
       chooseBotAction,
       Math.floor(roll("lookahead") * 4294967295),
       undefined,
-      lookaheadPrior(next.persona, !!view.oripathy),
+      tuning?.prior ?? lookaheadPrior(next.persona, !!view.oripathy),
       deadline,
     );
     noteRole(next, view, action ?? undefined);
