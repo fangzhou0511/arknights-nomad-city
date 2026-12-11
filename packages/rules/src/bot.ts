@@ -1,3 +1,5 @@
+// 人机人格的设计原意写在 bot-personas.ts 开头的「人机四种人设」，
+// 改任何人格相关的倾向或权重前先读那里。
 import { FACILITY_BY_ID, PATTERN_BY_ID, ROLE_BY_ID } from "./data.ts";
 import type {
   Command,
@@ -39,7 +41,7 @@ function addCurves(a: PersonaCurves, b: PersonaCurves): PersonaCurves {
     sum[key] = (sum[key] ?? 0) + value;
   return sum;
 }
-import { scoreChoice } from "./bot-choices.ts";
+import { rhineGain, scoreChoice } from "./bot-choices.ts";
 import {
   flipTargets,
   REMOVAL_COMPANIES,
@@ -61,6 +63,7 @@ import {
   startFlavor,
   type FlavorState,
 } from "./bot-flavor.ts";
+import { enterpriseScore } from "./bot-enterprise.ts";
 import {
   DEFAULT_BOT_PROFILE,
   personaBonus,
@@ -68,6 +71,7 @@ import {
   type PersonaCurves,
   reviewPlan,
   startMemory,
+  type BotDifficulty,
   type BotMemory,
   type BotPersona,
   type BotProfile,
@@ -101,6 +105,8 @@ export type BotStyle = {
   budget?: Partial<Record<Resource, number>>;
   /** Level II pattern this seat saves panel cells for (see bot-patterns.ts). */
   patternPlan?: PatternPlan;
+  /** How strongly the persona's leanings count (1 = in full). */
+  personaScale?: number;
 };
 const STANDARD: BotStyle = { persona: "balanced", insight: true };
 const PERSONA_WINDOW = 6;
@@ -109,13 +115,14 @@ const MAP_TARGET_KINDS = ["city", "starting-city", "initial-node"];
 /**
  * Taste applies to the choices that shape a seat's game for the long run:
  * which roles to keep when trimming, which operatives to recruit or retire,
- * which enterprise to draft. Measured on the same seeds, this costs nothing
+ * which entrepreneur and enterprise to draft. Measured on the same seeds, this costs nothing
  * (balanced seat 0.484/0.512 base, 0.486/0.511 Oripathy). Leaning on the
  * round-by-round role choice itself cost 0.15–0.2, since when a role is
  * played matters a great deal, so that choice only feels fatigue: each
  * earlier use of the same role lowers it, which rotates the hand.
  */
 const TASTE_KINDS = [
+  "o:entrepreneur-draft",
   "operative-draw",
   "company-draft",
   "trim",
@@ -271,6 +278,11 @@ export function rankBotActions(
   };
   const baseScore = (action: LegalAction, id: string) => {
     const option = options.find((o) => o.id === id);
+    // The company seat reads what each enterprise effect actually pays.
+    if (style.persona === "company" && view.expansion) {
+      const worth = enterpriseScore(view, kind ?? "", id, action.label, value);
+      if (worth !== undefined) return worth;
+    }
     const special = style.insight
       ? scoreChoice({
           view,
@@ -401,6 +413,14 @@ export function rankBotActions(
       return (
         (me.enterprise[company] ?? 0) * w.ent_level +
         (lookup(w, `ent_${company}`) ?? w.ent_other) +
+        (company === "rhine"
+          ? (kind === "trigger" || kind === "trigger-all-company"
+              ? 0
+              : rhineGain(view, "upgrade", value)) +
+            (kind === "upgrade" || kind === "enterprise"
+              ? 0
+              : rhineGain(view, "trigger", value))
+          : 0) +
         (REMOVAL_COMPANIES.includes(company)
           ? w.removal_company * removalNeed(view)
           : 0)
@@ -544,7 +564,9 @@ export function rankBotActions(
               action,
               kind ?? "",
               action.command.optionId ?? action.id,
-            ) +
+              best - base[index],
+            ) *
+              (style.personaScale ?? 1) +
             flavorBonus(
               style.flavor,
               view,
@@ -597,33 +619,105 @@ const PATTERN_ROUTES: Record<
   "base" | "oripathy",
   Record<BotPersona, { late: number; early: number }>
 > = {
+  // The aggressive seat has no patience for level II patterns; the builder
+  // seeks them out.
   base: {
     balanced: { late: 0.05, early: 0.03 },
-    aggressive: { late: 0.05, early: 0.03 },
+    aggressive: { late: 0, early: 0 },
     conservative: { late: 0.05, early: 0.03 },
     company: { late: 0.05, early: 0.03 },
     // 0.15/0.10 left the builder at 0.56 against the standard bot at hard.
-    builder: { late: 0.06, early: 0.04 },
+    builder: { late: 0.1, early: 0.06 },
   },
   oripathy: {
     balanced: { late: 0.12, early: 0.08 },
-    aggressive: { late: 0.12, early: 0.08 },
+    aggressive: { late: 0, early: 0 },
     conservative: { late: 0.12, early: 0.08 },
     company: { late: 0.18, early: 0.12 },
-    builder: { late: 0.27, early: 0.18 },
+    builder: { late: 0.4, early: 0.25 },
   },
 };
 
 function lookaheadPrior(persona: BotPersona, oripathy: boolean) {
   // The conservative seat explores and moves its city more, choices the
   // search judges better than the region sense: 0.5 measured +12.5 against
-  // +8.5 for 2 over two seed sets of 162 games.
+  // +8.5 for 2 over two seed sets of 162 games. With the expansion it is
+  // among the strongest hard seats (rank share .369 against standard bots,
+  // 540 games), but 2 there changed nothing (.381, +.012 ± .042 over the same
+  // seeds), so the expansion keeps 0.5 too.
   if (!oripathy) return persona === "conservative" ? 0.5 : 2;
   // With Oripathy the search flattened the personas: their main-action mixes
   // differed by 0.173 (mean pairwise L1) without it and 0.102 at a prior of
   // 0.5. At 1 they differ by 0.138 for a small cost (four personas against
   // the standard bot, 120 games each: 0.306 → 0.319); at 2 by 0.168 but 0.365.
   return persona === "balanced" ? 0.15 : 1;
+}
+
+type TierTuning = {
+  /** Tempers the persona's leanings (1 = as designed). */
+  scale?: number;
+  /** The tier's chance of a slip (see humanSlip). */
+  slip?: number;
+  /** Offsets added to the persona's main-action curves. */
+  curves?: PersonaCurves;
+  /** Hard seats: how much of the ranking the search keeps (see lookaheadPrior). */
+  prior?: number;
+};
+/**
+ * Per-tier corrections by mode, for a persona or for `all` of them. Seats
+ * below hard play without the lookahead, which keeps a persona's leanings
+ * in check, so there some personas drift apart. Hard seats read `scale`
+ * and `curves`, which shape the ranking the lookahead starts from, and
+ * `prior`, how far the search may overrule that ranking.
+ *
+ * Rank share against standard bots (0 = always first, 0.5 = even, lower is
+ * stronger; 270 games a cell):
+ * - Normal, expansion: the company seat ran well ahead of the other personas
+ *   (.404); at scale 0.6 it came to .447 and at 0.3 to .483, in with the
+ *   rest. Tempering the expansion's balanced slip (.538 → .535 at 0) barely
+ *   moved it, so that stays as it is.
+ * - Normal, base game: the aggressive seat's deploy lean from round 4
+ *   (deployRank) went unchecked without the lookahead: 9.3% of its main
+ *   actions were deployments and exploration fell to 16%. Without it: 3.5%
+ *   deployments, 21% exploration, .656 → .600 (balanced is about .60).
+ *   Dropping its deploy curve as well changed nothing.
+ * - Hard, expansion: the balanced seat played like the standard bot (2.9%
+ *   deployments against about 10% for the other personas) and was the
+ *   weakest hard seat (.490 over 540 games; company and conservative about
+ *   .375). The conservative seat's prior of 0.5 with a deploy lean brings it
+ *   to .438 (paired −.052 ± .044 over two seed sets); the lean alone gave
+ *   −.031 ± .023, the prior alone −.035 ± .063 on one set. It deploys about
+ *   9% of its main actions and hardly moves its city.
+ */
+const TIER_TUNING: Partial<
+  Record<
+    BotDifficulty,
+    Record<
+      "base" | "exp" | "ori",
+      Partial<Record<BotPersona | "all", TierTuning>>
+    >
+  >
+> = {
+  hard: {
+    base: {},
+    exp: { balanced: { prior: 0.5, curves: { deploy: -1, deployRank: 2 } } },
+    ori: {},
+  },
+  normal: {
+    base: { aggressive: { curves: { deployRank: -3 } } },
+    exp: { company: { scale: 0.3 } },
+    ori: {},
+  },
+};
+function tierTuning(
+  difficulty: BotDifficulty,
+  persona: BotPersona,
+  view: PlayerView,
+): TierTuning | undefined {
+  const mode = view.oripathy ? "ori" : view.expansion ? "exp" : "base";
+  const table = TIER_TUNING[difficulty]?.[mode];
+  if (!table?.all && !table?.[persona]) return undefined;
+  return { ...table.all, ...table[persona] };
 }
 
 /** Taste strength by difficulty: harder seats stay closer to the best pick. */
@@ -757,6 +851,10 @@ export function planBotTurn(
       ...weights,
     },
   };
+  const tuning = tierTuning(next.difficulty, next.persona, view);
+  if (tuning?.scale !== undefined) style.personaScale = tuning.scale;
+  if (tuning?.curves)
+    style.curves = addCurves(style.curves ?? {}, tuning.curves);
   const ranked = rankBotActions(view, style);
   const roll = slipRoll(view, seed);
   if (next.difficulty === "hard" && state && canLookAhead(state)) {
@@ -768,13 +866,13 @@ export function planBotTurn(
       chooseBotAction,
       Math.floor(roll("lookahead") * 4294967295),
       undefined,
-      lookaheadPrior(next.persona, !!view.oripathy),
+      tuning?.prior ?? lookaheadPrior(next.persona, !!view.oripathy),
       deadline,
     );
     noteRole(next, view, action ?? undefined);
     return { action, memory: next, switched, remarks };
   }
-  const pick = humanSlip(ranked, next.difficulty, roll);
+  const pick = humanSlip(ranked, next.difficulty, roll, tuning?.slip);
   noteRole(next, view, pick?.action);
   // The teaching tier explains one of its choices each round.
   if (beginner && pick && !next.taught?.includes(view.round)) {

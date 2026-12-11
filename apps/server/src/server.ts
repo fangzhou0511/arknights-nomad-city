@@ -29,7 +29,7 @@ import {
 } from "./bot-pool.ts";
 import {
   BOT_DIFFICULTIES,
-  BOT_PERSONAS,
+  personasFor,
   DEFAULT_BOT_PROFILE,
   switchNotice,
   type BotMemory,
@@ -379,11 +379,14 @@ export function createGameServer(options: ServerOptions = {}) {
       );
   }
   /** Lobby choice for a new bot seat; anything unrecognised is refused. */
-  function botProfile(message: Record<string, unknown>): BotProfile {
+  function botProfile(
+    message: Record<string, unknown>,
+    expansion: boolean,
+  ): BotProfile {
     const persona = message.persona ?? DEFAULT_BOT_PROFILE.persona;
     const difficulty = message.difficulty ?? DEFAULT_BOT_PROFILE.difficulty;
     if (
-      ![...BOT_PERSONAS, "random"].includes(persona as string) ||
+      ![...personasFor(expansion), "random"].includes(persona as string) ||
       ![...BOT_DIFFICULTIES, "random"].includes(difficulty as string)
     )
       throw new RuleError("人机风格无效");
@@ -1388,7 +1391,7 @@ export function createGameServer(options: ServerOptions = {}) {
                 ...seat,
                 bot: true,
                 ready: true,
-                botProfile: botProfile(message),
+                botProfile: botProfile(message, room.expansion),
               });
             } else {
               const seat = room.seats.find(

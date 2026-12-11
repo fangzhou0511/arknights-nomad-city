@@ -100,6 +100,52 @@ export function patternProgress(
   return total;
 }
 
+/** Patterns in play that this build completes on fresh facilities. */
+export function completedPatterns(
+  view: PlayerView,
+  cardId: string,
+  cell: number,
+): string[] {
+  const player = view.players.find((p) => p.id === view.me);
+  const card = FACILITY_BY_ID[cardId];
+  if (!player || !card) return [];
+  const before = grid(player.built);
+  const after = new Map(before);
+  const [r, c] = coords(cell);
+  after.set(`${r},${c}`, { color: card.color, used: false });
+  return view.patterns.filter((id) => {
+    const pattern = PATTERN_BY_ID[id];
+    if (!pattern) return false;
+    const size = pattern.shape.length;
+    return (
+      bestFit(after, pattern.shape) === size &&
+      bestFit(before, pattern.shape) < size
+    );
+  });
+}
+
+/**
+ * Whether a facility of this colour at this cell keeps the seat's patterns
+ * within reach: the summed best partial fit of the patterns in play does not
+ * drop. A wrong colour in the middle of a half-built pattern fails this.
+ */
+export function colourFits(view: PlayerView, cardId: string, cell: number) {
+  const player = view.players.find((p) => p.id === view.me);
+  const card = FACILITY_BY_ID[cardId];
+  if (!player || !card) return false;
+  const before = grid(player.built);
+  const after = new Map(before);
+  const [r, c] = coords(cell);
+  after.set(`${r},${c}`, { color: card.color, used: false });
+  let drop = 0;
+  for (const id of view.patterns) {
+    const pattern = PATTERN_BY_ID[id];
+    if (pattern)
+      drop += bestFit(before, pattern.shape) - bestFit(after, pattern.shape);
+  }
+  return drop <= 0;
+}
+
 /**
  * What a market facility is worth to a player, in facility points: its own
  * points, one for an effect, and the most pattern points it completes for

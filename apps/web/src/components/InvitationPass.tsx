@@ -4,21 +4,22 @@ import type { RoomView } from "../network.ts";
 import { capacity } from "../../../../packages/shared/lobby.ts";
 import {
   BOT_DIFFICULTIES,
-  BOT_PERSONAS,
   DIFFICULTY_INFO,
   PERSONA_INFO,
   botStyleLabel,
+  personasFor,
   type BotProfile,
 } from "../../../../packages/rules/src/bot-personas.ts";
 
-const PERSONA_CHOICES = [
+/** The company persona is only offered when the game has enterprises. */
+const personaChoices = (expansion: boolean) => [
   {
-    id: "random",
+    id: "random" as const,
     name: "随机",
     motto: "风格保密，换路线或终局时揭晓",
   },
-  ...BOT_PERSONAS.map((id) => ({ id, ...PERSONA_INFO[id] })),
-] as const;
+  ...personasFor(expansion).map((id) => ({ id, ...PERSONA_INFO[id] })),
+];
 const DIFFICULTY_CHOICES = [
   ...BOT_DIFFICULTIES.map((id) => ({ id, ...DIFFICULTY_INFO[id] })),
   { id: "random", name: "随机", motto: "终局时揭晓" },
@@ -40,7 +41,8 @@ export function InvitationPass({
     persona: "random",
     difficulty: "normal",
   });
-  const persona = PERSONA_CHOICES.find((p) => p.id === profile.persona)!;
+  const choices = personaChoices(!!room.expansion);
+  const persona = choices.find((p) => p.id === profile.persona) ?? choices[0];
   const difficulty = DIFFICULTY_CHOICES.find(
     (d) => d.id === profile.difficulty,
   )!;
@@ -151,7 +153,7 @@ export function InvitationPass({
           <fieldset className="invitation-bot-style">
             <legend>风格</legend>
             <div role="radiogroup" aria-label="人机风格">
-              {PERSONA_CHOICES.map((p) => (
+              {choices.map((p) => (
                 <button
                   key={p.id}
                   role="radio"

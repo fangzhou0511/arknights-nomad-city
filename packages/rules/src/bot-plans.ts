@@ -60,7 +60,8 @@ const PLAN_ODDS: Record<BotPersona, Record<BotPlan, number>> = {
   balanced: { prime: 0, perimeter: 0, squatter: 0 },
   aggressive: { prime: 0.5, perimeter: 0.35, squatter: 0.15 },
   conservative: { prime: 0.2, perimeter: 0.35, squatter: 0.45 },
-  builder: { prime: 0.25, perimeter: 0.3, squatter: 0.45 },
+  // The builder holds its home region and chases resources, not regions.
+  builder: { prime: 0.45, perimeter: 0.1, squatter: 0.45 },
   company: { prime: 0.35, perimeter: 0.35, squatter: 0.3 },
 };
 

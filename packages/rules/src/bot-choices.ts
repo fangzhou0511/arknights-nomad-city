@@ -1,7 +1,8 @@
 import { FACILITY_BY_ID, PATTERN_BY_ID } from "./data.ts";
 import { buryValue } from "./bot-patterns.ts";
 import { regionStandings } from "./engine.ts";
-import type { LegalAction, PlayerView, Resource } from "./types.ts";
+import { RHINE_DEPARTMENTS, type OriginalLabReward } from "./original-labs.ts";
+import type { LegalAction, PlayerView, Resource, Reward } from "./types.ts";
 
 /**
  * Scores for choices the base heuristic used to answer with its first option:
@@ -37,22 +38,150 @@ const FACILITY_POINTS_BY_NAME = Object.fromEntries(
 // the earlier heuristic, and the option with the better average finishing
 // place was kept. Remeasure after changing the rules or the base heuristic.
 
-/** Entrepreneur pick order. */
-const ENTREPRENEUR_VALUE: Record<string, number> = {
-  agnes: 10,
-  pioneer: 8,
-  martin: 7.5,
-  thiago: 7,
-  paul: 5,
+// Entrepreneurs are drawn at random, as a table of players would: picking by
+// strength (measured agnes > pioneer > martin > thiago > paul) gave three bots
+// the same three entrepreneurs nearly every game. Personas show in how a seat
+// plays its entrepreneur instead (dilemma sides, facilities, see
+// bot-personas.ts).
+
+/** A fixed per-game draw in [0, 1) for an option, from the public market. */
+export function gameDraw(view: PlayerView, id: string) {
+  const text = `${view.market.join(",")}:${view.me}:${id}`;
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967296;
+}
+/**
+ * Dilemma paths, per entrepreneur: how each side, and each pair of sides
+ * taken in two rounds, moves the final place. Coding A as −1 and B as +1,
+ * a path's place is the sum of main[r]·x_r and pair["r-s"]·x_r·x_s, so a
+ * negative main term favours B and a negative pair term favours the two
+ * rounds matching (A with A, B with B). Fitted by least squares on
+ * 2016 hard four-seat games in which every side of every round was an
+ * independent coin flip; terms within one standard error of zero (about
+ * 0.02–0.03 places) are left out as noise.
+ */
+const DILEMMA_MODEL: Record<
+  string,
+  { main: Record<number, number>; pair: Record<string, number> }
+> = {
+  thiago: {
+    main: {
+      1: -0.056,
+      3: 0.029,
+      5: 0.032,
+    },
+    pair: {
+      "1-3": 0.031,
+      "1-7": 0.032,
+    },
+  },
+  agnes: {
+    main: {
+      1: 0.028,
+      3: 0.053,
+      5: 0.027,
+    },
+    pair: {
+      "1-5": 0.047,
+      "1-7": -0.047,
+      "3-5": 0.027,
+      "3-7": -0.041,
+    },
+  },
+  paul: {
+    main: {
+      5: 0.045,
+      7: -0.04,
+    },
+    pair: {
+      "1-3": -0.12,
+      "1-5": 0.028,
+      "3-5": 0.03,
+      "5-7": 0.034,
+    },
+  },
+  martin: {
+    main: {
+      1: -0.035,
+      3: -0.068,
+      5: 0.056,
+      7: 0.124,
+    },
+    pair: {
+      "3-5": 0.036,
+      "5-7": 0.023,
+    },
+  },
+  pioneer: {
+    main: {
+      1: -0.055,
+      3: -0.039,
+      5: -0.08,
+      7: -0.222,
+    },
+    pair: {
+      "1-5": 0.034,
+      "3-7": 0.042,
+    },
+  },
 };
-/** Dilemma side preference per entrepreneur and round (1, 3, 5, 7). */
-const DILEMMA_SIDE: Record<string, Record<number, "A" | "B">> = {
-  thiago: { 1: "B", 3: "B", 5: "B", 7: "B" },
-  agnes: { 1: "A", 3: "B", 5: "A", 7: "A" },
-  paul: { 1: "B", 3: "A", 5: "A", 7: "B" },
-  martin: { 1: "B", 3: "B", 5: "A", 7: "A" },
-  pioneer: { 1: "B", 3: "B", 5: "B", 7: "B" },
+const DILEMMA_ROUNDS = [1, 3, 5, 7];
+/** Fitted place of a full path (lower is better). */
+function pathPlace(who: string, sides: Record<number, "A" | "B">) {
+  const model = DILEMMA_MODEL[who];
+  if (!model) return 0;
+  const x = (r: number) => (sides[r] === "B" ? 1 : -1);
+  let place = 0;
+  for (const r of DILEMMA_ROUNDS) place += (model.main[r] ?? 0) * x(r);
+  for (const [key, g] of Object.entries(model.pair)) {
+    const [r, s] = key.split("-").map(Number);
+    place += g * x(r) * x(s);
+  }
+  return place;
+}
+/**
+ * The best place reachable after taking `side` this round: the sides already
+ * taken stay, the rounds still to come are chosen as well as the model can.
+ * So a side is judged by the path it leads into, partial paths such as
+ * 1A–3B included, not by its own round alone.
+ */
+export function dilemmaPathPlace(
+  who: string,
+  taken: Record<number, "A" | "B">,
+  round: number,
+  side: "A" | "B",
+) {
+  // Rounds without a recorded side (the ones to come) are planned freely.
+  const later = DILEMMA_ROUNDS.filter((r) => r !== round && !taken[r]);
+  let best = Infinity;
+  for (let m = 0; m < 1 << later.length; m++) {
+    const sides = { ...taken, [round]: side };
+    later.forEach((r, i) => (sides[r] = (m >> i) & 1 ? "B" : "A"));
+    best = Math.min(best, pathPlace(who, sides));
+  }
+  return best;
+}
+/**
+ * Sides that place influence lose what the seat cannot place: one per
+ * missing marker, in final places. The plan gives way only when the table
+ * makes the other side worth more than the path.
+ */
+const DILEMMA_PLACEMENTS: Record<string, Record<string, number>> = {
+  pioneer: { "1B": 2, "5B": 2, "7B": 2 },
+  martin: { "5A": 1 },
 };
+const MISSING_PLACEMENT = 0.08;
+/**
+ * Weight of the places a path is worth: a path a quarter place better is
+ * worth 1.5, enough to outweigh the draw; closer paths are left to it.
+ */
+const DILEMMA_WEIGHT = 6;
+/** Most the per-game draw moves one side against the other (±0.8). */
+const DILEMMA_DRAW = 0.8;
 /** Starting partner companies in the Oripathy draft. */
 /** Worth of an enterprise to this seat: its draft value plus levels reached. */
 function companyWorth(view: PlayerView, company: string) {
@@ -65,12 +194,79 @@ const COMPANY_DRAFT: Record<string, number> = {
   maylander: 8,
   rim: 7.5,
   stonehoove: 7,
+  // Rhine pays at every level: each upgrade gives the active department's
+  // reward, and its own effect switches department for that reward at once.
+  rhine: 6.5,
   mama: 6,
   heide: 5.5,
   rhodes: 5.5,
   blacksteel: 4,
-  rhine: 3.5,
 };
+
+/** Worth of a reward's resources at this seat's values. */
+function rewardWorth(
+  reward: Reward | undefined,
+  value: Record<Resource, number>,
+) {
+  let total = 0;
+  for (const [type, n] of Object.entries(reward ?? {}))
+    total += (value[type as Resource] ?? 0) * (n ?? 0);
+  return total;
+}
+/** Rough worth of the actions some department rewards grant. */
+const LAB_EFFECT_WORTH: Record<string, number> = {
+  build: 9,
+  "choose-place-or-remove": 8,
+  "downgrade-and-reward": 6,
+};
+/**
+ * Worth of one Rhine department reward; one with a price is optional, so it
+ * is never worth less than nothing.
+ */
+export function labRewardWorth(
+  reward: OriginalLabReward | undefined,
+  value: Record<Resource, number>,
+) {
+  if (!reward) return 0;
+  const effect =
+    (reward.effect
+      ? (LAB_EFFECT_WORTH[reward.effect] ?? 4) + (reward.free ? 7 : 0)
+      : 0) + (reward.chooseOne ? 5 : 0);
+  const net =
+    rewardWorth(reward.gain, value) + effect - rewardWorth(reward.cost, value);
+  return reward.cost ? Math.max(0, net) : net;
+}
+/** A department's reward at one Rhine level (only levels 2–5 pay). */
+export function labWorthAt(
+  lab: number | null | undefined,
+  level: number,
+  value: Record<Resource, number>,
+) {
+  if (lab == null || level < 2 || level > 5) return 0;
+  return labRewardWorth(RHINE_DEPARTMENTS[lab]?.rewards[String(level)], value);
+}
+/**
+ * What raising or triggering Rhine is worth to this seat beyond its level:
+ * an upgrade pays the active department at the level reached; the effect
+ * (from level 1) switches to the best other department and pays it at the
+ * seat's level.
+ */
+export function rhineGain(
+  view: PlayerView,
+  kind: "upgrade" | "trigger",
+  value: Record<Resource, number>,
+) {
+  const level = me(view).enterprise.rhine ?? 0;
+  const active = view.activeLab;
+  if (kind === "upgrade") return labWorthAt(active, level + 1, value);
+  if (level < 1) return 0;
+  return Math.max(
+    0,
+    ...RHINE_DEPARTMENTS.map((_, i) =>
+      i === active ? 0 : labWorthAt(i, level, value),
+    ),
+  );
+}
 /** Thiago's investment die faces, valued as resources or actions. */
 const DIE_FACE_VALUE: Record<number, number> = {
   0: 5,
@@ -115,19 +311,13 @@ export function regionOf(view: PlayerView, target: string) {
     ?.region;
 }
 
-/** Use the same public influence model as final scoring, including DLC bonuses. */
+/** Use final scoring's player totals, with security counted through contracts. */
 export function regionCounts(view: PlayerView, region: string | undefined) {
-  const sites = [...view.board.nodes, ...view.board.roads].filter(
-    (s) => s.region === region,
-  );
   const standing = regionStandings(view).find((r) => r.region === region);
   const counts = new Map(
     (standing?.players ?? []).map((p) => [p.playerId, p.total]),
   );
-  const security = (view.oripathy?.security ?? []).filter((slot) =>
-    sites.some((s) => slot.startsWith(`${s.id}:`)),
-  ).length;
-  return { counts, security };
+  return { counts };
 }
 
 /** How much this seat loses by removing one of its influence from a site. */
@@ -193,11 +383,30 @@ export function scoreChoice(c: ChoiceContext): number | undefined {
   const player = me(view);
   const title = view.decision?.title ?? "";
   switch (kind) {
+    // Equal apart from a small per-game draw; with a room seed the seat's
+    // taste decides (see TASTE_KINDS in bot.ts).
     case "o:entrepreneur-draft":
-      return ENTREPRENEUR_VALUE[id] ?? 5;
+      return 5 + gameDraw(view, id);
     case "o:dilemma": {
+      // The side that leads into the better path; where the paths are close,
+      // one draw per game, seat and round tips it (hashing "A" and "B"
+      // separately would give two near-equal draws), so a board is not
+      // always played the same.
       const who = player.oripathy?.entrepreneur ?? "";
-      return DILEMMA_SIDE[who]?.[view.round] === id ? 1 : 0;
+      const taken = Object.fromEntries(
+        (player.oripathy?.dilemmas ?? []).map((d) => [d.round, d.side]),
+      );
+      const side = id === "B" ? "B" : "A";
+      const need = DILEMMA_PLACEMENTS[who]?.[`${view.round}${side}`] ?? 0;
+      const missing = Math.max(0, need - player.availableMarkers);
+      return (
+        -DILEMMA_WEIGHT *
+          (dilemmaPathPlace(who, taken, view.round, side) +
+            MISSING_PLACEMENT * missing) +
+        DILEMMA_DRAW *
+          (gameDraw(view, `dilemma:${view.round}`) - 0.5) *
+          (side === "B" ? 1 : -1)
+      );
     }
     case "company-draft":
       return COMPANY_DRAFT[id] ?? 5;
@@ -232,9 +441,22 @@ export function scoreChoice(c: ChoiceContext): number | undefined {
       return id === "yes" ? 1 : 0;
     case "o:settlement-return":
       return id === "keep" ? 1 : 0;
-    case "lab":
-      // Rhine Lab department: engineering, then structural, then defence.
-      return { "0": 2, "2": 1 }[id] ?? 0;
+    case "lab": {
+      // Switching pays the picked department at this seat's level now, and
+      // this seat's next upgrade pays it again unless someone switches first.
+      const lab = Number(id),
+        level = player.enterprise.rhine ?? 0;
+      if (view.activeLab == null) {
+        // The opening pick pays nothing yet: the levels still to come.
+        let ahead = 0;
+        for (let next = level + 1; next <= 5; next++)
+          ahead += labWorthAt(lab, next, value) * 0.6 ** (next - level - 1);
+        return ahead;
+      }
+      return (
+        labWorthAt(lab, level, value) + 0.5 * labWorthAt(lab, level + 1, value)
+      );
+    }
     case "mercenary":
       return id === "place" ? 1 : 0;
     case "o:share-urban":

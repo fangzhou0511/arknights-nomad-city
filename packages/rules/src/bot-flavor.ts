@@ -183,6 +183,12 @@ export function budgetScale(
 ): Partial<Record<Resource, number>> {
   const scale: Partial<Record<Resource, number>> = {};
   if (persona === "conservative") scale.cash = 1.3;
+  // The company seat keeps what its enterprises bring in.
+  if (persona === "company") {
+    scale.rock = 1.1;
+    scale.ore = 1.1;
+    scale.iron = 1.1;
+  }
   if (persona === "aggressive" && expansion) scale.cash = 0.8;
   if (quirk === "hoarder") {
     scale.rock = 1.15;
@@ -215,13 +221,16 @@ export function humanSlip(
   ranked: Ranked[],
   difficulty: BotDifficulty,
   roll: (salt: string) => number,
+  /** Overrides the tier's chance of a slip. */
+  slip?: number,
 ): Ranked | undefined {
   const best = ranked[0];
   const sensible = ranked.filter((r) => r.score > -50);
   if (!best || sensible.length < 2) return best;
   if (difficulty === "hard") return best;
   const chance =
-    difficulty === "beginner" ? 0.45 : difficulty === "easy" ? 0.3 : 0.12;
+    slip ??
+    (difficulty === "beginner" ? 0.45 : difficulty === "easy" ? 0.3 : 0.12);
   if (roll("slip") >= chance) return best;
   // A beginner seat simply picks among its first few sensible options.
   if (difficulty === "beginner") {

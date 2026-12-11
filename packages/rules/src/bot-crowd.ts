@@ -46,10 +46,10 @@ export function flipTargets(view: PlayerView) {
   let targets = 0;
   for (const region of regions) {
     if (hasFreeSlot(view, region)) continue;
-    const { counts, security } = regionCounts(view, region);
+    const { counts } = regionCounts(view, region);
     const mine = counts.get(view.me) ?? 0;
     const best = Math.max(
-      security,
+      0,
       ...[...counts].filter(([id]) => id !== view.me).map(([, n]) => n),
     );
     if (best > 0 && mine - best >= -1 && mine - best <= 0) targets++;

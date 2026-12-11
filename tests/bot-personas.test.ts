@@ -9,16 +9,20 @@ import {
   chooseBotAction,
   chooseBotCommand,
   planBotTurn,
+  rankBotActions,
 } from "../packages/rules/src/bot.ts";
 import { DEFAULT_WEIGHTS } from "../packages/rules/src/bot-weights.ts";
 import {
   measure,
+  personaBonus,
   reviewPlan,
   startMemory,
-  switchNotice,
+  personasFor,
   type BotMemory,
+  type BotPersona,
   type BotProfile,
 } from "../packages/rules/src/bot-personas.ts";
+import { PATTERN_BY_ID } from "../packages/rules/src/data.ts";
 import type { GameState } from "../packages/rules/src/types.ts";
 
 type Config = { expansion?: boolean; oripathy?: boolean; expert?: boolean };
@@ -32,6 +36,7 @@ function play(profile: BotProfile, config: Config, seed: number, count = 3) {
   let game: GameState = createGame(players, { ...config, seed });
   let memory: BotMemory | undefined;
   const mains: Record<string, number> = {};
+  const rounds = { firstClaim: 9 };
   for (let n = 0; game.phase !== "finished"; n++) {
     expect(n).toBeLessThan(6000);
     const view = players
@@ -45,41 +50,46 @@ function play(profile: BotProfile, config: Config, seed: number, count = 3) {
       if (command.type === "main")
         mains[command.action!] = (mains[command.action!] ?? 0) + 1;
       game = applyCommand(game, view.me, command);
+      if (rounds.firstClaim === 9 && game.players[0].claims.length)
+        rounds.firstClaim = game.round;
     } else game = applyCommand(game, view.me, chooseBotCommand(view)!);
   }
-  return { mains, memory: memory!, game };
+  return { mains, memory: memory!, game, rounds };
 }
-const share = (mains: Record<string, number>, action: string) =>
-  (mains[action] ?? 0) / Object.values(mains).reduce((n, v) => n + v, 0);
-
 describe("人机风格与难度", () => {
-  // Every persona builds whenever it can afford to, so builders differ in
-  // what they build rather than how often; deployment shows the styles apart.
-  it("感染者局中侵略型比建设型更常部署", async () => {
-    const total = async (persona: BotProfile["persona"]) => {
-      const mains: Record<string, number> = {};
-      for (const seed of [3, 17]) {
+  // Every persona builds whenever it can afford to (a build outranks a
+  // deployment by about 19 points), so the styles show in what they declare
+  // and when. Over 30 seeds the aggressive seat always declared in round 1
+  // and never a level II pattern; the builder declared later in 18 and took
+  // a level II pattern in 13, including these two.
+  it("感染者局中侵略型第一回合就宣告且不做Ⅱ级样式，建设型等着做Ⅱ级样式", async () => {
+    const claims = async (persona: BotProfile["persona"]) => {
+      const out = { first: 0, level2: 0 };
+      for (const seed of [8, 13]) {
         // Whole games run synchronously; yield so vitest's worker RPC stays alive.
         await setImmediate();
-        for (const [k, v] of Object.entries(
-          play(
-            { persona, difficulty: "hard" },
-            { expansion: true, oripathy: true, expert: true },
-            seed,
-          ).mains,
-        ))
-          mains[k] = (mains[k] ?? 0) + v;
+        const { game, rounds } = play(
+          { persona, difficulty: "hard" },
+          { expansion: true, oripathy: true, expert: true },
+          seed,
+        );
+        const me = game.players.find((p) => p.id === "p0")!;
+        out.first += rounds.firstClaim;
+        out.level2 += me.claims.filter(
+          (c) => PATTERN_BY_ID[c.patternId]?.level === 2,
+        ).length;
       }
-      return mains;
+      return out;
     };
-    const aggressive = await total("aggressive");
-    const builder = await total("builder");
-    expect(share(aggressive, "deploy")).toBeGreaterThan(
-      share(builder, "deploy"),
-    );
+    const aggressive = await claims("aggressive");
+    const builder = await claims("builder");
+    expect(aggressive.first).toBe(2);
+    expect(aggressive.level2).toBe(0);
+    expect(builder.first).toBeGreaterThan(aggressive.first);
+    expect(builder.level2).toBeGreaterThan(0);
   }, 60_000);
 
-  it("本体没有企业扩展时，企业型开局立即改走可行路线", () => {
+  it("本体局禁用企业型：随机不会抽到，指定的也按随机抽取且不公开换路线", () => {
     const game = createGame(
       [
         { id: "p0", name: "人机" },
@@ -94,14 +104,19 @@ describe("人机风格与难度", () => {
       "room",
     );
     expect(plan.memory.persona).not.toBe("company");
-    expect(plan.switched).toMatchObject({
-      from: "company",
-      reason: "本局没有企业扩展",
-    });
-    expect(switchNotice(plan.switched!)).toBe(
-      "本局没有企业扩展，由企业合作改走" +
-        switchNotice(plan.switched!).split("改走")[1],
-    );
+    expect(plan.memory.initial).toBe(plan.memory.persona);
+    expect(plan.switched).toBeUndefined();
+    expect(personasFor(false)).not.toContain("company");
+    expect(personasFor(true)).toContain("company");
+    for (const seed of ["a", "b", "c", "d", "e", "f", "g", "h"]) {
+      const random = planBotTurn(
+        projectView(game, "p0"),
+        { persona: "random", difficulty: "hard" },
+        undefined,
+        seed,
+      );
+      expect(random.memory.persona).not.toBe("company");
+    }
   });
 
   it("侵略型连续两回合失去阵地时改换路线，一回合受阻不切换", () => {
@@ -245,5 +260,112 @@ describe("人机权重表", () => {
       game = applyCommand(game, view.me, chooseBotCommand(view)!);
     }
     expect(checked).toBeGreaterThan(0);
+  });
+});
+
+describe("风格决定企业家怎么打", () => {
+  /** p0's first dilemma choice in an Oripathy game with entrepreneurs. */
+  function dilemma(entrepreneur: string, seed = 23) {
+    const players = ["p0", "p1", "p2"].map((id) => ({ id, name: id }));
+    let game: GameState = createGame(players, {
+      expansion: true,
+      oripathy: true,
+      expert: true,
+      seed,
+    });
+    for (;;) {
+      const view = players
+        .map((p) => projectView(game, p.id))
+        .find((v) => v.actions.length)!;
+      if (view.me === "p0" && view.decision?.kind === "o:dilemma") {
+        view.players.find((p) => p.id === "p0")!.oripathy!.entrepreneur =
+          entrepreneur;
+        return view;
+      }
+      game = applyCommand(game, view.me, chooseBotCommand(view)!);
+    }
+  }
+  const side = (view: ReturnType<typeof dilemma>, persona: BotPersona) =>
+    rankBotActions(view, { persona, insight: true })[0].action.command.optionId;
+
+  it("同一位企业家，不同风格选不同的抉择面", () => {
+    const agnes = dilemma("agnes");
+    expect(agnes.round).toBe(1);
+    // Placing once for good against twice with one piece leaving.
+    expect(side(agnes, "conservative")).toBe("A");
+    expect(side(agnes, "aggressive")).toBe("B");
+    // Prime for the company's stock against placing twice.
+    const pioneer = dilemma("pioneer");
+    expect(side(pioneer, "company")).toBe("A");
+    expect(side(pioneer, "aggressive")).toBe("B");
+  });
+
+  it("两面差不多时各局抽到的面不同，明显更强的一面总是选它", () => {
+    // Pioneer's first board is even, its last clearly favours B.
+    const sides = new Set<string | undefined>();
+    for (const seed of [23, 24, 25, 26, 27, 28, 29, 30]) {
+      const view = dilemma("pioneer", seed);
+      sides.add(side(view, "balanced"));
+      view.round = 7;
+      expect(side(view, "balanced")).toBe("B");
+      expect(side(view, "conservative")).toBe("B");
+    }
+    expect(sides).toEqual(new Set(["A", "B"]));
+  });
+
+  it("挑设施时侵略型看放置移动，保守型看多放影响力，企业型看企业与产资源", () => {
+    const view = dilemma("agnes");
+    const build = (facility: string, persona: BotPersona) => {
+      const id = `${facility}@0:0:cash`;
+      return personaBonus(
+        persona,
+        view,
+        {
+          id,
+          label: id,
+          group: "choice",
+          command: { type: "choose", optionId: id },
+        },
+        "build",
+        id,
+      );
+    };
+    expect(build("escort", "aggressive")).toBeGreaterThan(0);
+    expect(build("escort", "conservative")).toBeGreaterThan(0);
+    expect(build("mercenary", "aggressive")).toBeGreaterThan(0);
+    expect(build("mercenary", "conservative")).toBe(0);
+    expect(build("office-red", "company")).toBeGreaterThan(0);
+    expect(build("office-red", "aggressive")).toBe(0);
+    expect(build("quarry-red", "company")).toBeGreaterThan(0);
+    expect(build("quarry-red", "conservative")).toBe(0);
+  });
+
+  it("保守型的放置类角色偏好：本体局只在分差 1 以内选，有企业扩展时关闭", () => {
+    const players = ["p0", "p1", "p2"].map((id) => ({ id, name: id }));
+    const role = (expansion: boolean, persona: BotPersona, gap: number) => {
+      const view = projectView(
+        createGame(players, { expansion, seed: 5 }),
+        "p0",
+      );
+      return personaBonus(
+        persona,
+        view,
+        {
+          id: "liskarm",
+          label: "liskarm",
+          group: "choice",
+          command: { type: "choose", optionId: "liskarm" },
+        },
+        "select-role",
+        "liskarm",
+        gap,
+      );
+    };
+    expect(role(false, "conservative", 0)).toBeGreaterThan(0);
+    expect(role(false, "conservative", 1)).toBeGreaterThan(0);
+    expect(role(false, "conservative", 2)).toBe(0);
+    expect(role(false, "aggressive", 0)).toBe(0);
+    expect(role(true, "conservative", 0)).toBe(0);
+    expect(role(true, "aggressive", 0)).toBeGreaterThan(0);
   });
 });
