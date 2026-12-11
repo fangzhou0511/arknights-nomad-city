@@ -32,7 +32,14 @@ import { MarkerBox } from "./MarkerBox.tsx";
 import { ResourceScoreTip } from "./ResourceScoreTip.tsx";
 import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
 import { RoleSlot } from "./CoveredBacks.tsx";
-import { LastingPopover, RolePopover } from "./SeatPopovers.tsx";
+import {
+  BlueprintPopover,
+  LastingPopover,
+  RolePopover,
+} from "./SeatPopovers.tsx";
+
+/** The seat popover key for Martin's blueprints; role ids never start with #. */
+const BLUEPRINT_POP = "#blueprint";
 import type { CardDetail } from "./EnterprisePanel.tsx";
 import { lastingCount, lastingStatus, roleName } from "../role-status.ts";
 import { oripathyEnterpriseImage } from "../../../../packages/rules/src/oripathy-data.ts";
@@ -216,11 +223,29 @@ export function TableDashboard({
               </small>
               {specialMarkers(p).length > 0 && (
                 <small className="entrepreneur-special">
-                  {specialMarkers(p).map((m) => (
-                    <span key={m.label} title={m.note}>
-                      {m.label} <b>{m.value}</b>
-                    </span>
-                  ))}
+                  {specialMarkers(p).map((m) =>
+                    m.pop ? (
+                      <span
+                        key={m.label}
+                        className="special-chip"
+                        data-seat-pop
+                        role="button"
+                        tabIndex={0}
+                        aria-haspopup="dialog"
+                        aria-expanded={popOpen(p.id, BLUEPRINT_POP)}
+                        aria-label={`查看${p.name}的${m.label}：${m.value}`}
+                        title={`${m.label} · 点击查看`}
+                        onClick={openSeatPop(p.id, BLUEPRINT_POP)}
+                        onKeyDown={openSeatPop(p.id, BLUEPRINT_POP)}
+                      >
+                        {m.label} <b>{m.value}</b>
+                      </span>
+                    ) : (
+                      <span key={m.label} title={m.note}>
+                        {m.label} <b>{m.value}</b>
+                      </span>
+                    ),
+                  )}
                 </small>
               )}
               {!!p.oripathy?.dilemmas.length && (
@@ -314,7 +339,15 @@ export function TableDashboard({
           />
         )}
         {seatPop &&
-          (seatPop.roleId ? (
+          (seatPop.roleId === BLUEPRINT_POP ? (
+            <BlueprintPopover
+              game={game}
+              playerId={seatPop.playerId}
+              anchor={seatPop.anchor}
+              onClose={closeSeatPop}
+              onDetail={onDetail}
+            />
+          ) : seatPop.roleId ? (
             <LastingPopover
               game={game}
               playerId={seatPop.playerId}

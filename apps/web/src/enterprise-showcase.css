@@ -350,6 +350,135 @@
   line-height: 1.55;
   color: var(--print-ink);
 }
+/* 梅兰德 4 级: the text, and the 授勋 cards beside it, centred on the row. */
+.enterprise-step-copy:has(> .award-pile) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 14px;
+}
+.enterprise-step-copy:has(> .award-pile) > .enterprise-step-label,
+.enterprise-step-copy:has(> .award-pile) > p {
+  grid-column: 1;
+}
+.enterprise-step-copy > .award-pile {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+.enterprise-step-label .award-pile-left {
+  font-size: 12px;
+  color: #6f6248;
+}
+.enterprise-step-label .award-pile-left b {
+  color: var(--print-ink);
+  font-variant-numeric: tabular-nums;
+}
+.award-pile {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.award-pile > li {
+  position: relative;
+}
+.award-pile button {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.award-pile button > img {
+  display: block;
+  width: 34px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 3px;
+  box-shadow: 0 1px 3px rgba(43, 38, 32, 0.35);
+  transition:
+    transform 0.12s,
+    filter 0.12s;
+}
+.award-pile > li:hover button > img,
+.award-pile button:focus-visible > img {
+  transform: translateY(-2px);
+}
+.award-pile button:focus-visible {
+  outline: 2px solid #c9a24a;
+  outline-offset: 2px;
+}
+.award-pile > li.is-taken button > img {
+  filter: grayscale(1) brightness(0.9);
+  opacity: 0.5;
+}
+/* The taker's seat mark on a taken card. */
+.award-taker {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  color: #fff;
+  font-size: 10px;
+  font-style: normal;
+  line-height: 1;
+  background: var(--seat-color, #8a7d60);
+  border: 1.5px solid #f6efdc;
+  border-radius: 50%;
+}
+/* The card's face, what it gives and where it went, to its left while
+   pointed at; a click on the card opens it large. */
+.award-tip {
+  position: absolute;
+  right: calc(100% + 10px);
+  top: 50%;
+  z-index: 6;
+  display: none;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-content: center;
+  column-gap: 10px;
+  row-gap: 3px;
+  width: 260px;
+  padding: 8px;
+  transform: translateY(-50%);
+  background: #f6efdc;
+  border: 1px solid #cdb98f;
+  border-left: 3px solid var(--seat-color, #8a5a1c);
+  box-shadow: 0 6px 18px rgba(43, 38, 32, 0.3);
+  text-align: left;
+  pointer-events: none;
+}
+/* Only the card pointed at, or reached by keyboard: a clicked card keeps
+   focus, and must not leave its tip open beside the next one. */
+.award-pile > li:hover .award-tip,
+.award-pile:not(:hover) > li:has(button:focus-visible) .award-tip {
+  display: grid;
+}
+.award-tip img {
+  grid-row: 1 / 4;
+  width: 64px;
+  border-radius: 3px;
+}
+.award-tip b {
+  color: var(--print-ink);
+  font-size: 14px;
+}
+.award-tip span {
+  color: #4d4333;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.award-tip small {
+  color: var(--seat-color, #6f6248);
+  font-size: 12px;
+  font-weight: 600;
+}
 .enterprise-step[data-kind="empty"] .enterprise-step-copy p {
   color: #83775f;
 }

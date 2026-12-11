@@ -1,5 +1,8 @@
 import { assetUrl } from "../resource-media.ts";
 import {
+  AWARD_DETAIL,
+  AWARD_TEXT,
+  oripathyArt,
   oripathyEnterpriseImage,
   ORIPATHY_ENTERPRISE_TEXT,
 } from "../../../../packages/rules/src/oripathy-data.ts";
@@ -21,11 +24,14 @@ export function EnterpriseTrack({
   company,
   viewer,
   lab,
+  onDetail,
 }: {
   game: PlayerView;
   company: string;
   viewer: PlayerView["players"][number];
   lab: number | null;
+  /** Opens a card's face large (the 授勋 cards). */
+  onDetail?: (detail: CardDetail) => void;
 }) {
   const current = viewer.enterprise[company] ?? 0;
   return (
@@ -64,10 +70,19 @@ export function EnterpriseTrack({
                 ) : kind === "effect" && level <= current ? (
                   <span>已解锁</span>
                 ) : null}
+                {game.oripathy && company === "maylander" && level === 4 && (
+                  <span className="award-pile-left">
+                    剩余授勋 <b>{game.oripathy.awards.length}</b> /{" "}
+                    {Object.keys(AWARD_TEXT).length}
+                  </span>
+                )}
               </div>
               <p>
                 <EnterpriseRuleText text={text} />
               </p>
+              {game.oripathy && company === "maylander" && level === 4 && (
+                <AwardPile game={game} onDetail={onDetail} />
+              )}
             </div>
             <div
               className="enterprise-level-markers"
@@ -96,6 +111,78 @@ export function EnterpriseTrack({
         ),
       )}
     </ol>
+  );
+}
+
+/**
+ * The four 授勋 cards beside the 4 级 text: the ones left, and the taken ones
+ * greyed with their taker's seat mark; pointing at one shows its face and
+ * where it went. Older saves did not record takers; there a card still held
+ * shows its holder.
+ */
+function AwardPile({
+  game,
+  onDetail,
+}: {
+  game: PlayerView;
+  onDetail?: (detail: CardDetail) => void;
+}) {
+  const left = game.oripathy!.awards;
+  const taker = (award: string) => {
+    const id =
+      game.oripathy!.awardsTaken?.[award] ??
+      game.players.find((p) => p.oripathy?.awards.includes(award))?.id;
+    return game.players.find((p) => p.id === id);
+  };
+  return (
+    <ul className="award-pile" aria-label="梅兰德授勋牌">
+      {Object.entries(AWARD_TEXT).map(([award, text]) => {
+        const taken = !left.includes(award);
+        const p = taken ? taker(award) : undefined;
+        const status = !taken
+          ? "仍可选择"
+          : p
+            ? `已被 ${PLAYER_SYMBOLS[p.seat]} ${p.name} 取走`
+            : "已被取走";
+        return (
+          <li
+            key={award}
+            data-award={award}
+            className={taken ? "is-taken" : undefined}
+            style={
+              p
+                ? ({ "--seat-color": PLAYER_COLORS[p.seat] } as CSSProperties)
+                : undefined
+            }
+          >
+            <button
+              type="button"
+              aria-label={`${text}：${status}。查看大图`}
+              onClick={() =>
+                onDetail?.({
+                  title: `梅兰德授勋 · ${text}`,
+                  image: oripathyArt(award),
+                  text: `${AWARD_DETAIL[award]}\n${status}`,
+                })
+              }
+            >
+              <img src={assetUrl(oripathyArt(award))} alt="" />
+              {p && (
+                <i className="award-taker" aria-hidden="true">
+                  {PLAYER_SYMBOLS[p.seat]}
+                </i>
+              )}
+            </button>
+            <span className="award-tip" aria-hidden="true">
+              <img src={assetUrl(oripathyArt(award))} alt="" />
+              <b>{text}</b>
+              <span>{AWARD_DETAIL[award]}</span>
+              <small>{status}</small>
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

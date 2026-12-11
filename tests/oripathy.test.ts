@@ -852,6 +852,8 @@ describe("官方牌面时机、费用与抉择覆盖", () => {
         ).toBe(301);
       }
       expect(s.oripathy!.awards).not.toContain(award);
+      // Recorded for the board, also once a card is spent or never kept.
+      expect(s.oripathy!.awardsTaken).toEqual({ [award]: s.players[0].id });
     },
   );
   it("岩蹄与梅兰德只触发已解锁特效；三级奖励不会作为岩蹄特效", () => {

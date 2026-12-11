@@ -848,9 +848,97 @@
   outline-offset: 1px;
 }
 
+/* A special counter that opens a card (Martin's blueprints). */
+.entrepreneur-info .entrepreneur-special > .special-chip {
+  padding: 0 4px;
+  border-bottom: 1px dashed #b08a4a;
+  border-radius: 2px;
+  cursor: pointer;
+}
+.entrepreneur-info .entrepreneur-special > .special-chip:hover,
+.entrepreneur-info .entrepreneur-special > .special-chip[aria-expanded="true"] {
+  background: #f1dfb6;
+}
+.entrepreneur-info .entrepreneur-special > .special-chip:focus-visible {
+  outline: 2px solid #c9a24a;
+  outline-offset: 1px;
+}
+
 /* The popovers those open. */
 .seat-popover.role-popover {
   border-top-color: #7a3b8f;
+}
+.seat-popover.blueprint-popover {
+  border-top-color: #8a5a1c;
+}
+.blueprint-popover-row {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  gap: 6px;
+  padding: 6px 0;
+  border-top: 1px solid #dccaa4;
+}
+.blueprint-popover-row:first-of-type {
+  border-top: 0;
+}
+.blueprint-popover-row > b {
+  display: grid;
+  place-content: center;
+  align-self: start;
+  height: 40px;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.1;
+  text-align: center;
+  border-radius: 3px;
+}
+.blueprint-popover-row > b small {
+  font-size: 11px;
+  font-weight: 400;
+}
+.blueprint-popover-row[data-color="red"] > b {
+  background: #a3402f;
+}
+.blueprint-popover-row[data-color="blue"] > b {
+  background: #3a6488;
+}
+.blueprint-popover-row[data-color="yellow"] > b {
+  background: #b08a2a;
+}
+.blueprint-popover-row ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.blueprint-popover-row button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 68px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #2b2620;
+  font: inherit;
+  font-size: 10px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.blueprint-popover-row button:disabled {
+  cursor: default;
+}
+.dilemma-popover .blueprint-popover-row img {
+  width: 68px;
+  max-height: none;
+  border-radius: 3px;
+  box-shadow: 0 1px 3px rgba(43, 38, 32, 0.3);
+  transition: transform 0.12s;
+}
+.blueprint-popover-row button:hover:not(:disabled) img {
+  transform: translateY(-2px);
 }
 .seat-popover.lasting-popover {
   border-top-color: #3d4a5c;

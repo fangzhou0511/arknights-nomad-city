@@ -131,6 +131,7 @@ export function EnterpriseBoard({
           company={company}
           viewer={viewer}
           lab={lab ?? null}
+          onDetail={onDetail}
         />
         <p className="enterprise-reading-note">
           <span>◆</span>{" "}

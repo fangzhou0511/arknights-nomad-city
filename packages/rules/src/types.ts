@@ -200,6 +200,8 @@ export type GameState = {
     security: string[];
     contracts: string[];
     awards: string[];
+    /** Who took each 授勋 card, by card; absent in older saves. */
+    awardsTaken?: Record<string, string>;
     flows: string[];
     lock: { owner: string; turn: number; region: string } | null;
     gavial: { owner: string; node: string } | null;
