@@ -362,6 +362,65 @@ export function drawPatternPlan(
     : { target, holdFrom: 1, fillFrom: LATE_FILL };
 }
 
+type Seat = PlayerView["players"][number];
+
+/** 保罗's gang markers still in hand (four in all, not player markers). */
+function gangInHand(player: Seat) {
+  return Math.max(0, 4 - (player.oripathy?.gangSlots.length ?? 4));
+}
+
+/**
+ * Markers this seat can still put on the map. Once 保罗 holds his round 3
+ * card he may place only gang influence, so his normal stock stops counting:
+ * counted, it made him value placing specials and the deploy main action as
+ * if a full stock were left, and about one placement a game was lost.
+ */
+export function placeableMarkers(player: Seat) {
+  if (player.oripathy?.entrepreneur !== "paul") return player.availableMarkers;
+  const gang = gangInHand(player);
+  return player.oripathy.dilemmas.some((d) => d.round === 3)
+    ? gang
+    : player.availableMarkers + gang;
+}
+
+/**
+ * 保罗's own choices that only lose (measured in 270 hard games, about one
+ * placement a game): a score that overrides the usual one, or undefined.
+ * - Which own influence his round 1 B quick action replaces: a gang marker
+ *   comes back to hand and pays a normal influence at his city first; a
+ *   normal one is only swapped, and once he must place gang influence with
+ *   none in hand it is lost. With none in hand all four gang markers are on
+ *   the map, so one is always there to pick.
+ * - Which influence his round 5 quick action removes at his city: only his
+ *   own can be there, and a gang marker comes back to hand while his round 1
+ *   effect puts a normal influence in its place; a normal one is just lost.
+ * - His round 3 A quick action (two resources) with nowhere to place: below
+ *   the end of turn (-100), so it is left unused.
+ */
+export function paulScore(
+  view: PlayerView,
+  action: { command: { type: string; action?: string } },
+  kind: string,
+  id: string,
+): number | undefined {
+  const me = view.players.find((p) => p.id === view.me);
+  const paul = me?.oripathy?.entrepreneur === "paul" ? me.oripathy : undefined;
+  if (!me || !paul) return undefined;
+  if (kind === "o:replace-own") return paul.gangSlots.includes(id) ? 10 : 0;
+  // 第 5 回合快速行动在城市点移除两个影响力。移帮派会把帮派收回手里，
+  // 第 1 回合的效果还会在原点补一个普通影响力；移普通则是真的少了一个。
+  if (kind === "o:local-two-remove")
+    return paul.gangSlots.includes(id) &&
+      paul.dilemmas.some((d) => d.round === 1) &&
+      me.availableMarkers > 0
+      ? 10
+      : 0;
+  if (kind || action.command.type !== "ability") return undefined;
+  if (action.command.action === "dilemma:3:quick" && placementRoom(view) === 0)
+    return -200;
+  return undefined;
+}
+
 /**
  * Empty slots this seat could place influence on now, as the rules allow
  * (resource sites without a rival city, outside a locked region and the
@@ -371,11 +430,7 @@ export function drawPatternPlan(
 export function placementRoom(view: PlayerView, sites?: string[]) {
   const me = view.players.find((p) => p.id === view.me);
   if (!me) return 0;
-  const gang =
-    me.oripathy?.entrepreneur === "paul"
-      ? Math.max(0, 4 - me.oripathy.gangSlots.length)
-      : 0;
-  const markers = me.availableMarkers + gang;
+  const markers = placeableMarkers(me);
   if (markers <= 0) return 0;
   const lock = view.oripathy?.lock?.region;
   const security = view.oripathy?.security ?? [];

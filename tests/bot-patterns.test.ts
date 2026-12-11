@@ -6,6 +6,8 @@ import {
   facilityAppeal,
   layoutFit,
   patternProgress,
+  paulScore,
+  placeableMarkers,
   placementRoom,
   reservedLayout,
   specialGains,
@@ -189,5 +191,103 @@ describe("样式特殊行动按效果估值", () => {
     expect(
       specialGains(projectView(state, "p0"), "industrial-core").blocksRole,
     ).toBe(false);
+  });
+});
+
+describe("保罗拿了第 3 回合抉择牌后只能放帮派影响力", () => {
+  /** A 3-player Oripathy game where p0 plays 保罗 with the given state. */
+  function paulGame(round3: boolean, gangSlots: string[], sides = "B") {
+    const state = createGame(
+      Array.from({ length: 3 }, (_, i) => ({ id: `p${i}`, name: `人机 ${i}` })),
+      { seed: 5, expansion: true, oripathy: true, expert: true },
+    );
+    state.players[0].oripathy = {
+      entrepreneur: "paul",
+      dilemmas: [
+        { round: 1, side: sides as "A" | "B", used: false, marker: true },
+        ...(round3
+          ? [{ round: 3, side: "A" as const, used: false, marker: true }]
+          : []),
+      ],
+      markers: 0,
+      gangSlots,
+      awards: [],
+      blueprint: [],
+    };
+    for (const slot of gangSlots) {
+      const [site, i] = slot.split(":");
+      state.sites[site].slots[Number(i)] = "p0";
+    }
+    return state;
+  }
+  const gangSites = (state: GameState, n: number) =>
+    Object.keys(state.sites)
+      .slice(0, n)
+      .map((id) => `${id}:0`);
+
+  it("可放数量只算手里的帮派标记，普通库存不再计入", () => {
+    const before = paulGame(false, []);
+    const me = projectView(before, "p0").players[0];
+    expect(placeableMarkers(me)).toBe(me.availableMarkers + 4);
+    const probe = paulGame(true, []);
+    const all = paulGame(true, gangSites(probe, 4));
+    expect(placeableMarkers(projectView(all, "p0").players[0])).toBe(0);
+    expect(placementRoom(projectView(all, "p0"))).toBe(0);
+    expect(specialYield(projectView(all, "p0"), "mobilize")).toBe(0);
+    const three = paulGame(true, gangSites(probe, 3));
+    expect(placeableMarkers(projectView(three, "p0").players[0])).toBe(1);
+  });
+
+  it("替换自己的影响力时优先换帮派标记", () => {
+    const probe = paulGame(true, []);
+    const [g1, g2, g3, g4] = gangSites(probe, 4);
+    const state = paulGame(true, [g1, g2, g3, g4]);
+    const view = projectView(state, "p0");
+    const act = { command: { type: "choice" } };
+    expect(paulScore(view, act, "o:replace-own", g1)).toBe(10);
+    expect(paulScore(view, act, "o:replace-own", "X-99:0")).toBe(0);
+    const early = projectView(paulGame(false, [g1]), "p0");
+    expect(paulScore(early, act, "o:replace-own", "X-99:0")).toBe(0);
+  });
+
+  it("第 5 回合移除城市驻军时优先移自己的帮派", () => {
+    const probe = paulGame(true, []);
+    const [g1] = gangSites(probe, 1);
+    const view = projectView(paulGame(true, [g1]), "p0");
+    const act = { command: { type: "choice" } };
+    expect(paulScore(view, act, "o:local-two-remove", g1)).toBe(10);
+    expect(paulScore(view, act, "o:local-two-remove", "X-99:1")).toBe(0);
+    // No normal influence left: the round 1 effect puts nothing back.
+    view.players[0].availableMarkers = 0;
+    expect(paulScore(view, act, "o:local-two-remove", g1)).toBe(0);
+  });
+
+  it("只会白付代价的快速行动排在结束回合之后", () => {
+    const probe = paulGame(true, []);
+    const quick = (action: string) => ({
+      command: { type: "ability", action },
+    });
+    // No gang marker left to place: two resources for nothing.
+    const stuck = projectView(paulGame(true, gangSites(probe, 4)), "p0");
+    stuck.players[0].oripathy!.gangSlots = ["X-1:0", "X-2:0", "X-3:0", "X-4:0"];
+    expect(paulScore(stuck, quick("dilemma:3:quick"), "", "")).toBe(-200);
+    const free = projectView(paulGame(true, []), "p0");
+    expect(paulScore(free, quick("dilemma:3:quick"), "", "")).toBeUndefined();
+  });
+
+  it("其他企业家不受影响", () => {
+    const state = game(["military"]);
+    const view = projectView(state, "p0");
+    expect(placeableMarkers(view.players[0])).toBe(
+      view.players[0].availableMarkers,
+    );
+    expect(
+      paulScore(
+        view,
+        { command: { type: "ability", action: "dilemma:3:quick" } },
+        "",
+        "",
+      ),
+    ).toBeUndefined();
   });
 });
