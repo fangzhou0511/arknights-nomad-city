@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { scoreChanges, scoreGroups } from "../apps/web/src/score-breakdown.ts";
 import type { GameEvent, PlayerView } from "../packages/rules/src/types.ts";
+import {
+  applyCommand,
+  createGame,
+  projectView,
+} from "../packages/rules/src/engine.ts";
 
 const wallet = (score: number) => ({
   rock: 0,
@@ -29,6 +34,33 @@ function view(entries: [string | null, string, number?][]) {
 }
 
 describe("分数组成", () => {
+  it("把城建开拓区扣分记到样式行动", () => {
+    const start = createGame(
+      [
+        { id: "me", name: "甲" },
+        { id: "op", name: "乙" },
+      ],
+      { seed: 7, expansion: true },
+    );
+    start.phase = "actions";
+    start.queue = [];
+    start.decision = null;
+    start.players[0].city = "B-01";
+    start.players[0].claims = [
+      { patternId: "city-expansion", cooldown: 0, uses: 2 },
+    ];
+    start.patterns = ["city-expansion"];
+    const after = applyCommand(start, "me", {
+      type: "special",
+      patternId: "city-expansion",
+    });
+    expect(scoreChanges(projectView(after, "me"), "me")).toContainEqual({
+      round: 1,
+      delta: -1,
+      group: "样式行动",
+      source: "样式行动 城建开拓区",
+    });
+  });
   it("按日志里的余额变化逐条记下得分和扣分，并写明来源", () => {
     const v = view([
       ["me", "使用 山 · 策略后计谋"],

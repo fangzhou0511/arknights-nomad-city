@@ -64,6 +64,8 @@ function cause(
         source: `${names[e.actor] ?? "对手"} 把 ${m[1]} 改为公路，补偿被移除的影响力`,
         group: "对手给的分",
       };
+    if (mine && (m = /^使用 特殊行动 · (.+?)(?: · |$)/.exec(text)))
+      return { source: `样式行动 ${m[1]}`, group: "样式行动" };
     if (mine && (m = /^使用 (.+?) · /.exec(text)))
       return { source: `角色 ${m[1]}`, group: "角色" };
     if (mine && (m = /^(.+?)：选择干员或获得 1 分/.exec(text)))
