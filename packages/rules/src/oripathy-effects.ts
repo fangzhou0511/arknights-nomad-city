@@ -14,6 +14,7 @@ import {
 } from "./data.ts";
 import { specialLabel } from "./special-label.ts";
 import {
+  AWARD_TEXT,
   ENTREPRENEURS,
   FLOW_ROLES,
   oripathyArt,
@@ -961,14 +962,7 @@ export function executeOripathy(
         s.oripathy.awards.map((award) =>
           o(
             award,
-            (
-              {
-                "1184": "快速触发企业",
-                "1185": "立即获得 1 分",
-                "1186": "获得 20 金券并修建两条公路",
-                "1187": "持续收尾奖励",
-              } as Record<string, string>
-            )[award],
+            AWARD_TEXT[award],
             [t("o:award-at", id, { award })],
             undefined,
             oripathyArt(award),
@@ -980,6 +974,7 @@ export function executeOripathy(
       if (!s.oripathy.awards.includes(data.award))
         throw new Error("授勋牌已经被取走");
       s.oripathy.awards = s.oripathy.awards.filter((v) => v !== data.award);
+      (s.oripathy.awardsTaken ??= {})[data.award] = id;
       if (data.award === "1185") prepend(s, [g(id, { score: 1 })]);
       else if (data.award === "1186")
         prepend(s, [g(id, { cash: 20 }), t("o:award-road", id, { count: 2 })]);

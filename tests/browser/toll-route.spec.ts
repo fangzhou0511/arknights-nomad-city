@@ -66,6 +66,13 @@ test("采集路线按收款人上色，可改走同价航道把路费付给银�
   await expect(
     panel.locator(".route-target-list .picked", { hasText: "A-03" }),
   ).toBeVisible();
+  // The way back over the rival's road names them in their seat colour.
+  await expect(panel.locator(".route-alternatives small")).toHaveText(
+    "同样的路费，也可以换一条航道：",
+  );
+  const payee = panel.locator(".route-alternatives .named-player").first();
+  await expect(payee).toBeVisible();
+  await expect(payee).toHaveAttribute("style", /--seat-color: #66a89d/);
   await page.screenshot({
     path: `test-results/${info.project.name}-toll-route-bank.png`,
     animations: "disabled",

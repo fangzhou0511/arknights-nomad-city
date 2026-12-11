@@ -837,11 +837,15 @@ function GameRoom({
       game?.players.map((p) => [p.id, p.city]) ?? [],
     );
     const shouldOpen =
-      isMine &&
-      (decision?.kind === "event" || !game?.actions.some((a) => a.target)) &&
-      !["select-role", "trim", "o:cover-flow", "toll", "harvest"].includes(
-        decision?.kind ?? "",
-      );
+      (isMine &&
+        (decision?.kind === "event" || !game?.actions.some((a) => a.target)) &&
+        !["select-role", "trim", "o:cover-flow", "toll", "harvest"].includes(
+          decision?.kind ?? "",
+        )) ||
+      // A special action or card that grants another main action opens the
+      // window on the actions still open, instead of leaving only the map's
+      // placement prompt (拓荒指挥中枢 read as "place influence now").
+      (!!game && !decision && extraMains(game, room.me) > 0);
     const nextWindow = decision?.kind === "event" ? "event" : "action";
     // Show the landing before the resulting event covers the map. This changes
     // presentation timing only; the server choice remains pending throughout.
@@ -1281,6 +1285,23 @@ function GameRoom({
     }
     chooseSite(id);
   };
+  /** Explores the site as the main action; false when it cannot be explored. */
+  const exploreSite = (id: string) => {
+    if (!game || net.busy || net.status !== "online") return false;
+    const exploration = game.explorationTargets?.find((p) => p.target === id);
+    if (!exploration) return false;
+    const main = game.actions.find(
+      (a) => a.command.type === "main" && a.command.action === "explore",
+    );
+    if (!main) return true;
+    queuedMove.current = {
+      ...exploration,
+      revision: game.revision,
+      kind: "explore",
+    };
+    submit(main, { placement: null, city: null, influence: null });
+    return true;
+  };
   const quickSite = (id: string) => {
     if (!game || net.busy || net.status !== "online") return;
     // A double click only acts when the site offers one thing to do. Where it
@@ -1296,20 +1317,7 @@ function GameRoom({
       pickSite(id);
       return;
     }
-    const exploration = game.explorationTargets?.find((p) => p.target === id);
-    if (exploration) {
-      const main = game.actions.find(
-        (a) => a.command.type === "main" && a.command.action === "explore",
-      );
-      if (!main) return;
-      queuedMove.current = {
-        ...exploration,
-        revision: game.revision,
-        kind: "explore",
-      };
-      submit(main, { placement: null, city: null, influence: null });
-      return;
-    }
+    if (exploreSite(id)) return;
     if (["explore", "initial-node"].includes(game.decision?.kind ?? "")) {
       const option = game.actions.find((a) => a.target === id);
       if (option)
@@ -1865,7 +1873,7 @@ function GameRoom({
                 }}
                 onExplore={() => {
                   setSiteMenu(null);
-                  quickSite(siteMenu.id);
+                  exploreSite(siteMenu.id);
                 }}
                 onPlace={() => {
                   const placement = placements.find(
@@ -1927,9 +1935,9 @@ function GameRoom({
                                 ? `${confirm.target} · 双击落城，或确认此处`
                                 : "选择高亮资源点 · 双击落城"
                               : (decision?.title ??
-                                (placements.length
-                                  ? "点击地图高亮位置，放置影响力"
-                                  : "打开行动窗口，安排本轮行动"))}
+                                (extraMains(game, room.me)
+                                  ? `还可执行 ${extraMains(game, room.me)} 次主要行动：打开窗口选择${placements.length ? "，或点击地图放置影响力" : ""}`
+                                  : turnHint(game, placements.length > 0)))}
                       </strong>
                     </div>
                     {!waiting && (
@@ -2462,3 +2470,36 @@ createRoot(document.getElementById("root")!).render(
     </EntryBootstrap>
   </React.StrictMode>,
 );
+
+/**
+ * Main actions this seat still has beyond its turn's own one, while it is
+ * this seat's turn with no choice pending: a special action or card granted
+ * them (拓荒指挥中枢, 商业区, 工业核心). Zero otherwise.
+ */
+function extraMains(game: PlayerView, me: string | null | undefined) {
+  if (game.phase !== "actions" || game.decision || game.parallel) return 0;
+  if (game.players[game.active]?.id !== me || game.mainDone) return 0;
+  return game.extraOnly || game.mainRemaining > 1 ? game.mainRemaining : 0;
+}
+
+/**
+ * What the active player may still do this turn, said in full so a player who
+ * looks back at the table knows a main or special action is open, not only a
+ * placement on the map.
+ */
+function turnHint(game: PlayerView, canPlace: boolean) {
+  const main = game.actions.some(
+    (a) => a.group === "main" && a.command.type !== "special",
+  );
+  const special = game.actions.some((a) => a.command.type === "special");
+  const quick = game.actions.some((a) => a.group === "quick");
+  const open = [main && "主要", special && "特殊", quick && "角色"].filter(
+    (v): v is string => !!v,
+  );
+  if (!open.length) return "本轮行动已做完：打开窗口结束本轮";
+  const list =
+    open.length > 1
+      ? `${open.slice(0, -1).join("、")}或${open.at(-1)}`
+      : open[0];
+  return `可以行动了：${list}行动${main && canPlace ? "；点地图高亮处可直接放影响力" : ""}`;
+}

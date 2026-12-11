@@ -45,6 +45,11 @@ export function RoleHand({
   };
 }) {
   const me = game.players.find((p) => p.id === game.me)!;
+  const selectedFlow = !!me.selected?.startsWith("o-flow-");
+  const roleLink = game.actions.some((a) => a.command.type === "role");
+  const flowLink = game.actions.some((a) =>
+    a.command.mode?.startsWith("flow|"),
+  );
   const quick = useQuickActivate();
   const picking =
     ["select-role", "trim", "o:cover-flow"].includes(
@@ -427,17 +432,29 @@ export function RoleHand({
         // corner, each a card back with its name; a click shows the card.
         <div className="selected-role-summary">
           {me.selected && (
+            // A Flow covered as the round's role looks like the extra Flow
+            // beside it: its face, in the Flow colour.
             <button
-              className="selected-role"
+              className={`selected-role ${selectedFlow ? "covered-flow" : ""}`}
               onClick={() => detail(me.selected!)}
               aria-label="查看本回合盖放的角色"
             >
               <img
-                src={assetUrl(roleCardBack(me.seat, me.selected))}
-                alt="本回合盖放的角色牌背"
+                src={assetUrl(
+                  selectedFlow
+                    ? ROLE_BY_ID[me.selected].image
+                    : roleCardBack(me.seat, me.selected),
+                )}
+                alt={selectedFlow ? "" : "本回合盖放的角色牌背"}
               />
               <span>
-                <small>{me.revealed ? "本回合角色" : "已秘密盖放"}</small>
+                <small>
+                  {selectedFlow
+                    ? `${me.revealed ? "本回合" : "秘密盖放"} · 流形`
+                    : me.revealed
+                      ? "本回合角色"
+                      : "已秘密盖放"}
+                </small>
                 <strong>{ROLE_BY_ID[me.selected].name}</strong>
               </span>
             </button>
@@ -457,23 +474,29 @@ export function RoleHand({
               </span>
             </button>
           ))}
-          {game.actions.some((a) => a.command.type === "role") && (
-            <button
-              className="role-ability-link"
-              disabled={disabled}
-              onClick={onAction}
-            >
-              安排角色能力 →
-            </button>
-          )}
-          {game.actions.some((a) => a.command.mode?.startsWith("flow|")) && (
-            <button
-              className="role-ability-link"
-              disabled={disabled}
-              onClick={onAction}
-            >
-              安排流形能力 →
-            </button>
+          {(roleLink || flowLink) && (
+            // Stacked, so a second covered Flow does not push the row into
+            // the hand.
+            <div className="role-ability-links">
+              {roleLink && (
+                <button
+                  className="role-ability-link"
+                  disabled={disabled}
+                  onClick={onAction}
+                >
+                  安排角色能力 →
+                </button>
+              )}
+              {flowLink && (
+                <button
+                  className="role-ability-link"
+                  disabled={disabled}
+                  onClick={onAction}
+                >
+                  安排流形能力 →
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}

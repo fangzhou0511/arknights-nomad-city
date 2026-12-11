@@ -378,7 +378,7 @@
   opacity: 1;
   cursor: progress;
 }
-/* Another road at the same toll, so the player picks whom they pay. */
+/* Another road at the same or a lower toll, so the player picks whom they pay. */
 .route-alternatives {
   display: grid;
   gap: 5px;
@@ -399,6 +399,13 @@
 }
 .route-alternatives button::before {
   content: "⇄ ";
+}
+.route-alternatives button.cheaper {
+  border-style: solid;
+  border-color: #9fc77a;
+}
+.route-alternatives button.cheaper > b {
+  color: #b8e08f;
 }
 .toll-breakdown {
   list-style: none;
@@ -445,7 +452,7 @@
   color: #eee1b4;
   font-size: 12px;
 }
-.toll-recipients img {
+.toll-recipients .entrepreneur-image {
   width: 34px;
   height: 34px;
   border-radius: 50%;

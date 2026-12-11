@@ -6,6 +6,7 @@ import {
   type HistoryRow,
 } from "../apps/server/src/history.ts";
 import * as v024 from "../apps/server/src/replay/v024/engine.ts";
+import * as v025 from "../apps/server/src/replay/v025/engine.ts";
 import {
   applyCommand,
   getLegalActions,
@@ -120,4 +121,44 @@ describe("v0.24.0 存档和历史兼容", () => {
     expect(next.sites["A-02"].slots[0]).toBeNull();
     expect(next.players[0].oripathy!.dilemmas[0].marker).toBe(true);
   });
+});
+
+it("复盘 v0.25.1 的指挥中枢行动，并沿原时间线接续新版指令", () => {
+  const start = v025.createGame(seats, { seed: 7, oripathy: true });
+  start.phase = "actions";
+  start.round = 2;
+  start.decision = null;
+  start.queue = [];
+  start.players[0].city = "B-01";
+  start.players[0].claims = [
+    { patternId: "command-center", cooldown: 0, uses: 2 },
+  ];
+  start.patterns = ["command-center"];
+  const special = { type: "special", patternId: "command-center" } as const;
+  const old = v025.applyCommand(start, "a", special);
+  expect(old.log).toHaveLength(start.log.length);
+  expect(applyCommand(start, "a", special).log.at(-1)?.text).toContain(
+    "拓荒指挥中枢",
+  );
+  const main = v025
+    .getLegalActions(old, "a")
+    .find((a) => a.command.type === "main")!.command;
+  const oldAfter = v025.applyCommand(old, "a", main);
+  const pick = getLegalActions(oldAfter, "a")[0].command;
+  const current = applyCommand(oldAfter, "a", pick);
+  const row25 = (game: GameState, command: Command) => ({
+    kind: "command" as const,
+    logLength: game.log.length,
+    body: JSON.stringify({ playerId: "a", engine: "v0.25", command }),
+  });
+  const currentRow = commandRow(current, "a", pick);
+  expect(JSON.parse(currentRow.body).engine).toBe("v0.26");
+  const rows = numbered([
+    snapshotRow("start", start),
+    row25(old, special),
+    row25(oldAfter, main),
+    currentRow,
+  ]);
+  expect(rebuild(rows, current, oldAfter.log.length)).toEqual(oldAfter);
+  expect(rebuild(rows, current, current.log.length)).toEqual(current);
 });

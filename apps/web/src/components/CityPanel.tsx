@@ -19,8 +19,11 @@ import type {
   PlayerView,
 } from "../../../../packages/rules/src/types.ts";
 import { ResourceStock } from "./ResourceStock.tsx";
+import { ScoreDetail } from "./ScoreDetail.tsx";
 import { PresidentBadge } from "./TableMotion.tsx";
 import { lastingStatus } from "../role-status.ts";
+import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
+import { entrepreneurTitle } from "../entrepreneur.ts";
 
 type CityPlayer = PlayerView["players"][number];
 type ShowDetail = (value: {
@@ -58,13 +61,10 @@ export function CityPanel({
             style={{ "--seat-color": PLAYER_COLORS[p.seat] } as CSSProperties}
             aria-label={`查看${p.name}的城市`}
             aria-pressed={p.id === playerId}
-            title={p.name}
+            title={entrepreneurTitle(p)}
             onClick={() => onPlayerChange(p.id)}
           >
-            <img
-              src={assetUrl(`/assets/avatar-${p.seat}.webp?v=founders`)}
-              alt=""
-            />
+            <EntrepreneurPortrait player={p} />
             <span className="city-owner-name">{p.name}</span>
             {p.id === game.me && <small>你</small>}
             <span className="city-owner-symbol" aria-hidden="true">
@@ -76,6 +76,7 @@ export function CityPanel({
       {/* Changing the owner resets inspection and number animations; live updates do not. */}
       <CityContents
         key={player.id}
+        game={game}
         player={player}
         president={game.players[game.first]?.id === player.id}
         pending={!!game.oripathy?.pendingRulings}
@@ -86,11 +87,13 @@ export function CityPanel({
 }
 
 function CityContents({
+  game,
   player: p,
   president,
   pending = false,
   onDetail,
 }: {
+  game: PlayerView;
   player: CityPlayer;
   president: boolean;
   /** The game's trial-rulings switch (see pendingRulings in the rules). */
@@ -101,6 +104,7 @@ function CityContents({
     p.built[7] ? 7 : Number(Object.keys(p.built)[0] ?? 0),
   );
   const previewId = useId();
+  const [scoreOpen, setScoreOpen] = useState(false);
   const gridRef = useRef<HTMLDivElement>(null);
   // A declared pattern picked below: its facilities light up in the grid.
   const [claimFocus, setClaimFocus] = useState<number | null>(null);
@@ -155,7 +159,25 @@ function CityContents({
             <i aria-hidden="true"> / </i>手牌 <b>{p.handCount}</b>
           </span>
         </div>
-        <ResourceStock wallet={p.wallet} />
+        <ResourceStock
+          wallet={p.wallet}
+          scoreAction={
+            <button
+              className="score-detail-toggle"
+              aria-expanded={scoreOpen}
+              onClick={() => setScoreOpen((v) => !v)}
+            >
+              详情
+            </button>
+          }
+        />
+        {scoreOpen && (
+          <ScoreDetail
+            game={game}
+            playerId={p.id}
+            onClose={() => setScoreOpen(false)}
+          />
+        )}
       </section>
       <div className="city-overview">
         <section
@@ -182,12 +204,21 @@ function CityContents({
             {cells.map((index) => {
               const facility = p.built[index];
               const data = facility ? FACILITY_BY_ID[facility.cardId] : null;
+              // Martin's stacks: the facilities under the top one, top first.
+              const buried = (facility?.layers ?? []).map(
+                (layer) => FACILITY_BY_ID[layer.cardId]?.name ?? "未知设施",
+              );
               return (
                 <button
                   key={index}
-                  className={`city-cell ${data ? `built facility-${data.color}` : "empty"} ${facility?.used ? "pattern-used" : ""} ${inspected === index ? "is-inspected" : ""} ${claimCells.has(index) ? "claim-member" : ""}`}
+                  className={`city-cell ${data ? `built facility-${data.color}` : "empty"} ${facility?.used ? "pattern-used" : ""} ${buried.length ? "is-stacked" : ""} ${inspected === index ? "is-inspected" : ""} ${claimCells.has(index) ? "claim-member" : ""}`}
                   data-cell={index}
-                  aria-label={`城市 ${index + 1} · ${data?.name ?? "空闲格位"}${facility?.used ? " · 已用于样式" : ""}`}
+                  aria-label={`城市 ${index + 1} · ${data?.name ?? "空闲格位"}${buried.length ? ` · 下层 ${buried.join("、")}` : ""}${facility?.used ? " · 已用于样式" : ""}`}
+                  title={
+                    buried.length
+                      ? `${data?.name} · ${buried.length + 1} 层\n下层：${buried.join("、")}`
+                      : undefined
+                  }
                   aria-controls={previewId}
                   onPointerEnter={() => setInspected(index)}
                   onFocus={() => setInspected(index)}
@@ -209,13 +240,20 @@ function CityContents({
                   )}
                   <span className="city-cell-index" aria-hidden="true">
                     {String(index + 1).padStart(2, "0")}
+                    {!!buried.length && (
+                      <em className="city-layer-count">
+                        {buried.length + 1} 层
+                      </em>
+                    )}
                   </span>
-                  <strong>{data?.name ?? "空闲"}</strong>
-                  {!!facility?.layers?.length && (
-                    <span className="city-layer-count">
-                      {facility.layers.length + 1} 层
-                    </span>
-                  )}
+                  <strong>
+                    {data?.name ?? "空闲"}
+                    {!!buried.length && (
+                      <span className="city-cell-buried">
+                        下层 {buried.join("、")}
+                      </span>
+                    )}
+                  </strong>
                   {facility?.used && (
                     <span className="city-cell-used" aria-hidden="true">
                       已宣告

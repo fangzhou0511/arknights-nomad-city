@@ -210,7 +210,9 @@ function removeInfluence(s: GameState, siteId: string, index: number): Step[] {
   if (gang) {
     p.oripathy!.gangSlots = p.oripathy!.gangSlots.filter((v) => v !== slot);
     if (hasDilemma(p, 1) && p.city)
-      steps.push(task("o:normal-place", owner, { targets: [p.city] }));
+      steps.push(
+        task("o:normal-place", owner, { targets: [p.city], city: true }),
+      );
   }
   const dorothy = p.persistent.find((v) => v.roleId === "dorothy");
   const removed = { slot, by: s.cause?.actor, how: s.cause?.text };
@@ -734,6 +736,10 @@ function planHarvest(
   tollExemptNodes = paulTollExemptNodes(s, id),
 ): Decision {
   const p = player(s, id);
+  const payable = selected.filter((n) => !tollExemptNodes?.includes(n));
+  // A site added later can reach one chosen earlier over its own roads (G-04
+  // over F-1 also reaches F-03): drop each road the plan no longer needs.
+  if (!free) roads = pruneHarvestRoads(s, id, payable, roads);
   const total = free ? 0 : roads.reduce((n, r) => n + roadCost(s, id, r), 0);
   const options = [
     option(
@@ -783,7 +789,6 @@ function planHarvest(
         .sort()
         .join("|");
     const seen = new Set([tolled(roads)]);
-    const payable = selected.filter((n) => !tollExemptNodes?.includes(n));
     for (const node of payable) {
       const others = payable.filter((n) => n !== node);
       const base = pruneHarvestRoads(s, id, others, roads);
@@ -818,7 +823,12 @@ function planHarvest(
     const exempt = tollExemptNodes?.includes(node);
     const nextRoads = exempt
       ? roads
-      : [...new Set([...roads, ...routeTo(s, id, node, roads).roads])];
+      : pruneHarvestRoads(
+          s,
+          id,
+          [...payable, node],
+          [...new Set([...roads, ...routeTo(s, id, node, roads).roads])],
+        );
     const cost = free
       ? 0
       : nextRoads.reduce((sum, r) => sum + roadCost(s, id, r), 0);
@@ -3554,6 +3564,9 @@ function execute(s: GameState, step: Step) {
         for (const c of p.claims)
           if (c.patternId === pattern.id) c.cooldown = 1;
         if (claim.uses > 0) claim.uses--;
+        // The journal names the pattern and what it does, uses left included
+        // (a borrowed pattern is named by the choice that borrowed it).
+        log(s, id, `使用 ${specialLabel(p, pattern.id)}`);
       }
       if (
         !data.borrowed &&

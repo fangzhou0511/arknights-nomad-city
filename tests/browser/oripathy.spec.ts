@@ -502,3 +502,105 @@ test("淬羽赫默锁定的区块：锁标记压在航道上也清楚，指向�
   await page.mouse.move(5, 5);
   await expect(tip).toHaveCount(0);
 });
+
+test("梅兰德 4 级列出剩余授勋牌，已被取走的标出去向", async ({
+  page,
+}, info) => {
+  const { id } = await infectionFixture(page);
+  const names: string[] = [];
+  setInfectionGame(id, (game) => {
+    const [a, b, c] = game.players;
+    names.push(a.name, b.name, c.name);
+    game.oripathy!.awards = ["1185"];
+    // A recorded taker, and one from an older save that only shows in hand.
+    game.oripathy!.awardsTaken = { "1186": c.id, "1187": a.id };
+    b.oripathy!.awards = ["1184"];
+    return game;
+  });
+  await page.reload();
+  await expect(page.locator(".room-toolbar")).toContainText("感染者");
+  const enterprise = page.getByRole("button", {
+    name: "合作企业",
+    exact: true,
+  });
+  if (!(await enterprise.isVisible())) {
+    await page
+      .getByRole("button", { name: "查看资源、玩家与城市", exact: true })
+      .click();
+  }
+  await enterprise.click();
+  await page.getByRole("button", { name: "查看梅兰德基金会企业板" }).click();
+  const pile = page.getByLabel("梅兰德授勋牌");
+  await expect(page.locator(".award-pile-left")).toHaveText("剩余授勋 1 / 4");
+  await expect(pile.locator('[data-award="1185"]')).not.toHaveClass(/is-taken/);
+  await expect(pile.locator('[data-award="1184"]')).toContainText(names[1]);
+  await expect(pile.locator('[data-award="1186"]')).toContainText(names[2]);
+  await expect(pile.locator('[data-award="1187"]')).toContainText(names[0]);
+  await pile.locator('[data-award="1186"]').hover();
+  await expect(pile.locator('[data-award="1186"] .award-tip')).toBeVisible();
+  await expect(pile.locator('[data-award="1186"] .award-tip')).toContainText(
+    "立即获得 20 金券，并把两条航道改为公路",
+  );
+  await page.locator(".enterprise-track").screenshot({
+    path: `test-results/${info.project.name}-maylander-awards.png`,
+  });
+  await pile.locator('[data-award="1187"] button').click();
+  const detail = page.getByRole("dialog", { name: /持续收尾奖励/ });
+  await expect(detail).toContainText("每回合收尾时获得 3 金券");
+  await expect(detail.locator("img")).toHaveAttribute("src", /oripathy\/1187/);
+});
+
+test("岩蹄安保企业板写明安保影响力和终身合约还剩多少", async ({
+  page,
+}, info) => {
+  const { id } = await infectionFixture(page);
+  let holder = "";
+  setInfectionGame(id, (game) => {
+    const sites = Object.entries(game.sites)
+      .filter(([, s]) => s.slots.length >= 2 && !s.publicRoad)
+      .slice(0, 3);
+    for (const [, s] of sites) s.slots[1] = null;
+    game.oripathy!.security = sites.map(([sid]) => `${sid}:1`);
+    game.oripathy!.contracts = [game.players[0].id];
+    holder = game.players[0].name;
+    return game;
+  });
+  await page.reload();
+  await expect(page.locator(".room-toolbar")).toContainText("感染者");
+  const enterprise = page.getByRole("button", {
+    name: "合作企业",
+    exact: true,
+  });
+  if (!(await enterprise.isVisible())) {
+    await page
+      .getByRole("button", { name: "查看资源、玩家与城市", exact: true })
+      .click();
+  }
+  await enterprise.click();
+  await page.getByRole("button", { name: "查看岩蹄安保企业板" }).click();
+  const supply = page.getByLabel("岩蹄安保供应");
+  await expect(supply).toContainText("安保影响力5/ 8 供应剩余 · 场上 3");
+  await expect(supply).toContainText(`终身安保合约1/ 2 剩余 · 持有：${holder}`);
+  await expect(supply.locator(".named-player")).toHaveText(holder);
+  await expect(supply.locator(".named-player")).toHaveCSS(
+    "color",
+    /rgb\((?!93, 70, 53)/,
+  );
+  await page.locator(".enterprise-desk").screenshot({
+    path: `test-results/${info.project.name}-stonehoove-supply.png`,
+  });
+  const term = page.locator(".enterprise-track .rule-term", {
+    hasText: "终身安保合约",
+  });
+  const tip = term.locator(".rule-term-tip");
+  await expect(tip).toBeHidden();
+  await term.hover();
+  await expect(tip).toBeVisible();
+  await expect(tip).toContainText("回合末常规采集");
+  await expect(tip).toContainText("立即采集（如雷姆必拓 4 级）不受合约影响");
+  await page.locator(".enterprise-desk").screenshot({
+    path: `test-results/${info.project.name}-contract-tip.png`,
+  });
+  await page.mouse.move(5, 5);
+  await expect(tip).toBeHidden();
+});

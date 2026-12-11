@@ -73,11 +73,39 @@ function ScoreBadge({ points }: { points: string }) {
 }
 
 /** Keep the rule wording intact while pairing amounts with official component art. */
+/**
+ * Terms on the boards whose effect is written nowhere else: underlined, and
+ * pointing at one shows what it does.
+ */
+const TERMS: Record<string, string> = {
+  终身安保合约:
+    "回合末常规采集时，有安保影响力的资源点也算作你可以采集的点（路费照付）；终局区域计分时，一个区域每有两个安保影响力，为你计一个影响力。全场共 2 份。企业特效触发的立即采集（如雷姆必拓 4 级）不受合约影响。",
+};
+
+function Term({ term }: { term: string }) {
+  const id = useId();
+  return (
+    <span className="rule-term" tabIndex={0} aria-describedby={id}>
+      {term}
+      <span className="rule-term-tip" role="tooltip" id={id}>
+        <b>{term}</b>
+        {TERMS[term]}
+      </span>
+    </span>
+  );
+}
+
 export function EnterpriseRuleText({ text }: { text: string }) {
-  const parts = text.split(/(\d+ (?:至纯源石|源岩|源石|异铁|金券|分数|分))/g);
+  const parts = text.split(
+    new RegExp(
+      `(\\d+ (?:至纯源石|源岩|源石|异铁|金券|分数|分)|${Object.keys(TERMS).join("|")})`,
+      "g",
+    ),
+  );
   return (
     <>
       {parts.map((part, i) => {
+        if (TERMS[part]) return <Term key={i} term={part} />;
         const match = /^(\d+) (至纯源石|源岩|源石|异铁|金券|分数|分)$/.exec(
           part,
         );
