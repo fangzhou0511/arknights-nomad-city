@@ -12,6 +12,7 @@ import {
   discountCosts,
   expertActions,
   hasDilemma,
+  obsoleteDilemmaMarker,
   paulBlocksCityMove,
   takeMarket,
   withoutStaleDilemmaMarkers,
@@ -1867,9 +1868,31 @@ function beginParallel(
   syncParallel(s);
 }
 
+/** Skip an obsolete on-map payment still pending in a saved decision. */
+function restoreDilemmaMarkers(saved: GameState): GameState {
+  const current = withoutStaleDilemmaMarkers(saved);
+  const decision = current.decision;
+  if (decision?.kind !== "o:dilemma-marker" || !decision.options.length)
+    return current;
+  const p = player(current, decision.playerId);
+  if (
+    !decision.options.every(
+      ({ steps }) =>
+        steps.length === 1 &&
+        steps[0].kind === "o:dilemma-marker-at" &&
+        obsoleteDilemmaMarker(p, Number(steps[0].data?.round)),
+    )
+  )
+    return current;
+  const s = current === saved ? structuredClone(saved) : current;
+  s.decision = null;
+  advance(s);
+  return s;
+}
+
 /** Upgrade pending legacy rounds without changing already paid fees or placed cards. */
-function withParallelPhase(saved: GameState): GameState {
-  const original = withoutStaleDilemmaMarkers(saved);
+function withParallelPhase(saved: GameState, historical = false): GameState {
+  const original = historical ? saved : restoreDilemmaMarkers(saved);
   if (original.parallel || !original.decision) return original;
   const kind =
     original.phase === "select"
@@ -4603,8 +4626,12 @@ export function scoreGame(s: GameState): ScoreLine[] {
     };
   });
 }
-export function projectView(s: GameState, id: string): PlayerView {
-  s = withParallelPhase(s);
+export function projectView(
+  s: GameState,
+  id: string,
+  { historical = false }: { historical?: boolean } = {},
+): PlayerView {
+  s = withParallelPhase(s, historical);
   player(s, id);
   const {
     queue,
@@ -4623,7 +4650,7 @@ export function projectView(s: GameState, id: string): PlayerView {
     s,
     parallel ? parallel.players[id].decision : representativeDecision,
   );
-  const actions = getLegalActions(s, id);
+  const actions = historical ? [] : getLegalActions(s, id);
   let decisionMap = decision?.map;
   // Old saves contain pending payments without a map snapshot.
   if (decision?.playerId === id && !decisionMap && decision.kind === "harvest")

@@ -102,6 +102,14 @@ const marked = (who: string, round: number, side: string) =>
           ? round !== 3
           : false;
 
+/** Also used when a saved decision is still waiting to take the marker. */
+export function obsoleteDilemmaMarker(p: Player, round: number) {
+  const dilemma = p.oripathy?.dilemmas.find((d) => d.round === round);
+  return (
+    !!dilemma && !marked(p.oripathy?.entrepreneur ?? "", round, dilemma.side)
+  );
+}
+
 /**
  * Older saves took a marker for dilemma sides that have no tactic (Agnes's
  * round 5 A). Clear those so the chip reads as a lasting effect and the
@@ -437,6 +445,7 @@ export function executeExpert(
     }
     case "o:dilemma-marker": {
       const d = e.dilemmas.find((v) => v.round === data.round)!;
+      if (obsoleteDilemmaMarker(p, d.round)) return true;
       if (c.stock(s, id) > 0) {
         d.marker = true;
         return true;
@@ -455,6 +464,7 @@ export function executeExpert(
       return true;
     }
     case "o:dilemma-marker-at": {
+      if (obsoleteDilemmaMarker(p, Number(data.round))) return true;
       const [site, index] = part(data.slot);
       if (s.sites[site].slots[index] !== id || e.gangSlots.includes(data.slot))
         throw new Error("需要自己的普通玩家标记");

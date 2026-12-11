@@ -9,6 +9,7 @@ COPY packages ./packages
 COPY tools/render-prime-piece.ts tools/render-president.ts tools/resource-pack.ts ./tools/
 COPY assets/original-labs.json ./assets/original-labs.json
 COPY assets/board-layout.json ./assets/board-layout.json
+COPY assets/board-roads.json ./assets/board-roads.json
 ARG NOMAD_RESOURCE_PACK_GITHUB_URL
 ARG NOMAD_RESOURCE_PACK_BAIDU_URL
 ARG NOMAD_RESOURCE_PACK_BAIDU_CODE

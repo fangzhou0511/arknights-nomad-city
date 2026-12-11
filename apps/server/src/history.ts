@@ -8,6 +8,7 @@ import type {
   GameState,
   PlayerView,
 } from "../../../packages/rules/src/types.ts";
+import { applyCommand as applyV024Command } from "./replay/v024/engine.ts";
 
 /**
  * How a room's game came to be, row by row, so a finished game can be shown
@@ -28,6 +29,8 @@ export type HistoryRow = {
 export type HistoryCommand = {
   playerId: string;
   command: Command;
+  /** Untagged commands were recorded by the v0.24.0 replay engine. */
+  engine?: "v0.25";
   /**
    * Journal entries the server added after the command itself, such as a
    * bot's remarks; replayed as they were written.
@@ -53,6 +56,7 @@ export function commandRow(
     body: JSON.stringify({
       playerId,
       command,
+      engine: "v0.25",
       ...(notes?.length ? { notes } : {}),
     } satisfies HistoryCommand),
   };
@@ -109,17 +113,25 @@ export function rebuild(
       const next = rows[j];
       if (next.kind === "start" || next.kind === "load") break;
       if (next.kind === "checkpoint") continue;
-      const { playerId, command, notes } = JSON.parse(
+      const { playerId, command, engine, notes } = JSON.parse(
         next.body,
       ) as HistoryCommand;
       const checked = state.log.length;
       try {
-        state = applyCommand(state, playerId, command);
+        if (engine === undefined)
+          state = applyV024Command(state, playerId, command);
+        else if (engine === "v0.25")
+          state = applyCommand(state, playerId, command);
+        else break;
       } catch {
         break;
       }
       if (notes) state = { ...state, log: [...state.log, ...notes] };
-      if (!agrees(state.log, final.log, checked)) break;
+      if (
+        state.log.length !== next.logLength ||
+        !agrees(state.log, final.log, checked)
+      )
+        break;
       if (state.log.length >= seq) return state;
     }
   }
@@ -128,6 +140,6 @@ export function rebuild(
 
 /** A read-only view of a rebuilt game: nothing in it can be acted on. */
 export function reviewView(state: GameState, playerId: string): PlayerView {
-  const view = projectView(state, playerId);
+  const view = projectView(state, playerId, { historical: true });
   return { ...view, actions: [], decision: null, parallel: null };
 }
