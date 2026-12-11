@@ -10,6 +10,8 @@ export function ExpeditionPermit({
   expansion,
   oripathy,
   expert,
+  pendingRulings,
+  onPendingRulings,
   onOripathy,
   onExpert,
   loading,
@@ -32,6 +34,9 @@ export function ExpeditionPermit({
   expansion: boolean;
   oripathy: boolean;
   expert: boolean;
+  /** Trial rulings for 阿米娅, 缪尔赛思 and 百炼嘉维尔, off by default. */
+  pendingRulings: boolean;
+  onPendingRulings: (enabled: boolean) => void;
   onOripathy: (enabled: boolean) => void;
   onExpert: (enabled: boolean) => void;
   loading: boolean;
@@ -153,15 +158,44 @@ export function ExpeditionPermit({
                   checked={expert}
                   onChange={(e) => onExpert(e.target.checked)}
                   disabled={loading}
+                  aria-label="感染者专家规则：企业家与抉择"
                 />
                 <span>
-                  企业家与抉择
+                  感染者专家规则：企业家与抉择
                   <small>
-                    原版可选专家规则 · 逆序选人、A／B 抉择与专属能力
+                    开局挑选企业家获得专属能力 · 第 1／3／5／7 回合选抉择 A／B
+                    面
                   </small>
                 </span>
               </label>
             )}
+            {/*
+              「待定角色裁定（试行）」开关暂时隐藏（2026-12-10）。
+              作者已确认按原版读法：阿米娅的合作协议在下一张角色牌强制发动；
+              百炼嘉维尔的丛林之魂没有距离限制，可移至任意已探索资源点；
+              缪尔赛思暂时沿用原版，流形用完后仍保持持续。
+              关闭开关就是原版读法，所以新开的房间都按原版进行。
+              试行读法的规则代码仍在引擎里，由 pendingRulings 控制，
+              测试也照常覆盖（见 engine.ts 的 pendingRulings）。
+              以后要重新试行，取消下面这段注释即可，服务器和存档都已支持。
+            {oripathy && (
+              <label className="permit-expert">
+                <input
+                  type="checkbox"
+                  checked={pendingRulings}
+                  onChange={(e) => onPendingRulings(e.target.checked)}
+                  disabled={loading}
+                />
+                <span>
+                  待定角色裁定（试行）
+                  <small>
+                    阿米娅自选回合使用 · 缪尔赛思流形用完进弃牌区 ·
+                    百炼嘉维尔按普通移动距离
+                  </small>
+                </span>
+              </label>
+            )}
+            */}
           </div>
         )}
         {!code && (

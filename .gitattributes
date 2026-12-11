@@ -7,3 +7,5 @@ Dockerfile text eol=lf
 *.png binary
 *.webp binary
 *.mp3 binary
+apps/server/src/replay/v024/*.ts linguist-generated
+apps/server/src/replay/v024/*.json linguist-generated

@@ -557,12 +557,19 @@
   border: 0;
   border-bottom: 1px solid #a38c69;
 }
+/* The president's statue sits above the score, in the score's column, so
+   the president's row is as wide for its text as every other row. In its own
+   column it narrowed the info and wrapped 「可用标记 · 手牌」 onto two lines. */
 .game-sidebar .player-row .president-badge.compact {
   position: static;
-  grid-column: 3;
+  grid-column: 4;
   grid-row: 1;
-  align-self: center;
+  align-self: start;
   justify-self: center;
+}
+.game-sidebar .player-row:has(> .president-badge) .entrepreneur-score {
+  align-self: start;
+  padding-top: 47px;
 }
 .game-sidebar .president-badge.compact .president-model,
 .game-sidebar .president-badge.compact .president-face {

@@ -295,9 +295,10 @@ test("棋桌、房间、联机大厅逐级返回并恢复原席位与对局", as
   expect(backBox.y + backBox.height).toBeLessThanOrEqual(tableBox.y + 1);
   await page.getByRole("button", { name: "拓荒日志", exact: true }).click();
   const journal = page.getByRole("dialog", { name: "拓荒日志", exact: true });
-  await expect(journal).toHaveAttribute("data-window-motion", "enter");
+  // The journal is a floating window beside the map, closed with its ×.
+  await expect(journal).toBeVisible();
   await journal
-    .getByRole("button", { name: "返回上一级", exact: true })
+    .getByRole("button", { name: "关闭窗口", exact: true })
     .click();
   await expect(journal).toHaveCount(0);
   await page.getByRole("button", { name: "返回房间大厅", exact: true }).click();

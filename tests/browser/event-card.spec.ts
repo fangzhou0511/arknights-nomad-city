@@ -196,10 +196,10 @@ test("三个结果完整排列，费用不足不展示非法按钮，支付后�
   );
   expect(wallet(id).cash).toBe(cash - 4);
   await expect(event).toHaveCount(0);
-  await expect(page.locator(".map-decision-title")).toContainText("移除影响力");
+  await expect(page.locator(".map-decision-title")).toContainText("放置影响力");
 });
 
-test("企业扩展事件展示替换原卡，第三选项和扣分升级均接续企业选择", async ({
+test("企业扩展事件展示替换原卡，第三选项和扣分升级（按牌面提升一级并触发特效）均接续企业选择", async ({
   page,
 }, info) => {
   const { id } = await fixture(page);
@@ -213,7 +213,7 @@ test("企业扩展事件展示替换原卡，第三选项和扣分升级均接�
     {
       id: "red-2",
       art: "/assets/cards-156/6.webp",
-      choice: "失去 1 分，提升同一家企业两级",
+      choice: "失去 1 分，选择一家企业提升一级并触发其企业特效",
       cost: "score" as const,
     },
   ]) {

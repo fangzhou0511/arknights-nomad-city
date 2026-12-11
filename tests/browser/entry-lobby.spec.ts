@@ -248,7 +248,10 @@ test("集结桌同步四人入座与准备，断线保留席位并阻止开局�
     ).toBeVisible();
     await expect(page.locator(".expedition-atmosphere")).toHaveCount(0);
     await expect(page.locator(".topbar.in-game")).toBeVisible();
-    await page.getByRole("button", { name: "关闭弹窗", exact: true }).click();
+    // Whoever opens the game is drawn at random: only that seat gets a
+    // choice window to close first.
+    const close = page.getByRole("button", { name: "关闭弹窗", exact: true });
+    if (await close.isVisible()) await close.click();
     await page.getByRole("button", { name: "返回游戏入口" }).click();
     await expect(page.locator(".topbar.staging-header")).toBeVisible();
     await expect(page.locator(".departure-entry")).toBeVisible();

@@ -284,7 +284,12 @@ export function rankBotActions(
     if (special !== undefined) return special;
     if (kind === "harvest") {
       if (id === "done") return 0;
-      if (id.startsWith("unselect:") || id === "reset") return -1000;
+      if (
+        id.startsWith("unselect:") ||
+        id.startsWith("route:") ||
+        id === "reset"
+      )
+        return -1000;
       const done = options.find((o) => o.id === "done");
       const previousCost =
         done?.preview?.tolls?.reduce((n, t) => n + t.amount, 0) ?? 0;

@@ -1,0 +1,123 @@
+import { describe, expect, it } from "vitest";
+import {
+  commandRow,
+  rebuild,
+  snapshotRow,
+  type HistoryRow,
+} from "../apps/server/src/history.ts";
+import * as v024 from "../apps/server/src/replay/v024/engine.ts";
+import {
+  applyCommand,
+  getLegalActions,
+  projectView,
+} from "../packages/rules/src/engine.ts";
+import type { Command, GameState } from "../packages/rules/src/types.ts";
+
+const seats = [
+  { id: "a", name: "甲" },
+  { id: "b", name: "乙" },
+  { id: "c", name: "丙" },
+];
+
+function legacyRow(game: GameState, playerId: string, command: Command) {
+  return {
+    kind: "command" as const,
+    logLength: game.log.length,
+    body: JSON.stringify({ playerId, command }),
+  };
+}
+
+const numbered = (rows: Omit<HistoryRow, "seq">[]): HistoryRow[] =>
+  rows.map((row, index) => ({ ...row, seq: index + 1 }));
+
+function oldDilemma(side: "A" | "B") {
+  const s = v024.createGame(seats, { seed: 7, oripathy: true, expert: true });
+  const agnes = s.players[0];
+  agnes.oripathy!.entrepreneur = "agnes";
+  // Spend the final available marker on the map to reach the old payment prompt.
+  agnes.oripathy!.markers = agnes.tokenLimit - 1;
+  s.sites["A-02"].slots[0] = agnes.id;
+  s.round = 5;
+  s.phase = "select";
+  s.queue = [];
+  s.decision = {
+    playerId: agnes.id,
+    kind: "o:dilemma",
+    title: "企业家抉择",
+    options: [
+      {
+        id: side,
+        label: `${side} 方案`,
+        steps: [
+          { kind: "o:dilemma-at", actor: agnes.id, data: { round: 5, side } },
+        ],
+      },
+    ],
+  };
+  return v024.applyCommand(s, agnes.id, { type: "choose", optionId: side });
+}
+
+describe("v0.24.0 存档和历史兼容", () => {
+  it("旧日志保持原样，升级前后的指令可沿同一条时间线回放", () => {
+    const start = v024.createGame(seats, { seed: 7 });
+    const first = start.decision!.playerId;
+    const oldCommand = v024.getLegalActions(start, first)[0].command;
+    const oldState = v024.applyCommand(start, first, oldCommand);
+    expect(oldState.log[start.log.length].text).toBe(oldCommand.optionId);
+    const next = oldState.decision!.playerId;
+    const modernCommand = getLegalActions(oldState, next)[0].command;
+    const modern = applyCommand(oldState, next, modernCommand);
+    expect(modern.log[oldState.log.length].text).toContain(
+      `${oldState.decision!.title} →`,
+    );
+    const history = numbered([
+      snapshotRow("start", start),
+      legacyRow(oldState, first, oldCommand),
+      commandRow(modern, next, modernCommand),
+    ]);
+    expect(rebuild(history, modern, start.log.length + 1)).toEqual(oldState);
+    expect(rebuild(history, modern, oldState.log.length + 1)).toEqual(modern);
+    expect(
+      rebuild(history.slice(0, 2), modern, oldState.log.length + 1),
+    ).toBeNull();
+  });
+
+  it("旧 5A 付款确实属于旧历史，回放不会套用新规则改写它", () => {
+    const pending = oldDilemma("A");
+    const command = v024.getLegalActions(pending, "a")[0].command;
+    const after = v024.applyCommand(pending, "a", command);
+    expect(after.sites["A-02"].slots[0]).toBeNull();
+    expect(after.players[0].oripathy!.dilemmas[0].marker).toBe(true);
+    const rows = numbered([
+      snapshotRow("start", pending),
+      legacyRow(after, "a", command),
+    ]);
+    expect(rebuild(rows, after, pending.log.length + 1)).toEqual(after);
+  });
+
+  it("继续旧 5A 存档时跳过付款，保留影响力并继续指令奖励", () => {
+    const saved: GameState = JSON.parse(JSON.stringify(oldDilemma("A")));
+    expect(saved.decision?.kind).toBe("o:dilemma-marker");
+    const oldPayment = saved.decision!.options[0].id;
+    const view = projectView(saved, "a");
+    expect(view.decision?.kind).toBe("o:commands");
+    expect(view.actions.map(({ command }) => command.optionId)).toEqual(["0"]);
+    expect(() =>
+      applyCommand(saved, "a", { type: "choose", optionId: oldPayment }),
+    ).toThrow();
+    const next = applyCommand(saved, "a", view.actions[0].command);
+    expect(next.sites["A-02"].slots[0]).toBe("a");
+    expect(next.players[0].oripathy!.dilemmas[0].marker).toBe(false);
+    expect(next.decision).toBeNull();
+    expect(saved.decision?.kind).toBe("o:dilemma-marker");
+  });
+
+  it("5B 的合法标记付款在旧存档中仍能处理", () => {
+    const saved = oldDilemma("B");
+    const view = projectView(saved, "a");
+    expect(view.decision?.kind).toBe("o:dilemma-marker");
+    const next = applyCommand(saved, "a", view.actions[0].command);
+    expect(next.sites["A-02"].slots[0]).toBeNull();
+    expect(next.players[0].oripathy!.dilemmas[0].marker).toBe(true);
+  });
+});

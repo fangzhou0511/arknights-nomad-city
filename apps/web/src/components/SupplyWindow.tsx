@@ -1,9 +1,17 @@
 import { assetUrl } from "../resource-media.ts";
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import {
   FACILITY_BY_ID,
   PATTERN_BY_ID,
+  PLAYER_COLORS,
   RESOURCE_NAMES,
+  ROLE_BY_ID,
   facilityText,
 } from "../../../../packages/rules/src/data.ts";
 import type {
@@ -12,8 +20,9 @@ import type {
   Resource,
 } from "../../../../packages/rules/src/types.ts";
 import type { CardDetail } from "./ActionComposer.tsx";
-import { ResourceToken } from "./TablePieces.tsx";
+import { PatternScoreBadge, ResourceToken, ScoreHex } from "./TablePieces.tsx";
 import { OwnWallet } from "./ResourceStock.tsx";
+import { uniqueConflict } from "../../../../packages/rules/src/unique.ts";
 
 export function SupplyWindow({
   game,
@@ -31,90 +40,141 @@ export function SupplyWindow({
   );
   const me = game.players.find((p) => p.id === game.me);
   const blueprint = me?.oripathy?.blueprint ?? [];
+  // Facilities a lasting role, such as 可露希尔, took out of the supply and
+  // holds for you: only you can build them, so they are offered here too.
+  const held = (me?.persistent ?? []).flatMap((effect) =>
+    effect.stash.map((instance) => ({ instance, roleId: effect.roleId })),
+  );
+  const [peek, setPeek] = useState(false);
+  const section = useRef<HTMLElement>(null);
+  // The window's title bar stays pinned while the cards scroll; the header
+  // sticks just under it, so it needs the bar's height. Phone pages scroll
+  // below the bar already, so there the header sticks at the top.
+  useLayoutEffect(() => {
+    if (section.current?.closest(".phone-page-viewport")) return;
+    const heading = section.current
+      ?.closest("dialog")
+      ?.querySelector<HTMLElement>(".modal-heading");
+    if (!heading) return;
+    const measure = () =>
+      section.current?.style.setProperty(
+        "--modal-heading-height",
+        `${heading.offsetHeight}px`,
+      );
+    measure();
+    const resize = new ResizeObserver(measure);
+    resize.observe(heading);
+    return () => resize.disconnect();
+  }, []);
   return (
-    <section className="supply-workshop">
+    <section className="supply-workshop" ref={section}>
       <header className="supply-intro">
         <div>
           <small>公共设施供应</small>
           <h3>为城市挑选下一座设施</h3>
         </div>
+        {me && (
+          <button
+            className={`supply-city-toggle${peek ? " is-open" : ""}`}
+            aria-expanded={peek}
+            onClick={() => setPeek(!peek)}
+          >
+            <span aria-hidden="true">▦</span>
+            {peek ? "收起城市" : "我的城市"}
+          </button>
+        )}
         {/* What you hold, beside the prices, and still there scrolled down. */}
         {me && <OwnWallet wallet={me.wallet} />}
         <span>牌堆 {game.deckCounts.facility} 张</span>
+        {me && peek && <CityPeek built={me.built} />}
       </header>
       <p>
         查看费用与能力，选定设施后依次安排城市格和付款。建设完成后展示补入的新牌。
       </p>
       <div className="supply-cards">
-        {[...game.market, ...blueprint].map((instance, i) => {
-          const card = FACILITY_BY_ID[instance.split("@")[0]];
-          return (
-            <article
-              className={`supply-card ${card.color}`}
-              key={instance}
-              style={{ animationDelay: `${i * 65}ms` }}
-            >
-              <button
-                className="supply-card-art"
-                onClick={() =>
-                  onDetail({
-                    title: card.name,
-                    image: card.image,
-                    text: facilityText(card.id),
-                  })
-                }
-                aria-label={`查看${card.name}的牌面`}
+        {[...game.market, ...blueprint, ...held.map((v) => v.instance)].map(
+          (instance, i) => {
+            const holder = held.find((v) => v.instance === instance);
+            const card = FACILITY_BY_ID[instance.split("@")[0]];
+            const blocked = me && uniqueConflict(me.built, card.id);
+            return (
+              <article
+                className={`supply-card ${card.color} ${blocked ? "unique-blocked" : ""}`}
+                key={instance}
+                style={{ animationDelay: `${i * 65}ms` }}
               >
-                <img src={assetUrl(card.image)} alt={card.name} />
-              </button>
-              <strong>
-                {card.name}
-                <small> +{card.points} 分</small>
-              </strong>
-              {blueprint.includes(instance) && (
-                <small>马丁 · 私有建设图纸</small>
-              )}
-              {!!game.oripathy?.marketUnder[instance]?.length && (
-                <div className="supply-stack">
-                  <small>供应叠层 · 只能建设最上层</small>
-                  {game.oripathy.marketUnder[instance].map((under, index) => {
-                    const c = FACILITY_BY_ID[under.split("@")[0]];
-                    return (
-                      <button
-                        key={under}
-                        onClick={() =>
-                          onDetail({
-                            title: `下层 ${index + 1} · ${c.name}`,
-                            image: c.image,
-                            text: facilityText(c.id),
-                          })
-                        }
-                      >
-                        下层 {index + 1} · {c.name} ↗
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-              <div className="supply-cost">
-                {Object.entries(card.cost).map(([r, n]) => (
-                  <span key={r}>
-                    <ResourceToken type={r as Resource} />
-                    {n}
+                <button
+                  className="supply-card-art"
+                  onClick={() =>
+                    onDetail({
+                      title: card.name,
+                      image: card.image,
+                      text: facilityText(card.id),
+                    })
+                  }
+                  aria-label={`查看${card.name}的牌面`}
+                >
+                  <img src={assetUrl(card.image)} alt={card.name} />
+                </button>
+                <strong>
+                  {card.name}
+                  <small> +{card.points} 分</small>
+                </strong>
+                {blocked && (
+                  <small className="unique-blocked-tag">
+                    唯一 · 你已建{FACILITY_BY_ID[blocked].name}，无法建设
+                  </small>
+                )}
+                {blueprint.includes(instance) && (
+                  <small>马丁 · 私有建设图纸</small>
+                )}
+                {holder && (
+                  <span className="supply-held-tag">
+                    {ROLE_BY_ID[holder.roleId]?.name ?? "角色"}暂存 · 只有你能建
                   </span>
-                ))}
-                <small>或 {card.cashCost} 金券</small>
-              </div>
-              <button
-                className="secondary-button"
-                disabled={disabled || !build}
-                onClick={() => build && onAction(build, instance)}
-              >
-                筹建这座设施 →
-              </button>
-            </article>
-          );
-        })}
+                )}
+                {!!game.oripathy?.marketUnder[instance]?.length && (
+                  <div className="supply-stack">
+                    <small>供应叠层 · 只能建设最上层</small>
+                    {game.oripathy.marketUnder[instance].map((under, index) => {
+                      const c = FACILITY_BY_ID[under.split("@")[0]];
+                      return (
+                        <button
+                          key={under}
+                          onClick={() =>
+                            onDetail({
+                              title: `下层 ${index + 1} · ${c.name}`,
+                              image: c.image,
+                              text: facilityText(c.id),
+                            })
+                          }
+                        >
+                          下层 {index + 1} · {c.name} ↗
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                <div className="supply-cost">
+                  {Object.entries(card.cost).map(([r, n]) => (
+                    <span key={r}>
+                      <ResourceToken type={r as Resource} />
+                      {n}
+                    </span>
+                  ))}
+                  <small>或 {card.cashCost} 金券</small>
+                </div>
+                <button
+                  className="secondary-button"
+                  disabled={disabled || !build || !!blocked}
+                  onClick={() => build && onAction(build, instance)}
+                >
+                  {blocked ? "已建同名唯一设施" : "筹建这座设施 →"}
+                </button>
+              </article>
+            );
+          },
+        )}
       </div>
       <header className="supply-intro">
         <div>
@@ -146,6 +206,7 @@ export function SupplyWindow({
                 <span>
                   等级 {card.level} · {card.score} 分
                 </span>
+                <PatternDeclarers game={game} patternId={id} />
                 <button
                   className="secondary-button"
                   disabled={disabled}
@@ -167,6 +228,46 @@ export function SupplyWindow({
         })}
       </div>
     </section>
+  );
+}
+
+/**
+ * Who has declared a city pattern, and how many times: some patterns, such
+ * as 军工化区域, grow with every declaration of their own.
+ */
+function PatternDeclarers({
+  game,
+  patternId,
+}: {
+  game: PlayerView;
+  patternId: string;
+}) {
+  const effect = PATTERN_BY_ID[patternId]?.effect;
+  const declared = game.players
+    .map((p) => ({
+      p,
+      times: p.claims.filter((c) => c.patternId === patternId).length,
+    }))
+    .filter((v) => v.times > 0);
+  if (!declared.length)
+    return <span className="pattern-declarers is-empty">尚无人宣告</span>;
+  return (
+    <ul className="pattern-declarers" aria-label="已宣告的玩家">
+      {declared.map(({ p, times }) => (
+        <li
+          key={p.id}
+          style={{ "--seat-color": PLAYER_COLORS[p.seat] } as CSSProperties}
+        >
+          <b>{p.id === game.me ? "你" : p.name}</b>
+          <span>
+            宣告 {times} 次
+            {effect === "military" &&
+              ` · 执行放 ${Math.min(3, times)} 个影响力`}
+            {effect === "outpost" && ` · 执行移动 ${times} 次`}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -268,6 +369,8 @@ export type TableReceipt = {
   cells: string[];
   changes: { type: Resource; value: number }[];
   incoming: string[];
+  /** A declared pattern: its score shows as the card's own badge. */
+  pattern?: boolean;
 };
 /** `quiet`: the table is being reviewed, not played; moving through it is not news. */
 export function useTableReceipt(game?: PlayerView | null, quiet = false) {
@@ -322,6 +425,7 @@ export function useTableReceipt(game?: PlayerView | null, quiet = false) {
         .filter((r) => me.wallet[r] !== old.wallet[r])
         .map((type) => ({ type, value: me.wallet[type] - old.wallet[type] })),
       incoming,
+      pattern: !!claim,
     });
   }, [game?.revision, game?.me, quiet]);
   return { receipt, closeReceipt: () => setReceipt(null) };
@@ -351,7 +455,13 @@ export function ReceiptContents({
         <div className="receipt-changes">
           {receipt.changes.map((c) => (
             <span key={c.type}>
-              <ResourceToken type={c.type} />
+              {receipt.pattern && c.type === "score" ? (
+                <PatternScoreBadge image={receipt.image} />
+              ) : c.type === "score" ? (
+                <ScoreHex value={Math.abs(c.value)} label="分数" />
+              ) : (
+                <ResourceToken type={c.type} />
+              )}
               <b>
                 {c.value > 0 ? "+" : ""}
                 {c.value}
@@ -377,6 +487,73 @@ export function ReceiptContents({
         <button className="primary-button" onClick={onClose}>
           继续拓荒 →
         </button>
+      </div>
+    </div>
+  );
+}
+
+const PEEK_COLORS = [
+  ["red", "红"],
+  ["blue", "蓝"],
+  ["yellow", "黄"],
+  ["wild", "彩"],
+] as const;
+
+/** A look at your own city while choosing what to build: nothing to click. */
+function CityPeek({
+  built,
+}: {
+  built: PlayerView["players"][number]["built"];
+}) {
+  const counts: Record<string, number> = {};
+  for (const b of Object.values(built)) {
+    const color = FACILITY_BY_ID[b.cardId].color;
+    counts[color] = (counts[color] ?? 0) + 1;
+  }
+  const empty = 12 - Object.keys(built).length;
+  const declared = Object.values(built).filter((b) => b.used).length;
+  return (
+    <div className="supply-city-peek" aria-label="你的城市布局（仅供查看）">
+      <div className="supply-city-grid">
+        {Array.from({ length: 12 }, (_, index) => {
+          const b = built[index];
+          const card = b ? FACILITY_BY_ID[b.cardId] : null;
+          return card ? (
+            <div
+              key={index}
+              className={`supply-city-cell facility-${card.color}${b.used ? " is-used" : ""}`}
+              title={b.used ? `${card.name}（已用于宣告）` : card.name}
+              aria-label={b.used ? `${card.name}，已用于宣告` : card.name}
+            >
+              <img src={assetUrl(card.image)} alt="" draggable={false} />
+              {b.used && <em className="supply-declared">已宣告</em>}
+              <span>{card.name}</span>
+            </div>
+          ) : (
+            <div key={index} className="supply-city-cell is-empty">
+              <span>{index + 1}</span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="supply-city-summary">
+        <strong>
+          空格 <b>{empty}</b> / 12
+        </strong>
+        <div>
+          {PEEK_COLORS.filter(([c]) => counts[c]).map(([c, name]) => (
+            <span key={c} className={`facility-${c}`}>
+              {name} {counts[c]}
+            </span>
+          ))}
+        </div>
+        {declared > 0 && (
+          <p className="supply-declared-hint">
+            <em>已宣告</em> {declared}{" "}
+            座：已经用于宣告过样式，不能再参与新的样式宣告。
+          </p>
+        )}
+        <small>3 列 × 4 行 · 只是看看，建设时再选格位。虚线是空格。</small>
       </div>
     </div>
   );

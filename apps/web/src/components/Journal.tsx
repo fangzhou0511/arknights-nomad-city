@@ -50,6 +50,111 @@ const ROLE_EXIT = /^.+ (移出游戏|的持续效果结束(，.+)?)$/;
 const ROLE_LASTING = /^.+ 的持续效果生效$/;
 /** An entry that records a facility actually built, not the action choice. */
 const isBuild = (text: string) => /^建设 (?!·)/.test(text);
+/** Map slots count from one on the table: 「D-03 · 格 0」 reads 「D-03 · 第 1 格」. */
+const readable = (text: string) =>
+  text.replace(/ · 格 (\d+)/g, (_, n: string) => ` · 第 ${Number(n) + 1} 格`);
+
+/**
+ * What a placement, removal, move or swap of influence did, picked out with
+ * its own mark and colour so the four read apart at a glance. The colours
+ * (violet, raspberry, ink, olive) stay clear of the players' own colours.
+ */
+const INFLUENCE_VERBS = {
+  放置: { verb: "place", mark: "＋" },
+  移除: { verb: "remove", mark: "－" },
+  移动: { verb: "move", mark: "→" },
+  替换: { verb: "replace", mark: "⇄" },
+} as const;
+const INFLUENCE_PHRASE =
+  /((?:放置|移除|移动|替换)(?:一次|两次|一个|两个|\s*\d+\s*次|\s*\d+\s*个)?(?:自己的|岩蹄安保|安保|帮派)?影响力)/;
+type Seat = { name: string; seat: number };
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Player names in the text, in their seat colours. */
+function Names({ text, players }: { text: string; players: Seat[] }) {
+  const named = players.filter((p) => p.name);
+  if (!named.length) return <>{text}</>;
+  const pattern = new RegExp(
+    `(${[...named]
+      .sort((a, b) => b.name.length - a.name.length)
+      .map((p) => escape(p.name))
+      .join("|")})`,
+  );
+  return (
+    <>
+      {text.split(pattern).map((part, i) => {
+        const p = i % 2 ? named.find((v) => v.name === part) : undefined;
+        return p ? (
+          <span
+            key={i}
+            className="journal-name"
+            style={{ "--seat-color": PLAYER_COLORS[p.seat] } as CSSProperties}
+          >
+            {part}
+          </span>
+        ) : (
+          part
+        );
+      })}
+    </>
+  );
+}
+/** A stretch of text with its influence actions picked out, or not. */
+function Phrases({
+  text,
+  players,
+  chips,
+}: {
+  text: string;
+  players: Seat[];
+  chips: boolean;
+}) {
+  if (!chips) return <Names text={text} players={players} />;
+  return (
+    <>
+      {text.split(INFLUENCE_PHRASE).map((part, i) => {
+        const kind =
+          i % 2
+            ? INFLUENCE_VERBS[part.slice(0, 2) as keyof typeof INFLUENCE_VERBS]
+            : undefined;
+        return kind ? (
+          <span key={i} className="influence-verb" data-verb={kind.verb}>
+            <i aria-hidden="true">{kind.mark}</i>
+            {part}
+          </span>
+        ) : (
+          <Names key={i} text={part} players={players} />
+        );
+      })}
+    </>
+  );
+}
+/**
+ * One log entry's text. A choice reads as its question, then what was
+ * chosen; only the chosen option is picked out, since the question just
+ * lists what could be done.
+ */
+export function JournalText({
+  text,
+  answer,
+  players = [],
+}: {
+  text: string;
+  answer?: number;
+  players?: Seat[];
+}) {
+  if (!answer || text.slice(answer - 3, answer) !== " → ")
+    return <Phrases text={readable(text)} players={players} chips />;
+  const question = text.slice(0, answer - 3);
+  return (
+    <>
+      <Phrases text={readable(question)} players={players} chips={false} />
+      <span className="journal-chose">
+        {/[：？。，]$/.test(question) ? "" : "，"}选了
+      </span>{" "}
+      <Phrases text={readable(text.slice(answer))} players={players} chips />
+    </>
+  );
+}
 const PHASES: Record<string, string> = {
   setup: "开局",
   select: "盖放角色",
@@ -156,7 +261,7 @@ function Entry({
         role: "button",
         tabIndex: 0,
         "aria-pressed": reviewing === e.seq,
-        "aria-label": `回看第 ${e.round} 回合：${actor ? `${actor} ` : ""}${e.text}`,
+        "aria-label": `回看第 ${e.round} 回合：${actor ? `${actor} ` : ""}${readable(e.text)}`,
         title: "回看这一条记录时的棋桌",
         onClick: () => onReview(e.seq),
         onKeyDown: (event: KeyboardEvent) => {
@@ -179,7 +284,7 @@ function Entry({
             <PlayerName game={game} id={e.actor} />{" "}
           </>
         )}
-        {e.text}
+        <JournalText text={e.text} answer={e.answer} players={game.players} />
         <Changes game={game} row={row} />
       </p>
     </div>
@@ -195,8 +300,11 @@ export function Journal({
   onSummary,
   onReview,
   reviewing,
+  showAll = false,
 }: {
   game: PlayerView;
+  /** Show every entry at once, as a search through the journal needs. */
+  showAll?: boolean;
   onSummary?: (round: number) => void;
   /** After the game: open the table as it stood at an entry. */
   onReview?: (seq: number) => void;
@@ -211,7 +319,7 @@ export function Journal({
   // and an entry under review is always on the page.
   const cut = Math.max(0, rows.length - JOURNAL_LATEST);
   const reviewedAt = rows.findIndex((r) => r.event.seq === reviewing);
-  const whole = everything || (reviewedAt >= 0 && reviewedAt < cut);
+  const whole = everything || showAll || (reviewedAt >= 0 && reviewedAt < cut);
   const shown = whole ? rows : rows.slice(cut);
   return (
     <>
@@ -373,7 +481,11 @@ export function RoundSummary({
                   {row.event.actor && (
                     <PlayerName game={game} id={row.event.actor} />
                   )}{" "}
-                  {row.event.text}
+                  <JournalText
+                    text={row.event.text}
+                    answer={row.event.answer}
+                    players={game.players}
+                  />
                 </li>
               ))}
             </ul>
@@ -391,7 +503,11 @@ export function RoundSummary({
                   }
                 >
                   <PlayerName game={game} id={row.event.actor!} />{" "}
-                  {row.event.text}
+                  <JournalText
+                    text={row.event.text}
+                    answer={row.event.answer}
+                    players={game.players}
+                  />
                 </li>
               ))}
             </ul>
@@ -451,7 +567,11 @@ export function RoundSummary({
                       key={row.event.seq}
                       className={isBuild(row.event.text) ? "is-build" : ""}
                     >
-                      {row.event.text}
+                      <JournalText
+                        text={row.event.text}
+                        answer={row.event.answer}
+                        players={game.players}
+                      />
                       <Changes game={game} row={row} />
                     </li>
                   ))}

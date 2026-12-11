@@ -12,12 +12,14 @@ import {
   RESOURCE_NAMES,
   ROLE_BY_ID,
 } from "./data.ts";
+import { specialLabel } from "./special-label.ts";
 import {
   ENTREPRENEURS,
   FLOW_ROLES,
   oripathyArt,
   oripathyEnterpriseImage,
 } from "./oripathy-data.ts";
+import { ownedSlotText, slotText } from "./slot-label.ts";
 import type { GameState, Option, Player, Reward, Step } from "./types.ts";
 
 export type OripathyRuntime = {
@@ -31,6 +33,11 @@ export type OripathyRuntime = {
   ) => Step[];
   freeCells: (p: Player) => string[];
   removeInfluence: (s: GameState, site: string, index: number) => Step[];
+  removalText: (
+    s: GameState,
+    id: string,
+    data: { slot?: string; by?: string; how?: string },
+  ) => string;
   cityOptions: (
     s: GameState,
     id: string,
@@ -124,7 +131,11 @@ export function oripathyRoleSteps(
             t("blacksteel-action", id, { count: 3 }),
             t("schedule", id, {
               at: "cleanup",
-              step: t("remove", id, { count: 2, who: "self" }),
+              step: t("remove", id, {
+                count: 2,
+                who: "self",
+                source: `${ROLE_BY_ID["o-hellagur"].name} · 策略`,
+              }),
             }),
           ]
         : [t("o:hellagur-discard", id)];
@@ -273,7 +284,7 @@ export function executeOripathy(
               .map((claim) =>
                 o(
                   claim.patternId,
-                  `特殊行动 · ${PATTERN_BY_ID[claim.patternId].name}`,
+                  specialLabel(p, claim.patternId),
                   [t("special", id, { pattern: claim.patternId })],
                   undefined,
                   PATTERN_BY_ID[claim.patternId].image,
@@ -465,6 +476,34 @@ export function executeOripathy(
       p.oripathy!.turnBlocked = true;
       return;
     case "o:gavial-city":
+      if (s.oripathy?.pendingRulings) {
+        // A city move's reach: one road from the city, without its cost;
+        // the road and the site are cleared as on any city move.
+        choose(
+          "嘉维尔：沿一条道路免费移至相邻的已探索空闲资源点",
+          s.board.roads
+            .filter((r) => p.city && r.nodes.includes(p.city))
+            .flatMap((r) =>
+              r.nodes
+                .filter(
+                  (n) =>
+                    n !== p.city &&
+                    s.sites[n].resource &&
+                    !s.players.some((v) => v.city === n) &&
+                    !paulBlocksCityMove(s, n),
+                )
+                .map((n) =>
+                  o(
+                    `${r.id}:${n}`,
+                    n,
+                    [t("relocate", id, { to: n, road: r.id, gavial: true })],
+                    n,
+                  ),
+                ),
+            ),
+        );
+        return;
+      }
       choose(
         "嘉维尔：免费移至任意已探索的空闲资源点",
         s.board.nodes
@@ -523,7 +562,7 @@ export function executeOripathy(
         c.occupied(s, "any", id, [data.node]).map((slot) =>
           o(
             slot,
-            slot,
+            ownedSlotText(s, slot),
             [
               s.oripathy!.security.includes(slot)
                 ? t("o:security-destination", id, { slot, count: 1 })
@@ -817,7 +856,7 @@ export function executeOripathy(
         securitySlots().map((slot) =>
           o(
             slot,
-            slot,
+            slotText(slot),
             [
               t("o:security-place-at", id, { slot }),
               ...(count > 1
@@ -845,7 +884,7 @@ export function executeOripathy(
         s.oripathy.security.map((slot) =>
           o(
             slot,
-            slot,
+            slotText(slot),
             [t("o:security-destination", id, { slot, count })],
             slot.slice(0, slot.lastIndexOf(":")),
           ),
@@ -893,7 +932,7 @@ export function executeOripathy(
           .map((slot) =>
             o(
               slot,
-              slot,
+              slotText(slot),
               [
                 t("remove-at", id, { slot }),
                 t("upgrade-at", id, { company: "stonehoove", count: 1 }),

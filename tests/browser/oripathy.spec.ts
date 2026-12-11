@@ -434,13 +434,71 @@ test("档案、叠层与新版企业板可查看，桌面和横屏关键按钮�
   await enterprise.click();
   modal = page.getByRole("dialog", { name: "合作企业", exact: true });
   await expect(modal).toBeVisible();
-  await expect(page.locator(".enterprise-original-board img")).toHaveAttribute(
-    "src",
-    /oripathy\/1072/,
-  );
+  await expect(
+    page.locator('.enterprise-original-board img[alt$="企业板"]'),
+  ).toHaveAttribute("src", /oripathy\/1072/);
   await expect(page.locator('.enterprise-step[data-level="4"]')).toContainText(
     "从干员牌堆直接选择",
   );
   await fits(page, modal);
   expect(errors).toEqual([]);
+});
+
+test("淬羽赫默锁定的区块：锁标记压在航道上也清楚，指向或点一下弹出效果，移开后消失", async ({
+  page,
+}, info) => {
+  const { id } = await fixture(page);
+  const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  let region = "";
+  let owner = "";
+  try {
+    const room = store.get(id)!;
+    let game = createGame(room.seats, { oripathy: true, seed: 42 });
+    while (game.phase !== "actions")
+      game = applyCommand(game, game.decision!.playerId, {
+        type: "choose",
+        optionId: game.decision!.options[0].id,
+      });
+    region = "E";
+    owner = room.seats[1].name;
+    game.oripathy!.lock = {
+      owner: room.seats[1].id,
+      turn: game.oripathy!.turn,
+      region,
+    };
+    room.game = game;
+    room.oripathy = true;
+    room.revision++;
+    store.save(room);
+  } finally {
+    store.close();
+  }
+  await page.reload();
+  const locks = page.getByRole("button", {
+    name: `${region} 区已被锁定，查看效果`,
+  });
+  await expect(locks.first()).toBeVisible();
+  const tip = page.locator(".region-lock-tip");
+  await expect(tip).toHaveCount(0);
+  await locks.first().hover();
+  await expect(tip).toContainText(`${region} 区已锁定 · 淬羽赫默`);
+  await expect(tip).toContainText("所有玩家不能在本区放置影响力");
+  await expect(tip).toContainText(`${owner}的下一个行动轮开始时解除`);
+  const box = (await locks.first().boundingBox())!;
+  await page.screenshot({
+    path: `test-results/${info.project.name}-region-lock-tip.png`,
+    clip: {
+      x: Math.max(0, box.x - 160),
+      y: Math.max(0, box.y - 120),
+      width: 340,
+      height: 260,
+    },
+  });
+  // Moving away hides it; a click shows it again.
+  await page.mouse.move(5, 5);
+  await expect(tip).toHaveCount(0);
+  await locks.first().click();
+  await expect(tip).toBeVisible();
+  await page.mouse.move(5, 5);
+  await expect(tip).toHaveCount(0);
 });

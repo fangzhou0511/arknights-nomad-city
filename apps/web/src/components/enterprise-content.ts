@@ -1,6 +1,7 @@
 import { ORIPATHY_ENTERPRISE_TEXT } from "../../../../packages/rules/src/oripathy-data.ts";
 import {
   ENTERPRISE_TEXT,
+  PLAYER_COLORS,
   RESOURCES,
   RESOURCE_NAMES,
 } from "../../../../packages/rules/src/data.ts";
@@ -8,8 +9,24 @@ import {
   RHINE_DEPARTMENTS,
   type OriginalLabReward,
 } from "../../../../packages/rules/src/original-labs.ts";
-import type { Reward } from "../../../../packages/rules/src/types.ts";
-export type CardDetail = { title: string; image?: string; text?: string };
+import type {
+  PlayerView,
+  Reward,
+} from "../../../../packages/rules/src/types.ts";
+/** One reward level of a Rhine department, with the players standing on it. */
+export type LadderRow = {
+  level: string;
+  text: string;
+  players: { name: string; color: string; me: boolean }[];
+};
+export type CardDetail = {
+  title: string;
+  image?: string;
+  text?: string;
+  ladder?: LadderRow[];
+  /** Show the Rhine board with this department laid on it. */
+  rhineLab?: number;
+};
 
 export const ENTERPRISE_COLORS: Record<string, string> = {
   rhodes: "#006b96",
@@ -61,10 +78,13 @@ export function enterpriseLevels(
   ).split("\n")) {
     const match = /^([1-5](?:、[1-5])*) 级(升级奖励)?：(.+)$/.exec(line);
     if (!match) continue;
-    for (const number of match[1].split("、")) {
+    const numbers = match[1].split("、");
+    // "2、4 级：各 1 分" and a bare "2 分" read "获得 N 分" on one level's row.
+    const text = match[3].replace(/^(?:各\s*)?(?=\d+ 分。$)/, "获得 ");
+    for (const number of numbers) {
       const entry = levels.find((row) => row.level === Number(number))!;
       entry.kind = match[2] ? "reward" : "effect";
-      entry.text = match[3];
+      entry.text = text;
     }
   }
   return levels;
@@ -75,7 +95,26 @@ function amounts(reward: Reward) {
     .map((resource) => `${reward[resource]} ${RESOURCE_NAMES[resource]}`)
     .join("、");
 }
-function rewardText(reward: OriginalLabReward) {
+/** The non-resource part of a reward, short enough for an option row. */
+export function labEffectShort(reward: OriginalLabReward) {
+  if (reward.effect === "build")
+    return reward.free
+      ? `免费建设${reward.maximumCashPrice === undefined ? "" : `（≤${reward.maximumCashPrice} 金券）`}`
+      : "建设一张设施";
+  if (reward.chooseOne)
+    return reward.chooseOne
+      .map(
+        (c) =>
+          `${c.effect === "replace" ? "替换" : "移动"} ${c.count} 次影响力`,
+      )
+      .join(" 或 ");
+  if (reward.effect === "choose-place-or-remove")
+    return `${reward.count} 次放置或移除影响力`;
+  if (reward.effect === "downgrade-and-reward")
+    return "降 1 级，领降级后的奖励";
+  return "";
+}
+export function rewardText(reward: OriginalLabReward) {
   const actions: string[] = [];
   if (reward.gain) actions.push(`获得 ${amounts(reward.gain)}`);
   if (reward.effect === "build")
@@ -102,11 +141,42 @@ function rewardText(reward: OriginalLabReward) {
   const action = actions.join("；");
   return reward.cost ? `可支付 ${amounts(reward.cost)}，${action}` : action;
 }
-export function departmentDetail(index: number): CardDetail | null {
+/**
+ * A department's rewards by level. Given the table's players, each level also
+ * shows who stands on it, so a player can see what a switch gives everyone.
+ */
+export function departmentDetail(
+  index: number,
+  game?: Pick<PlayerView, "players" | "me">,
+): CardDetail | null {
   const department = RHINE_DEPARTMENTS[index];
   if (!department?.rewardEvidenceComplete) return null;
+  if (game) {
+    const on = (match: (level: number) => boolean) =>
+      game.players
+        .filter((p) => match(p.enterprise.rhine ?? 0))
+        .map((p) => ({
+          name: p.id === game.me ? "你" : p.name,
+          color: PLAYER_COLORS[p.seat],
+          me: p.id === game.me,
+        }));
+    return {
+      title: `莱茵生命 · ${department.name}`,
+      rhineLab: index,
+      text: "所有玩家共用激活科室；升级按达到的等级获得奖励，切换时仅操作者获得当前等级奖励。",
+      ladder: [
+        ...[5, 4, 3, 2].map((level) => ({
+          level: `${level} 级`,
+          text: rewardText(department.rewards[String(level)]),
+          players: on((n) => n === level),
+        })),
+        { level: "0–1 级", text: "没有科室奖励", players: on((n) => n <= 1) },
+      ],
+    };
+  }
   return {
     title: `莱茵生命 · ${department.name}`,
+    rhineLab: index,
     text: [
       "所有玩家共用激活科室；升级按达到的等级获得奖励，切换时仅操作者获得当前等级奖励。",
       ...[2, 3, 4, 5].map(
@@ -115,4 +185,24 @@ export function departmentDetail(index: number): CardDetail | null {
       ),
     ].join("\n"),
   };
+}
+/**
+ * An enterprise's levels, top down, each with what it gives and the players
+ * standing on it, for the list beside an enlarged board.
+ */
+export function enterpriseLadder(
+  game: Pick<PlayerView, "players" | "me" | "oripathy">,
+  company: string,
+): LadderRow[] {
+  return enterpriseLevels(company, null, !!game.oripathy).map((entry) => ({
+    level: `${entry.level} 级`,
+    text: entry.text,
+    players: game.players
+      .filter((p) => (p.enterprise[company] ?? 0) === entry.level)
+      .map((p) => ({
+        name: p.id === game.me ? "你" : p.name,
+        color: PLAYER_COLORS[p.seat],
+        me: p.id === game.me,
+      })),
+  }));
 }

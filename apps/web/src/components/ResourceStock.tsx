@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, KeyboardEvent } from "react";
 import {
   BASIC,
   RESOURCES,
@@ -10,14 +10,49 @@ import { ResourceToken } from "./TablePieces.tsx";
 import { MineralCounter } from "./MineralCounter.tsx";
 import { ResourceCaption } from "./ResourceCaption.tsx";
 
+/** Resources a site on the map can yield, and so can be lit there. */
+export const SITE_RESOURCES: Resource[] = ["rock", "ore", "iron", "prime"];
+export type PressProps = {
+  role: "button";
+  tabIndex: 0;
+  "aria-pressed": boolean;
+  title: string;
+  onClick: () => void;
+  onKeyDown: (event: KeyboardEvent) => void;
+};
+
 /** The same public balances are used on the table and in a player's city. */
 export function ResourceStock({
   wallet,
   counter = false,
+  focus = null,
+  onFocus,
 }: {
   wallet: Wallet;
   counter?: boolean;
+  /** The resource whose harvestable sites are lit on the map. */
+  focus?: Resource | null;
+  /** Given, a site resource becomes a toggle that lights those sites. */
+  onFocus?: (type: Resource | null) => void;
 }) {
+  const press = (type: Resource): PressProps | undefined =>
+    onFocus && SITE_RESOURCES.includes(type)
+      ? {
+          role: "button",
+          tabIndex: 0,
+          "aria-pressed": focus === type,
+          title:
+            focus === type
+              ? "再次点击取消高亮"
+              : `在地图上高亮你可以采集${RESOURCE_NAMES[type]}的资源点`,
+          onClick: () => onFocus(focus === type ? null : type),
+          onKeyDown: (event) => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            onFocus(focus === type ? null : type);
+          },
+        }
+      : undefined;
   function balance(type: Resource) {
     return (
       <div
@@ -29,6 +64,7 @@ export function ResourceStock({
           { "--value-length": String(wallet[type]).length } as CSSProperties
         }
         aria-label={`${RESOURCE_NAMES[type]} ${wallet[type]}`}
+        {...press(type)}
       >
         <ResourceToken type={type} variant="piece" />
         <div>
@@ -41,10 +77,15 @@ export function ResourceStock({
   if (!counter)
     return <div className="stock-grid">{RESOURCES.map(balance)}</div>;
   return (
-    <div className="stock-counter">
+    <div className="stock-counter" data-focus={focus ?? undefined}>
       <div className="mineral-bank">
         {BASIC.map((type) => (
-          <MineralCounter type={type} value={wallet[type]} key={type} />
+          <MineralCounter
+            type={type}
+            value={wallet[type]}
+            key={type}
+            press={press(type)}
+          />
         ))}
       </div>
       <div className="stock-grid counter-purse">

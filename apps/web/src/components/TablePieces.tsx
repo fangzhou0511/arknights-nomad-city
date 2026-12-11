@@ -220,6 +220,44 @@ const walletPieces: Partial<Record<Resource, string>> = {
   score: scoreCounter,
 };
 
+/**
+ * Where a pattern card prints its score badge (the hexagon in the top-left
+ * corner), as fractions of the card: [left, top, right, bottom]. Oripathy
+ * cards are scanned at a different scale from the base and expansion cards.
+ */
+const PATTERN_BADGE = {
+  base: [0, 0.025, 0.138, 0.215],
+  oripathy: [0, 0.035, 0.118, 0.21],
+} as const;
+const CARD_ASPECT = { base: 600 / 387, oripathy: 930 / 600 } as const;
+
+/** A pattern card's own printed score badge, cut from the card art. */
+export function PatternScoreBadge({
+  image,
+  width = 44,
+}: {
+  image: string;
+  width?: number;
+}) {
+  const set = image.includes("/oripathy/") ? "oripathy" : "base";
+  const [x0, y0, x1, y1] = PATTERN_BADGE[set];
+  const w = x1 - x0,
+    h = y1 - y0;
+  return (
+    <span
+      className="pattern-score-badge"
+      aria-hidden="true"
+      style={{
+        width,
+        height: Math.round((width * h) / w / CARD_ASPECT[set]),
+        backgroundImage: `url(${assetUrl(image)})`,
+        backgroundSize: `${100 / w}% ${100 / h}%`,
+        backgroundPosition: `${(x0 / (1 - w)) * 100}% ${(y0 / (1 - h)) * 100}%`,
+      }}
+    />
+  );
+}
+
 export function ResourceToken({
   type,
   variant = "printed",
@@ -236,5 +274,22 @@ export function ResourceToken({
       aria-hidden="true"
       draggable={false}
     />
+  );
+}
+
+/** The gold score hexagon with its number inside, as the boards print it. */
+export function ScoreHex({
+  value,
+  label = `${value} 分`,
+}: {
+  value: number;
+  label?: string;
+}) {
+  return (
+    <span className="score-hex" role="img" aria-label={label}>
+      <span className="score-hex-rim">
+        <span className="score-hex-face">{value}</span>
+      </span>
+    </span>
   );
 }

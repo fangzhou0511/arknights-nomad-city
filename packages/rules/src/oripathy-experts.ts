@@ -9,6 +9,7 @@ import {
   ENTREPRENEURS,
   oripathyArt,
 } from "./oripathy-data.ts";
+import { slotText } from "./slot-label.ts";
 import type { OripathyRuntime } from "./oripathy-effects.ts";
 import type {
   Built,
@@ -19,6 +20,18 @@ import type {
   Reward,
   Step,
 } from "./types.ts";
+
+/** What each value of a fund investment die does (0 and 7 only by adjustment). */
+export const INVESTMENT_EFFECTS: Record<number, string> = {
+  0: "触发一项已解锁的企业特效",
+  1: "替换一个影响力",
+  2: "获得 15 金券",
+  3: "提升一家企业 1 级合作等级",
+  4: "出售资源：源岩、源石各 3 金券，异铁 4 金券，至纯源石 15 金券",
+  5: "获得 2 源岩、2 源石、1 异铁",
+  6: "放置一次并移动一次影响力",
+  7: "提升一家企业 2 级合作等级",
+};
 
 export const hasDilemma = (
   p: Pick<Player, "oripathy">,
@@ -64,16 +77,58 @@ export function discountCosts(
   }
   return out;
 }
+/**
+ * Agnes's tactics: rounds 1 and 3 on either side, round 5 only on B
+ * (收尾战术). Round 5 A has none, only commands, scoring and a city-move bonus.
+ */
+const agnesTactic = (round: number, side: string) =>
+  round < 5 || (round === 5 && side === "B");
+/** What each of Agnes's tactics does, to name it on its buttons. */
+const AGNES_TACTICS: Record<string, string> = {
+  "1A": "放置 1 个影响力，得 5 金券",
+  "1B": "放置 2 个影响力，收尾移除 1 个",
+  "3A": "执行黑钢行动，得 1 份基础资源",
+  "3B": "付 2 源石，移除并放置 1 个影响力",
+  "5B": "移动或移除影响力，得 1 指令",
+};
 const marked = (who: string, round: number, side: string) =>
   who === "thiago"
     ? round === 7
     : who === "agnes"
-      ? round < 7 || side === "B"
+      ? agnesTactic(round, side) || (round === 7 && side === "B")
       : who === "paul"
         ? round === 1 || round === 5 || (round === 3 && side === "A")
         : who === "martin"
           ? round !== 3
           : false;
+
+/** Also used when a saved decision is still waiting to take the marker. */
+export function obsoleteDilemmaMarker(p: Player, round: number) {
+  const dilemma = p.oripathy?.dilemmas.find((d) => d.round === round);
+  return (
+    !!dilemma && !marked(p.oripathy?.entrepreneur ?? "", round, dilemma.side)
+  );
+}
+
+/**
+ * Older saves took a marker for dilemma sides that have no tactic (Agnes's
+ * round 5 A). Clear those so the chip reads as a lasting effect and the
+ * influence marker returns to stock; returns the state unchanged otherwise.
+ */
+export function withoutStaleDilemmaMarkers(original: GameState): GameState {
+  const stale = (p: Player) =>
+    p.oripathy?.dilemmas.some(
+      (d) =>
+        d.marker && !marked(p.oripathy!.entrepreneur ?? "", d.round, d.side),
+    );
+  if (!original.players.some(stale)) return original;
+  const s = structuredClone(original);
+  for (const p of s.players.filter(stale))
+    for (const d of p.oripathy!.dilemmas)
+      if (!marked(p.oripathy!.entrepreneur ?? "", d.round, d.side))
+        d.marker = false;
+  return s;
+}
 
 /** Remove a visible supply card and expose its first underlying card before refilling. */
 export function takeMarket(s: GameState, instance: string): boolean {
@@ -111,11 +166,23 @@ export function expertActions(s: GameState, p: Player): LegalAction[] {
     )
       add(`${key}:quick`, "企业家 · 立即基金投资");
     if (e.entrepreneur === "agnes") {
-      if (d.round < 7) {
+      if (agnesTactic(d.round, d.side)) {
+        // One tactic, two ways to use it (the entrepreneur card): a quick
+        // action for 2 commands, or a special action that also gains 10 cash.
+        const name = `战术 ${d.round}${d.side} · ${AGNES_TACTICS[`${d.round}${d.side}`]}`;
         if (e.markers >= 2)
-          add(`tactical:${d.round}:quick`, `战术 ${d.round} · 支付 2 指令`);
-        add(`tactical:${d.round}:main`, `战术 ${d.round} · 获得 10 金券`, true);
-      } else if (d.side === "B" && p.wallet.prime >= 1 && !p.roleUsedThisTurn)
+          add(`tactical:${d.round}:quick`, `${name}（快速行动：付 2 指令）`);
+        add(
+          `tactical:${d.round}:main`,
+          `${name}（特殊行动：另得 10 金券）`,
+          true,
+        );
+      } else if (
+        d.round === 7 &&
+        d.side === "B" &&
+        p.wallet.prime >= 1 &&
+        !p.roleUsedThisTurn
+      )
         add(`${key}:main`, "企业家 · 连续城市移动", true);
     }
     if (e.entrepreneur === "paul") {
@@ -156,7 +223,10 @@ export function expertActions(s: GameState, p: Player): LegalAction[] {
   return actions;
 }
 
-/** One line on what a dilemma side does, as the choice and the table show it. */
+/**
+ * One line on what a dilemma side does, as the choice and the table show it.
+ * A line written "A part／B part" differs by side: each side shows its own.
+ */
 export const dilemmaDescription = (
   who: string,
   round: number,
@@ -178,7 +248,7 @@ export const dilemmaDescription = (
     paul: [
       "帮派被移除时返还普通影响力，解锁调度",
       `改用帮派部署，解锁资源收获${side === "B" ? "。采集有帮派影响力的资源点免路费" : ""}`,
-      "取得资金，强化帮派区控／保护据点",
+      "取得资金，强化帮派区控／取得资金，保护据点",
       "改变剩余资源计分／强化帮派区块得分",
     ],
     martin: [
@@ -189,12 +259,14 @@ export const dilemmaDescription = (
     ],
     pioneer: [
       "取得至纯源石／部署两次",
-      "取得至纯源石／资金，所有玩家提升企业",
-      "干员特派，移除换至纯源石／部署两次",
+      "取得至纯源石，所有玩家提升企业／取得资金，所有玩家提升企业",
+      "干员特派，移除换至纯源石／干员特派，部署两次",
       "按至纯源石／控制区块额外计分",
     ],
   };
-  return `${side} 方案 · ${text[who]?.[(round - 1) / 2] ?? "查看牌面"}`;
+  const line = text[who]?.[(round - 1) / 2];
+  const own = line?.split("／")[line.includes("／") && side === "B" ? 1 : 0];
+  return `${side} 方案 · ${own ?? "查看牌面"}`;
 };
 
 export function executeExpert(
@@ -252,17 +324,7 @@ export function executeExpert(
     })[value as 0] ?? [];
   // What each face does, in the words of its steps above, so the choice
   // shows the effect and not just the number.
-  const diceText = (value: number) =>
-    ({
-      0: "触发一项已解锁的企业特效",
-      1: "替换一个影响力",
-      2: "获得 15 金券",
-      3: "提升一家企业 1 级合作等级",
-      4: "出售资源：源岩、源石各 3 金券，异铁 4 金券，至纯源石 15 金券",
-      5: "获得 2 源岩、2 源石、1 异铁",
-      6: "放置一次并移动一次影响力",
-      7: "提升一家企业 2 级合作等级",
-    })[value as 0] ?? "无效果";
+  const diceText = (value: number) => INVESTMENT_EFFECTS[value] ?? "无效果";
   switch (step.kind) {
     case "o:entrepreneur-draft":
       choice(
@@ -383,6 +445,7 @@ export function executeExpert(
     }
     case "o:dilemma-marker": {
       const d = e.dilemmas.find((v) => v.round === data.round)!;
+      if (obsoleteDilemmaMarker(p, d.round)) return true;
       if (c.stock(s, id) > 0) {
         d.marker = true;
         return true;
@@ -392,7 +455,7 @@ export function executeExpert(
         ownNormal().map((slot) =>
           o(
             slot,
-            slot,
+            slotText(slot),
             [t("o:dilemma-marker-at", id, { slot, round: data.round })],
             part(slot)[0],
           ),
@@ -401,6 +464,7 @@ export function executeExpert(
       return true;
     }
     case "o:dilemma-marker-at": {
+      if (obsoleteDilemmaMarker(p, Number(data.round))) return true;
       const [site, index] = part(data.slot);
       if (s.sites[site].slots[index] !== id || e.gangSlots.includes(data.slot))
         throw new Error("需要自己的普通玩家标记");
@@ -439,7 +503,7 @@ export function executeExpert(
       return true;
     case "o:removed-marker": {
       const dorothy = p.persistent.find((v) => v.roleId === "dorothy");
-      choice("选择被移除玩家标记的去向", [
+      choice(`${c.removalText(s, id, data)}选择被移除玩家标记的去向`, [
         o("supply", "返回供应堆", []),
         ...(e.entrepreneur === "pioneer"
           ? [
@@ -462,7 +526,7 @@ export function executeExpert(
           .map((slot) =>
             o(
               slot,
-              slot,
+              slotText(slot),
               [t("remove-at", id, { slot }), ...(data.steps ?? [])],
               part(slot)[0],
             ),
@@ -477,7 +541,7 @@ export function executeExpert(
         slots.map((slot) =>
           o(
             slot,
-            slot,
+            slotText(slot),
             [t("place-at", id, { slot, normal: true, markerChoice: true })],
             part(slot)[0],
           ),
@@ -662,10 +726,11 @@ export function executeExpert(
         [
           o("done", "结束本次投资", []),
           ...others.map((value) =>
-            o(String(value), `支付 2 声望，发动点数 ${value}：${diceText(value)}`, [
-              t("o:markers-spend", id, { count: 2 }),
-              ...diceEffect(value),
-            ]),
+            o(
+              String(value),
+              `支付 2 声望，发动点数 ${value}：${diceText(value)}`,
+              [t("o:markers-spend", id, { count: 2 }), ...diceEffect(value)],
+            ),
           ),
         ],
       );
@@ -679,7 +744,7 @@ export function executeExpert(
           .map((slot) =>
             o(
               slot,
-              slot,
+              slotText(slot),
               [t("o:gang-harvest-at", id, { slot })],
               part(slot)[0],
             ),
@@ -705,7 +770,7 @@ export function executeExpert(
       choice(
         "选择尚未使用的战术行动",
         e.dilemmas
-          .filter((v) => v.round < 7 && v.marker && !v.used)
+          .filter((v) => agnesTactic(v.round, v.side) && v.marker && !v.used)
           .map((v) =>
             o(String(v.round), `第 ${v.round} 回合战术`, [
               t("o:markers-spend", id, { count: 2 }),
@@ -721,6 +786,8 @@ export function executeExpert(
       if (!d || d.used || !d.marker)
         throw new Error("本回合能力已使用或缺少标记");
       if (kind === "tactical") {
+        if (!agnesTactic(d.round, d.side))
+          throw new Error("这张抉择牌没有战术");
         if (mode === "quick") {
           if (e.markers < 2) throw new Error("指令不足");
           e.markers -= 2;
@@ -816,7 +883,10 @@ export function executeExpert(
                 t("place", id, { count: 2 }),
                 t("schedule", id, {
                   at: "cleanup",
-                  step: t("remove", id, { who: "self" }),
+                  step: t("remove", id, {
+                    who: "self",
+                    source: "第 1 回合战术",
+                  }),
                 }),
               ],
         );
@@ -825,13 +895,14 @@ export function executeExpert(
           s,
           d.side === "A"
             ? [
-                t("blacksteel-action", id),
+                t("blacksteel-action", id, { sourceName: "第 3 回合战术" }),
                 t("allocate", id, { count: 1, resources: BASIC }),
               ]
             : [
                 t("conditional", id, {
                   cost: { ore: 2 },
-                  steps: [t("remove", id), t("place", id, { count: 2 })],
+                  // The card: pay 2 源石, remove one influence, place one.
+                  steps: [t("remove", id), t("place", id)],
                 }),
               ],
         );
@@ -862,7 +933,7 @@ export function executeExpert(
           .map((slot) =>
             o(
               slot,
-              slot,
+              slotText(slot),
               [t("remove-at", id, { slot }), t("place-exact", id, { slot })],
               part(slot)[0],
             ),
@@ -890,7 +961,7 @@ export function executeExpert(
           .map((slot) =>
             o(
               slot,
-              slot,
+              slotText(slot),
               [
                 t("remove-at", id, { slot }),
                 t("o:local-two-remove", id, { count: data.count - 1 }),
@@ -941,7 +1012,7 @@ export function executeExpert(
           .map((slot) =>
             o(
               slot,
-              slot,
+              slotText(slot),
               [t("remove-at", id, { slot }), data.construct],
               part(slot)[0],
             ),

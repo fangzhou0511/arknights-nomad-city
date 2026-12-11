@@ -95,6 +95,10 @@ test("对局结束后点日志任一条，回看当时的棋桌（含别家城�
   await expect(entry).toHaveAttribute("role", "button");
   await entry.scrollIntoViewIfNeeded();
   await entry.click();
+  // The journal floats beside the map and stays open, marking the entry
+  // under review; it is closed here to look at the table.
+  await expect(entry).toHaveAttribute("aria-pressed", "true");
+  await journal.getByRole("button", { name: "关闭窗口", exact: true }).click();
   await expect(journal).toHaveCount(0);
 
   const bar = page.getByRole("region", { name: "复盘" });

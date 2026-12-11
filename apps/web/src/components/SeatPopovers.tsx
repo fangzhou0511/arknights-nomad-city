@@ -10,7 +10,9 @@ import { assetUrl } from "../resource-media.ts";
 import {
   FACILITY_BY_ID,
   ROLE_BY_ID,
+  facilityText,
 } from "../../../../packages/rules/src/data.ts";
+import type { CardDetail } from "./EnterprisePanel.tsx";
 import type { PlayerView } from "../../../../packages/rules/src/types.ts";
 import {
   LASTING_MARKER_CAP,
@@ -18,6 +20,7 @@ import {
   lastingStatus,
 } from "../role-status.ts";
 import { coveredText } from "./CoveredBacks.tsx";
+import { DiceTactic, rollThisRound } from "./DiceRoll.tsx";
 
 const WIDTH = 300;
 
@@ -147,6 +150,7 @@ export function RolePopover({
         const role = ROLE_BY_ID[v.role];
         if (!role) return null;
         const used = v.mode.split("-");
+        const rolled = rollThisRound(game, p.id, v.role);
         return (
           <article
             key={`${v.role}-${i}`}
@@ -168,7 +172,11 @@ export function RolePopover({
                     {side === "strategy" ? "策略" : "计谋"}
                     {used.includes(side) ? " · 已发动" : ""}
                   </b>
-                  {role[side]}
+                  {side === "tactic" && rolled ? (
+                    <DiceTactic text={role.tactic} die={rolled.die} />
+                  ) : (
+                    role[side]
+                  )}
                 </p>
               ))}
             </div>
@@ -199,12 +207,15 @@ export function LastingPopover({
   roleId,
   anchor,
   onClose,
+  onDetail,
 }: {
   game: PlayerView;
   playerId: string;
   roleId: string;
   anchor: DOMRect;
   onClose: () => void;
+  /** Opens a held facility's card face. */
+  onDetail?: (detail: CardDetail) => void;
 }) {
   const p = game.players.find((v) => v.id === playerId);
   const effect = p?.persistent.find((v) => v.roleId === roleId);
@@ -223,7 +234,7 @@ export function LastingPopover({
       <img src={assetUrl(role.image)} alt={`${role.name}牌面`} />
       <p className="lasting-popover-state">
         <i aria-hidden="true">∞</i>
-        {lastingStatus(effect)}
+        {lastingStatus(effect, !!game.oripathy?.pendingRulings)}
       </p>
       {cap && (
         <p
@@ -236,12 +247,42 @@ export function LastingPopover({
         </p>
       )}
       {effect.stash.length > 0 && (
-        <p className="lasting-popover-stash">
-          暂存：
-          {effect.stash
-            .map((v) => FACILITY_BY_ID[v.split("@")[0]]?.name ?? v)
-            .join("、")}
-        </p>
+        <div className="lasting-popover-stash">
+          <p>
+            暂存在牌下的设施：从供应区取走后放在这里，
+            {p.id === game.me ? "只有你" : `只有 ${p.name} `}
+            能在建设时选用，公共供应里已经没有这几张。
+          </p>
+          <ul aria-label={`${role.name}暂存的设施`}>
+            {effect.stash.map((instance) => {
+              const card = FACILITY_BY_ID[instance.split("@")[0]];
+              if (!card) return null;
+              return (
+                <li key={instance}>
+                  <button
+                    type="button"
+                    disabled={!onDetail}
+                    aria-label={`查看${card.name}的牌面`}
+                    onClick={() =>
+                      onDetail?.({
+                        title: card.name,
+                        image: card.image,
+                        text: facilityText(card.id),
+                      })
+                    }
+                  >
+                    {card.name}
+                    <small>
+                      {card.points >= 0 ? "+" : ""}
+                      {card.points} 分
+                    </small>
+                    {onDetail && <i aria-hidden="true">↗</i>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
       <p className="dilemma-popover-summary">
         <b>计谋（持续）：</b>

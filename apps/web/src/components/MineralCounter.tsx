@@ -4,6 +4,7 @@ import type { Resource } from "../../../../packages/rules/src/types.ts";
 import { ResourceToken } from "./TablePieces.tsx";
 import { FlipNumber } from "./TableMotion.tsx";
 import { ResourceCaption } from "./ResourceCaption.tsx";
+import type { PressProps } from "./ResourceStock.tsx";
 
 /** The edge and its printed scale turn together beneath the cardboard cover. */
 function CounterWheel({ value }: { value: number }) {
@@ -40,9 +41,12 @@ function CounterWheel({ value }: { value: number }) {
 export function MineralCounter({
   type,
   value,
+  press,
 }: {
   type: Resource;
   value: number;
+  /** Makes the counter a toggle, e.g. to light this resource's sites. */
+  press?: PressProps;
 }) {
   return (
     <div
@@ -50,6 +54,7 @@ export function MineralCounter({
       data-resource={type}
       role="group"
       aria-label={`${RESOURCE_NAMES[type]} ${value}`}
+      {...press}
       style={{ "--value-length": String(value).length } as CSSProperties}
     >
       <span className="counter-wheels" aria-hidden="true">

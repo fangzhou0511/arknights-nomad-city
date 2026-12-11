@@ -26,9 +26,10 @@ export const LASTING_MARKER_CAP: Record<string, number> = {
 
 /**
  * What a lasting role is holding or doing now, in one line: its markers,
- * its stashed facilities, its partners, or how it works.
+ * its stashed facilities, its partners, or how it works. `pending` is the
+ * game's trial-rulings switch, under which 阿米娅 waits for a chosen turn.
  */
-export function lastingStatus(effect: Persistent): string {
+export function lastingStatus(effect: Persistent, pending = false): string {
   const cap = LASTING_MARKER_CAP[effect.roleId];
   if (cap) return `标记 ${effect.markers} / ${cap}`;
   switch (effect.roleId) {
@@ -37,7 +38,9 @@ export function lastingStatus(effect: Persistent): string {
     case "o-swire":
       return `合作标记 ${effect.owners?.length ?? 0}`;
     case "o-amiya":
-      return "下次角色生效时履行合作协议";
+      return pending
+        ? "可自选回合连续使用策略与计谋，用后弃置"
+        : "下次角色生效时履行合作协议";
     case "o-muelsyse":
       return "每回合可额外盖放一张流形";
     case "o-jessica":

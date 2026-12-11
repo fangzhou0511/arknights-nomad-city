@@ -461,6 +461,49 @@
 .room-recruitment .recruitment-options {
   margin-top: 8px;
 }
+/* On a desktop the settings sit on one line with the summary, so the seats and
+   the start button stay on a 768-pixel-high screen. */
+.app-shell:not(.phone-layout) .room-recruitment {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin: 12px 0 16px;
+  padding: 8px 16px;
+}
+.app-shell:not(.phone-layout) .room-recruitment-heading {
+  display: contents;
+}
+.app-shell:not(.phone-layout) .room-recruitment-heading > span {
+  flex: 0 0 auto;
+  font-weight: 700;
+}
+.app-shell:not(.phone-layout) .room-recruitment-heading button {
+  order: 2;
+  margin-left: auto;
+}
+.app-shell:not(.phone-layout) .room-recruitment .recruitment-options {
+  order: 1;
+  flex: 1 1 auto;
+  margin: 0;
+  padding: 0 0 0 20px;
+  border-top: 0;
+  border-left: 1px dashed var(--recruit-line);
+  grid-template-columns: auto auto;
+  justify-content: start;
+  column-gap: 32px;
+}
+.app-shell:not(.phone-layout) .room-recruitment .recruitment-count {
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 8px;
+}
+.app-shell:not(.phone-layout) .room-recruitment select {
+  min-height: 34px;
+  padding: 4px 8px;
+}
+.app-shell:not(.phone-layout) .room-recruitment .recruit-error {
+  order: 3;
+}
 .assembly-seats[data-capacity="2"] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }

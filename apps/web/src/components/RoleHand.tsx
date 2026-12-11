@@ -51,6 +51,12 @@ export function RoleHand({
       game.decision?.kind ?? "",
     ) && game.decision?.playerId === me.id;
   const trim = game.decision?.kind === "trim";
+  // Covering an extra Flow: only the Flow cards can be chosen, so only they
+  // are fanned out.
+  const coverFlow = picking && game.decision?.kind === "o:cover-flow";
+  const cards = coverFlow
+    ? me.hand.filter((id) => id.startsWith("o-flow-"))
+    : me.hand;
   const picked =
     picking && selected?.command.type === "choose"
       ? ROLE_BY_ID[selected.command.optionId!]
@@ -121,10 +127,16 @@ export function RoleHand({
       const lifted = hand.current.querySelectorAll(
         `.hand-slot[data-index="${aim}"] :is(.hand-lift, .hand-detail)`,
       );
-      for (const el of lifted) {
-        const r = el.getBoundingClientRect();
-        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)
-          return aim;
+      // The card and the button hung under it count as one area, so the thin
+      // gap between them does not hand the aim to the card behind.
+      const rects = [...lifted].map((el) => el.getBoundingClientRect());
+      if (rects.length) {
+        const pad = 6;
+        const left = Math.min(...rects.map((r) => r.left)) - pad,
+          right = Math.max(...rects.map((r) => r.right)) + pad,
+          top = Math.min(...rects.map((r) => r.top)),
+          bottom = Math.max(...rects.map((r) => r.bottom)) + pad;
+        if (x >= left && x <= right && y >= top && y <= bottom) return aim;
       }
     }
     const hits = document
@@ -151,8 +163,8 @@ export function RoleHand({
       aria-label="角色手牌"
       style={
         {
-          "--hand-count": me.hand.length,
-          "--hand-span": `min(var(--fan-max-span), ${Math.max(0, me.hand.length - 1) * 64}px)`,
+          "--hand-count": cards.length,
+          "--hand-span": `min(var(--fan-max-span), ${Math.max(0, cards.length - 1) * 64}px)`,
         } as CSSProperties
       }
       onPointerEnter={cancelFold}
@@ -213,14 +225,14 @@ export function RoleHand({
           }
         }}
       >
-        {me.hand.map((id, i) => {
+        {cards.map((id, i) => {
           const card = ROLE_BY_ID[id];
           const choice = picking
             ? game.actions.find(
                 (a) => a.command.type === "choose" && a.command.optionId === id,
               )
             : undefined;
-          const offset = i - (me.hand.length - 1) / 2;
+          const offset = i - (cards.length - 1) / 2;
           const isPicked =
             !!choice &&
             (multi ? multi.selected.includes(id) : selected?.id === choice.id);
@@ -231,9 +243,9 @@ export function RoleHand({
               data-index={i}
               style={
                 {
-                  "--fan-x": `calc(${offset} * min(64px, var(--fan-max-span) / ${Math.max(1, me.hand.length - 1)}))`,
-                  "--fan-angle": `${offset * Math.min(7, 34 / Math.max(1, me.hand.length - 1))}deg`,
-                  "--fan-y": `${Math.pow(offset, 2) * Math.min(3, 30 / Math.max(1, Math.pow(me.hand.length / 2, 2)))}px`,
+                  "--fan-x": `calc(${offset} * min(64px, var(--fan-max-span) / ${Math.max(1, cards.length - 1)}))`,
+                  "--fan-angle": `${offset * Math.min(7, 34 / Math.max(1, cards.length - 1))}deg`,
+                  "--fan-y": `${Math.pow(offset, 2) * Math.min(3, 30 / Math.max(1, Math.pow(cards.length / 2, 2)))}px`,
                   "--fan-index": i,
                 } as CSSProperties
               }
@@ -341,7 +353,9 @@ export function RoleHand({
                   ? picked.name
                   : trim
                     ? "选择要移出的手牌"
-                    : "选一张角色牌"}
+                    : coverFlow
+                      ? "可额外盖放一张流形"
+                      : "选一张角色牌"}
             </strong>
             <p>
               {multi
@@ -352,7 +366,9 @@ export function RoleHand({
                   ? `策略：${picked.strategy}`
                   : trim
                     ? game.decision?.title
-                    : "点选预览，再确认盖放。"}
+                    : coverFlow
+                      ? "点选一张流形再确认，或不额外盖放。"
+                      : "点选预览，再确认盖放。"}
             </p>
             {picked && (
               <button
@@ -386,56 +402,61 @@ export function RoleHand({
                   : "确认盖放"}
             </button>
           </div>
+          {coverFlow && (
+            // Inside the box, so the covered role's badge cannot hide it.
+            <button
+              className="secondary-button flow-skip"
+              disabled={disabled}
+              onClick={() => {
+                const skip = game.actions.find(
+                  (a) => a.command.optionId === "skip",
+                );
+                if (skip) onQuickCommit(skip);
+              }}
+            >
+              不额外盖放流形
+            </button>
+          )}
         </div>
       )}
       {!me.hand.length && expanded && (
         <p className="fan-empty">手牌已用尽，下次盖放时收回可用弃牌。</p>
       )}
-      {game.decision?.kind === "o:cover-flow" && expanded && (
-        <button
-          className="secondary-button flow-skip"
-          disabled={disabled}
-          onClick={() => {
-            const skip = game.actions.find(
-              (a) => a.command.optionId === "skip",
-            );
-            if (skip) onQuickCommit(skip);
-          }}
-        >
-          不额外盖放流形
-        </button>
-      )}
-      {!!me.coveredFlows?.length && (
-        <div className="covered-flows">
-          {me.coveredFlows.map((id) => (
-            <button key={id} onClick={() => detail(id)}>
-              <img src={assetUrl(roleCardBack(me.seat, id))} alt="流形牌背" />
-              <span>{ROLE_BY_ID[id].name} · 已额外盖放</span>
-            </button>
-          ))}
-          {game.actions.some((a) => a.command.mode?.startsWith("flow|")) && (
-            <button disabled={disabled} onClick={onAction}>
-              安排流形能力 →
+      {(me.selected || !!me.coveredFlows?.length) && (
+        // The covered role and any Flow covered beside it sit together in the
+        // corner, each a card back with its name; a click shows the card.
+        <div className="selected-role-summary">
+          {me.selected && (
+            <button
+              className="selected-role"
+              onClick={() => detail(me.selected!)}
+              aria-label="查看本回合盖放的角色"
+            >
+              <img
+                src={assetUrl(roleCardBack(me.seat, me.selected))}
+                alt="本回合盖放的角色牌背"
+              />
+              <span>
+                <small>{me.revealed ? "本回合角色" : "已秘密盖放"}</small>
+                <strong>{ROLE_BY_ID[me.selected].name}</strong>
+              </span>
             </button>
           )}
-        </div>
-      )}
-      {me.selected && (
-        <div className="selected-role-summary">
-          <button
-            className="selected-role"
-            onClick={() => detail(me.selected!)}
-            aria-label="查看本回合盖放的角色"
-          >
-            <img
-              src={assetUrl(roleCardBack(me.seat, me.selected))}
-              alt="本回合盖放的角色牌背"
-            />
-            <span>
-              <small>{me.revealed ? "本回合角色" : "已秘密盖放"}</small>
-              <strong>{ROLE_BY_ID[me.selected].name}</strong>
-            </span>
-          </button>
+          {me.coveredFlows?.map((id) => (
+            <button
+              key={id}
+              className="selected-role covered-flow"
+              onClick={() => detail(id)}
+              aria-label={`查看额外盖放的流形：${ROLE_BY_ID[id].name}`}
+            >
+              {/* Only you see it, so it shows its face, not the shared back. */}
+              <img src={assetUrl(ROLE_BY_ID[id].image)} alt="" />
+              <span>
+                <small>额外盖放 · 流形</small>
+                <strong>{ROLE_BY_ID[id].name}</strong>
+              </span>
+            </button>
+          ))}
           {game.actions.some((a) => a.command.type === "role") && (
             <button
               className="role-ability-link"
@@ -443,6 +464,15 @@ export function RoleHand({
               onClick={onAction}
             >
               安排角色能力 →
+            </button>
+          )}
+          {game.actions.some((a) => a.command.mode?.startsWith("flow|")) && (
+            <button
+              className="role-ability-link"
+              disabled={disabled}
+              onClick={onAction}
+            >
+              安排流形能力 →
             </button>
           )}
         </div>

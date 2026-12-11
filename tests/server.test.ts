@@ -228,30 +228,37 @@ describe("房间服务", () => {
     await send(a, "ready", { ready: true });
     await send(b, "ready", { ready: true });
     await send(a, "start");
-    expect(server.app.store.get(host.room.id)!.game!.decision).toMatchObject({
+    // The server draws the starting seat; entrepreneurs are drafted from the
+    // last seat in turn order, which with two players is the other seat.
+    const started = server.app.store.get(host.room.id)!.game!;
+    const [drafter, drafterId, drafterToken] =
+      started.first === 0
+        ? [b, guest.room.me, guest.token]
+        : [a, host.room.me, host.token];
+    expect(started.decision).toMatchObject({
       kind: "o:entrepreneur-draft",
-      playerId: guest.room.me,
+      playerId: drafterId,
     });
-    const command = await send(b, "command", {
+    const command = await send(drafter, "command", {
       command: { type: "choose", optionId: "martin" },
     });
     const saved = structuredClone(server.app.store.get(host.room.id)!.game!);
-    b.ws.send(JSON.stringify(command));
-    expect((await b.next((m) => m.requestId === command.requestId)).type).toBe(
-      "ack",
-    );
+    drafter.ws.send(JSON.stringify(command));
+    expect(
+      (await drafter.next((m) => m.requestId === command.requestId)).type,
+    ).toBe("ack");
     expect(server.app.store.get(host.room.id)!.game).toEqual(saved);
     a.ws.close();
     b.ws.close();
     await server.app.close();
     running.splice(running.indexOf(server.app), 1);
     const restored = await start(database);
-    const reconnected = await client(restored.ws, host.room.id, guest.token);
+    const reconnected = await client(restored.ws, host.room.id, drafterToken);
     const snapshot = await reconnected.next((m) => m.type === "state");
     expect(restored.app.store.get(host.room.id)!.game).toEqual(saved);
     expect(
-      snapshot.room.game.players.find((p: any) => p.id === guest.room.me)
-        .oripathy.blueprint,
+      snapshot.room.game.players.find((p: any) => p.id === drafterId).oripathy
+        .blueprint,
     ).toHaveLength(9);
     expect(snapshot.room.game.decision.options).toEqual([]);
     expect(snapshot.room.game.actions).toEqual([]);

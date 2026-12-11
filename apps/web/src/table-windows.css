@@ -688,7 +688,16 @@
   height: 130px;
 }
 /* The build picker: cards on the left, the steps that follow in a column of
-   their own that stays in view while a long supply scrolls past. */
+   their own that stays in view while a long supply scrolls past. They share
+   .build-main, so the sticky column stays inside it and never covers the
+   pattern list below. */
+.interaction-window .build-main {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 22px;
+  align-items: start;
+}
 .interaction-window .build-choice {
   grid-column: 1;
   grid-row: 1;
@@ -822,7 +831,8 @@
   .interaction-window .build-cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .interaction-window .build-picker {
+  .interaction-window .build-picker,
+  .interaction-window .build-main {
     display: block;
   }
   .interaction-window .build-steps {

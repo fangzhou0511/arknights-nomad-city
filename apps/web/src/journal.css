@@ -170,3 +170,284 @@
   content: "∞ ";
   color: #3d4a5c;
 }
+
+/* The journal floats beside the table: move it by its heading, size it by its
+   corner, and the map stays usable behind it. */
+.floating-window {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  min-width: 280px;
+  min-height: 220px;
+  overflow: hidden;
+  resize: both;
+  outline: none;
+}
+.floating-heading {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+  border-bottom: 2px solid #50483b;
+}
+.floating-heading h2 {
+  flex: 1;
+  margin: 0;
+  font: 700 18px/1.2 var(--print-serif);
+  letter-spacing: 0.06em;
+}
+.floating-grip {
+  color: var(--print-muted, #8a7a5c);
+  font-size: 15px;
+}
+.floating-heading .icon-button {
+  width: 30px;
+  height: 30px;
+  font-size: 20px;
+  color: var(--print-muted, #8a7a5c);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.floating-heading .icon-button:hover {
+  color: var(--print-ink);
+  background: var(--print-tint);
+}
+.floating-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.journal-window .journal-panel {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  padding: 4px 10px 12px;
+}
+.journal-window .journal-panel > .section-label h2 {
+  display: none;
+}
+.journal-window .journal {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+/* The browser's own sizing corner, made visible on the paper. */
+.floating-window::after {
+  content: "";
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    transparent 45%,
+    #8a7a5c 45% 55%,
+    transparent 55% 70%,
+    #8a7a5c 70% 80%,
+    transparent 80%
+  );
+}
+
+/* Placing, removing, moving and swapping influence each read apart, in
+   colours none of the players use. */
+.influence-verb {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  padding: 0 5px 0 4px;
+  border-radius: 3px;
+  color: #fff;
+  font-weight: 700;
+  /* A thin band around the words, clear of the lines above and below. */
+  line-height: 1.25;
+  white-space: nowrap;
+}
+/* Player names inside an entry's text, in their seat colours. */
+.journal-name {
+  color: var(--seat-color, #68745f);
+  font-weight: 700;
+}
+/* Between a choice's question and what was chosen. */
+.journal-chose {
+  color: #8a7a5c;
+}
+/* Find in the journal: every match, and the one being looked at. */
+::highlight(journal-find) {
+  background-color: rgba(240, 196, 70, 0.45);
+  color: inherit;
+}
+::highlight(journal-find-current) {
+  background-color: #f08a24;
+  color: #1d150a;
+}
+/* One rounded field: icon, words, count, clear, then the two steps. */
+.journal-find {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  margin: 0 0 10px;
+  padding: 0 4px 0 10px;
+  border: 1px solid rgba(97, 78, 44, 0.28);
+  border-radius: 8px;
+  background: #fffcf4;
+  box-shadow: inset 0 1px 2px rgba(60, 44, 20, 0.08);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.journal-find:focus-within {
+  border-color: #c98a2b;
+  box-shadow:
+    inset 0 1px 2px rgba(60, 44, 20, 0.08),
+    0 0 0 3px rgba(201, 138, 43, 0.18);
+}
+.journal-find[data-empty="true"] {
+  border-color: #c9826f;
+}
+.journal-find svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.journal-find-icon {
+  flex: none;
+  margin-right: 4px;
+  color: #9a8a6a;
+}
+.journal-find:focus-within .journal-find-icon {
+  color: #b5762a;
+}
+.journal-find input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #2f2416;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+.journal-find input::placeholder {
+  color: #a99a7b;
+}
+/* The browser's own clear cross: ours sits beside the count instead. */
+.journal-find input::-webkit-search-cancel-button {
+  display: none;
+}
+.journal-find output {
+  flex: none;
+  padding: 0 4px;
+  color: #8a7a5c;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.journal-find[data-empty="true"] output {
+  color: #a8452e;
+}
+.journal-find button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #5d4a2c;
+  cursor: pointer;
+}
+.journal-find button:hover:not(:disabled) {
+  background: rgba(150, 118, 64, 0.14);
+}
+.journal-find button:focus-visible {
+  outline: 2px solid #c98a2b;
+  outline-offset: -2px;
+}
+.journal-find button:disabled {
+  color: #c4b796;
+  cursor: default;
+}
+.journal-find .journal-find-clear {
+  width: 20px;
+  height: 20px;
+  color: #9a8a6a;
+}
+.journal-find .journal-find-clear svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2;
+}
+.journal-find-divider {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: rgba(97, 78, 44, 0.2);
+}
+.journal-entry.is-find-current {
+  box-shadow: inset 3px 0 0 #f08a24;
+}
+.influence-verb i {
+  font-style: normal;
+  font-weight: 800;
+}
+.influence-verb[data-verb="place"] {
+  background: #6b46a8;
+}
+.influence-verb[data-verb="remove"] {
+  background: #a8285a;
+}
+.influence-verb[data-verb="move"] {
+  background: #2b3550;
+}
+.influence-verb[data-verb="replace"] {
+  background: #5a6b1e;
+}
+/* The journal scrolls inside this frame; the jump button floats over its
+   bottom middle while the reader is scrolled up. */
+.journal-scroll {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.journal-jump {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  padding: 5px 14px;
+  border: 1px solid #8a6a36;
+  border-radius: 999px;
+  color: #fff7e2;
+  background: #5b4322ee;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px #0005;
+  cursor: pointer;
+}
+.journal-jump:hover {
+  background: #73552b;
+}

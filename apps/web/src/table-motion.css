@@ -251,27 +251,45 @@
 .map-piece {
   animation: none;
 }
+/* Each dash sits in a dark border so a route reads on any ground. Both
+   layers share one dash pattern, so every bright dot keeps its own frame. */
+.route-outline,
 .route-line {
   fill: none;
-  stroke: #e7cf87;
-  stroke-width: 4;
-  stroke-dasharray: 9 7;
+  stroke-dasharray: 5 13;
   stroke-linecap: round;
 }
+.route-outline {
+  stroke: #14201a;
+  stroke-width: 10;
+  opacity: 0.85;
+}
+.route-line {
+  stroke: var(--route-color, #e7cf87);
+  stroke-width: 5;
+}
 .route-possible {
-  opacity: 0.45;
+  opacity: 0.5;
 }
 .route-selected {
   opacity: 1;
 }
+.route-selected .route-outline {
+  stroke-width: 12;
+  opacity: 1;
+}
 .route-selected .route-line {
-  stroke: #c8f5a2;
-  stroke-width: 6;
+  stroke: var(--route-color, #c8f5a2);
+  stroke-width: 7;
   filter: none;
 }
 .route-fee rect {
   fill: #25342b;
-  stroke: #d0ba7a;
+  stroke: var(--route-color, #d0ba7a);
+  stroke-width: 1.5;
+}
+.route-payee {
+  stroke: #14201a;
   stroke-width: 1;
 }
 .route-fee text {
@@ -359,6 +377,28 @@
 .route-target-list button:disabled {
   opacity: 1;
   cursor: progress;
+}
+/* Another road at the same toll, so the player picks whom they pay. */
+.route-alternatives {
+  display: grid;
+  gap: 5px;
+  margin-top: 8px;
+}
+.route-alternatives small {
+  color: #b9c4ab;
+  font-size: 11px;
+}
+.route-alternatives button {
+  border: 1px dashed #b9a36a;
+  padding: 6px 8px;
+  color: #f1e2b0;
+  background: #33382a;
+  border-radius: 3px;
+  font-size: 12px;
+  text-align: left;
+}
+.route-alternatives button::before {
+  content: "⇄ ";
 }
 .toll-breakdown {
   list-style: none;
@@ -744,6 +784,45 @@
   font-size: 12px;
   color: #d7c493;
 }
+/* Who declared the pattern: a seat-coloured dot, the name and the count. */
+.pattern-declarers {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: "Segoe UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.pattern-declarers.is-empty {
+  color: #a39573;
+}
+.pattern-declarers li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  color: #f1e6c8;
+}
+.pattern-declarers li b {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+}
+.pattern-declarers li b::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--seat-color, #9a8a6a);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5);
+}
+.supply-patterns .pattern-declarers li span {
+  color: #d7c493;
+  font-size: 12px;
+}
 .supply-patterns .secondary-button {
   font-size: 11px;
   padding: 6px;
@@ -880,6 +959,14 @@
   grid-row: span 2;
   width: 36px;
 }
+.receipt-changes > span:has(.pattern-score-badge) {
+  grid-template-columns: 44px 1fr;
+}
+.pattern-score-badge {
+  grid-row: span 2;
+  display: block;
+  background-repeat: no-repeat;
+}
 .receipt-changes b {
   font-size: 23px;
   color: #775423;
@@ -910,7 +997,8 @@
 .supply-patterns article {
   color: #ece4c8;
 }
-.dragging-routes .route-line {
+.dragging-routes .route-line,
+.dragging-routes .route-outline {
   animation: route-flow 1.2s linear infinite;
 }
 @media (min-width: 1101px) and (max-width: 1699px) {
@@ -922,7 +1010,8 @@
 }
 @keyframes route-flow {
   to {
-    stroke-dashoffset: -32;
+    /* One whole period of both the 5 13 and 6 6 dash patterns. */
+    stroke-dashoffset: -36;
   }
 }
 @keyframes target-breathe {
@@ -1060,6 +1149,7 @@
   }
   .flip-number > *,
   .route-line,
+  .route-outline,
   .map-piece,
   .drag-city,
   .board-hit.drop-target,
@@ -1074,6 +1164,105 @@
     display: none !important;
   }
   .turn-announcement {
+    animation: none;
+  }
+}
+/* Score gained: a gold hexagon with the number inside. The shadow sits on
+   the outer span, since clip-path would cut it from the hexagon itself. */
+.score-hex {
+  --hex: 40px;
+  display: inline-block;
+  flex-shrink: 0;
+  width: var(--hex);
+  height: calc(var(--hex) * 0.87);
+  filter: drop-shadow(
+    0 calc(var(--hex) * 0.04) calc(var(--hex) * 0.05) #5a3c0a66
+  );
+}
+.score-hex-rim,
+.score-hex-face {
+  display: grid;
+  place-items: center;
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+}
+.score-hex-rim {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(160deg, #fff3c4 0%, #e2b04a 35%, #a8731e 100%);
+}
+.score-hex-face {
+  width: 80%;
+  height: 80%;
+  background: linear-gradient(
+    160deg,
+    #fff6d0 0%,
+    #ffe08a 30%,
+    #f2b632 65%,
+    #d99a1f 100%
+  );
+  color: #fff;
+  font-weight: 900;
+  font-size: calc(var(--hex) * 0.5);
+  line-height: 1;
+  text-shadow:
+    0 0 calc(var(--hex) * 0.03) #b47a12,
+    0 calc(var(--hex) * 0.02) calc(var(--hex) * 0.04) #8a5a0c;
+}
+.receipt-changes .score-hex {
+  grid-row: span 2;
+  --hex: 36px;
+}
+/* My influence an opponent just removed: a ring on the empty slot and who
+   did it, in the journal's colour for removal. */
+.removal-alert {
+  cursor: default;
+  animation: removal-in 0.2s ease-out;
+}
+.removal-ring {
+  fill: #a8285a55;
+  stroke: #a8285a;
+  stroke-width: 3;
+}
+.removal-pulse {
+  fill: none;
+  stroke: #ff7aa8;
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: removal-pulse 1s ease-out infinite;
+}
+.removal-cross {
+  fill: #fff;
+  font-size: 15px;
+  font-weight: 900;
+}
+.removal-tag {
+  fill: #2a1420ee;
+  stroke-width: 2;
+}
+.removal-alert g text {
+  fill: #fbe9ef;
+  font-size: 12px;
+  font-weight: 700;
+}
+@keyframes removal-pulse {
+  from {
+    transform: scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+@keyframes removal-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .removal-alert,
+  .removal-pulse {
     animation: none;
   }
 }

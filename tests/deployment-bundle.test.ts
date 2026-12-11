@@ -34,7 +34,10 @@ it("Vite 的本地构建依赖同时进入部署包和 Docker 构建阶段", () 
     list.some(
       (path) => file === path || file.startsWith(path.replace(/\/$/, "") + "/"),
     );
-  const pending = [resolve("apps/web/vite.config.ts")],
+  const pending = [
+      resolve("apps/web/vite.config.ts"),
+      resolve("apps/web/src/main.tsx"),
+    ],
     seen = new Set<string>();
   while (pending.length) {
     const file = pending.pop()!;
@@ -43,10 +46,13 @@ it("Vite 的本地构建依赖同时进入部署包和 Docker 构建阶段", () 
     const path = relative(root, file).replaceAll("\\", "/");
     expect(covered(path, paths), `部署包缺少 ${path}`).toBe(true);
     expect(covered(path, copied), `Docker 构建阶段缺少 ${path}`).toBe(true);
-    if (!/\.[cm]?[jt]s$/.test(file)) continue;
+    if (!/\.[cm]?[jt]sx?$/.test(file)) continue;
     for (const statement of parse(file).statements) {
       if (
-        !ts.isImportDeclaration(statement) ||
+        !(
+          ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)
+        ) ||
+        !statement.moduleSpecifier ||
         !ts.isStringLiteral(statement.moduleSpecifier)
       )
         continue;

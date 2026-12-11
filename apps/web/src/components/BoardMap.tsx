@@ -15,12 +15,18 @@ import type {
   InfluencePlacement,
   LegalAction,
   PlayerView,
+  Resource,
 } from "../../../../packages/rules/src/types.ts";
 import { influenceLook, TablePiece } from "./TablePieces.tsx";
 import { RouteOverlay } from "./MapRoutes.tsx";
+import { RemovalAlerts } from "./RemovalAlerts.tsx";
 import { ScoreTrack } from "./TableMotion.tsx";
 import { OriginiumFog } from "./OriginiumFog.tsx";
-import { OripathyMapMarkers } from "./OripathyMapMarkers.tsx";
+import {
+  OripathyLockTip,
+  OripathyMapMarkers,
+  type LockTip,
+} from "./OripathyMapMarkers.tsx";
 import { REGION_COLORS, type RegionFocus } from "./RegionInfluence.tsx";
 import {
   useInfluenceDrag,
@@ -50,6 +56,8 @@ export function BoardMap({
   onInfluenceDrop,
   onInfluenceKeyboard,
   regionFocus = null,
+  resourceFocus = null,
+  quiet = false,
 }: {
   game: PlayerView;
   confirm: LegalAction | null;
@@ -68,6 +76,10 @@ export function BoardMap({
   onInfluenceKeyboard: (from: string) => void;
   /** A region, and a player's pieces in it, picked out from the region table. */
   regionFocus?: RegionFocus | null;
+  /** A resource picked in your stock: light the sites you can harvest it from. */
+  resourceFocus?: Resource | null;
+  /** In a review: no note when the table changes. */
+  quiet?: boolean;
 }) {
   game = displayBoard(game);
   const me = game.players.find((p) => p.id === game.me);
@@ -77,6 +89,7 @@ export function BoardMap({
   const previousCities = useRef(
     Object.fromEntries(game.players.map((p) => [p.id, p.city])),
   );
+  const [lockTip, setLockTip] = useState<LockTip | null>(null);
   const [landings, setLandings] = useState<
     Record<
       string,
@@ -248,7 +261,14 @@ export function BoardMap({
         }}
         role="group"
         aria-label="第 105 号拓荒区棋盘"
-        className={regionFocus ? "has-region-focus" : undefined}
+        className={
+          [
+            regionFocus && "has-region-focus",
+            resourceFocus && "has-resource-focus",
+          ]
+            .filter(Boolean)
+            .join(" ") || undefined
+        }
         data-region-focus={regionFocus?.region}
       >
         <OriginiumFog playerCount={game.players.length} round={game.round} />
@@ -278,6 +298,12 @@ export function BoardMap({
           const layout = siteLayout(game, site.id),
             frame = layout.frame;
           const inFocus = regionFocus?.region === site.region;
+          // Harvest takes every site holding your influence or your city.
+          const harvestFocus =
+            !!resourceFocus &&
+            isNode &&
+            state.resource === resourceFocus &&
+            (state.slots.includes(game.me) || me?.city === site.id);
           const previewSlot =
             placement?.target === site.id
               ? /:(\d+)$/.exec(placement.optionId)?.[1]
@@ -286,6 +312,17 @@ export function BoardMap({
                 : undefined;
           return (
             <g key={site.id}>
+              {harvestFocus && (
+                <rect
+                  className="resource-focus-frame"
+                  pointerEvents="none"
+                  x={frame.x - 6}
+                  y={frame.y - 6}
+                  width={frame.w + 12}
+                  height={frame.h + 12}
+                  rx="8"
+                />
+              )}
               {inFocus && (
                 <rect
                   className="region-focus-frame"
@@ -304,7 +341,7 @@ export function BoardMap({
               )}
               <rect
                 className={`board-hit ${actions.length || reachable || deployable || explorable ? "legal" : ""} ${explorable ? "explorable" : ""} ${deployable ? "deployable" : ""} ${drag?.target === site.id ? "drop-target" : ""} ${confirm?.target === site.id || target === site.id ? "selected" : ""}`}
-                x={frame.x}
+                x={frame.x - 1}
                 y={frame.y}
                 width={frame.w}
                 height={frame.h}
@@ -431,18 +468,21 @@ export function BoardMap({
                 );
               })}
               {state.publicRoad && (
-                <g pointerEvents="none">
+                // Over the printed box, starting just right of the region
+                // triangle printed at its left end (which reaches further in
+                // on a two-slot box).
+                <g pointerEvents="none" className="public-road-tag">
                   <rect
-                    x={site.x - 27}
-                    y={site.y - 10}
-                    width="57"
-                    height="25"
+                    x={frame.x + (frame.w > 40 ? 3 : -1)}
+                    y={frame.y}
+                    width="42"
+                    height={frame.h}
                     fill="#222b2b"
                     stroke="#d2b25c"
                   />
                   <text
-                    x={site.x + 2}
-                    y={site.y + 7}
+                    x={frame.x + (frame.w > 40 ? 24 : 20)}
+                    y={frame.y + frame.h / 2 + 4}
                     className="board-resource"
                   >
                     公路 ▰
@@ -466,7 +506,7 @@ export function BoardMap({
             </g>
           );
         })}
-        <OripathyMapMarkers game={game} />
+        <OripathyMapMarkers game={game} tip={lockTip} onTip={setLockTip} />
         {game.players
           .filter((p) => p.city)
           .map((p) => {
@@ -633,8 +673,10 @@ export function BoardMap({
         )}
         {influence.overlay}
         {travel.overlay}
+        <RemovalAlerts game={game} quiet={quiet} />
         <ScoreTrack game={game} bounds={bounds} />
       </svg>
+      <OripathyLockTip game={game} tip={lockTip} />
     </>
   );
 }

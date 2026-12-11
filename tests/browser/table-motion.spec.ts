@@ -132,6 +132,9 @@ test("采集在地图勾选、撤回、刷新保留路线，确认后按共用�
     const me = g.players[0];
     me.city = "A-01";
     me.wallet.rock = 9;
+    // Nothing under the city: a free site there would be picked by itself.
+    g.sites["A-01"].resource = null;
+    g.sites["A-01"].amount = 0;
     for (const n of ["A-02", "A-03"]) {
       g.sites[n].resource = "rock";
       g.sites[n].amount = 2;

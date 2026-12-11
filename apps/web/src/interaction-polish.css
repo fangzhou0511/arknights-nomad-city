@@ -487,6 +487,21 @@
   border-radius: 3px;
   opacity: 0.72;
 }
+/* A double click on a row opens its card face; so does its button. */
+.build-patterns li[title] {
+  cursor: zoom-in;
+  user-select: none;
+}
+.build-patterns li > span {
+  flex: 1;
+  min-width: 0;
+}
+.build-patterns .build-pattern-face {
+  flex: none;
+  align-self: center;
+  padding: 4px 6px;
+  white-space: nowrap;
+}
 .build-patterns li.is-possible {
   opacity: 1;
   border-color: #c9a24f;
@@ -521,4 +536,270 @@
 .build-patterns li.is-ready em {
   color: #3f6a26;
   font-weight: 600;
+}
+
+/* Rhine Lab switch: what the switch gives you, in resource tokens. */
+.action-button:has(> .lab-gain) > span:first-of-type {
+  flex: none;
+  white-space: nowrap;
+}
+.action-button .lab-gain {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  flex: 0 1 auto;
+  min-width: 0;
+  gap: 4px;
+  margin-left: auto;
+  margin-right: 8px;
+  text-align: right;
+  font-size: 12px;
+  color: #6b5330;
+}
+.action-button .lab-gain small {
+  padding: 1px 5px;
+  border: 1px solid #c3ad82;
+  border-radius: 2px;
+  font-size: 10px;
+  color: #7a6040;
+}
+.action-button .lab-gain.is-none {
+  color: #9a8766;
+}
+.action-button .lab-gain-token {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+.action-button .lab-gain-token .stock-token {
+  width: 20px;
+  height: 20px;
+}
+.action-button .lab-gain-token b {
+  font-variant-numeric: tabular-nums;
+}
+.action-button .lab-gain i,
+.action-button .lab-gain-pay {
+  font-style: normal;
+  color: #9a8766;
+}
+.action-button .lab-gain em {
+  font-style: normal;
+}
+
+/* A Rhine department's levels, with every player's marker on their level. */
+.lab-ladder {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.lab-ladder li {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-bottom: 1px solid #d8c9a4;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.lab-ladder li.is-mine {
+  background: #e4dac8;
+  border-left: 2px solid #8a3a2b;
+}
+.lab-ladder b {
+  color: #60431d;
+}
+.lab-ladder-players {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.lab-ladder-players em {
+  font-style: normal;
+  padding: 1px 7px;
+  border-radius: 9px;
+  color: #fff;
+  background: var(--seat-color);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* Rhine Lab board with a department board laid over its levels 2 to 5. */
+.rhine-lab-board {
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 650 / 1850;
+  line-height: 1.25;
+  text-align: center;
+}
+.rhine-lab-board > img,
+.enterprise-original-board .rhine-lab-board > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+.enterprise-original-board .rhine-lab-board {
+  height: clamp(340px, 53vh, 510px);
+  filter: drop-shadow(2px 3px 3px #27201744);
+}
+.lab-sheet {
+  position: absolute;
+  left: 22.5%;
+  right: 1.5%;
+  top: 22.3%;
+  height: 54.1%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 15.5cqw;
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  row-gap: 1.6cqw;
+  pointer-events: none;
+}
+.lab-sheet-row {
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.6cqw;
+  padding: 1.5cqw 2cqw;
+  background:
+    repeating-linear-gradient(135deg, #0000 0 1.2cqw, #00000008 1.2cqw 2.4cqw),
+    linear-gradient(#f3f2ef, #dcdad5);
+  border-radius: 1cqw 0 0 1cqw;
+  box-shadow: 0 0.5cqw 1.2cqw #0000003a;
+  color: #2c2b29;
+  font-size: 4.6cqw;
+  overflow: hidden;
+}
+.lab-sheet-reward {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8cqw 1.4cqw;
+}
+.lab-sheet-reward .lab-gain-token {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4cqw;
+  font-size: 5.6cqw;
+  font-weight: 700;
+}
+.lab-sheet-reward .lab-gain-token .stock-token {
+  width: 9cqw;
+  height: 9cqw;
+}
+.lab-sheet-reward i {
+  font-style: normal;
+  color: #8a3a2b;
+}
+.lab-sheet-reward em {
+  flex-basis: 100%;
+  font-style: normal;
+}
+.lab-sheet-word {
+  font-weight: 600;
+}
+/* A score gain as the printed gold hexagon with the points inside. */
+.lab-sheet-row .score-hex {
+  --hex: 9.4cqw;
+}
+/* The department's tab: every label stays inside its colour band. */
+.lab-sheet-tab {
+  grid-column: 2;
+  grid-row: 1 / 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+  padding: 3cqw 0 4cqw;
+  overflow: hidden;
+  background: var(--lab-color);
+  border-radius: 0 1.6cqw 1.6cqw 0;
+  box-shadow: 0.4cqw 0.5cqw 1.2cqw #0000003a;
+  color: #fff;
+  line-height: 1;
+}
+.lab-sheet-tab > * {
+  writing-mode: vertical-rl;
+  max-width: 100%;
+  white-space: nowrap;
+}
+.lab-sheet-tab small {
+  font-size: 3cqw;
+  letter-spacing: 0.08em;
+  opacity: 0.9;
+}
+.lab-sheet-tab b {
+  font-size: 8cqw;
+  letter-spacing: 0.04em;
+  opacity: 0.4;
+}
+.lab-sheet-tab strong {
+  font-size: 7.6cqw;
+  letter-spacing: 0.1em;
+}
+.rhine-lab-tabs {
+  display: flex;
+  gap: 6px;
+  width: fit-content;
+  margin-bottom: 8px;
+}
+.rhine-lab-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 92px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid #c9bb9c;
+  border-left: 5px solid var(--lab-color);
+  background: #efe7d6;
+  color: #3b342b;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.rhine-lab-tabs button[aria-pressed="true"] {
+  background: var(--lab-color);
+  border-color: var(--lab-color);
+  color: #fff;
+  font-weight: 700;
+}
+.rhine-lab-tabs small {
+  font-size: 10px;
+  padding: 0 5px;
+  border-radius: 7px;
+  background: #ffffff55;
+}
+/* Same frame and height as the other boards' art (74dvh in the grey
+   viewport); the width follows the printed proportions. */
+.rhine-lab-figure .artwork-viewport {
+  overflow: visible;
+}
+.rhine-lab-figure .rhine-lab-board {
+  height: 74dvh;
+  width: auto;
+  margin-inline: auto;
+}
+.rhine-lab-ladder-title {
+  margin: 8px 0 2px;
+  font-size: 14px;
+  color: #60431d;
+}
+@media (max-width: 700px) {
+  .rhine-lab-detail {
+    flex-direction: column;
+  }
+  .rhine-lab-figure .rhine-lab-board {
+    height: auto;
+    width: min(100%, 320px);
+  }
 }

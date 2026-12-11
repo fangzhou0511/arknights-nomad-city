@@ -26,6 +26,7 @@ import {
 } from "../packages/rules/src/oripathy-data.ts";
 import type { GameState, Step } from "../packages/rules/src/types.ts";
 import { chooseBotAction } from "../packages/rules/src/bot.ts";
+import { dilemmaDescription } from "../packages/rules/src/oripathy-experts.ts";
 
 const players = (n: number) =>
   Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `企业家 ${i}` }));
@@ -249,6 +250,125 @@ describe("感染者新增角色的两种能力", () => {
     );
     expect(s.players[1].discard).toContain("o-amiya");
   });
+  it("阿米娅与大总统先手同时可连续使用时，标明各自来源", () => {
+    const s = fixture();
+    s.active = s.first;
+    const me = s.players[s.first];
+    me.persistent.push({ roleId: "o-amiya", markers: 0, stash: [] });
+    me.selected = "texas";
+    const dual = getLegalActions(s, me.id).filter(
+      (a) => a.command.type === "role",
+    );
+    expect(dual.map((a) => a.hint)).toEqual([
+      expect.stringMatching(/阿米娅.*用后弃置.*大总统先手.*不消耗/),
+      expect.stringMatching(/阿米娅.*用后弃置.*大总统先手.*不消耗/),
+    ]);
+    // A single source needs no note.
+    me.persistent = [];
+    expect(
+      getLegalActions(s, me.id)
+        .filter((a) => a.command.type === "role")
+        .every((a) => !a.hint),
+    ).toBe(true);
+  });
+  it("待定裁定：阿米娅合作协议可自选回合使用，只有单独提供连续使用时才消耗", () => {
+    let s = fixture();
+    s.oripathy!.pendingRulings = true;
+    const other = s.players.findIndex((_, i) => i !== s.first);
+    s.active = other;
+    const me = s.players[other];
+    me.persistent.push({ roleId: "o-amiya", markers: 0, stash: [] });
+    me.selected = "texas";
+    const roleModes = (state: GameState) =>
+      getLegalActions(state, me.id)
+        .filter((a) => a.command.type === "role")
+        .map((a) => a.command.mode);
+    expect(roleModes(s)).toEqual([
+      "strategy",
+      "tactic",
+      "strategy-tactic",
+      "tactic-strategy",
+    ]);
+    const dual = getLegalActions(s, me.id).find(
+      (a) => a.command.mode === "strategy-tactic",
+    )!;
+    expect(dual.sources).toEqual([
+      { name: "阿米娅 · 合作协议", note: "用后弃置", spent: true },
+    ]);
+    // One side only: 合作协议 stays.
+    const single = settle(
+      applyCommand(structuredClone(s), me.id, {
+        type: "role",
+        mode: "strategy",
+      }),
+    );
+    expect(
+      single.players[other].persistent.some((v) => v.roleId === "o-amiya"),
+    ).toBe(true);
+    // Both sides: it is spent.
+    const both = settle(
+      applyCommand(structuredClone(s), me.id, {
+        type: "role",
+        mode: "strategy-tactic",
+      }),
+    );
+    expect(
+      both.players[other].persistent.some((v) => v.roleId === "o-amiya"),
+    ).toBe(false);
+    // As 大总统 the free source is used and 合作协议 is kept.
+    const president = structuredClone(s);
+    president.active = president.first;
+    const lead = president.players[president.first];
+    lead.persistent.push({ roleId: "o-amiya", markers: 0, stash: [] });
+    lead.selected = "texas";
+    expect(
+      getLegalActions(president, lead.id).find(
+        (a) => a.command.mode === "strategy-tactic",
+      )!.hint,
+    ).toMatch(/阿米娅.*本次保留.*大总统先手.*不消耗/);
+    const kept = settle(
+      applyCommand(president, lead.id, {
+        type: "role",
+        mode: "strategy-tactic",
+      }),
+    );
+    expect(
+      kept.players[kept.first].persistent.some((v) => v.roleId === "o-amiya"),
+    ).toBe(true);
+  });
+  it("未开启待定裁定时，阿米娅合作协议在下次使用角色时必须连续使用", () => {
+    const s = fixture();
+    const other = s.players.findIndex((_, i) => i !== s.first);
+    s.active = other;
+    const me = s.players[other];
+    me.persistent.push({ roleId: "o-amiya", markers: 0, stash: [] });
+    me.selected = "texas";
+    expect(
+      getLegalActions(s, me.id)
+        .filter((a) => a.command.type === "role")
+        .map((a) => a.command.mode),
+    ).toEqual(["strategy-tactic", "tactic-strategy"]);
+  });
+  it("待定裁定：百炼嘉维尔策略只能沿一条道路移到相邻的已探索资源点", () => {
+    const s = fixture();
+    const p = s.players[0];
+    const reach = (state: GameState) =>
+      effect(structuredClone(state), [
+        step("o:gavial-city"),
+      ]).decision!.options.map((o) => o.target);
+    const anywhere = reach(s);
+    s.oripathy!.pendingRulings = true;
+    const near = reach(s);
+    const adjacent = new Set(
+      s.board.roads
+        .filter((r) => r.nodes.includes(p.city!))
+        .flatMap((r) => r.nodes)
+        .filter((n) => n !== p.city),
+    );
+    expect(near.length).toBeGreaterThan(0);
+    expect(near.every((n) => adjacent.has(n!))).toBe(true);
+    expect(anywhere.length).toBeGreaterThan(new Set(near).size);
+  });
   it("淬羽赫默锁定整个城市所在区块，移除仍可执行", () => {
     let s = fixture();
     s.players[0].selected = "o-silence";
@@ -422,6 +542,68 @@ describe("新增设施、企业与叠层", () => {
 });
 
 describe("企业家时机与计分", () => {
+  it("艾格尼丝第 3 回合 B 战术：付 2 源石，移除一个影响力后只放置一个", () => {
+    let s = fixture(3, true);
+    const p = s.players[0];
+    p.oripathy!.entrepreneur = "agnes";
+    p.oripathy!.dilemmas = [{ round: 3, side: "B", used: false, marker: true }];
+    const ore = p.wallet.ore;
+    s = effect(s, [step("o:tactical", { round: 3 })]);
+    const kinds: string[] = [];
+    for (let i = 0; s.decision && i < 20; i++) {
+      kinds.push(s.decision.kind);
+      s = choose(s, s.decision.kind === "optional" ? "yes" : undefined);
+    }
+    expect(s.players[0].wallet.ore).toBe(ore - 2);
+    expect(kinds.filter((k) => k === "place")).toHaveLength(1);
+    expect(kinds.filter((k) => k === "remove")).toHaveLength(1);
+  });
+  it("艾格尼丝第 5 回合 A 方案没有战术：不占标记、不给战术行动，B 方案才有收尾战术", () => {
+    const pick = (side: "A" | "B") => {
+      let s = fixture(3, true);
+      const p = s.players[0];
+      p.oripathy!.entrepreneur = "agnes";
+      p.oripathy!.dilemmas = [];
+      p.oripathy!.markers = 4;
+      s.active = s.players.findIndex((v) => v.id === "p0");
+      s = effect(s, [step("o:dilemma-at", { round: 5, side })]);
+      while (s.decision?.playerId === "p0") s = choose(s);
+      return s;
+    };
+    const tactics = (s: GameState) =>
+      getLegalActions(s, "p0")
+        .map((a) => a.id)
+        .filter((id) => id.startsWith("expert:tactical:5"));
+    const a = pick("A");
+    expect(a.players[0].oripathy!.dilemmas[0].marker).toBe(false);
+    expect(tactics(a)).toEqual([]);
+    const b = pick("B");
+    expect(b.players[0].oripathy!.dilemmas[0].marker).toBe(true);
+    expect(tactics(b).length).toBeGreaterThan(0);
+    // Each side names only its own effect.
+    expect(dilemmaDescription("agnes", 5, "A")).toBe(
+      "A 方案 · 影响力终局奖励与城市移动",
+    );
+    expect(dilemmaDescription("agnes", 5, "B")).toBe("B 方案 · 收尾战术");
+    expect(dilemmaDescription("agnes", 1, "B")).toBe(
+      "B 方案 · 取得指令，解锁部署战术",
+    );
+    // A save from before the fix, with a marker on 5A, still has no tactic.
+    a.players[0].oripathy!.dilemmas[0].marker = true;
+    expect(tactics(a)).toEqual([]);
+    expect(() =>
+      applyCommand(a, "p0", { type: "ability", action: "tactical:5:main" }),
+    ).toThrow();
+    // Opening that save clears the stray marker: the chip reads as a lasting
+    // effect and the influence marker is back in stock.
+    const view = projectView(a, "p0");
+    const mine = view.players.find((v) => v.id === "p0")!;
+    expect(mine.oripathy!.dilemmas[0].marker).toBe(false);
+    expect(mine.availableMarkers).toBe(
+      projectView(pick("A"), "p0").players.find((v) => v.id === "p0")!
+        .availableMarkers,
+    );
+  });
   it("指令费用在第 3 回合起逐个支付，允许只拿可负担的部分", () => {
     let s = fixture();
     s.players[0].oripathy!.entrepreneur = "agnes";
@@ -894,6 +1076,44 @@ describe("官方牌面时机、费用与抉择覆盖", () => {
     expect(
       getLegalActions(s, "p0").some((a) => a.command.mode?.startsWith("flow|")),
     ).toBe(true);
+  });
+  it("待定裁定：最后一张流形移出游戏后，缪尔赛思结束持续效果进入弃牌区", () => {
+    let s = fixture();
+    s.oripathy!.pendingRulings = true;
+    const p = s.players[0];
+    p.persistent.push({ roleId: "o-muelsyse", markers: 0, stash: [] });
+    s.oripathy!.flows = [];
+    p.removed.push("o-flow-a", "o-flow-b");
+    p.discard = ["o-flow-c"];
+    s = effect(s, [step("retire-role", { role: "o-flow-c" })]);
+    expect(s.players[0].persistent.some((v) => v.roleId === "o-muelsyse")).toBe(
+      false,
+    );
+    expect(s.players[0].discard).toContain("o-muelsyse");
+  });
+  it("未开启待定裁定时，流形用完缪尔赛思仍保持持续效果", () => {
+    let s = fixture();
+    const p = s.players[0];
+    p.persistent.push({ roleId: "o-muelsyse", markers: 0, stash: [] });
+    s.oripathy!.flows = [];
+    p.removed.push("o-flow-a", "o-flow-b");
+    p.discard = ["o-flow-c"];
+    s = effect(s, [step("retire-role", { role: "o-flow-c" })]);
+    expect(s.players[0].persistent.some((v) => v.roleId === "o-muelsyse")).toBe(
+      true,
+    );
+  });
+  it("仍有流形在手牌时，缪尔赛思保持持续效果", () => {
+    let s = fixture();
+    const p = s.players[0];
+    p.persistent.push({ roleId: "o-muelsyse", markers: 0, stash: [] });
+    s.oripathy!.flows = [];
+    p.hand = ["o-flow-b"];
+    p.discard = ["o-flow-c"];
+    s = effect(s, [step("retire-role", { role: "o-flow-c" })]);
+    expect(s.players[0].persistent.some((v) => v.roleId === "o-muelsyse")).toBe(
+      true,
+    );
   });
   it("供应叠放只暴露顶牌，取得后先露出下层，刷新供应收回整叠", () => {
     let s = fixture();

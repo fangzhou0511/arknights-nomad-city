@@ -11,7 +11,7 @@ for (const width of [1366, 1024]) {
     await expect(seats).toHaveCount(4, { timeout: 20000 });
     // Narrow the seats until the status no longer fits on one line.
     await page.addStyleTag({
-      content: ".entrepreneur-info { max-width: 128px !important; }",
+      content: ".entrepreneur-info { max-width: 100px !important; }",
     });
     const status = seats.first().locator("> small").nth(0);
     await expect(status).toContainText("可用标记");

@@ -162,3 +162,62 @@ test("采集路线按当前方案动态计算：选了要付路费的点后，�
   // The road to the near site is paid: the far one adds only its own road.
   await expect(site(far)).toContainText("再付 2");
 });
+
+test("同一回合先用能力额外采集，回合采集时免路费的资源点仍会自动选上", async ({
+  page,
+}) => {
+  const { id } = await fixture(page, "actions", 2);
+  const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  try {
+    const room = store.get(id)!;
+    let game = room.game!;
+    const me = game.players[0].id;
+    // My last turn of the round: ending it starts the round's harvest.
+    game.active = 0;
+    game.first = 1;
+    game.lap = 2;
+    game.mainDone = true;
+    game.mainRemaining = 0;
+    game.decision = {
+      playerId: me,
+      kind: "fixture",
+      title: "额外采集",
+      options: [
+        {
+          id: "run",
+          label: "额外采集",
+          steps: [{ kind: "harvest", actor: me, data: {} }],
+        },
+      ],
+    };
+    game = applyCommand(game, me, { type: "choose", optionId: "run" });
+    expect(game.decision?.kind).toBe("harvest");
+    room.game = game;
+    room.revision++;
+    store.save(room);
+  } finally {
+    store.close();
+  }
+  await page.reload();
+  const route = page.getByRole("region", { name: "地图路线与支付" });
+  const picked = route.locator(".route-target-list .picked");
+  await expect(picked.first()).toBeVisible();
+  const extra = await picked.count();
+  const sites = await picked.allTextContents();
+  await route.getByRole("button", { name: "核对路费与采集" }).click();
+  await route
+    .getByRole("button", { name: "确认支付并采集 →", exact: true })
+    .click();
+  await page.getByRole("button", { name: "进行行动", exact: true }).click();
+  await page.getByRole("button", { name: "结束本轮行动", exact: true }).click();
+  await page.getByRole("button", { name: "确认选择" }).click();
+  // The same page, no reload: the round's harvest is a plan of its own.
+  await expect.poll(() => read(id).game!.parallel?.kind).toBe("harvest");
+  // The free sites tried in the extra harvest are picked again.
+  const node = (text: string) => /[A-Z]-\d{2}/.exec(text)![0];
+  for (const site of sites)
+    await expect(
+      route.locator(".route-target-list .picked", { hasText: node(site) }),
+    ).toHaveCount(1);
+  expect(extra).toBeGreaterThan(0);
+});

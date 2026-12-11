@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "./fixtures/test.ts";
 import { fixture, clickHandCard } from "./fixtures/table.ts";
 import { DatabaseSync } from "node:sqlite";
-import type { Room } from "../../apps/server/src/store.ts";
+import { RoomStore, type Room } from "../../apps/server/src/store.ts";
 import { projectView } from "../../packages/rules/src/engine.ts";
 function read(id: string) {
   const db = new DatabaseSync(process.env.E2E_DATABASE_PATH!, {
@@ -155,4 +155,42 @@ test("手指在同一张角色牌上连续轻点两次直接盖放", async ({ pa
     })
     .toBe(before.players[0].hand[0]);
   expect(read(id).revision).toBe(before.revision + 1);
+});
+
+test("一个资源点有多种选择时，双击几次都只弹出选择，不会自动放影响力", async ({
+  page,
+}, info) => {
+  const { id } = await fixture(page);
+  // Ore to move the city, and an explored site it can move to, which then
+  // also takes influence.
+  const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  let site = "";
+  try {
+    const room = store.get(id)!;
+    const game = room.game!;
+    const me = game.players[game.active];
+    me.wallet.ore = 5;
+    site = projectView(game, me.id).cityDestinations![0].target;
+    game.sites[site].resource = "rock";
+    game.sites[site].amount = 2;
+    room.revision++;
+    store.save(room);
+  } finally {
+    store.close();
+  }
+  await page.reload();
+  const before = read(id),
+    view = projectView(before, before.players[before.active].id);
+  expect(view.cityDestinations!.some((d) => d.target === site)).toBe(true);
+  expect(view.influencePlacements!.some((p) => p.target === site)).toBe(true);
+  const selector = `.board-hit[data-site-id="${site}"]`;
+  await expect(page.locator(selector)).toBeVisible();
+  await double(page, selector, !!info.project.use.hasTouch);
+  const menu = page.getByRole("dialog", { name: `${site} 可执行的行动` });
+  await expect(menu).toBeVisible();
+  await expect(menu).toContainText("放置影响力");
+  await double(page, selector, !!info.project.use.hasTouch);
+  await page.waitForTimeout(400);
+  expect(read(id).revision).toBe(before.revision);
+  expect(read(id).sites[site].slots).toEqual(before.sites[site].slots);
 });

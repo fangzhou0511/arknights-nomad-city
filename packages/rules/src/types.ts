@@ -104,6 +104,11 @@ export type PatternClaim = {
   patternId: string;
   cooldown: number;
   uses: number;
+  /**
+   * The city cells whose facilities formed it, as keys of built ("7");
+   * absent in older saves.
+   */
+  cells?: (string | number)[];
 };
 export type Persistent = {
   roleId: string;
@@ -171,6 +176,12 @@ export type GameEvent = {
    * entry, as they stand after it. Resource counters are public information.
    */
   wallets?: Record<string, Wallet>;
+  /**
+   * For a choice, where the chosen option starts in the text: the part
+   * before it is the question. Absent when the option says it all, and in
+   * older saves.
+   */
+  answer?: number;
 };
 export type ScoreLine = {
   playerId: string;
@@ -192,6 +203,13 @@ export type GameState = {
     flows: string[];
     lock: { owner: string; turn: number; region: string } | null;
     gavial: { owner: string; node: string } | null;
+    /**
+     * Trial rulings awaiting the co-authors' decision (see pendingRulings in
+     * engine.ts): 阿米娅's 合作协议 used when its owner chooses, 缪尔赛思
+     * discarded once its flows are spent, 百炼嘉维尔's move limited to one
+     * road. Absent or false keeps the earlier readings.
+     */
+    pendingRulings?: boolean;
     turn: number;
     marketUnder: Record<string, string[]>;
   };
@@ -208,6 +226,11 @@ export type GameState = {
   extraOnly: boolean;
   roleBlocked: boolean;
   roleDualThisTurn: boolean;
+  /**
+   * The action now resolving and who took it (「W · 策略」, 「城市移动」), so a
+   * player whose influence it removes is told why. Absent in older saves.
+   */
+  cause?: { actor: string; text: string } | null;
   players: Player[];
   board: BoardDef;
   sites: Record<string, Site>;
@@ -256,7 +279,19 @@ export type LegalAction = {
   group: string;
   command: Command;
   target?: string;
+  /** A note on the action, read out with it. */
   hint?: string;
+  /**
+   * Where the action's right comes from, when that matters (strategy and
+   * tactic in a row): each source, and whether using the action spends it.
+   */
+  sources?: ActionSource[];
+};
+export type ActionSource = {
+  name: string;
+  /** Short, 「用后弃置」 or 「不消耗」. */
+  note: string;
+  spent: boolean;
 };
 export type InfluencePlacement = {
   target: string;
@@ -281,6 +316,18 @@ export type RegionStanding = {
     /** Security contracts and gang bonuses. */
     other: number;
     total: number;
+    /**
+     * Where the count comes from, for the table's hover text: the sites
+     * holding this player's influence (a site twice for two pieces), which of
+     * those are gang pieces, where the city is parked, and each bonus by name.
+     * Absent from callers that predate it.
+     */
+    detail?: {
+      sites: string[];
+      gang: string[];
+      city: string | null;
+      bonuses: { name: string; value: number }[];
+    };
   }[];
   /** Everyone tied for the most, when that is above zero. */
   leaders: string[];

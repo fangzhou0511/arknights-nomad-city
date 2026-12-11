@@ -10,6 +10,7 @@ import type {
   InfluencePlacement,
   LegalAction,
   PlayerView,
+  Resource,
 } from "../../../packages/rules/src/types.ts";
 import { readCredential, saveCredential, useRoom } from "./network.ts";
 import { ReviewBar, ReviewMissing } from "./components/ReviewBar.tsx";
@@ -22,9 +23,13 @@ import {
   TableVotePrompt,
 } from "./components/SaveScreen.tsx";
 import { EnterprisePanel } from "./components/EnterprisePanel.tsx";
-import { ActionComposer } from "./components/ActionComposer.tsx";
+import {
+  ActionComposer,
+  type CardDetail,
+} from "./components/ActionComposer.tsx";
 import { OripathyPanel } from "./components/OripathyPanel.tsx";
 import { EventEncounter } from "./components/EventEncounter.tsx";
+import { InvestmentDesk, isInvestment } from "./components/InvestmentDesk.tsx";
 import {
   PlacementPreview,
   placementOptions,
@@ -90,6 +95,7 @@ import {
   useTableReceipt,
   ReceiptContents,
 } from "./components/SupplyWindow.tsx";
+import { DiceNotice, useDiceNotice } from "./components/DiceRoll.tsx";
 import "./style.css";
 import "./table-windows.css";
 import "./table-motion.css";
@@ -113,8 +119,10 @@ import "./frontier-stationery.css";
 import "./seat-claim.css";
 import "./save-screen.css";
 import "./journal.css";
+import { FloatingWindow } from "./components/FloatingWindow.tsx";
 import "./table-info.css";
 import { Journal, RoundSummary } from "./components/Journal.tsx";
+import { JournalFind } from "./components/JournalFind.tsx";
 import "./site-menu.css";
 import "./entrepreneur-dossier.css";
 import "./interaction-polish.css";
@@ -132,6 +140,13 @@ import {
   InfluencePreview,
   type InfluenceTransfer,
 } from "./components/InfluenceDrag.tsx";
+import { LabLadder } from "./components/LabLadder.tsx";
+import {
+  RHINE_BOARD_IMAGE,
+  RhineLabDetail,
+} from "./components/RhineLabBoard.tsx";
+import { enterpriseForImage } from "./components/EnterpriseChoices.tsx";
+import { enterpriseLadder } from "./components/enterprise-content.ts";
 
 // Width of the round rail beside the map, gap included.
 const ROUND_RAIL_WIDTH = 34;
@@ -167,6 +182,8 @@ function App() {
   const [expansion, setExpansion] = useState(false);
   const [oripathy, setOripathy] = useState(false);
   const [expert, setExpert] = useState(true);
+  // Stays false while the lobby's trial-rulings switch is hidden (see ExpeditionPermit).
+  const [pendingRulings, setPendingRulings] = useState(false);
   const [isPublic, setPublic] = useState(false);
   const [targetPlayers, setPlayers] = useState<PlayerCount>(null);
   const [discovery, setDiscovery] = useState<"match" | "rooms" | null>(null);
@@ -277,6 +294,7 @@ function App() {
             expansion,
             oripathy,
             expert,
+            pendingRulings,
             isPublic,
             targetPlayers,
           }),
@@ -456,6 +474,8 @@ function App() {
           expansion={expansion}
           oripathy={oripathy}
           expert={expert}
+          pendingRulings={pendingRulings}
+          onPendingRulings={setPendingRulings}
           isPublic={isPublic}
           targetPlayers={targetPlayers}
           onPublic={setPublic}
@@ -615,6 +635,19 @@ function App() {
     </div>
   );
 }
+/**
+ * The journal always opens just right of the round track, near the top of the
+ * screen, so it is found in the same place every time. The spot is on the
+ * screen, not on the map: zooming or panning the map does not move it.
+ */
+function journalSpot() {
+  const rail = document.querySelector(".round-rail")?.getBoundingClientRect();
+  return {
+    x: Math.round((rail?.right ?? 48) + 10),
+    y: Math.round(Math.max(rail?.top ?? 0, window.innerHeight * 0.1)),
+  };
+}
+
 function GameRoom({
   net,
   training,
@@ -676,11 +709,7 @@ function GameRoom({
     !room.vote.approved.includes(room.me)
       ? room.vote
       : null;
-  const [detail, setDetail] = useState<{
-    title: string;
-    image?: string;
-    text?: string;
-  } | null>(null);
+  const [detail, setDetail] = useState<CardDetail | null>(null);
   const [cityPlayer, setCityPlayer] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<LegalAction | null>(null);
   const [batchSelected, setBatchSelected] = useState<string[]>([]);
@@ -725,9 +754,13 @@ function GameRoom({
     stage: "pay" | "city";
   } | null>(null);
   const { receipt, closeReceipt } = useTableReceipt(game, reviewing);
+  const { roll, closeRoll } = useDiceNotice(game, reviewing);
   const [drawer, setDrawer] = useState<
-    "supply" | "enterprise" | "journal" | "oripathy" | null
+    "supply" | "enterprise" | "oripathy" | null
   >(null);
+  // The journal floats beside the table, so the map stays in view in a review.
+  const [journalOpen, setJournalOpen] = useState(false);
+  const [journalQuery, setJournalQuery] = useState("");
   const [interaction, setInteraction] = useState<
     "hand" | "action" | "event" | null
   >(null);
@@ -746,6 +779,8 @@ function GameRoom({
   const [boardSide, setBoardSide] = useState(650);
   const [mapGutter, setMapGutter] = useState(180);
   const [regionFocus, setRegionFocus] = useState<RegionFocus | null>(null);
+  // A resource picked in the stock: its sites you can harvest light up.
+  const [resourceFocus, setResourceFocus] = useState<Resource | null>(null);
   const boardViewport = useRef<HTMLDivElement>(null);
   const pan = useRef<{
     x: number;
@@ -754,6 +789,27 @@ function GameRoom({
     top: number;
   } | null>(null);
   const scroll = useRef<HTMLDivElement>(null);
+  // The journal follows new entries while it sits at the bottom. Scrolled up,
+  // it stays where the reader is and counts what arrives below.
+  const following = useRef(true);
+  const journalTop = useRef(0);
+  const seenLog = useRef(0);
+  const [journalPinned, setJournalPinned] = useState(true);
+  const [journalUnread, setJournalUnread] = useState(0);
+  const followJournal = () => {
+    following.current = true;
+    setJournalPinned(true);
+    setJournalUnread(0);
+  };
+  const onJournalScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const n = e.currentTarget;
+    if (n.scrollHeight - n.scrollTop - n.clientHeight < 24) followJournal();
+    else if (n.scrollTop < journalTop.current - 1) {
+      following.current = false;
+      setJournalPinned(false);
+    }
+    journalTop.current = n.scrollTop;
+  };
   // Other seats can update readiness without dismissing this player's preview.
   const choiceContext = game?.parallel
     ? (game.parallel.choiceToken ?? `${game.parallel.id}:ready`)
@@ -815,6 +871,7 @@ function GameRoom({
       setDetail(null);
       setCityPlayer(null);
       setDrawer(null);
+      setJournalOpen(false);
       showInteraction(null);
     }
   }, [overview]);
@@ -842,14 +899,21 @@ function GameRoom({
     return () => observer.disconnect();
   }, [!!game, game?.players.length, overview, phone]);
   useEffect(() => {
-    if (!scroll.current) return;
+    // Opening the journal starts at the latest entry, following.
+    if (journalOpen) followJournal();
+  }, [journalOpen]);
+  useEffect(() => {
+    const count = live.game?.log.length ?? 0;
+    const added = count - seenLog.current;
+    seenLog.current = count;
+    const node = scroll.current;
+    if (!node) return;
     // In a review the journal opens at the entry on the table.
-    const at = review
-      ? scroll.current.querySelector(`[data-seq="${review.seq}"]`)
-      : null;
+    const at = review ? node.querySelector(`[data-seq="${review.seq}"]`) : null;
     if (at) at.scrollIntoView({ block: "center" });
-    else scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [live.game?.log.length, drawer]);
+    else if (following.current) node.scrollTop = node.scrollHeight;
+    else if (added > 0) setJournalUnread((n) => n + added);
+  }, [live.game?.log.length, journalOpen, review?.seq]);
   useEffect(() => {
     const pending = queuedMove.current;
     if (!pending || !game || net.busy || net.status !== "online") return;
@@ -1105,6 +1169,12 @@ function GameRoom({
   const choosingHand =
     decision?.playerId === room.me &&
     ["select-role", "trim", "o:cover-flow"].includes(decision.kind);
+  // A fund investment (Thiago) gets a window of its own while it lasts.
+  const investing =
+    interaction === "action" &&
+    !waiting &&
+    decision?.playerId === room.me &&
+    isInvestment(decision);
   const boardChoice =
     decision?.kind !== "event" &&
     (game?.actions.some((a) => a.target) ?? false);
@@ -1213,6 +1283,19 @@ function GameRoom({
   };
   const quickSite = (id: string) => {
     if (!game || net.busy || net.status !== "online") return;
+    // A double click only acts when the site offers one thing to do. Where it
+    // offers more, such as moving the city there or placing influence, it
+    // opens the same choice a single click does, however often it is pressed.
+    const offers = [
+      placements.some((p) => p.target === id),
+      game.cityDestinations?.some((d) => d.target === id),
+      game.compositeMove?.destinations.some((d) => d.target === id),
+      game.explorationTargets?.some((p) => p.target === id),
+    ].filter(Boolean).length;
+    if (offers > 1) {
+      pickSite(id);
+      return;
+    }
     const exploration = game.explorationTargets?.find((p) => p.target === id);
     if (exploration) {
       const main = game.actions.find(
@@ -1409,7 +1492,7 @@ function GameRoom({
               game={live.game}
               review={review}
               onStep={net.requestReview}
-              onJournal={() => setDrawer("journal")}
+              onJournal={() => setJournalOpen(true)}
               onExit={net.closeReview}
             />
           )}
@@ -1622,6 +1705,7 @@ function GameRoom({
                   />
                   <BoardMap
                     game={game}
+                    quiet={reviewing}
                     confirm={confirm}
                     target={target}
                     placement={plannedPlacement}
@@ -1632,6 +1716,7 @@ function GameRoom({
                     chooseSite={pickSite}
                     quickSite={quickSite}
                     regionFocus={regionFocus}
+                    resourceFocus={resourceFocus}
                     disabled={net.busy || net.status !== "online"}
                     onInfluenceDrop={(move) => {
                       const legal =
@@ -1888,6 +1973,10 @@ function GameRoom({
                 }
               }}
               onCommit={commit}
+              onSend={(a) => {
+                if (!net.busy && net.status === "online")
+                  net.send("command", { command: a.command });
+              }}
               plannedCity={plannedCity}
             />
             {plannedInfluence && (
@@ -1968,8 +2057,9 @@ function GameRoom({
                 </small>
               </button>
               <button
-                onClick={() => setDrawer("journal")}
+                onClick={() => setJournalOpen((open) => !open)}
                 aria-haspopup="dialog"
+                aria-expanded={journalOpen}
               >
                 <span className="dock-icon" aria-hidden="true">
                   ≡
@@ -2019,6 +2109,9 @@ function GameRoom({
                 onCity={setCityPlayer}
                 onSupply={() => setDrawer("supply")}
                 onEnterprise={() => setDrawer("enterprise")}
+                onDetail={setDetail}
+                resourceFocus={resourceFocus}
+                onResourceFocus={setResourceFocus}
                 onUseDilemma={
                   reviewing || net.busy || net.status !== "online"
                     ? undefined
@@ -2077,14 +2170,16 @@ function GameRoom({
               className={
                 interaction === "event"
                   ? "event-window event-card-window"
-                  : `dossier-window interaction-window ${interaction}-window ${interaction === "hand" && choosingHand ? "picking-hand" : ""}`
+                  : `dossier-window interaction-window ${interaction}-window ${interaction === "hand" && choosingHand ? "picking-hand" : ""}${investing ? " investment-window" : ""}`
               }
               title={
                 interaction === "hand"
                   ? "角色手牌"
                   : interaction === "event"
                     ? "探索事件"
-                    : "行动安排"
+                    : investing
+                      ? "基金投资"
+                      : "行动安排"
               }
               onClose={() => showInteraction(null)}
             >
@@ -2119,9 +2214,20 @@ function GameRoom({
                         ← 返回地图选择位置
                       </button>
                     )}
-                    {decision?.batch &&
-                    decision.batch.count > 1 &&
-                    decision.kind !== "trim" ? (
+                    {investing ? (
+                      <InvestmentDesk
+                        key={game.revision}
+                        game={game}
+                        selected={confirm}
+                        disabled={net.busy || net.status !== "online"}
+                        onSelect={(value) =>
+                          value ? action(value) : setConfirm(null)
+                        }
+                        onCommit={commit}
+                      />
+                    ) : decision?.batch &&
+                      decision.batch.count > 1 &&
+                      decision.kind !== "trim" ? (
                       <BatchChoices
                         game={game}
                         selected={batchSelected}
@@ -2204,8 +2310,23 @@ function GameRoom({
               <ReceiptContents receipt={receipt} onClose={closeReceipt} />
             </Modal>
           )}
-          {drawer === "journal" && (
-            <Modal title="拓荒日志" onClose={() => setDrawer(null)}>
+          {roll && !receipt && (
+            <Modal
+              title="掷骰结果"
+              className="dossier-window receipt-window dice-window"
+              onClose={closeRoll}
+            >
+              <DiceNotice game={game!} roll={roll} onClose={closeRoll} />
+            </Modal>
+          )}
+          {journalOpen && (
+            <FloatingWindow
+              title="拓荒日志"
+              storageKey="nomad-journal-window"
+              place={journalSpot}
+              className="dossier-window journal-window"
+              onClose={() => setJournalOpen(false)}
+            >
               <section className="journal-panel">
                 <div className="section-label">
                   <h2>拓荒日志</h2>
@@ -2213,26 +2334,49 @@ function GameRoom({
                 </div>
                 {canReview && (
                   <p className="journal-review-hint">
-                    点击任一条记录，回看当时的棋桌（只读）。
+                    点击任一条记录，回看当时的棋桌（只读）；窗口可拖动标题栏移动、拖动右下角缩放。
                   </p>
                 )}
-                <div className="journal" ref={scroll}>
-                  <Journal
-                    game={live.game!}
-                    onSummary={training ? undefined : setSummaryRound}
-                    onReview={
-                      canReview
-                        ? (seq) => {
-                            net.requestReview(seq);
-                            setDrawer(null);
-                          }
-                        : undefined
-                    }
-                    reviewing={review?.seq}
-                  />
+                <JournalFind
+                  container={scroll}
+                  query={journalQuery}
+                  onQuery={setJournalQuery}
+                  version={`${live.game!.log.length}|${review?.seq ?? ""}`}
+                />
+                <div className="journal-scroll">
+                  <div
+                    className="journal"
+                    ref={scroll}
+                    onScroll={onJournalScroll}
+                  >
+                    <Journal
+                      game={live.game!}
+                      showAll={!!journalQuery.trim()}
+                      onSummary={training ? undefined : setSummaryRound}
+                      onReview={canReview ? net.requestReview : undefined}
+                      reviewing={review?.seq}
+                    />
+                  </div>
+                  {!journalPinned && (
+                    <button
+                      className="journal-jump"
+                      onClick={() => {
+                        followJournal();
+                        scroll.current?.scrollTo({
+                          top: scroll.current.scrollHeight,
+                          behavior: "smooth",
+                        });
+                      }}
+                    >
+                      ↓{" "}
+                      {journalUnread > 0
+                        ? `${journalUnread} 条新记录 · 回到最新`
+                        : "回到最新"}
+                    </button>
+                  )}
                 </div>
               </section>
-            </Modal>
+            </FloatingWindow>
           )}
         </main>
       )}
@@ -2252,20 +2396,46 @@ function GameRoom({
       )}
       {detail && (
         <Modal title={detail.title} onClose={() => setDetail(null)}>
-          <div className="card-detail">
-            {detail.image && (
-              <CardArtwork
-                key={detail.image}
-                src={detail.image}
-                title={detail.title}
-              />
-            )}
-            <div>
-              {detail.text?.split("\n").map((line, i) => (
-                <p key={i}>{line}</p>
-              ))}
+          {detail.rhineLab !== undefined ||
+          detail.image === RHINE_BOARD_IMAGE ? (
+            <RhineLabDetail
+              key={detail.title}
+              game={game}
+              initial={detail.rhineLab}
+              text={detail.text}
+            />
+          ) : (
+            <div className="card-detail">
+              {detail.image && (
+                <CardArtwork
+                  key={detail.image}
+                  src={detail.image}
+                  title={detail.title}
+                />
+              )}
+              <div>
+                {detail.text?.split("\n").map((line, i) => (
+                  <p key={i}>{line}</p>
+                ))}
+                {detail.ladder ? (
+                  <LabLadder rows={detail.ladder} />
+                ) : (
+                  game &&
+                  enterpriseForImage(detail.image) && (
+                    <>
+                      <h4 className="rhine-lab-ladder-title">各玩家合作等级</h4>
+                      <LabLadder
+                        rows={enterpriseLadder(
+                          game,
+                          enterpriseForImage(detail.image)!,
+                        )}
+                      />
+                    </>
+                  )
+                )}
+              </div>
             </div>
-          </div>
+          )}
         </Modal>
       )}
       {cityPlayer && game && (

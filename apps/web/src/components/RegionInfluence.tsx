@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { PLAYER_COLORS } from "../../../../packages/rules/src/data.ts";
 import type {
   PlayerView,
@@ -22,11 +22,34 @@ export const REGION_COLORS: Record<string, string> = {
 const regionName = (region: string) =>
   region === "R" ? "航道 R" : `${region} 区`;
 
-function breakdown(cell: RegionStanding["players"][number]) {
+/**
+ * What a player's count in a region is made of, naming where each piece
+ * sits: 「影响力 2（A-02、A-1 帮派）+ 城市 2（A-02）+ 保罗帮派加成 1」.
+ */
+export function breakdown(cell: RegionStanding["players"][number]) {
+  const d = cell.detail;
+  if (!d)
+    return [
+      `影响力 ${cell.influence}`,
+      cell.city ? `城市 ${cell.city}` : "",
+      cell.other ? `合约／帮派 ${cell.other}` : "",
+    ]
+      .filter(Boolean)
+      .join(" + ");
+  // Two pieces on one site read 「A-01 ×2」; gang pieces are named apart.
+  const counts = new Map<string, number>();
+  const gang = [...d.gang];
+  for (const site of d.sites) {
+    const i = gang.indexOf(site);
+    if (i >= 0) gang.splice(i, 1);
+    const key = i >= 0 ? `${site} 帮派` : site;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const where = [...counts].map(([key, n]) => (n > 1 ? `${key} ×${n}` : key));
   return [
-    `影响力 ${cell.influence}`,
-    cell.city ? `城市 ${cell.city}` : "",
-    cell.other ? `合约／帮派 ${cell.other}` : "",
+    `影响力 ${cell.influence}${where.length ? `（${where.join("、")}）` : ""}`,
+    cell.city ? `城市 2${d.city ? `（${d.city}）` : ""}` : "",
+    ...d.bonuses.map((b) => `${b.name} ${b.value}`),
   ]
     .filter(Boolean)
     .join(" + ");
@@ -50,15 +73,47 @@ export function RegionInfluenceTable({
   const [pinned, setPinned] = useState<RegionFocus | null>(null);
   const standings = game.regionStandings ?? [];
   const finished = game.phase === "finished";
-  const show = (next: RegionFocus | null) => onFocus(next ?? pinned);
+  // Pointing previews a region; once one is clicked it stays put until
+  // another is clicked, the same one is clicked again, or it is let go.
+  const show = (next: RegionFocus | null) => {
+    if (!pinned) onFocus(next);
+  };
   const pin = (next: RegionFocus) => {
     const same =
       pinned?.region === next.region && pinned.playerId === next.playerId;
     setPinned(same ? null : next);
     onFocus(same ? null : next);
   };
+  // A picked region stays picked only while you work in the table: a press
+  // anywhere else, or Escape, lets it go.
+  const table = useRef<HTMLTableElement>(null);
+  const release = useRef(onFocus);
+  release.current = onFocus;
+  useEffect(() => {
+    if (!pinned) return;
+    const drop = () => {
+      setPinned(null);
+      release.current(null);
+    };
+    const press = (e: PointerEvent) => {
+      if (!table.current?.contains(e.target as Node)) drop();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") drop();
+    };
+    document.addEventListener("pointerdown", press, true);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", press, true);
+      document.removeEventListener("keydown", key);
+    };
+  }, [pinned]);
   return (
-    <table className="region-influence-table" onMouseLeave={() => show(null)}>
+    <table
+      ref={table}
+      className="region-influence-table"
+      onMouseLeave={() => show(null)}
+    >
       <thead>
         <tr>
           <th scope="col">区域</th>

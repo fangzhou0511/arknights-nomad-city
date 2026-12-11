@@ -22,6 +22,7 @@ import {
 import type {
   LegalAction,
   PlayerView,
+  Resource,
 } from "../../../../packages/rules/src/types.ts";
 import { DilemmaPopover } from "./DilemmaPopover.tsx";
 import { FlipNumber, PresidentBadge } from "./TableMotion.tsx";
@@ -32,6 +33,7 @@ import { ResourceScoreTip } from "./ResourceScoreTip.tsx";
 import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
 import { RoleSlot } from "./CoveredBacks.tsx";
 import { LastingPopover, RolePopover } from "./SeatPopovers.tsx";
+import type { CardDetail } from "./EnterprisePanel.tsx";
 import { lastingCount, lastingStatus, roleName } from "../role-status.ts";
 import { oripathyEnterpriseImage } from "../../../../packages/rules/src/oripathy-data.ts";
 
@@ -60,6 +62,9 @@ export function TableDashboard({
   onSupply,
   onEnterprise,
   onUseDilemma,
+  resourceFocus = null,
+  onResourceFocus,
+  onDetail,
 }: {
   game: PlayerView;
   activeId?: string;
@@ -69,6 +74,11 @@ export function TableDashboard({
   onEnterprise: () => void;
   /** Start one of your dilemma actions; absent while it cannot be sent. */
   onUseDilemma?: (action: LegalAction) => void;
+  /** The resource whose harvestable sites are lit on the map. */
+  resourceFocus?: Resource | null;
+  onResourceFocus?: (type: Resource | null) => void;
+  /** Opens a card face, such as a facility held under a lasting role. */
+  onDetail?: (detail: CardDetail) => void;
 }) {
   const me = game.players.find((p) => p.id === game.me)!;
   // The dilemma card opened from a seat's tag, shown beside the tag.
@@ -123,7 +133,12 @@ export function TableDashboard({
           <h2>资源储备</h2>
           <MarkerBox key={me.id} count={me.availableMarkers} seat={me.seat} />
         </div>
-        <ResourceStock wallet={me.wallet} counter />
+        <ResourceStock
+          wallet={me.wallet}
+          counter
+          focus={resourceFocus}
+          onFocus={onResourceFocus}
+        />
       </ResourceScoreTip>
       <section className="player-panel">
         <div className="section-label">
@@ -251,7 +266,10 @@ export function TableDashboard({
                 <small
                   className="lasting-strip"
                   aria-label={`${p.name}的持续角色：${p.persistent
-                    .map((v) => `${roleName(v.roleId)}（${lastingStatus(v)}）`)
+                    .map(
+                      (v) =>
+                        `${roleName(v.roleId)}（${lastingStatus(v, !!game.oripathy?.pendingRulings)}）`,
+                    )
                     .join("，")}`}
                 >
                   {p.persistent.map((v) => {
@@ -266,8 +284,8 @@ export function TableDashboard({
                         tabIndex={0}
                         aria-haspopup="dialog"
                         aria-expanded={popOpen(p.id, v.roleId)}
-                        aria-label={`查看${p.name}的持续角色${roleName(v.roleId)}（${lastingStatus(v)}）`}
-                        title={`持续角色 · ${roleName(v.roleId)} · ${lastingStatus(v)} · 点击查看`}
+                        aria-label={`查看${p.name}的持续角色${roleName(v.roleId)}（${lastingStatus(v, !!game.oripathy?.pendingRulings)}）`}
+                        title={`持续角色 · ${roleName(v.roleId)} · ${lastingStatus(v, !!game.oripathy?.pendingRulings)} · 点击查看`}
                         onClick={openSeatPop(p.id, v.roleId)}
                         onKeyDown={openSeatPop(p.id, v.roleId)}
                       >
@@ -303,6 +321,7 @@ export function TableDashboard({
               roleId={seatPop.roleId}
               anchor={seatPop.anchor}
               onClose={closeSeatPop}
+              onDetail={onDetail}
             />
           ) : (
             <RolePopover

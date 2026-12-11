@@ -1,7 +1,36 @@
 import type { PlayerView } from "../../../../packages/rules/src/types.ts";
+import type { PointerEvent, FocusEvent, MouseEvent } from "react";
+import { createPortal } from "react-dom";
 import { siteLayout } from "../board-layout.ts";
 
-export function OripathyMapMarkers({ game }: { game: PlayerView }) {
+/** Where a region lock badge sits: centred above a locked site. */
+function lockPoint(game: PlayerView, node: string) {
+  const f = siteLayout(game, node).frame;
+  return { x: f.x + f.w / 2, y: f.y - 20 };
+}
+
+export function OripathyMapMarkers({
+  game,
+  tip,
+  onTip,
+}: {
+  game: PlayerView;
+  /** The lock badge whose explanation shows. */
+  tip: LockTip | null;
+  onTip: (tip: LockTip | null) => void;
+}) {
+  const show =
+    (node: string) =>
+    (
+      e:
+        | PointerEvent<SVGGElement>
+        | FocusEvent<SVGGElement>
+        | MouseEvent<SVGGElement>,
+    ) => {
+      e.stopPropagation();
+      const r = e.currentTarget.getBoundingClientRect();
+      onTip({ node, x: r.left + r.width / 2, y: r.top });
+    };
   const state = game.oripathy;
   if (!state) return null;
   const locked = game.board.nodes.filter(
@@ -14,7 +43,6 @@ export function OripathyMapMarkers({ game }: { game: PlayerView }) {
         const f = siteLayout(game, node.id).frame;
         return (
           <g key={node.id}>
-            <title>{node.id} 所在区块已锁定，不能放置影响力</title>
             <rect
               className="region-lock-frame"
               x={f.x - 3}
@@ -23,21 +51,37 @@ export function OripathyMapMarkers({ game }: { game: PlayerView }) {
               height={f.h + 6}
               rx="4"
             />
-            <g transform={`translate(${f.x + f.w / 2} ${f.y - 13})`}>
+            {/* A solid badge, so the lock reads even over a road. */}
+            <g
+              className="region-lock-badge"
+              data-open={tip?.node === node.id || undefined}
+              transform={`translate(${lockPoint(game, node.id).x} ${lockPoint(game, node.id).y})`}
+              role="button"
+              tabIndex={0}
+              aria-label={`${node.region} 区已被锁定，查看效果`}
+              aria-expanded={tip?.node === node.id}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={show(node.id)}
+              onPointerEnter={show(node.id)}
+              onPointerLeave={() => onTip(null)}
+              onFocus={show(node.id)}
+              onBlur={() => onTip(null)}
+            >
+              <circle className="region-lock-halo" r="19" />
+              <circle className="region-lock-emblem" r="15" />
+              <path
+                className="region-lock-shackle"
+                d="M-5 -2 V-6.5 A5 5 0 0 1 5 -6.5 V-2"
+              />
               <rect
-                className="region-lock-emblem"
-                x="-8"
-                y="-6"
-                width="16"
-                height="12"
+                className="region-lock-body"
+                x="-7.5"
+                y="-2.5"
+                width="15"
+                height="11"
                 rx="2"
               />
-              <path
-                d="M-5 -6 V-10 A5 5 0 0 1 5 -10 V-6 M0 -2 V2"
-                fill="none"
-                stroke="#f5dfbb"
-                strokeWidth="2"
-              />
+              <path className="region-lock-keyhole" d="M0 1 V5" />
             </g>
           </g>
         );
@@ -55,5 +99,39 @@ export function OripathyMapMarkers({ game }: { game: PlayerView }) {
         </g>
       )}
     </g>
+  );
+}
+
+/** A lock badge the pointer or focus is on, and where it is on screen. */
+export type LockTip = { node: string; x: number; y: number };
+
+/**
+ * What a region lock does, in a screen-sized note above the badge, so it
+ * reads the same at any map zoom.
+ */
+export function OripathyLockTip({
+  game,
+  tip,
+}: {
+  game: PlayerView;
+  tip: LockTip | null;
+}) {
+  const lock = game.oripathy?.lock;
+  if (!lock || !tip) return null;
+  const site = game.board.nodes.find((n) => n.id === tip.node);
+  if (site?.region !== lock.region) return null;
+  const owner = game.players.find((p) => p.id === lock.owner);
+  const who = owner ? (owner.id === game.me ? "你" : owner.name) : "";
+  return createPortal(
+    <div
+      className="region-lock-tip"
+      role="tooltip"
+      style={{ left: tip.x, top: tip.y }}
+    >
+      <strong>{lock.region} 区已锁定 · 淬羽赫默</strong>
+      <span>所有玩家不能在本区放置影响力</span>
+      <small>{who ? `${who}的` : ""}下一个行动轮开始时解除</small>
+    </div>,
+    document.body,
   );
 }

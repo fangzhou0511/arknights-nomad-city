@@ -67,7 +67,8 @@ test("区域影响力表按终局计分统计各区影响力，指向一格在�
   );
   // A city parked in a region counts 2, and E scores 4.
   await expect(cell("E", seat[2])).toHaveText("2");
-  await expect(cell("E", seat[2])).toHaveAttribute("title", /城市 2/);
+  // The hover text names where the city is parked.
+  await expect(cell("E", seat[2])).toHaveAttribute("title", /城市 2（E-\d+）/);
   await expect(row("E").locator(".region-owner")).toContainText("4 分");
 
   const map = page.locator("svg[data-region-focus]");
@@ -146,3 +147,54 @@ test.describe("宽屏", () => {
     });
   });
 });
+
+for (const finished of [false, true]) {
+  test.describe(finished ? "宽屏 · 终局" : "宽屏 · 对局中", () => {
+    test.use({ viewport: { width: 1920, height: 1080 } });
+    test(`点选一格后固定不随指向变化，点别的格切换，点表格以外任意处或按 Esc 取消（${finished ? "终局" : "对局中"}）`, async ({
+      page,
+    }) => {
+      const { id } = await fixture(page, "actions", 2);
+      const seat = await seed(page, id, (g, seat) => {
+        g.sites["A-01"].slots[0] = seat[0];
+        g.sites["F-01"].slots[0] = seat[1];
+        if (finished) g.phase = "finished";
+      });
+      const panel = await openPanel(page);
+      const cell = (region: string, player: string) =>
+        panel.locator(
+          `tr[data-region="${region}"] td[data-player="${player}"]`,
+        );
+      const focus = page.locator("svg[data-region-focus]");
+      // Click a cell: it stays picked after the pointer leaves the table,
+      // and pointing at other cells no longer moves it.
+      await cell("A", seat[0]).click();
+      await cell("F", seat[1]).hover();
+      await expect(page.locator('svg[data-region-focus="A"]')).toHaveCount(1);
+      await expect(cell("F", seat[1])).not.toHaveClass(/is-focus/);
+      await page.mouse.move(5, 5);
+      await expect(page.locator('svg[data-region-focus="A"]')).toHaveCount(1);
+      await expect(cell("A", seat[0])).toHaveClass(/is-focus/);
+      // Clicking another cell moves the pick there.
+      await cell("F", seat[1]).click();
+      await cell("A", seat[0]).hover();
+      await expect(page.locator('svg[data-region-focus="F"]')).toHaveCount(1);
+      await cell("A", seat[0]).click();
+      await expect(page.locator('svg[data-region-focus="A"]')).toHaveCount(1);
+      // A click anywhere else lets it go.
+      const side = (await page.locator(".game-sidebar").boundingBox())!;
+      await page.mouse.click(
+        side.x + side.width / 2,
+        side.y + side.height - 40,
+      );
+      await expect(focus).toHaveCount(0);
+      await expect(cell("A", seat[0])).not.toHaveClass(/is-focus/);
+      // Clicking inside the table picks another cell, Escape lets it go.
+      await cell("F", seat[1]).click();
+      await page.mouse.move(5, 5);
+      await expect(page.locator('svg[data-region-focus="F"]')).toHaveCount(1);
+      await page.keyboard.press("Escape");
+      await expect(focus).toHaveCount(0);
+    });
+  });
+}
