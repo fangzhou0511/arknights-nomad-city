@@ -44,7 +44,8 @@ test("侧栏企业家卡片显示声望、指令、收集标记与剩余帮派�
   );
   await page.locator(".game-sidebar").screenshot({
     path: `test-results/${info.project.name}-entrepreneur-markers.png`,
-  }); // Resting on a marker shows what it is for, styled, not the browser's
+  });
+  // Resting on a marker shows what it is for, styled, not the browser's
   // own tooltip; leaving hides it.
   const tip = page.locator(".marker-tip");
   for (const [i, label, text] of [
