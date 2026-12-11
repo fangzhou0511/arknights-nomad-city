@@ -71,6 +71,7 @@ import {
   type PersonaCurves,
   reviewPlan,
   startMemory,
+  type BotDifficulty,
   type BotMemory,
   type BotPersona,
   type BotProfile,
@@ -640,7 +641,10 @@ const PATTERN_ROUTES: Record<
 function lookaheadPrior(persona: BotPersona, oripathy: boolean) {
   // The conservative seat explores and moves its city more, choices the
   // search judges better than the region sense: 0.5 measured +12.5 against
-  // +8.5 for 2 over two seed sets of 162 games.
+  // +8.5 for 2 over two seed sets of 162 games. With the expansion it is
+  // among the strongest hard seats (rank share .369 against standard bots,
+  // 540 games), but 2 there changed nothing (.381, +.012 ± .042 over the same
+  // seeds), so the expansion keeps 0.5 too.
   if (!oripathy) return persona === "conservative" ? 0.5 : 2;
   // With Oripathy the search flattened the personas: their main-action mixes
   // differed by 0.173 (mean pairwise L1) without it and 0.102 at a prior of
@@ -649,26 +653,57 @@ function lookaheadPrior(persona: BotPersona, oripathy: boolean) {
   return persona === "balanced" ? 0.15 : 1;
 }
 
-/**
- * Normal seats play without the hard tier's lookahead, which keeps a
- * persona's leanings in check, so on normal some personas drift apart:
- * `scale` tempers a persona's leanings and `slip` sets its chance of taking
- * a close second choice (0.12 otherwise). Hard seats never read this.
- */
-const NORMAL_TUNING: Record<
-  "base" | "exp" | "ori",
-  Partial<Record<BotPersona, { scale?: number; slip?: number }>>
-> = {
-  base: {},
-  // Rank share against standard bots (0 = always first, 0.5 = even, lower
-  // is stronger; 270 games a cell). The company seat ran well ahead of the
-  // other personas on normal (.404); at 0.6 it came to .447 and at 0.3 to
-  // .483, in with the rest. Tempering the base game's aggressive seat (.656 →
-  // .645 at 0) or the expansion's balanced slip (.538 → .535 at 0) barely
-  // moved them, so those stay as they are.
-  exp: { company: { scale: 0.3 } },
-  ori: {},
+type TierTuning = {
+  /** Tempers the persona's leanings (1 = as designed). */
+  scale?: number;
+  /** The tier's chance of a slip (see humanSlip). */
+  slip?: number;
+  /** Offsets added to the persona's main-action curves. */
+  curves?: PersonaCurves;
 };
+/**
+ * Per-tier corrections by mode, for a persona or for `all` of them. Seats
+ * below hard play without the lookahead, which keeps a persona's leanings
+ * in check, so there some personas drift apart. Hard seats read only
+ * `scale` and `curves`, which shape the ranking the lookahead starts from.
+ *
+ * Rank share against standard bots (0 = always first, 0.5 = even, lower is
+ * stronger; 270 games a cell):
+ * - Normal, expansion: the company seat ran well ahead of the other personas
+ *   (.404); at scale 0.6 it came to .447 and at 0.3 to .483, in with the
+ *   rest. Tempering the expansion's balanced slip (.538 → .535 at 0) barely
+ *   moved it, so that stays as it is.
+ * - Normal, base game: the aggressive seat's deploy lean from round 4
+ *   (deployRank) went unchecked without the lookahead: 9.3% of its main
+ *   actions were deployments and exploration fell to 16%. Without it: 3.5%
+ *   deployments, 21% exploration, .656 → .600 (balanced is about .60).
+ *   Dropping its deploy curve as well changed nothing.
+ */
+const TIER_TUNING: Partial<
+  Record<
+    BotDifficulty,
+    Record<
+      "base" | "exp" | "ori",
+      Partial<Record<BotPersona | "all", TierTuning>>
+    >
+  >
+> = {
+  normal: {
+    base: { aggressive: { curves: { deployRank: -3 } } },
+    exp: { company: { scale: 0.3 } },
+    ori: {},
+  },
+};
+function tierTuning(
+  difficulty: BotDifficulty,
+  persona: BotPersona,
+  view: PlayerView,
+): TierTuning | undefined {
+  const mode = view.oripathy ? "ori" : view.expansion ? "exp" : "base";
+  const table = TIER_TUNING[difficulty]?.[mode];
+  if (!table?.all && !table?.[persona]) return undefined;
+  return { ...table.all, ...table[persona] };
+}
 
 /** Taste strength by difficulty: harder seats stay closer to the best pick. */
 const TASTE_AMPLITUDE = { beginner: 6, easy: 6, normal: 5, hard: 4 } as const;
@@ -801,13 +836,10 @@ export function planBotTurn(
       ...weights,
     },
   };
-  const tuning =
-    next.difficulty === "normal"
-      ? NORMAL_TUNING[view.oripathy ? "ori" : view.expansion ? "exp" : "base"][
-          next.persona
-        ]
-      : undefined;
+  const tuning = tierTuning(next.difficulty, next.persona, view);
   if (tuning?.scale !== undefined) style.personaScale = tuning.scale;
+  if (tuning?.curves)
+    style.curves = addCurves(style.curves ?? {}, tuning.curves);
   const ranked = rankBotActions(view, style);
   const roll = slipRoll(view, seed);
   if (next.difficulty === "hard" && state && canLookAhead(state)) {
