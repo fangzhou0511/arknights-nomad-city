@@ -534,8 +534,26 @@ export function executeExpert(
       );
       return true;
     case "o:normal-place": {
-      if (c.stock(s, id) <= 0) return true;
+      const city = !!data.city;
+      if (c.stock(s, id) <= 0) {
+        if (city) log(s, id, "普通影响力已用完，城市所在资源点未放置影响力");
+        return true;
+      }
       const slots = c.emptySlots(s, id, data.targets, { normal: true });
+      // 保罗第一回合：只能放在城市所在的那个资源点，格位之间没有区别，
+      // 有空位就直接放，不让玩家再选一次。
+      if (city) {
+        if (slots.length)
+          prepend(s, [
+            t("place-at", id, {
+              slot: slots[0],
+              normal: true,
+              markerChoice: true,
+            }),
+          ]);
+        else log(s, id, `城市所在的 ${data.targets[0]} 没有空位，未放置影响力`);
+        return true;
+      }
       choice(
         "放置一个普通影响力",
         slots.map((slot) =>
@@ -551,15 +569,25 @@ export function executeExpert(
     }
     case "o:paul-marker": {
       const onlyGang = h(3) && !data.normal;
-      choice("保罗：选择放置的影响力标记", [
-        ...(!onlyGang && c.stock(s, id) > 0
+      const normal = !onlyGang && c.stock(s, id) > 0;
+      const gang = !data.normal && e.gangSlots.length < 4;
+      // Say why one of the two is missing, so a lone option does not look
+      // like a fault.
+      const why =
+        !data.normal && !gang
+          ? "（4 个帮派影响力都已在场上，只能放普通影响力）"
+          : !onlyGang && !normal && gang
+            ? "（普通影响力已用完，只能放帮派影响力）"
+            : "";
+      choice(`保罗：选择放置的影响力标记${why}`, [
+        ...(normal
           ? [
               o("normal", "普通影响力", [
                 t("place-at", id, { ...data, gang: false, markerChoice: true }),
               ]),
             ]
           : []),
-        ...(!data.normal && e.gangSlots.length < 4
+        ...(gang
           ? [
               o("gang", "帮派影响力", [
                 t("place-at", id, { ...data, gang: true, markerChoice: true }),

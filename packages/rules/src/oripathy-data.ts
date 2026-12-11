@@ -305,6 +305,22 @@ export const ENTREPRENEURS = [
   },
 ] as const;
 
+/** What each 梅兰德 授勋 card gives, in the order of the supply. */
+export const AWARD_TEXT: Record<string, string> = {
+  "1184": "快速触发企业",
+  "1185": "立即获得 1 分",
+  "1186": "获得 20 金券并修建两条公路",
+  "1187": "持续收尾奖励",
+};
+/** What each 授勋 card does in full, as the engine applies it. */
+export const AWARD_DETAIL: Record<string, string> = {
+  "1184": "留在手中；之后可作为快速行动弃掉它，触发一家企业已解锁的特效。",
+  "1185": "立即获得 1 分。",
+  "1186": "立即获得 20 金券，并把两条航道改为公路。",
+  "1187":
+    "留在手中；每回合收尾时获得 3 金券和 1 个任选基础资源，并移动一次影响力。",
+};
+
 /** Titles of Martin's blueprint choices; the client reads the mode from them. */
 export const BLUEPRINT_TITLES = {
   swap: "马丁：建设图纸与同色供应设施互换",

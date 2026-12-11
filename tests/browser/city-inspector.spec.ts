@@ -314,3 +314,178 @@ test("朋友资源常驻侧栏，行动后城市窗口实时翻数且保留正�
     await context.close();
   }
 });
+
+test("马丁的叠放设施：层数不被「已宣告」遮住，格子里写明下层设施", async ({
+  page,
+}, info) => {
+  const { id } = await fixture(page);
+  const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  try {
+    const room = store.get(id)!;
+    const me = room.game!.players[0];
+    me.built[3] = {
+      cardId: "federal",
+      used: true,
+      layers: [{ cardId: "camp", used: false }],
+    };
+    me.built[4] = {
+      cardId: "administration",
+      used: false,
+      layers: [
+        { cardId: "energy", used: false },
+        { cardId: "industrial", used: false },
+      ],
+    };
+    room.revision++;
+    store.save(room);
+  } finally {
+    store.close();
+  }
+  await page.reload();
+  await page.getByRole("button", { name: "我的城市", exact: true }).click();
+  const modal = page.locator(".city-window");
+  const used = modal.locator('.city-cell[data-cell="3"]');
+  const deep = modal.locator('.city-cell[data-cell="4"]');
+  await expect(used.locator(".city-layer-count")).toHaveText("2 层");
+  await expect(used.locator(".city-cell-buried")).toHaveText(
+    `下层 ${FACILITY_BY_ID.camp.name}`,
+  );
+  await expect(deep.locator(".city-layer-count")).toHaveText("3 层");
+  await expect(deep).toHaveAttribute(
+    "aria-label",
+    new RegExp(
+      `下层 ${FACILITY_BY_ID.energy.name}、${FACILITY_BY_ID.industrial.name}`,
+    ),
+  );
+  // The count and the 已宣告 badge sit apart, both fully inside the cell.
+  const boxes = await used.evaluate((cell) => {
+    const r = (sel: string) => cell.querySelector(sel)!.getBoundingClientRect();
+    const count = r(".city-layer-count"),
+      badge = r(".city-cell-used"),
+      buried = r(".city-cell-buried"),
+      own = cell.getBoundingClientRect();
+    return {
+      apart: count.right <= badge.left || count.bottom <= badge.top,
+      inside: buried.left >= own.left && buried.right <= own.right + 0.5,
+    };
+  });
+  expect(boxes).toEqual({ apart: true, inside: true });
+  await modal.locator(".city-grid").screenshot({
+    path: `test-results/${info.project.name}-city-stacks.png`,
+    animations: "disabled",
+  });
+});
+
+test("城市与企业窗口的玩家页签用本局所选企业家的头像，而不是大厅座位头像", async ({
+  page,
+}, info) => {
+  const { id } = await fixture(page, "actions", 4);
+  const picks = ["thiago", "pioneer", "agnes", "martin"];
+  const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  try {
+    const room = store.get(id)!;
+    room.game!.players.forEach((p, i) => {
+      p.oripathy = {
+        entrepreneur: picks[i],
+        markers: 0,
+        gangSlots: [],
+        dilemmas: [],
+        awards: [],
+        blueprint: [],
+      };
+    });
+    room.revision++;
+    store.save(room);
+  } finally {
+    store.close();
+  }
+  await page.reload();
+  await page.getByRole("button", { name: "我的城市", exact: true }).click();
+  const tabs = page.locator(".city-window .city-owner");
+  await expect(tabs).toHaveCount(4);
+  for (const [i, who] of picks.entries()) {
+    await expect(tabs.nth(i).locator(".entrepreneur-image")).toHaveAttribute(
+      "data-entrepreneur",
+      who,
+    );
+  }
+  // Seat 4 plays Martin: his face, and the tooltip names him.
+  await expect(tabs.nth(3).locator("img")).toHaveAttribute(
+    "src",
+    /entrepreneur|avatar-1\.webp/,
+  );
+  await expect(tabs.nth(3)).toHaveAttribute("title", /· 马丁/);
+  // The pioneer keeps the printed silhouette instead of a founder's face.
+  await expect(tabs.nth(1).locator("svg.entrepreneur-image")).toHaveCount(1);
+  const size = await tabs
+    .nth(3)
+    .locator(".entrepreneur-image")
+    .evaluate((el) => [el.clientWidth, el.clientHeight]);
+  expect(size[0]).toBeGreaterThan(20);
+  expect(size[0]).toBe(size[1]);
+  await page.locator(".city-window .city-roster").screenshot({
+    path: `test-results/${info.project.name}-city-roster.png`,
+  });
+});
+
+test("分数格的详情按钮列出加分和扣分的来源", async ({ page }, info) => {
+  const { id } = await fixture(page);
+  const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  let name = "";
+  try {
+    const room = store.get(id)!;
+    const game = room.game!;
+    const me = game.players[0];
+    name = me.name;
+    const at = (score: number) => ({
+      [me.id]: { ...me.wallet, score },
+    });
+    const entry = (text: string, score?: number) => ({
+      seq: game.log.length + 1,
+      round: game.round,
+      actor: me.id,
+      text,
+      phase: "actions" as const,
+      ...(score === undefined ? {} : { wallets: at(score) }),
+    });
+    game.log.push(
+      entry("宣告 物资中继站，获得 2 分", 2),
+      entry("支付 2 源岩、1 源石"),
+      entry("建设 简陋工程营，获得 -1 分", 1),
+      entry("使用 山 · 策略后计谋"),
+      entry("获得 1 分数", 2),
+      entry("获得 1 分数", 3),
+      entry("岩蹄安保 合作等级提升至 3"),
+      entry("获得 1 分数", 4),
+      entry("第 5 回合 · 保罗·蒂尔曼的抉择 → A 方案 · 取得资金"),
+      entry("获得 1 至纯源石、15 金券、-2 分数", 2),
+      entry("宣告 拓荒指挥中枢，获得 7 分", 9),
+    );
+    me.wallet.score = 9;
+    room.revision++;
+    store.save(room);
+  } finally {
+    store.close();
+  }
+  await page.reload();
+  await page.getByRole("button", { name: "我的城市", exact: true }).click();
+  const tray = page.getByRole("region", { name: `${name}的资源`, exact: true });
+  await tray.locator('[data-resource="score"]').screenshot({
+    path: `test-results/${info.project.name}-score-cell.png`,
+  });
+  await tray.getByRole("button", { name: "详情" }).click();
+  const detail = page.getByRole("dialog", { name: `${name}的分数组成` });
+  await expect(detail.locator("header")).toContainText("加分 +12");
+  await expect(detail.locator("header")).toContainText("扣分 −3");
+  const bars = detail.locator(".score-bars li");
+  await expect(bars.filter({ hasText: "宣告样式" })).toContainText("+9");
+  await expect(bars.filter({ hasText: "建设设施" })).toContainText("−1");
+  await expect(detail.locator(".score-detail-log")).toContainText(
+    "建设 简陋工程营−1",
+  );
+  await page.locator(".city-resource-tray").screenshot({
+    path: `test-results/${info.project.name}-score-detail.png`,
+  });
+  await detail.getByRole("button", { name: "关闭" }).click();
+  await expect(detail).toBeHidden();
+});

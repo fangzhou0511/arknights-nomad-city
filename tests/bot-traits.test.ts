@@ -3,12 +3,19 @@ import {
   applyCommand,
   createGame,
   projectView,
+  regionStandings,
 } from "../packages/rules/src/engine.ts";
 import { chooseBotCommand } from "../packages/rules/src/bot.ts";
-import { personaBonus } from "../packages/rules/src/bot-personas.ts";
+import {
+  measure,
+  personaBonus,
+  personaFit,
+  standings,
+} from "../packages/rules/src/bot-personas.ts";
 import {
   cityRoad,
   hopsFromCity,
+  regionStanding,
   siteHops,
 } from "../packages/rules/src/bot-traits.ts";
 import { FACILITY_BY_ID } from "../packages/rules/src/data.ts";
@@ -62,6 +69,52 @@ const free = (view: PlayerView, node: string) =>
   !view.players.some((p) => p.city === node);
 
 describe("人机风格的差异化打法", () => {
+  it("区控、得分估计和换路线按岩蹄安保合约归属计入影响力", () => {
+    const game = createGame(
+      ["p0", "p1"].map((id) => ({ id, name: id })),
+      { oripathy: true, seed: 52 },
+    );
+    game.players[0].city = "B-01";
+    game.players[1].city = "C-01";
+    const target = "A-03";
+    game.sites[target].slots[0] = "p0";
+    game.oripathy!.security = ["A-01:0", "A-01:1", "A-02:0", "A-02:1"];
+    const officialWinner = () =>
+      regionStandings(game).find((r) => r.region === "A")!.winner;
+
+    const withoutContract = projectView(game, "p0");
+    expect(officialWinner()).toBe("p0");
+    expect(regionStanding(withoutContract, target)).toEqual({
+      mine: 1,
+      strongest: 0,
+    });
+
+    game.oripathy!.contracts = ["p1"];
+    const rivalContract = projectView(game, "p0");
+    expect(officialWinner()).toBe("p1");
+    expect(regionStanding(rivalContract, target)).toEqual({
+      mine: 1,
+      strongest: 2,
+    });
+    expect(measure(rivalContract).leads).toBe(measure(withoutContract).leads - 1);
+    expect(standings(rivalContract).get("p0")).toBe(
+      standings(withoutContract).get("p0")! - 3,
+    );
+    expect(standings(rivalContract).get("p1")).toBe(
+      standings(withoutContract).get("p1")! + 3,
+    );
+    expect(personaFit(rivalContract, "aggressive")).toBe(
+      personaFit(withoutContract, "aggressive") + 0.5,
+    );
+
+    game.oripathy!.contracts = ["p0"];
+    expect(officialWinner()).toBe("p0");
+    expect(regionStanding(projectView(game, "p0"), target)).toEqual({
+      mine: 3,
+      strongest: 0,
+    });
+  });
+
   it("侵略型探索越远越好，保守型先把城市周围探一圈", () => {
     const view = board();
     const nodes = view.board.nodes

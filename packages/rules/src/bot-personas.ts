@@ -272,10 +272,10 @@ function regions(view: PlayerView) {
 export function standings(view: PlayerView) {
   const led = new Map<string, number>();
   for (const region of regions(view)) {
-    const { counts, security } = regionCounts(view, region);
-    const top = Math.max(security, ...counts.values());
+    const { counts } = regionCounts(view, region);
+    const top = Math.max(0, ...counts.values());
     const leaders = [...counts].filter(([, n]) => n === top && n > 0);
-    if (leaders.length === 1 && top > security)
+    if (leaders.length === 1)
       led.set(leaders[0][0], (led.get(leaders[0][0]) ?? 0) + 1);
   }
   const points = (b: { cardId: string; layers?: { cardId: string }[] }) =>
@@ -298,12 +298,12 @@ export function measure(view: PlayerView): Progress {
   const player = me(view);
   let leads = 0;
   for (const region of regions(view)) {
-    const { counts, security } = regionCounts(view, region);
+    const { counts } = regionCounts(view, region);
     const mine = counts.get(view.me) ?? 0;
     const others = [...counts]
       .filter(([id]) => id !== view.me)
       .map(([, n]) => n);
-    if (mine > Math.max(security, ...others)) leads++;
+    if (mine > Math.max(0, ...others)) leads++;
   }
   const standing = standings(view);
   const own = standing.get(view.me) ?? 0;
@@ -378,10 +378,10 @@ export function personaFit(view: PlayerView, persona: BotPersona): number {
       if (player.availableMarkers <= 0) return -Infinity;
       let open = 0;
       for (const region of regions(view)) {
-        const { counts, security } = regionCounts(view, region);
+        const { counts } = regionCounts(view, region);
         const mine = counts.get(view.me) ?? 0;
         const strongest = Math.max(
-          security,
+          0,
           ...[...counts].filter(([id]) => id !== view.me).map(([, n]) => n),
         );
         const empty = [...view.board.nodes, ...view.board.roads].some(

@@ -20,6 +20,7 @@ import {
   lastingStatus,
 } from "../role-status.ts";
 import { coveredText } from "./CoveredBacks.tsx";
+import { blueprintsByColor, MARKER_NOTES } from "../entrepreneur-markers.ts";
 import { DiceTactic, rollThisRound } from "./DiceRoll.tsx";
 
 const WIDTH = 300;
@@ -193,6 +194,83 @@ export function RolePopover({
             : `盖着 ${covered}，翻开使用前看不到是哪张。`}
         </p>
       )}
+    </SeatPopover>
+  );
+}
+
+/**
+ * Martin's private blueprints, by colour, each card's face to open. Public
+ * to the whole table: the opening pile and every swap are seen by all.
+ */
+export function BlueprintPopover({
+  game,
+  playerId,
+  anchor,
+  onClose,
+  onDetail,
+}: {
+  game: PlayerView;
+  playerId: string;
+  anchor: DOMRect;
+  onClose: () => void;
+  onDetail?: (detail: CardDetail) => void;
+}) {
+  const p = game.players.find((v) => v.id === playerId);
+  const blueprint = p?.oripathy?.blueprint;
+  if (!p || !blueprint) return null;
+  const byColor = blueprintsByColor(blueprint);
+  return (
+    <SeatPopover
+      anchor={anchor}
+      label={`${p.name}的私人图纸`}
+      kicker={`${p.name} · 马丁·费舍尔`}
+      title={`私人图纸 · ${blueprint.length} 张`}
+      className="blueprint-popover"
+      onClose={onClose}
+    >
+      {byColor.map(({ color, name, cards }) => (
+        <section
+          key={color}
+          className="blueprint-popover-row"
+          data-color={color}
+          aria-label={`${name}色图纸 ${cards.length} 张`}
+        >
+          <b>
+            {name}
+            <small>{cards.length}</small>
+          </b>
+          <ul>
+            {cards.map((instance) => {
+              const card = FACILITY_BY_ID[instance.split("@")[0]];
+              if (!card) return null;
+              return (
+                <li key={instance}>
+                  <button
+                    type="button"
+                    disabled={!onDetail}
+                    title={card.name}
+                    aria-label={`查看${card.name}的牌面`}
+                    onClick={() =>
+                      onDetail?.({
+                        title: card.name,
+                        image: card.image,
+                        text: facilityText(card.id),
+                      })
+                    }
+                  >
+                    <img src={assetUrl(card.image)} alt="" />
+                    <span>{card.name}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+      {!byColor.length && (
+        <p className="role-popover-note">私人图纸已经用完。</p>
+      )}
+      <small className="dossier-use-hint">{MARKER_NOTES.martin}</small>
     </SeatPopover>
   );
 }

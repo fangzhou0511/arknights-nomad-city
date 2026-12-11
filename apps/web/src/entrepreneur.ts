@@ -39,3 +39,9 @@ export function entrepreneurPresentation(player: IdentityPlayer) {
     silhouette: identity?.id === "pioneer",
   };
 }
+
+/** A seat's name, then the entrepreneur it plays once one is drafted. */
+export function entrepreneurTitle(player: IdentityPlayer & { name: string }) {
+  const { identity } = entrepreneurPresentation(player);
+  return identity ? `${player.name} · ${identity.name}` : player.name;
+}

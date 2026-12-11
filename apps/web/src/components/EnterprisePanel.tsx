@@ -15,6 +15,8 @@ import { highResolutionArt } from "../art.ts";
 import { EnterpriseBoard } from "./EnterpriseBoard.tsx";
 import { EnterpriseComparison } from "./EnterpriseTrack.tsx";
 import { ENTERPRISE_COLORS, type CardDetail } from "./enterprise-content.ts";
+import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
+import { entrepreneurTitle } from "../entrepreneur.ts";
 export { departmentDetail, type CardDetail } from "./enterprise-content.ts";
 
 export function EnterprisePanel({
@@ -95,14 +97,11 @@ export function EnterprisePanel({
               className="enterprise-viewer"
               aria-label={`查看${p.name}的合作进度`}
               aria-pressed={p.id === viewer.id}
-              title={p.name}
+              title={entrepreneurTitle(p)}
               style={{ "--seat-color": PLAYER_COLORS[p.seat] } as CSSProperties}
               onClick={() => setViewerId(p.id)}
             >
-              <img
-                src={assetUrl(`/assets/avatar-${p.seat}.webp?v=founders`)}
-                alt=""
-              />
+              <EntrepreneurPortrait player={p} />
               <span>
                 {p.name}
                 {p.id === game.me && <small> · 你</small>}

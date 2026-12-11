@@ -58,6 +58,23 @@ describe("人机预判地图摆满", () => {
     expect(flipTargets(projectView(state, "p0"))).toBe(0);
   });
 
+  it("有安保且无空位的区块，按合约持有者判断是否值得争夺", () => {
+    const state = createGame(
+      ["p0", "p1"].map((id) => ({ id, name: id })),
+      { expansion: true, oripathy: true, seed: 52 },
+    );
+    for (const node of state.board.nodes) state.sites[node.id].resource = null;
+    for (const road of state.board.roads) state.sites[road.id].publicRoad = true;
+    state.sites["A-03"].slots[0] = "p0";
+    state.oripathy!.security = ["A-01:0", "A-01:1", "A-02:0", "A-02:1"];
+
+    expect(flipTargets(projectView(state, "p0"))).toBe(0);
+    state.oripathy!.contracts = ["p1"];
+    expect(flipTargets(projectView(state, "p0"))).toBe(1);
+    state.oripathy!.contracts = ["p0"];
+    expect(flipTargets(projectView(state, "p0"))).toBe(0);
+  });
+
   it("移除角色表与规则文本一致", () => {
     expect(REMOVAL_ROLES.liskarm).toBe("tactic");
     expect(REMOVAL_ROLES.mountain).toBe("strategy");

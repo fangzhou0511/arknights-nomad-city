@@ -61,10 +61,10 @@ export function bestStrike(view: PlayerView) {
 /** This seat's influence and the strongest rival's in a site's region. */
 export function regionStanding(view: PlayerView, target: string | undefined) {
   if (!target) return { mine: 0, strongest: 0 };
-  const { counts, security } = regionCounts(view, regionOf(view, target));
+  const { counts } = regionCounts(view, regionOf(view, target));
   const mine = counts.get(view.me) ?? 0;
   const strongest = Math.max(
-    security,
+    0,
     ...[...counts].filter(([id]) => id !== view.me).map(([, n]) => n),
   );
   return { mine, strongest };

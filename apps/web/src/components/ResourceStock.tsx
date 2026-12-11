@@ -1,4 +1,4 @@
-import type { CSSProperties, KeyboardEvent } from "react";
+import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import {
   BASIC,
   RESOURCES,
@@ -27,8 +27,11 @@ export function ResourceStock({
   counter = false,
   focus = null,
   onFocus,
+  scoreAction,
 }: {
   wallet: Wallet;
+  /** A control shown in the score cell, such as a breakdown button. */
+  scoreAction?: ReactNode;
   counter?: boolean;
   /** The resource whose harvestable sites are lit on the map. */
   focus?: Resource | null;
@@ -71,6 +74,7 @@ export function ResourceStock({
           <FlipNumber value={wallet[type]} />
           <ResourceCaption type={type} />
         </div>
+        {type === "score" && scoreAction}
       </div>
     );
   }

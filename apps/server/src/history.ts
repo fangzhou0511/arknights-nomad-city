@@ -9,6 +9,7 @@ import type {
   PlayerView,
 } from "../../../packages/rules/src/types.ts";
 import { applyCommand as applyV024Command } from "./replay/v024/engine.ts";
+import { applyCommand as applyV025Command } from "./replay/v025/engine.ts";
 
 /**
  * How a room's game came to be, row by row, so a finished game can be shown
@@ -30,7 +31,7 @@ export type HistoryCommand = {
   playerId: string;
   command: Command;
   /** Untagged commands were recorded by the v0.24.0 replay engine. */
-  engine?: "v0.25";
+  engine?: "v0.25" | "v0.26";
   /**
    * Journal entries the server added after the command itself, such as a
    * bot's remarks; replayed as they were written.
@@ -56,7 +57,7 @@ export function commandRow(
     body: JSON.stringify({
       playerId,
       command,
-      engine: "v0.25",
+      engine: "v0.26",
       ...(notes?.length ? { notes } : {}),
     } satisfies HistoryCommand),
   };
@@ -121,6 +122,8 @@ export function rebuild(
         if (engine === undefined)
           state = applyV024Command(state, playerId, command);
         else if (engine === "v0.25")
+          state = applyV025Command(state, playerId, command);
+        else if (engine === "v0.26")
           state = applyCommand(state, playerId, command);
         else break;
       } catch {

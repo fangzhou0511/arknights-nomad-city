@@ -311,19 +311,13 @@ export function regionOf(view: PlayerView, target: string) {
     ?.region;
 }
 
-/** Use the same public influence model as final scoring, including DLC bonuses. */
+/** Use final scoring's player totals, with security counted through contracts. */
 export function regionCounts(view: PlayerView, region: string | undefined) {
-  const sites = [...view.board.nodes, ...view.board.roads].filter(
-    (s) => s.region === region,
-  );
   const standing = regionStandings(view).find((r) => r.region === region);
   const counts = new Map(
     (standing?.players ?? []).map((p) => [p.playerId, p.total]),
   );
-  const security = (view.oripathy?.security ?? []).filter((slot) =>
-    sites.some((s) => slot.startsWith(`${s.id}:`)),
-  ).length;
-  return { counts, security };
+  return { counts };
 }
 
 /** How much this seat loses by removing one of its influence from a site. */

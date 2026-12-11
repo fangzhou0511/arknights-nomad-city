@@ -1,9 +1,16 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { PLAYER_COLORS } from "../../../../packages/rules/src/data.ts";
 import type {
   PlayerView,
   RegionStanding,
 } from "../../../../packages/rules/src/types.ts";
+import { useHoverTip } from "./HoverTip.tsx";
 
 /** A region and, within it, one player's pieces to pick out on the map. */
 export type RegionFocus = { region: string; playerId: string | null };
@@ -27,15 +34,22 @@ const regionName = (region: string) =>
  * sits: 「影响力 2（A-02、A-1 帮派）+ 城市 2（A-02）+ 保罗帮派加成 1」.
  */
 export function breakdown(cell: RegionStanding["players"][number]) {
+  return breakdownParts(cell)
+    .map((p) => `${p.label} ${p.value}${p.where ? `（${p.where}）` : ""}`)
+    .join(" + ");
+}
+
+/** The same breakdown as parts: what counts, how much, and where it sits. */
+export function breakdownParts(
+  cell: RegionStanding["players"][number],
+): { label: string; value: number; where?: string }[] {
   const d = cell.detail;
   if (!d)
     return [
-      `影响力 ${cell.influence}`,
-      cell.city ? `城市 ${cell.city}` : "",
-      cell.other ? `合约／帮派 ${cell.other}` : "",
-    ]
-      .filter(Boolean)
-      .join(" + ");
+      { label: "影响力", value: cell.influence },
+      ...(cell.city ? [{ label: "城市", value: cell.city }] : []),
+      ...(cell.other ? [{ label: "合约／帮派", value: cell.other }] : []),
+    ];
   // Two pieces on one site read 「A-01 ×2」; gang pieces are named apart.
   const counts = new Map<string, number>();
   const gang = [...d.gang];
@@ -47,12 +61,16 @@ export function breakdown(cell: RegionStanding["players"][number]) {
   }
   const where = [...counts].map(([key, n]) => (n > 1 ? `${key} ×${n}` : key));
   return [
-    `影响力 ${cell.influence}${where.length ? `（${where.join("、")}）` : ""}`,
-    cell.city ? `城市 2${d.city ? `（${d.city}）` : ""}` : "",
-    ...d.bonuses.map((b) => `${b.name} ${b.value}`),
-  ]
-    .filter(Boolean)
-    .join(" + ");
+    {
+      label: "影响力",
+      value: cell.influence,
+      ...(where.length ? { where: where.join("、") } : {}),
+    },
+    ...(cell.city
+      ? [{ label: "城市", value: 2, ...(d.city ? { where: d.city } : {}) }]
+      : []),
+    ...d.bonuses.map((b) => ({ label: b.name, value: b.value })),
+  ];
 }
 
 /**
@@ -71,6 +89,9 @@ export function RegionInfluenceTable({
   onFocus: (focus: RegionFocus | null) => void;
 }) {
   const [pinned, setPinned] = useState<RegionFocus | null>(null);
+  // A note on the cell under the pointer, shown after a short rest and gone
+  // as soon as the pointer moves off.
+  const { show: showTip, hide: hideTip, tip } = useHoverTip("region-tip");
   const standings = game.regionStandings ?? [];
   const finished = game.phase === "finished";
   // Pointing previews a region; once one is clicked it stays put until
@@ -112,7 +133,10 @@ export function RegionInfluenceTable({
     <table
       ref={table}
       className="region-influence-table"
-      onMouseLeave={() => show(null)}
+      onMouseLeave={() => {
+        show(null);
+        hideTip();
+      }}
     >
       <thead>
         <tr>
@@ -135,6 +159,11 @@ export function RegionInfluenceTable({
           const lead = r.winner ?? null;
           const owner = game.players.find((p) => p.id === lead);
           const rowFocus = focus?.region === r.region;
+          const ownerNote = owner
+            ? `${owner.name}${finished ? "得" : "现可得"} ${r.points} 分`
+            : r.leaders.length > 1
+              ? "平局，无人得分"
+              : "无人有影响力";
           return (
             <tr
               key={r.region}
@@ -178,11 +207,21 @@ export function RegionInfluenceTable({
                     onMouseEnter={(e) => {
                       e.stopPropagation();
                       show({ region: r.region, playerId: cell.playerId });
+                      showTip(
+                        e.currentTarget,
+                        <CellNote
+                          name={p.name}
+                          seat={p.seat}
+                          region={r.region}
+                          cell={cell}
+                        />,
+                      );
                     }}
+                    onMouseLeave={hideTip}
                     onClick={() =>
                       pin({ region: r.region, playerId: cell.playerId })
                     }
-                    title={`${p.name} · ${regionName(r.region)}：${breakdown(cell)}`}
+                    aria-label={`${p.name} · ${regionName(r.region)}：${breakdown(cell)}`}
                   >
                     {cell.total || "·"}
                   </td>
@@ -190,13 +229,14 @@ export function RegionInfluenceTable({
               })}
               <td
                 className="region-owner"
-                title={
-                  owner
-                    ? `${owner.name}${finished ? "得" : "现可得"} ${r.points} 分`
-                    : r.leaders.length > 1
-                      ? "平局，无人得分"
-                      : "无人有影响力"
+                aria-label={ownerNote}
+                onMouseEnter={(e) =>
+                  showTip(
+                    e.currentTarget,
+                    <div className="region-tip-owner">{ownerNote}</div>,
+                  )
                 }
+                onMouseLeave={hideTip}
               >
                 {owner ? (
                   <span
@@ -219,7 +259,48 @@ export function RegionInfluenceTable({
           );
         })}
       </tbody>
+      {tip}
     </table>
+  );
+}
+
+/** One player's count in one region, line by line, with the total. */
+function CellNote({
+  name,
+  seat,
+  region,
+  cell,
+}: {
+  name: string;
+  seat: number;
+  region: string;
+  cell: RegionStanding["players"][number];
+}) {
+  return (
+    <>
+      <header>
+        <b
+          className="named-player"
+          style={{ "--seat-color": PLAYER_COLORS[seat] } as CSSProperties}
+        >
+          {name}
+        </b>
+        <span>{regionName(region)}</span>
+      </header>
+      <ul>
+        {breakdownParts(cell).map((part, i) => (
+          <li key={i}>
+            <span>{part.label}</span>
+            {part.where && <small>{part.where}</small>}
+            <b>{part.value}</b>
+          </li>
+        ))}
+      </ul>
+      <footer>
+        <span>合计</span>
+        <b>{cell.total}</b>
+      </footer>
+    </>
   );
 }
 

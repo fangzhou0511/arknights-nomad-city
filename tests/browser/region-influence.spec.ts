@@ -62,13 +62,31 @@ test("区域影响力表按终局计分统计各区影响力，指向一格在�
   await expect(cell("B", seat[1])).toHaveClass(/is-tied/);
   await expect(row("B").locator(".region-owner")).toHaveText("平局");
   await expect(row("B").locator(".region-owner")).toHaveAttribute(
-    "title",
+    "aria-label",
     "平局，无人得分",
   );
   // A city parked in a region counts 2, and E scores 4.
   await expect(cell("E", seat[2])).toHaveText("2");
   // The hover text names where the city is parked.
-  await expect(cell("E", seat[2])).toHaveAttribute("title", /城市 2（E-\d+）/);
+  await expect(cell("E", seat[2])).toHaveAttribute(
+    "aria-label",
+    /城市 2（E-\d+）/,
+  );
+  await expect(cell("E", seat[2])).not.toHaveAttribute("title");
+  // Resting on the cell shows the same note, styled; leaving hides it.
+  await cell("E", seat[2]).hover();
+  const tip = page.locator(".region-tip");
+  await expect(tip).toBeVisible();
+  await expect(tip).toContainText("E 区");
+  await expect(tip.locator("li").filter({ hasText: "城市" })).toContainText(
+    /E-\d+2/,
+  );
+  await expect(tip.locator("footer")).toHaveText("合计2");
+  await page.screenshot({
+    path: `test-results/${info.project.name}-region-tip.png`,
+  });
+  await page.mouse.move(5, 5);
+  await expect(tip).toHaveCount(0);
   await expect(row("E").locator(".region-owner")).toContainText("4 分");
 
   const map = page.locator("svg[data-region-focus]");
