@@ -534,12 +534,12 @@ body:has(.game-layout) {
   padding: 0;
   margin: 0;
   border: 0;
-  gap: 6px;
+  gap: 4px;
   pointer-events: auto;
 }
 .fan-hand .selected-role {
   padding: 3px 6px;
-  gap: 7px;
+  gap: 5px;
   background: #28221de6;
   color: #ecdbb5;
   border: 1px solid #9b825d;
@@ -562,12 +562,16 @@ body:has(.game-layout) {
 .fan-hand .selected-role strong {
   font-size: 11px;
 }
+.role-ability-links {
+  display: grid;
+  gap: 3px;
+}
 .role-ability-link {
   font-size: 10px;
-  max-width: 72px;
+  white-space: nowrap;
   background: #33291f;
   color: #ead4a3;
-  padding: 5px;
+  padding: 1px 6px;
   border: 1px solid #8d7856;
 }
 .fan-empty {

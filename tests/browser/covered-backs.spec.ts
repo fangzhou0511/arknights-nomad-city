@@ -69,3 +69,44 @@ test("玩家状态行左侧显示盖放角色牌的卡背，区分普通、罗�
     path: `test-results/${info.project.name}-covered-backs-panel.png`,
   });
 });
+test("盖放流形丙又额外盖放流形甲时，右下角一条不压住手牌，能力按钮不折行", async ({
+  page,
+}, info) => {
+  const { id } = await fixture(page, "actions", 3);
+  await seed(page, id, (g) => {
+    const a = g.players[0];
+    a.selected = "o-flow-c";
+    a.revealed = false;
+    a.coveredFlows = ["o-flow-a"];
+  });
+  const strip = page.locator(".fan-hand .selected-role-summary");
+  await expect(strip.locator(".selected-role")).toHaveCount(2);
+  // Both Flows look alike: face up, in the Flow colour.
+  await expect(strip.locator(".selected-role.covered-flow")).toHaveCount(2);
+  await expect(strip.locator(".selected-role").first()).toContainText(
+    "秘密盖放 · 流形",
+  );
+  await expect(strip.locator(".selected-role img").first()).toHaveAttribute(
+    "src",
+    /1091/,
+  );
+  const links = strip.locator(".role-ability-link");
+  await expect(links).toHaveCount(2);
+  for (const box of await links.evaluateAll((els) =>
+    els.map((e) => e.getBoundingClientRect().height),
+  ))
+    expect(box).toBeLessThan(24);
+  const s = (await strip.boundingBox())!;
+  for (const card of await page.locator(".fan-hand .hand-lift").all()) {
+    const c = (await card.boundingBox())!;
+    const overlaps =
+      c.x < s.x + s.width &&
+      s.x < c.x + c.width &&
+      c.y < s.y + s.height &&
+      s.y < c.y + c.height;
+    expect(overlaps).toBe(false);
+  }
+  await strip.screenshot({
+    path: info.outputPath("covered-flows.png"),
+  });
+});
