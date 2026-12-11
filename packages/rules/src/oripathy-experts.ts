@@ -569,15 +569,25 @@ export function executeExpert(
     }
     case "o:paul-marker": {
       const onlyGang = h(3) && !data.normal;
-      choice("保罗：选择放置的影响力标记", [
-        ...(!onlyGang && c.stock(s, id) > 0
+      const normal = !onlyGang && c.stock(s, id) > 0;
+      const gang = !data.normal && e.gangSlots.length < 4;
+      // Say why one of the two is missing, so a lone option does not look
+      // like a fault.
+      const why =
+        !data.normal && !gang
+          ? "（4 个帮派影响力都已在场上，只能放普通影响力）"
+          : !onlyGang && !normal && gang
+            ? "（普通影响力已用完，只能放帮派影响力）"
+            : "";
+      choice(`保罗：选择放置的影响力标记${why}`, [
+        ...(normal
           ? [
               o("normal", "普通影响力", [
                 t("place-at", id, { ...data, gang: false, markerChoice: true }),
               ]),
             ]
           : []),
-        ...(!data.normal && e.gangSlots.length < 4
+        ...(gang
           ? [
               o("gang", "帮派影响力", [
                 t("place-at", id, { ...data, gang: true, markerChoice: true }),

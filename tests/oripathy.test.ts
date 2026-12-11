@@ -794,6 +794,17 @@ describe("官方牌面时机、费用与抉择覆盖", () => {
       );
     },
   );
+  it("保罗的帮派影响力全部在场时，放置选择写明只能放普通影响力", () => {
+    let s = fixture();
+    const e = s.players[0].oripathy!;
+    e.entrepreneur = "paul";
+    e.gangSlots = ["A-1:0", "B-1:0", "C-1:0", "E-1:0"];
+    const slot = projectView(s, "p0").influencePlacements![0].optionId;
+    s = effect(s, [step("place-at", { slot })]);
+    expect(s.decision!.kind).toBe("o:paul-marker");
+    expect(s.decision!.title).toContain("4 个帮派影响力都已在场上");
+    expect(s.decision!.options.map((o) => o.id)).toEqual(["normal"]);
+  });
   it("保罗第一回合：城市所在资源点没有空位时不放置，并在日志里提醒", () => {
     let s = fixture();
     const p = s.players[0];
