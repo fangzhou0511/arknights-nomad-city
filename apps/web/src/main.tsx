@@ -1281,6 +1281,23 @@ function GameRoom({
     }
     chooseSite(id);
   };
+  /** Explores the site as the main action; false when it cannot be explored. */
+  const exploreSite = (id: string) => {
+    if (!game || net.busy || net.status !== "online") return false;
+    const exploration = game.explorationTargets?.find((p) => p.target === id);
+    if (!exploration) return false;
+    const main = game.actions.find(
+      (a) => a.command.type === "main" && a.command.action === "explore",
+    );
+    if (!main) return true;
+    queuedMove.current = {
+      ...exploration,
+      revision: game.revision,
+      kind: "explore",
+    };
+    submit(main, { placement: null, city: null, influence: null });
+    return true;
+  };
   const quickSite = (id: string) => {
     if (!game || net.busy || net.status !== "online") return;
     // A double click only acts when the site offers one thing to do. Where it
@@ -1296,20 +1313,7 @@ function GameRoom({
       pickSite(id);
       return;
     }
-    const exploration = game.explorationTargets?.find((p) => p.target === id);
-    if (exploration) {
-      const main = game.actions.find(
-        (a) => a.command.type === "main" && a.command.action === "explore",
-      );
-      if (!main) return;
-      queuedMove.current = {
-        ...exploration,
-        revision: game.revision,
-        kind: "explore",
-      };
-      submit(main, { placement: null, city: null, influence: null });
-      return;
-    }
+    if (exploreSite(id)) return;
     if (["explore", "initial-node"].includes(game.decision?.kind ?? "")) {
       const option = game.actions.find((a) => a.target === id);
       if (option)
@@ -1865,7 +1869,7 @@ function GameRoom({
                 }}
                 onExplore={() => {
                   setSiteMenu(null);
-                  quickSite(siteMenu.id);
+                  exploreSite(siteMenu.id);
                 }}
                 onPlace={() => {
                   const placement = placements.find(

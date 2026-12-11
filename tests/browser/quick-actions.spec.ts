@@ -194,3 +194,46 @@ test("一个资源点有多种选择时，双击几次都只弹出选择，不�
   expect(read(id).revision).toBe(before.revision);
   expect(read(id).sites[site].slots).toEqual(before.sites[site].slots);
 });
+test("资源点既能移动城市又能探索时，菜单里点探索直接探索，不会只重新弹出菜单", async ({
+  page,
+}) => {
+  const { id } = await fixture(page);
+  const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  let site = "";
+  try {
+    const room = store.get(id)!;
+    const game = room.game!;
+    const me = game.players[game.active];
+    me.wallet.ore = 5;
+    // A site the city can reach that is still unexplored, as in the reported game.
+    for (const d of projectView(game, me.id).cityDestinations!) {
+      const saved = { ...game.sites[d.target] };
+      game.sites[d.target].resource = null;
+      game.sites[d.target].amount = 0;
+      const view = projectView(game, me.id);
+      if (
+        view.explorationTargets!.some((p) => p.target === d.target) &&
+        view.cityDestinations!.some((c) => c.target === d.target)
+      ) {
+        site = d.target;
+        break;
+      }
+      game.sites[d.target] = saved;
+    }
+    expect(site).not.toBe("");
+    room.revision++;
+    store.save(room);
+  } finally {
+    store.close();
+  }
+  await page.reload();
+  const before = read(id);
+  await page.locator(`.board-hit[data-site-id="${site}"]`).click();
+  const menu = page.getByRole("dialog", { name: `${site} 可执行的行动` });
+  await expect(menu).toContainText("移动城市");
+  await menu.getByRole("button", { name: /^探索/ }).click();
+  await expect.poll(() => read(id).decision?.kind).toBe("event");
+  expect(read(id).mainRemaining).toBe(before.mainRemaining - 1);
+  expect(read(id).sites[site].resource).toBeTruthy();
+  await expect(menu).toHaveCount(0);
+});
