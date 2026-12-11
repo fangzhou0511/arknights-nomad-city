@@ -77,17 +77,14 @@ export function specialMarkers(p: Seat): SpecialMarker[] {
       value: `剩 ${GANG_MARKERS - e.gangSlots.length}/${GANG_MARKERS}`,
       note: MARKER_NOTES.paul,
     });
-  if (e.entrepreneur === "martin") {
-    const byColor = blueprintsByColor(e.blueprint);
+  // Only the count fits beside the score; the chip opens the colours and names.
+  if (e.entrepreneur === "martin")
     out.push({
       label: "私人图纸",
-      value: byColor.length
-        ? `${e.blueprint.length}（${byColor.map((v) => v.name + v.cards.length).join(" ")}）`
-        : "0",
+      value: String(e.blueprint.length),
       note: MARKER_NOTES.martin,
       pop: "blueprint",
     });
-  }
   return out;
 }
 

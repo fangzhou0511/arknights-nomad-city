@@ -1494,3 +1494,110 @@
 .facility-choice.unique-blocked img {
   filter: grayscale(0.7) brightness(0.8);
 }
+
+/* A styled note shown after the pointer rests on something (useHoverTip):
+   region-table cells, entrepreneur markers. */
+.hover-tip {
+  position: fixed;
+  z-index: 60;
+  /* Its own width, not what is left of the window right of it. */
+  width: max-content;
+  min-width: 180px;
+  max-width: 300px;
+  padding: 8px 11px 9px;
+  transform: translateX(-50%);
+  border: 1px solid #cdbb94;
+  border-radius: 4px;
+  background: #fcf6e7;
+  box-shadow: 0 8px 20px #2a1d0e40;
+  color: #4d4333;
+  font-size: 12px;
+  line-height: 1.5;
+  pointer-events: none;
+  animation: hover-tip-in 0.12s ease-out;
+}
+.hover-tip.is-above {
+  transform: translate(-50%, -100%);
+}
+.hover-tip::before {
+  content: "";
+  position: absolute;
+  left: calc(50% + var(--arrow-shift, 0px));
+  top: -5px;
+  width: 8px;
+  height: 8px;
+  transform: translateX(-50%) rotate(45deg);
+  border-top: 1px solid #cdbb94;
+  border-left: 1px solid #cdbb94;
+  background: #fcf6e7;
+}
+.hover-tip.is-above::before {
+  top: auto;
+  bottom: -5px;
+  transform: translateX(-50%) rotate(225deg);
+}
+.hover-tip header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 5px;
+  margin-bottom: 5px;
+  border-bottom: 1px solid #e6dcc4;
+}
+.hover-tip header > span {
+  color: #8a7a60;
+}
+.region-tip ul {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.region-tip li,
+.region-tip footer {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.region-tip li small {
+  color: #8a7a60;
+  font-size: 11px;
+}
+.region-tip li b,
+.region-tip footer b {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.region-tip footer {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px dashed #d8c9a8;
+  font-weight: 700;
+  color: #3e3528;
+}
+.region-tip-owner {
+  white-space: nowrap;
+}
+@keyframes hover-tip-in {
+  from {
+    opacity: 0;
+  }
+}
+/* An entrepreneur marker: its name and count, then what it is for. */
+.marker-tip header b {
+  color: #3e3528;
+}
+.marker-tip header > span {
+  font-weight: 700;
+  color: #a0562c;
+}
+.marker-tip p {
+  margin: 0;
+}
+.marker-tip small {
+  display: block;
+  margin-top: 5px;
+  color: #8a7a60;
+}

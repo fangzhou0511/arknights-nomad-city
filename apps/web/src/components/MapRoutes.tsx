@@ -1,5 +1,4 @@
 import { useEffect, useRef } from "react";
-import { assetUrl } from "../resource-media.ts";
 import type { CSSProperties } from "react";
 import {
   PLAYER_COLORS,
@@ -11,6 +10,8 @@ import type {
   LegalAction,
   PlayerView,
 } from "../../../../packages/rules/src/types.ts";
+import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
+import { NamedText } from "./NamedText.tsx";
 
 const FREE_ROAD = "#c8f5a2";
 const BANK_GOLD = "#e9c46a";
@@ -275,6 +276,14 @@ export function RoutePanel({
   // What a site adds to the plan as it stands: a road already paid for by
   // another chosen site costs nothing more.
   const planNow = planTotal(done?.label ?? "") ?? 0;
+  // Other ways to the chosen sites, cheapest first, each with what it saves.
+  const alternatives = game.actions
+    .filter((a) => a.command.optionId?.startsWith("route:"))
+    .map((action) => ({
+      action,
+      saves: planNow - (routeCost(action.label) ?? planNow),
+    }))
+    .sort((a, b) => b.saves - a.saves);
   const siteToll = (o: NonNullable<typeof d>["options"][number]) => {
     const exempt = d?.map?.tollExemptNodes?.includes(o.target!);
     if (o.id.startsWith("unselect:"))
@@ -340,22 +349,27 @@ export function RoutePanel({
                   </button>
                 ))}
             </div>
-            {game.actions.some((a) =>
-              a.command.optionId?.startsWith("route:"),
-            ) && (
+            {alternatives.length > 0 && (
               <div className="route-alternatives">
-                <small>同样的路费，也可以换一条航道：</small>
-                {game.actions
-                  .filter((a) => a.command.optionId?.startsWith("route:"))
-                  .map((a) => (
-                    <button
-                      key={a.id}
-                      disabled={disabled}
-                      onClick={() => onSend?.(a)}
-                    >
-                      {a.label.replace(/^改走另一条航道 · /, "")}
-                    </button>
-                  ))}
+                <small>
+                  {alternatives.some((v) => v.saves > 0)
+                    ? "换一条航道可以更省："
+                    : "同样的路费，也可以换一条航道："}
+                </small>
+                {alternatives.map(({ action: a, saves }) => (
+                  <button
+                    key={a.id}
+                    disabled={disabled}
+                    className={saves > 0 ? "cheaper" : undefined}
+                    onClick={() => onSend?.(a)}
+                  >
+                    {saves > 0 && <b>省 {saves} 金券 · </b>}
+                    <NamedText
+                      game={game}
+                      text={a.label.replace(/^改走另一条航道 · /, "")}
+                    />
+                  </button>
+                ))}
               </div>
             )}
             <strong className="route-total">{done?.label}</strong>
@@ -401,14 +415,7 @@ export function RoutePanel({
                     className={selected?.id === a.id ? "picked" : ""}
                     onClick={() => onSelect(a)}
                   >
-                    {p && (
-                      <img
-                        src={assetUrl(
-                          `/assets/avatar-${p.seat}.webp?v=founders`,
-                        )}
-                        alt=""
-                      />
-                    )}
+                    {p && <EntrepreneurPortrait player={p} />}
                     {a.label}
                   </button>
                 );

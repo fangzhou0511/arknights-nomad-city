@@ -44,7 +44,27 @@ test("侧栏企业家卡片显示声望、指令、收集标记与剩余帮派�
   );
   await page.locator(".game-sidebar").screenshot({
     path: `test-results/${info.project.name}-entrepreneur-markers.png`,
-  });
+  }); // Resting on a marker shows what it is for, styled, not the browser's
+  // own tooltip; leaving hides it.
+  const tip = page.locator(".marker-tip");
+  for (const [i, label, text] of [
+    [0, "声望", "支付 2 声望可再发动一颗点数不同的骰子"],
+    [1, "指令", "支付 2 指令可把一项战术行动当作快速行动执行"],
+    [2, "收集标记", "收尾时支付 3 个"],
+    [3, "帮派影响力", "不占用你的玩家标记"],
+  ] as const) {
+    const marker = rows.nth(i).locator(".entrepreneur-special > span");
+    await expect(marker).not.toHaveAttribute("title");
+    await marker.hover();
+    await expect(tip.locator("header")).toContainText(label);
+    await expect(tip).toContainText(text);
+    if (i === 3)
+      await page.screenshot({
+        path: `test-results/${info.project.name}-marker-tip.png`,
+      });
+    await page.mouse.move(5, 5);
+    await expect(tip).toHaveCount(0);
+  }
 });
 
 test("侧栏马丁卡片公开剩余私人图纸的数量、颜色与名称", async ({
@@ -79,7 +99,25 @@ test("侧栏马丁卡片公开剩余私人图纸的数量、颜色与名称", as
     .locator(".game-sidebar .player-row")
     .nth(1)
     .locator(".entrepreneur-special > span");
-  await expect(special).toHaveText("私人图纸 7（红1 蓝3 黄3）");
+  await expect(special).toHaveText("私人图纸 7");
+  // One line, clear of the score; the colours are in the pop-up.
+  const row = page.locator(".game-sidebar .player-row").nth(1);
+  const gap = await row.evaluate((el) => {
+    const chip = el.querySelector(".entrepreneur-special")!;
+    const score = el.querySelector(".entrepreneur-score strong")!;
+    return (
+      score.getBoundingClientRect().left -
+      Math.max(
+        ...[...chip.querySelectorAll("b")].map(
+          (n) => n.getBoundingClientRect().right,
+        ),
+      )
+    );
+  });
+  expect(gap).toBeGreaterThanOrEqual(0);
+  await row.screenshot({
+    path: `test-results/${info.project.name}-martin-seat.png`,
+  });
   await special.click();
   const pop = page.getByRole("dialog", { name: /的私人图纸$/ });
   await expect(pop).toContainText("私人图纸 · 7 张");
@@ -93,5 +131,7 @@ test("侧栏马丁卡片公开剩余私人图纸的数量、颜色与名称", as
     path: `test-results/${info.project.name}-martin-blueprints.png`,
   });
   await pop.getByRole("button", { name: "查看罗德岛办事处的牌面" }).click();
-  await expect(page.getByRole("dialog", { name: /罗德岛办事处/ })).toBeVisible();
+  await expect(
+    page.getByRole("dialog", { name: /罗德岛办事处/ }),
+  ).toBeVisible();
 });

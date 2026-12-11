@@ -3,7 +3,9 @@ import {
   DILEMMA_STATE_TEXT,
   dilemmaState,
   specialMarkers,
+  type SpecialMarker,
 } from "../entrepreneur-markers.ts";
+import { useHoverTip } from "./HoverTip.tsx";
 import {
   Fragment,
   useCallback,
@@ -49,6 +51,20 @@ import { oripathyEnterpriseImage } from "../../../../packages/rules/src/oripathy
  * narrow seat moves a whole item such as 「手牌 4」 to the next line instead
  * of leaving the number behind. The separator stays at the end of a line.
  */
+/** The note on an entrepreneur marker: its count, then what it is for. */
+function markerNote(m: SpecialMarker, opens = false) {
+  return (
+    <>
+      <header>
+        <b>{m.label}</b>
+        <span>{m.value}</span>
+      </header>
+      <p>{m.note}</p>
+      {opens && <small>点击查看各色图纸</small>}
+    </>
+  );
+}
+
 function facts(...items: string[]) {
   return items.map((item, i) => (
     <Fragment key={i}>
@@ -117,6 +133,8 @@ export function TableDashboard({
     anchor: DOMRect;
   } | null>(null);
   const closeSeatPop = useCallback(() => setSeatPop(null), []);
+  // What an entrepreneur's own marker is for, on a short rest of the pointer.
+  const markerTip = useHoverTip("marker-tip");
   const openSeatPop =
     (playerId: string, roleId: string | null) =>
     (event: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>) => {
@@ -135,6 +153,7 @@ export function TableDashboard({
     seatPop?.playerId === playerId && seatPop.roleId === roleId;
   return (
     <>
+      {markerTip.tip}
       <ResourceScoreTip player={me} players={game.players.length}>
         <div className="section-label">
           <h2>资源储备</h2>
@@ -234,14 +253,27 @@ export function TableDashboard({
                         aria-haspopup="dialog"
                         aria-expanded={popOpen(p.id, BLUEPRINT_POP)}
                         aria-label={`查看${p.name}的${m.label}：${m.value}`}
-                        title={`${m.label} · 点击查看`}
-                        onClick={openSeatPop(p.id, BLUEPRINT_POP)}
+                        onMouseEnter={(e) =>
+                          markerTip.show(e.currentTarget, markerNote(m, true))
+                        }
+                        onMouseLeave={markerTip.hide}
+                        onClick={(e) => {
+                          markerTip.hide();
+                          openSeatPop(p.id, BLUEPRINT_POP)(e);
+                        }}
                         onKeyDown={openSeatPop(p.id, BLUEPRINT_POP)}
                       >
                         {m.label} <b>{m.value}</b>
                       </span>
                     ) : (
-                      <span key={m.label} title={m.note}>
+                      <span
+                        key={m.label}
+                        aria-label={`${m.label} ${m.value}：${m.note}`}
+                        onMouseEnter={(e) =>
+                          markerTip.show(e.currentTarget, markerNote(m))
+                        }
+                        onMouseLeave={markerTip.hide}
+                      >
                         {m.label} <b>{m.value}</b>
                       </span>
                     ),

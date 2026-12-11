@@ -259,6 +259,19 @@ test("日志搜索逐条跳转并高亮，选择只标出选中的一项，正�
   await expect(find).toHaveValue("");
   await expect(count).toHaveCount(0);
   await find.fill("替换");
+  // Closing and reopening the journal keeps the words and finds them again.
+  await journal.getByRole("button", { name: "关闭窗口" }).click();
+  await page.getByRole("button", { name: "拓荒日志" }).click();
+  await expect(find).toHaveValue("替换");
+  await expect(count).toHaveText(`1/${total}`);
+  await expect(journal.locator(".journal-entry.is-find-current")).toHaveCount(
+    1,
+  );
+  // The round cross empties the box in one click and leaves it ready to type.
   await journal.getByRole("button", { name: "清空搜索" }).click();
   await expect(find).toHaveValue("");
+  await expect(find).toBeFocused();
+  await expect(journal.getByRole("button", { name: "清空搜索" })).toHaveCount(
+    0,
+  );
 });

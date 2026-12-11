@@ -18,6 +18,7 @@ import type { PlayerView } from "../../../../packages/rules/src/types.ts";
 import { TablePiece } from "./TablePieces.tsx";
 import { EnterpriseRuleText } from "./EnterpriseRuleText.tsx";
 import { enterpriseLevels, type CardDetail } from "./enterprise-content.ts";
+import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
 
 export function EnterpriseTrack({
   game,
@@ -201,11 +202,7 @@ export function EnterpriseComparison({
           <th scope="col">合作企业</th>
           {game.players.map((p) => (
             <th key={p.id} scope="col">
-              <img
-                className="comparison-avatar"
-                src={assetUrl(`/assets/avatar-${p.seat}.webp?v=founders`)}
-                alt=""
-              />
+              <EntrepreneurPortrait player={p} className="comparison-avatar" />
               <span
                 className="marker"
                 style={{ color: PLAYER_COLORS[p.seat] }}

@@ -218,6 +218,68 @@
   color: var(--print-ink);
   background: var(--print-tint);
 }
+/* The floating journal wears the same dark folio cover as the other
+   dossier windows: engraving on the right, a gold rule under the title.
+   The window keeps its own width; the engraving shrinks to fit beside the
+   title and the close button. */
+.floating-window.journal-window .floating-heading {
+  position: relative;
+  isolation: isolate;
+  min-height: 57px;
+  padding: 8px 0 6px 14px;
+  border-bottom: 2px solid #a39270;
+  background:
+    linear-gradient(90deg, #273235 24%, transparent 64%),
+    url("./art/folio-engraving.svg") right 50px bottom /
+      clamp(0px, 100% - 210px, 251px) auto no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 21px, #e2d2ac0d 21px 22px),
+    url("./art/paper-fibre.svg"),
+    #273235;
+  color: #f8ebd2;
+}
+.floating-window.journal-window .floating-heading::after {
+  content: "";
+  position: absolute;
+  inset: auto auto -2px 0;
+  width: min(32%, 165px);
+  height: 3px;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    #c8a768 0 78%,
+    transparent 78% 81%,
+    #c8a768 81% 85%,
+    transparent 85% 88%,
+    #c8a768 88% 92%,
+    transparent 92%
+  );
+}
+.floating-window.journal-window .floating-heading h2 {
+  font: 700 clamp(18px, 2.1vw, 26px) / 1.25 var(--print-serif);
+  letter-spacing: 0.08em;
+  color: #f8ebd2;
+}
+.floating-window.journal-window .floating-grip {
+  color: #b9a784;
+}
+.floating-window.journal-window .floating-heading .icon-button {
+  align-self: stretch;
+  width: 44px;
+  height: auto;
+  margin: -8px 0 -6px;
+  font-size: 25px;
+  color: #eadabc;
+  background: #273235;
+  border-radius: 0;
+}
+.floating-window.journal-window .floating-heading .icon-button:hover {
+  color: #fff5d8;
+  background: #455051;
+}
+.floating-window.journal-window .floating-heading :focus-visible {
+  outline: 2px solid #f5d89c;
+  outline-offset: -2px;
+}
 .floating-body {
   display: flex;
   flex: 1;
@@ -386,15 +448,22 @@
   color: #c4b796;
   cursor: default;
 }
+/* A round cross that empties the box in one click. */
 .journal-find .journal-find-clear {
-  width: 20px;
-  height: 20px;
-  color: #9a8a6a;
+  width: 18px;
+  height: 18px;
+  margin: 0 2px;
+  border-radius: 50%;
+  background: #b3a383;
+  color: #fffcf4;
+}
+.journal-find .journal-find-clear:hover:not(:disabled) {
+  background: #8a7553;
 }
 .journal-find .journal-find-clear svg {
-  width: 11px;
-  height: 11px;
-  stroke-width: 2;
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.2;
 }
 .journal-find-divider {
   flex: none;

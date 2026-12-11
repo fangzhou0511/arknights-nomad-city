@@ -86,6 +86,15 @@ export function JournalFind({
   const [current, setCurrent] = useState(0);
   const ranges = useRef<Range[]>([]);
   const jumped = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
+  // Bumped on every search, so the marks repaint even when the number of
+  // matches stays the same.
+  const [found, setFound] = useState(0);
+  // The box is drawn above the journal, so on the first pass the journal
+  // is not there yet: reopening the window with words still in the box
+  // would find nothing. Search again once everything is in place.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const term = query.trim();
 
   // Find again whenever the words or the journal change.
@@ -93,8 +102,9 @@ export function JournalFind({
     const root = container.current;
     ranges.current = root && term ? findRanges(root, term) : [];
     setCount(ranges.current.length);
+    setFound((n) => n + 1);
     setCurrent((c) => Math.min(c, Math.max(0, ranges.current.length - 1)));
-  }, [container, term, version]);
+  }, [container, term, version, ready]);
   // A new search starts from the first match and jumps to it.
   useEffect(() => {
     setCurrent(0);
@@ -128,7 +138,7 @@ export function JournalFind({
         root.scrollTop;
       root.scrollTo({ top: Math.max(0, top - root.clientHeight / 2) });
     }
-  }, [container, count, current, version]);
+  }, [container, found, current, version]);
   // Clear the marks when the search box goes away.
   useEffect(
     () => () => {
@@ -164,6 +174,7 @@ export function JournalFind({
         <path d="M10.4 10.4 14 14" />
       </svg>
       <input
+        ref={input}
         type="search"
         value={query}
         placeholder="搜索日志：玩家、设施、行动…"
@@ -172,22 +183,25 @@ export function JournalFind({
         onKeyDown={onKey}
       />
       {term && (
-        <>
-          <output aria-live="polite">
-            {count ? `${current + 1}/${count}` : "无结果"}
-          </output>
-          <button
-            type="button"
-            className="journal-find-clear"
-            aria-label="清空搜索"
-            title="清空（Esc）"
-            onClick={() => onQuery("")}
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
-            </svg>
-          </button>
-        </>
+        <output aria-live="polite">
+          {count ? `${current + 1}/${count}` : "无结果"}
+        </output>
+      )}
+      {query && (
+        <button
+          type="button"
+          className="journal-find-clear"
+          aria-label="清空搜索"
+          title="清空（Esc）"
+          onClick={() => {
+            onQuery("");
+            input.current?.focus();
+          }}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M5.5 5.5l5 5M10.5 5.5l-5 5" />
+          </svg>
+        </button>
       )}
       <span className="journal-find-divider" aria-hidden="true" />
       <button

@@ -58,7 +58,7 @@
   color: #332d26;
   box-shadow: 0 2px 5px #51432b14;
 }
-.city-owner > img {
+.city-owner > .entrepreneur-image {
   width: 30px;
   height: 30px;
   object-fit: cover;
@@ -133,6 +133,236 @@
   background: #fcf6e7;
   border-color: #cfc0a3;
   padding: 7px;
+}
+/* The score cell's breakdown link and the panel it opens. */
+.city-resource-tray .stock-score {
+  position: relative;
+  padding-right: 30px;
+}
+/* A narrow strip down the cell's right edge, the word set vertically, so
+   it stays clear of the number. */
+.score-detail-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid #e4d8bd;
+  border-radius: 0 4px 4px 0;
+  background: #f6eedb;
+  color: #8a6a3f;
+  font-size: 12px;
+  letter-spacing: 0.3em;
+  writing-mode: vertical-rl;
+  cursor: pointer;
+}
+.score-detail-toggle:hover,
+.score-detail-toggle:focus-visible,
+.score-detail-toggle[aria-expanded="true"] {
+  background: #ecdfc0;
+  color: #3e3528;
+}
+.score-detail {
+  margin-top: 9px;
+  padding: 12px 16px 14px;
+  border: 1px solid #cfc0a3;
+  border-radius: 4px;
+  background: #fcf6e7;
+  color: #4d4333;
+  font-size: 13px;
+}
+.score-detail header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #e3d7bd;
+}
+.score-detail h4 {
+  margin: 0;
+  font-size: 14px;
+  color: #3e3528;
+}
+.score-detail header strong {
+  margin-right: 6px;
+  font-size: 22px;
+  line-height: 1;
+  color: #3e3528;
+  font-variant-numeric: tabular-nums;
+}
+.score-detail header button {
+  margin-left: auto;
+  width: 26px;
+  height: 26px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: none;
+  color: #8a7a60;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.score-detail header button:hover {
+  border-color: #cfc0a3;
+  color: #3e3528;
+}
+.score-chip {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.score-chip.is-gain {
+  background: #e3edd6;
+  color: #3d6b30;
+}
+.score-chip.is-loss {
+  background: #f3ddd4;
+  color: #a33f2a;
+}
+.score-detail h5 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #8a7a60;
+  letter-spacing: 0.1em;
+}
+.score-detail-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px;
+}
+.score-bars {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.score-bars li {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) minmax(0, 1.6fr) 34px;
+  align-items: center;
+}
+.score-bar-name {
+  color: #3e3528;
+}
+.score-bar-loss,
+.score-bar-gain {
+  display: flex;
+  height: 18px;
+}
+.score-bar-loss {
+  justify-content: flex-end;
+  border-right: 1px solid #b9a98a;
+}
+.score-bar-gain {
+  border-left: 1px solid #b9a98a;
+}
+.score-bars i {
+  display: flex;
+  align-items: center;
+  width: max(26px, calc(var(--share) * 100%));
+  padding: 0 5px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.score-bar-loss i {
+  justify-content: flex-start;
+  background: #f0d3c8;
+  color: #a33f2a;
+  border-radius: 3px 0 0 3px;
+}
+.score-bar-gain i {
+  justify-content: flex-end;
+  background: #d9e7c8;
+  color: #3d6b30;
+  border-radius: 0 3px 3px 0;
+}
+.score-bars b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.score-detail .is-gain {
+  color: #3d6b30;
+}
+.score-detail .is-loss {
+  color: #a33f2a;
+}
+.score-detail-log {
+  max-height: 240px;
+  overflow-y: auto;
+  padding-right: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: #cdbb94 transparent;
+}
+.score-round {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px dashed #e3d7bd;
+}
+.score-round:last-child {
+  border-bottom: 0;
+}
+.score-round > small {
+  padding-top: 2px;
+  color: #8a7a60;
+  font-size: 12px;
+}
+.score-round ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.score-round li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.score-detail-final {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid #e3d7bd;
+}
+.score-detail-final ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.score-detail-final li {
+  display: flex;
+  gap: 6px;
+}
+.score-detail-total {
+  font-weight: 700;
+}
+.score-detail-empty {
+  margin: 0;
+  color: #7a6a52;
+}
+@media (max-width: 760px) {
+  .score-detail-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .city-resource-tray .stock-token {
   width: 39px;
@@ -706,7 +936,7 @@
   .city-owner-name {
     width: calc(100% - 22px);
   }
-  .city-owner > img {
+  .city-owner > .entrepreneur-image {
     width: 25px;
     height: 25px;
   }
