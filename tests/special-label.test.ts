@@ -52,6 +52,11 @@ describe("特殊行动标出这次能做什么", () => {
       ),
     ).toBe("城市资源点放置 2 个影响力，再移动 2 个影响力");
   });
+  it("动员配套体系写明是替换影响力", () => {
+    expect(specialEffectText(player([claim("mobilize")]), "mobilize")).toBe(
+      "替换 1 个影响力",
+    );
+  });
   it("高级样式写出还剩几次", () => {
     expect(
       specialEffectText(

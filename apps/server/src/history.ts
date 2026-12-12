@@ -31,7 +31,7 @@ export type HistoryCommand = {
   playerId: string;
   command: Command;
   /** Untagged commands were recorded by the v0.24.0 replay engine. */
-  engine?: "v0.25" | "v0.26";
+  engine?: "v0.25" | "v0.26" | "v0.29";
   /**
    * Journal entries the server added after the command itself, such as a
    * bot's remarks; replayed as they were written.
@@ -57,7 +57,7 @@ export function commandRow(
     body: JSON.stringify({
       playerId,
       command,
-      engine: "v0.26",
+      engine: "v0.29",
       ...(notes?.length ? { notes } : {}),
     } satisfies HistoryCommand),
   };
@@ -76,6 +76,24 @@ export function commandRows(
       ? [snapshotRow("checkpoint", after)]
       : []),
   ];
+}
+
+/**
+ * Until v0.29 动员配套体系 placed an influence instead of replacing one, the
+ * rest of the engine being the same. Commands recorded then are replayed under
+ * the rule of their time; the flag is not kept.
+ */
+function applyAsThen(
+  state: GameState,
+  playerId: string,
+  command: Command,
+): GameState {
+  const { mobilizePlaces: _, ...after } = applyCommand(
+    { ...state, mobilizePlaces: true },
+    playerId,
+    command,
+  );
+  return after;
 }
 
 const sameEvent = (a: GameEvent, b: GameEvent) =>
@@ -124,6 +142,8 @@ export function rebuild(
         else if (engine === "v0.25")
           state = applyV025Command(state, playerId, command);
         else if (engine === "v0.26")
+          state = applyAsThen(state, playerId, command);
+        else if (engine === "v0.29")
           state = applyCommand(state, playerId, command);
         else break;
       } catch {

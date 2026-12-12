@@ -9,6 +9,7 @@ import * as v024 from "../apps/server/src/replay/v024/engine.ts";
 import * as v025 from "../apps/server/src/replay/v025/engine.ts";
 import {
   applyCommand,
+  createGame,
   getLegalActions,
   projectView,
 } from "../packages/rules/src/engine.ts";
@@ -152,7 +153,7 @@ it("复盘 v0.25.1 的指挥中枢行动，并沿原时间线接续新版指令"
     body: JSON.stringify({ playerId: "a", engine: "v0.25", command }),
   });
   const currentRow = commandRow(current, "a", pick);
-  expect(JSON.parse(currentRow.body).engine).toBe("v0.26");
+  expect(JSON.parse(currentRow.body).engine).toBe("v0.29");
   const rows = numbered([
     snapshotRow("start", start),
     row25(old, special),
@@ -161,4 +162,33 @@ it("复盘 v0.25.1 的指挥中枢行动，并沿原时间线接续新版指令"
   ]);
   expect(rebuild(rows, current, oldAfter.log.length)).toEqual(oldAfter);
   expect(rebuild(rows, current, current.log.length)).toEqual(current);
+});
+
+it("复盘动员配套体系还是放置影响力时的对局，之后的指令按替换结算", () => {
+  const start = createGame(seats, { seed: 7 });
+  start.phase = "actions";
+  start.players[0].city = "B-01";
+  start.decision = null;
+  start.queue = [];
+  start.patterns = ["mobilize"];
+  start.players[0].claims = [{ patternId: "mobilize", cooldown: 0, uses: -1 }];
+  const special: Command = { type: "special", patternId: "mobilize" };
+  const { mobilizePlaces: _, ...asked } = applyCommand(
+    { ...start, mobilizePlaces: true },
+    "a",
+    special,
+  );
+  expect(asked.decision!.kind).toBe("place");
+  expect(asked.log.at(-1)!.text).toContain("放置 1 个影响力");
+  const rows = (engine: string) =>
+    numbered([
+      snapshotRow("start", start),
+      {
+        kind: "command" as const,
+        logLength: asked.log.length,
+        body: JSON.stringify({ playerId: "a", engine, command: special }),
+      },
+    ]);
+  expect(rebuild(rows("v0.26"), asked, asked.log.length)).toEqual(asked);
+  expect(rebuild(rows("v0.29"), asked, asked.log.length)).toBeNull();
 });
