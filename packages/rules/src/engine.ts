@@ -2454,22 +2454,43 @@ function execute(s: GameState, step: Step) {
       const possible = occupied(s, owner, id).filter(
         (slot) => emptySlotsForMoving(s, owner, slot).length,
       );
+      if (!possible.length) return;
       decide(
         s,
         id,
         `移动影响力 · 剩 ${count} 次`,
-        possible.map((slot) =>
-          option(
-            slot,
-            `起点 ${ownedSlotText(s, slot)}`,
-            [task("shift-target", id, { ...data, owner, slot, count })],
-            slotParts(slot)[0],
+        [
+          ...possible.map((slot) =>
+            option(
+              slot,
+              `起点 ${ownedSlotText(s, slot)}`,
+              [task("shift-target", id, { ...data, owner, slot, count })],
+              slotParts(slot)[0],
+            ),
           ),
-        ),
+          // The main action moves up to two pieces (rulebook p.6, 「至多2次」),
+          // so each move may be given up. Moves from card effects may not
+          // (p.13, 「若非条件式效果，则不能放弃执行」).
+          // Last here, so the first option stays a move; the window lists it
+          // first. It gives up one move, and the rest are still offered.
+          ...(data.upTo
+            ? [
+                option("skip", "不移动影响力", [
+                  task("shift-skip", id),
+                  ...(count > 1
+                    ? [task("shift", id, { ...data, count: count - 1 })]
+                    : []),
+                ]),
+              ]
+            : []),
+        ],
         "shift-from",
       );
       return;
     }
+    case "shift-skip":
+      log(s, id, "放弃一次移动影响力");
+      return;
     case "shift-target": {
       const owner = data.owner ?? id;
       const slots = emptySlotsForMoving(s, owner, data.slot);
@@ -4029,7 +4050,7 @@ function mainOptions(s: GameState, id: string): Option[] {
   )
     options.push(
       option("shift", "调度 · 移动两次影响力", [
-        task("shift", id, { count: 2 }),
+        task("shift", id, { count: 2, upTo: true }),
       ]),
     );
   if (exploreOptions(s, id).length)
@@ -4835,8 +4856,9 @@ export function projectView(
       : [],
     influenceMoves: (() => {
       if (decision?.playerId === id && decision.kind === "shift-from")
-        return decision.options.map((o) => {
-          const data = o.steps.find((v) => v.kind === "shift-target")!.data!;
+        return decision.options.flatMap((o) => {
+          const data = o.steps.find((v) => v.kind === "shift-target")?.data;
+          if (!data) return [];
           return {
             from: String(data.slot),
             owner: String(data.owner),

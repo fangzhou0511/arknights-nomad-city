@@ -5,6 +5,7 @@ import {
   projectView,
   routeTo,
 } from "../packages/rules/src/engine.ts";
+import { rankBotActions } from "../packages/rules/src/bot.ts";
 import type { GameState } from "../packages/rules/src/types.ts";
 import {
   displayBoard,
@@ -155,7 +156,7 @@ describe("地图预览只披露行动者可见的几何与费用", () => {
       type: "main",
       action: "shift",
     });
-    expect(moves.map((m) => m.from)).toEqual(
+    expect([...moves.map((m) => m.from), "skip"]).toEqual(
       shifting.decision!.options.map((o) => o.id),
     );
     expect(projectView(shifting, "p0").influenceMoves).toEqual(moves);
@@ -179,6 +180,62 @@ describe("地图预览只披露行动者可见的几何与费用", () => {
       const [to, ti] = move.destinations[0].split(":");
       expect(result.sites[site].slots[Number(index)]).toBeNull();
       expect(result.sites[to].slots[Number(ti)]).toBe("p0");
+    }
+  });
+  it("调度可以不移动影响力：一次只放弃一次，棋子留在原处，人机不会选它", () => {
+    const game = fixture();
+    game.sites[game.players[0].city!].slots[0] = "p0";
+    const choose = (s: GameState, optionId: string) =>
+      applyCommand(s, "p0", { type: "choose", optionId });
+    const slots = (s: GameState) =>
+      Object.fromEntries(Object.entries(s.sites).map(([k, v]) => [k, v.slots]));
+    const shifting = applyCommand(game, "p0", {
+      type: "main",
+      action: "shift",
+    });
+    const skipped = choose(shifting, "skip");
+    expect(skipped.decision!.kind).toBe("shift-from");
+    expect(skipped.decision!.title).toBe("移动影响力 · 剩 1 次");
+    expect(projectView(skipped, "p0").influenceMoves).toEqual(
+      projectView(shifting, "p0").influenceMoves,
+    );
+    const none = choose(skipped, "skip");
+    expect(none.decision?.kind).not.toBe("shift-from");
+    expect(slots(none)).toEqual(slots(game));
+    expect(
+      none.log.filter((v) => v.text.includes("放弃一次移动影响力")).length,
+    ).toBe(2);
+    const [move] = projectView(shifting, "p0").influenceMoves!;
+    const once = choose(choose(shifting, move.from), move.destinations[0]);
+    expect(once.decision!.kind).toBe("shift-from");
+    expect(once.decision!.options.at(-1)!.label).toBe("不移动影响力");
+    const stopped = choose(once, "skip");
+    expect(stopped.decision?.kind).not.toBe("shift-from");
+    expect(slots(stopped)).toEqual(slots(once));
+    // A card effect has no 「至多」, so its moves cannot be given up.
+    const card = structuredClone(game);
+    card.queue = [];
+    card.decision = {
+      playerId: "p0",
+      kind: "fixture",
+      title: "牌面效果",
+      options: [
+        {
+          id: "begin",
+          label: "开始",
+          steps: [{ kind: "shift", actor: "p0", data: { count: 2 } }],
+        },
+      ],
+    };
+    const effect = choose(card, "begin");
+    expect(effect.decision!.kind).toBe("shift-from");
+    expect(effect.decision!.options.some((o) => o.id === "skip")).toBe(false);
+    for (const state of [shifting, once]) {
+      const ranked = rankBotActions(projectView(state, "p0"));
+      expect(ranked.length).toBe(state.decision!.options.length - 1);
+      expect(ranked.every((v) => v.action.command.optionId !== "skip")).toBe(
+        true,
+      );
     }
   });
   it("拖动目的地与开始移动后的合法选项完全一致，预览不改变状态", () => {
