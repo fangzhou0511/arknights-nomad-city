@@ -21,6 +21,8 @@ import type {
 } from "../../../../packages/rules/src/types.ts";
 import type { CardDetail } from "./ActionComposer.tsx";
 import { PatternScoreBadge, ResourceToken, ScoreHex } from "./TablePieces.tsx";
+import { useHoverTip } from "./HoverTip.tsx";
+import { HubsLeft, buildsHub, facilityDetail } from "./HubsLeft.tsx";
 import { OwnWallet } from "./ResourceStock.tsx";
 import { uniqueConflict } from "../../../../packages/rules/src/unique.ts";
 
@@ -109,7 +111,7 @@ export function SupplyWindow({
                     onDetail({
                       title: card.name,
                       image: card.image,
-                      text: facilityText(card.id),
+                      text: facilityDetail(game, card.id),
                     })
                   }
                   aria-label={`查看${card.name}的牌面`}
@@ -133,9 +135,12 @@ export function SupplyWindow({
                     {ROLE_BY_ID[holder.roleId]?.name ?? "角色"}暂存 · 只有你能建
                   </span>
                 )}
+                {buildsHub(card.id) && <HubsLeft game={game} />}
                 {!!game.oripathy?.marketUnder[instance]?.length && (
                   <div className="supply-stack">
-                    <small>供应叠层 · 只能建设最上层</small>
+                    <small>
+                      供应叠层 <span>只能建设最上层</span>
+                    </small>
                     {game.oripathy.marketUnder[instance].map((under, index) => {
                       const c = FACILITY_BY_ID[under.split("@")[0]];
                       return (
@@ -145,11 +150,15 @@ export function SupplyWindow({
                             onDetail({
                               title: `下层 ${index + 1} · ${c.name}`,
                               image: c.image,
-                              text: facilityText(c.id),
+                              text: facilityDetail(game, c.id),
                             })
                           }
                         >
-                          下层 {index + 1} · {c.name} ↗
+                          <img src={assetUrl(c.image)} alt="" />
+                          <span>
+                            <small>下层 {index + 1}</small>
+                            <b>{c.name}</b>
+                          </span>
                         </button>
                       );
                     })}
@@ -499,12 +508,38 @@ const PEEK_COLORS = [
   ["wild", "彩"],
 ] as const;
 
+/** A facility in your city: its points, what it does, and whether it is spent. */
+function facilityNote(id: string, used: boolean) {
+  const card = FACILITY_BY_ID[id];
+  return (
+    <>
+      <header>
+        <b>{card.name}</b>
+        <span>+{card.points} 分</span>
+      </header>
+      {facilityText(id)
+        .split("\n")
+        .map((line) => {
+          const [, tag, text] = /^(入场|唯一)：(.+)$/.exec(line) ?? [];
+          return (
+            <p key={line}>
+              {tag && <em>{tag}</em>}
+              {text ?? line}
+            </p>
+          );
+        })}
+      {used && <footer>已用于宣告样式，不能再参与新的宣告</footer>}
+    </>
+  );
+}
+
 /** A look at your own city while choosing what to build: nothing to click. */
 function CityPeek({
   built,
 }: {
   built: PlayerView["players"][number]["built"];
 }) {
+  const { show, hide, tip } = useHoverTip("facility-tip");
   const counts: Record<string, number> = {};
   for (const b of Object.values(built)) {
     const color = FACILITY_BY_ID[b.cardId].color;
@@ -514,6 +549,7 @@ function CityPeek({
   const declared = Object.values(built).filter((b) => b.used).length;
   return (
     <div className="supply-city-peek" aria-label="你的城市布局（仅供查看）">
+      {tip}
       <div className="supply-city-grid">
         {Array.from({ length: 12 }, (_, index) => {
           const b = built[index];
@@ -522,7 +558,10 @@ function CityPeek({
             <div
               key={index}
               className={`supply-city-cell facility-${card.color}${b.used ? " is-used" : ""}`}
-              title={b.used ? `${card.name}（已用于宣告）` : card.name}
+              onMouseEnter={(e) =>
+                show(e.currentTarget, facilityNote(b.cardId, b.used))
+              }
+              onMouseLeave={hide}
               aria-label={b.used ? `${card.name}，已用于宣告` : card.name}
             >
               <img src={assetUrl(card.image)} alt="" draggable={false} />

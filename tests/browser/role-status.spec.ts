@@ -121,11 +121,20 @@ test("头像左侧的角色牌位可点：翻开后显示用过的牌和策略�
     path: `test-results/${info.project.name}-role-slot.png`,
   });
 
+  // The small card already shows what was used; the note only says to click.
+  const tip = page.locator(".compact-tip");
+  await slot(0).hover();
+  await expect(tip).toHaveText("点击查看详细");
+  await page.screenshot({
+    path: `test-results/${info.project.name}-role-tip.png`,
+  });
+
   const mine = page.getByRole("dialog", {
     name: new RegExp(`^${me}第 \\d+ 回合的角色牌$`),
   });
   await slot(0).click();
   await expect(mine).toBeVisible();
+  await expect(tip).toHaveCount(0);
   // The slot opens the card, not the seat's city.
   await expect(page.getByRole("dialog")).toHaveCount(1);
   await expect(mine).toContainText(texas);

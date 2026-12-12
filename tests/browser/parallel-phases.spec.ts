@@ -152,9 +152,18 @@ test("四人并行采集保留路线与收款人预览，最后确认统一支�
       path: `test-results/${info.project.name}-parallel-routes.png`,
       animations: "disabled",
     });
+    // The plan only says who may be paid; which of them is asked afterwards.
+    await expect(page.locator(".toll-breakdown small")).toHaveText([
+      "确认后再选",
+    ]);
     await page.getByRole("button", { name: "确认采集方案" }).click();
+    await expect(page.locator(".route-panel h3")).toHaveText("路费付给谁");
     await expect(page.locator(".toll-recipients button")).toHaveCount(2);
     await page.locator(".toll-recipients button").first().click();
+    await page.screenshot({
+      path: `test-results/${info.project.name}-toll-payee.png`,
+      animations: "disabled",
+    });
     await emptyHarvest(tabs[2]);
     await expect(page.locator(".parallel-progress")).toHaveText("2 / 4 已确认");
     await expect(page.locator(".toll-recipients .picked")).toHaveCount(1);

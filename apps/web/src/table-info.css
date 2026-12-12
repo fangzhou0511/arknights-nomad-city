@@ -1496,10 +1496,14 @@
 }
 
 /* A styled note shown after the pointer rests on something (useHoverTip):
-   region-table cells, entrepreneur markers. */
+   region-table cells, entrepreneur markers, facilities in the city peek. */
 .hover-tip {
   position: fixed;
   z-index: 60;
+  /* It is a popover: undo the browser's centring and clipping of the arrow. */
+  inset: auto;
+  margin: 0;
+  overflow: visible;
   /* Its own width, not what is left of the window right of it. */
   width: max-content;
   min-width: 180px;
@@ -1601,7 +1605,131 @@
   margin-top: 5px;
   color: #8a7a60;
 }
-
+/* A facility in your city: its name and points, then what it does. */
+.facility-tip header b {
+  color: #3e3528;
+}
+.facility-tip header > span {
+  font-weight: 700;
+  color: #a0562c;
+}
+.facility-tip p {
+  margin: 0;
+}
+.facility-tip p + p {
+  margin-top: 4px;
+}
+.facility-tip p em {
+  margin-right: 6px;
+  padding: 0 5px;
+  color: #6b4a1f;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  background: #ecdcb6;
+  border-radius: 2px;
+}
+.facility-tip footer {
+  margin-top: 6px;
+  padding-top: 5px;
+  color: #a3325a;
+  font-size: 11px;
+  border-top: 1px dashed #d8c9a8;
+}
+/* A note of one line, no wider than its words. */
+.hover-tip.compact-tip {
+  min-width: 0;
+  padding: 6px 10px;
+}
+.compact-tip p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  white-space: nowrap;
+}
+.compact-tip p b {
+  color: #3e3528;
+}
+/* The three extension hubs: their small faces under the card that builds
+   them. One already built is dark, with its owner's name along the foot. */
+.hubs-left {
+  display: grid;
+  gap: 5px;
+  padding-top: 7px;
+  border-top: 1px solid #d8bd8440;
+}
+.app-shell.playing-table .hubs-left.hubs-left :is(small, b, span) {
+  font-family: var(--table-reading, "Segoe UI", "Microsoft YaHei", sans-serif);
+  letter-spacing: 0;
+}
+.app-shell.playing-table .hubs-left.hubs-left > small {
+  color: #b9a981;
+  font-size: 11px;
+  font-weight: 400;
+}
+.hubs-left ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 6px;
+  max-width: 190px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hubs-left li {
+  min-width: 0;
+}
+.hubs-left li img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 166 / 232;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 3px;
+  box-shadow: 0 1px 4px #0008;
+}
+.hubs-left li > div {
+  position: relative;
+}
+.hubs-left .is-taken img {
+  filter: grayscale(1) brightness(0.45);
+}
+.app-shell.playing-table .hubs-left.hubs-left .is-taken span {
+  position: absolute;
+  /* Above the owner's name along the foot. */
+  inset: 0 0 17px;
+  display: grid;
+  place-items: center;
+  color: #e9dcbf;
+  font-size: 11px;
+  font-weight: 600;
+}
+.app-shell.playing-table .hubs-left.hubs-left .is-taken b {
+  position: absolute;
+  inset: auto 0 0;
+  overflow: hidden;
+  color: var(--seat-color);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 15px;
+  text-align: center;
+  white-space: nowrap;
+  background: #14110ce6;
+  border-bottom: 2px solid var(--seat-color);
+  border-radius: 0 0 3px 3px;
+}
+/* In the build steps it lies on paper. */
+.build-steps .hubs-left {
+  margin-bottom: 10px;
+  padding: 0 0 8px;
+  border-top: 0;
+  border-bottom: 1px solid #6d5d4140;
+}
+.app-shell.playing-table .build-steps .hubs-left.hubs-left > small {
+  color: #5b4726;
+}
 /* Whom a used role card reached, under the side that did it. */
 .role-hits {
   display: grid;
