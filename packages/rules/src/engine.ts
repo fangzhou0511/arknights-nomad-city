@@ -6,6 +6,7 @@ import { batchChoice } from "./batch-choices.ts";
 import { ownedSlotText, slotText } from "./slot-label.ts";
 import { uniqueConflict } from "./unique.ts";
 import { specialLabel } from "./special-label.ts";
+import { noteRoleHits, roleHitMarks } from "./role-hits.ts";
 import {
   allBuilt,
   dilemmaDescription,
@@ -1947,7 +1948,9 @@ function advance(s: GameState) {
     ensure(++iterations < 10000, "效果链超过上限");
     const current = s.queue.shift()!;
     const lasting = s.players.map((p) => p.persistent.map((v) => v.roleId));
+    const marks = roleHitMarks(s);
     execute(s, current);
+    noteRoleHits(s, marks, current);
     noteLastingEnds(s, lasting);
   }
 }
@@ -2082,6 +2085,9 @@ function execute(s: GameState, step: Step) {
       return;
     case "cause":
       s.cause = { actor: id, text: data.text };
+      return;
+    case "role-side":
+      if (s.cause) s.cause.side = data.side;
       return;
     case "draft-company": {
       const pool: string[] =
@@ -4347,7 +4353,12 @@ export function applyCommand(
         (mode.includes("-") && s.active !== s.first && !s.roleDualThisTurn))
         ? [task("o:consume-amiya", id)]
         : []),
-      ...mode.split("-").flatMap((mode) => roleSteps(s, id, role, mode)),
+      ...mode
+        .split("-")
+        .flatMap((side) => [
+          task("role-side", id, { side }),
+          ...roleSteps(s, id, role, side),
+        ]),
       ...(flow ? [] : [task("finish-role", id, { role })]),
     ]);
   } else if (command.type === "ability") {

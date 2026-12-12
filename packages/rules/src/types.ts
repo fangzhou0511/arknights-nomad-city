@@ -144,7 +144,7 @@ export type Player = {
    * The role cards used this round, in order, and how: "strategy", "tactic",
    * "strategy-tactic" or "tactic-strategy". Public once used; cleared each round.
    */
-  played?: { role: string; mode: string }[];
+  played?: { role: string; mode: string; hits?: RoleHit[] }[];
   coveredFlows?: string[];
   oripathy?: {
     entrepreneur: string | null;
@@ -160,6 +160,25 @@ export type Player = {
     blueprint: string[];
     turnBlocked?: boolean;
   };
+};
+/**
+ * What one side of a role card did to another player, summed while the card
+ * resolves. A record for the table to read; no rule depends on it.
+ */
+export type RoleHit = {
+  side: "strategy" | "tactic";
+  target: string;
+  /** Net change of their resources and points. */
+  wallet?: Reward;
+  /** Net change of their cooperation levels, by company. */
+  enterprise?: Record<string, number>;
+  /** Sites they lost an influence marker from. */
+  removed?: string[];
+  moved?: { from: string; to: string }[];
+  /** The unlocked enterprise effect of theirs that was triggered. */
+  borrowed?: { company: string; level: number };
+  /** Given the card itself, or asked to put a marker on it. */
+  given?: "card" | "marker";
 };
 export type GameEvent = {
   seq: number;
@@ -237,7 +256,12 @@ export type GameState = {
    * The action now resolving and who took it (「W · 策略」, 「城市移动」), so a
    * player whose influence it removes is told why. Absent in older saves.
    */
-  cause?: { actor: string; text: string } | null;
+  cause?: {
+    actor: string;
+    text: string;
+    /** While a role card resolves: which of its sides. */
+    side?: RoleHit["side"];
+  } | null;
   /**
    * Set only while replaying commands recorded when 动员配套体系 placed an
    * influence instead of replacing one. Never saved.
