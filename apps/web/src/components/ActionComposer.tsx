@@ -599,12 +599,19 @@ export function ActionComposer({
   // Free slots on one site are interchangeable, so a placement lists each
   // site once and takes its first free slot.
   const placing = decision?.kind === "place";
-  const actions = game.actions.filter(
+  const listed = game.actions.filter(
     (a, i, all) =>
       (!target || a.target === target) &&
       (!search || a.label.includes(search)) &&
       (!placing || all.findIndex((b) => b.target === a.target) === i),
   );
+  // There can be dozens of pieces to move, so not moving comes first.
+  const isSkip = (a: LegalAction) =>
+    decision?.kind === "shift-from" && a.command.optionId === "skip";
+  const actions = [
+    ...listed.filter(isSkip),
+    ...listed.filter((a) => !isSkip(a)),
+  ];
   const label = (text: string) =>
     placing ? text.replace(/ · 格 \d+/g, "") : displayLabel(text);
   // On your own turn, main actions, quick actions and the entrepreneur's

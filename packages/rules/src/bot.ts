@@ -254,6 +254,12 @@ export function rankBotActions(
   view: PlayerView,
   style: BotStyle = STANDARD,
 ): { action: LegalAction; index: number; score: number }[] {
+  // Bots always use their moves: giving one up has no score to compare with.
+  if (view.decision?.kind === "shift-from")
+    view = {
+      ...view,
+      actions: view.actions.filter((a) => a.command.optionId !== "skip"),
+    };
   const me = view.players.find((p) => p.id === view.me)!;
   const kind = view.decision?.kind;
   const options = view.decision?.options ?? [];
