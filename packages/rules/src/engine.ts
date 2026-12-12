@@ -1655,7 +1655,11 @@ function buildOptions(
   const pool = [
     ...cards,
     ...(data.source === "deck" || data.source === "blueprint" ? [] : stash),
-    ...(!data.marketOnly && !data.source ? (p.oripathy?.blueprint ?? []) : []),
+    // 马丁's blueprints are not supply: only his 第 5 回合 B 面 (source
+    // "blueprint") builds from them.
+    ...(s.oripathy?.openBlueprints && !data.marketOnly && !data.source
+      ? (p.oripathy?.blueprint ?? [])
+      : []),
   ];
   const options: Option[] = [];
   for (const instance of [...new Set(pool)]) {

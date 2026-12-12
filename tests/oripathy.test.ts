@@ -1368,4 +1368,24 @@ describe("马丁图纸选择", () => {
     expect(below.market[0]).toBe(market);
     expect(below.oripathy!.marketUnder[market]).toEqual(["o-urban-red@p0-0"]);
   });
+  it("普通建设不能用图纸；盖进供应后可以；5B 的特殊行动可以", () => {
+    const { s: start, market } = martin();
+    start.players[0].wallet = { ...start.players[0].wallet, cash: 60 };
+    const plans = (s: GameState) =>
+      s.decision!.options.map((v) => v.id.split(":")[0]);
+    const plain = effect(structuredClone(start), [step("build")]);
+    expect(plans(plain)).toContain(market);
+    expect(plans(plain).some((v) => v.startsWith("o-urban-"))).toBe(false);
+    let above = effect(structuredClone(start), [
+      step("o:blueprint-stack", { below: false }),
+      step("build"),
+    ]);
+    above = choose(above, `${market}|o-urban-red@p0-0`);
+    expect(plans(above)).toContain("o-urban-red@p0-0");
+    expect(plans(above)).not.toContain("o-urban-blue@p0-0");
+    const fromPlans = effect(start, [step("build", { source: "blueprint" })]);
+    expect(new Set(plans(fromPlans))).toEqual(
+      new Set(["o-urban-red@p0-0", "o-urban-blue@p0-0"]),
+    );
+  });
 });

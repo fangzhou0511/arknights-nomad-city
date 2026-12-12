@@ -126,7 +126,7 @@ export function SupplyWindow({
                   </small>
                 )}
                 {blueprint.includes(instance) && (
-                  <small>马丁 · 私有建设图纸</small>
+                  <small>马丁 · 私有建设图纸，普通建设不能直接建</small>
                 )}
                 {holder && (
                   <span className="supply-held-tag">
