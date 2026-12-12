@@ -212,6 +212,11 @@ export type GameState = {
      * road. Absent or false keeps the earlier readings.
      */
     pendingRulings?: boolean;
+    /**
+     * Set only while replaying commands recorded before v0.29, when any
+     * 建设 could also build straight from 马丁's blueprints. Never saved.
+     */
+    openBlueprints?: boolean;
     turn: number;
     marketUnder: Record<string, string[]>;
   };
