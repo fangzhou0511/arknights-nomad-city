@@ -665,7 +665,8 @@ describe("原牌复核：奖励时机、事件范围与额外主要行动", () =
       applyCommand(s, "p0", { type: "special", patternId: "military" }),
     );
     expect(s.mainDone).toBe(true);
-    expect(countMarks(s, "p0")).toBe(2);
+    // 军工化区域 placed one; 动员配套体系 replaced a piece, adding none.
+    expect(countMarks(s, "p0")).toBe(1);
   });
   it("工业行动与商业区的普通行动混合，先花受限次数并在恢复后保留特殊行动额度", () => {
     let s = fixture();

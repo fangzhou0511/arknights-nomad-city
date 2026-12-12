@@ -3566,7 +3566,7 @@ function execute(s: GameState, step: Step) {
         if (claim.uses > 0) claim.uses--;
         // The journal names the pattern and what it does, uses left included
         // (a borrowed pattern is named by the choice that borrowed it).
-        log(s, id, `使用 ${specialLabel(p, pattern.id)}`);
+        log(s, id, `使用 ${specialLabel(p, pattern.id, s.mobilizePlaces)}`);
       }
       if (
         !data.borrowed &&
@@ -3586,7 +3586,13 @@ function execute(s: GameState, step: Step) {
           steps.push(task("place", id, { count: Math.min(3, markers) }));
           break;
         case "mobilize":
-          steps.push(task("place", id, { count: 1 }));
+          // The card shows the replace icon (green and red arrows), as on
+          // 佣兵指挥部 and 雷蛇's tactic, not the single green place arrow.
+          steps.push(
+            s.mobilizePlaces
+              ? task("place", id, { count: 1 })
+              : task("replace", id),
+          );
           break;
         case "composite":
           steps.push(task("composite-payment", id));
@@ -4076,7 +4082,7 @@ export function getLegalActions(s: GameState, id: string): LegalAction[] {
       if (!actions.some((a) => a.id === `special:${pattern.id}`))
         actions.push({
           id: `special:${pattern.id}`,
-          label: specialLabel(p, pattern.id),
+          label: specialLabel(p, pattern.id, s.mobilizePlaces),
           group: "main",
           command: { type: "special", patternId: pattern.id },
         });

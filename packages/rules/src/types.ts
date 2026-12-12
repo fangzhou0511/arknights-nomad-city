@@ -233,6 +233,11 @@ export type GameState = {
    * player whose influence it removes is told why. Absent in older saves.
    */
   cause?: { actor: string; text: string } | null;
+  /**
+   * Set only while replaying commands recorded when 动员配套体系 placed an
+   * influence instead of replacing one. Never saved.
+   */
+  mobilizePlaces?: boolean;
   players: Player[];
   board: BoardDef;
   sites: Record<string, Site>;

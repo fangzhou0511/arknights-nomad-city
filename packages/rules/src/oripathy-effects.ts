@@ -285,7 +285,7 @@ export function executeOripathy(
               .map((claim) =>
                 o(
                   claim.patternId,
-                  specialLabel(p, claim.patternId),
+                  specialLabel(p, claim.patternId, s.mobilizePlaces),
                   [t("special", id, { pattern: claim.patternId })],
                   undefined,
                   PATTERN_BY_ID[claim.patternId].image,
@@ -648,7 +648,14 @@ export function executeOripathy(
                   o(
                     `${v.id}:${company}:${level}`,
                     `${v.name} · ${ENTERPRISE_NAMES[company]} ${level} 级`,
-                    c.enterpriseSteps(s, id, company, level),
+                    [
+                      t("o:borrowed-company", id, {
+                        target: v.id,
+                        company,
+                        level,
+                      }),
+                      ...c.enterpriseSteps(s, id, company, level),
+                    ],
                     undefined,
                     oripathyEnterpriseImage(company) ??
                       ENTERPRISE_IMAGES[company],
@@ -657,6 +664,9 @@ export function executeOripathy(
             ),
           ),
       );
+      return;
+    // Only says whose effect it was, for the record on the role card.
+    case "o:borrowed-company":
       return;
     case "o:mortgage-build":
       choose(

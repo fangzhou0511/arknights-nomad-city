@@ -600,7 +600,7 @@ export const PATTERNS: Pattern[] = [
       [0, 2, "red"],
     ],
     effect: "mobilize",
-    description: "放置一个影响力。",
+    description: "替换一个影响力。",
   },
   {
     id: "composite",

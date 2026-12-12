@@ -539,6 +539,21 @@ describe("城市样式和收尾边界", () => {
     expect(s.mainDone).toBe(true);
     expect(getLegalActions(s, "p0").some((a) => a.id === "end")).toBe(true);
   });
+  it("动员配套体系替换一个影响力：对手的影响力换成自己的，不占新的空位", () => {
+    let s = fixture();
+    s.players[0].claims = [{ patternId: "mobilize", cooldown: 0, uses: -1 }];
+    s.patterns.push("mobilize");
+    const site = s.board.roads.find((r) => !s.sites[r.id].publicRoad)!.id;
+    for (const v of Object.values(s.sites)) v.slots = v.slots.map(() => null);
+    s.sites[site].slots[0] = "p1";
+    s = applyCommand(s, "p0", { type: "special", patternId: "mobilize" });
+    expect(s.decision!.options.map((o) => o.id)).toEqual([`${site}:0`]);
+    s = applyCommand(s, "p0", { type: "choose", optionId: `${site}:0` });
+    expect(s.sites[site].slots[0]).toBe("p0");
+    expect(
+      Object.values(s.sites).flatMap((v) => v.slots.filter(Boolean)),
+    ).toEqual(["p0"]);
+  });
   it("同一回合多次宣告同一样式不重置特殊行动冷却", () => {
     let s = fixture();
     s.players[0].claims = [{ patternId: "mobilize", cooldown: 0, uses: -1 }];
