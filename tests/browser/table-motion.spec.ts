@@ -195,17 +195,11 @@ test("采集在地图勾选、撤回、刷新保留路线，确认后按共用�
     animations: "disabled",
   });
   await page.getByRole("button", { name: "确认支付并采集" }).click();
-  for (let i = 0; i < 10; i++) {
-    await expect
-      .poll(() => readGame(id).revision)
-      .toBeGreaterThan(selected.revision);
-    const current = readGame(id);
-    if (current.decision?.kind !== "toll") break;
-    const old = await revision(page);
-    await page.locator(".toll-recipients button").first().click();
-    await page.getByRole("button", { name: "确认支付 2 金券" }).click();
-    await expect.poll(() => revision(page)).toBeGreaterThan(old);
-  }
+  // Each toll here has one possible payee, so all are paid without asking.
+  await expect
+    .poll(() => readGame(id).decision?.kind ?? "")
+    .not.toMatch(/harvest|toll/);
+  await expect(page.locator(".toll-recipients")).toHaveCount(0);
   await expect(page.locator(".stock-rock strong")).toHaveText(
     String(wallet.rock + 4),
   );

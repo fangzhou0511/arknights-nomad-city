@@ -212,14 +212,35 @@
 .can-overbuild {
   position: relative;
 }
-.overbuild-label {
+.build-city-grid .overbuild-label,
+.build-city-grid .stacked-label {
   position: absolute;
-  right: 3px;
   bottom: 3px;
-  padding: 2px 4px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.build-city-grid .overbuild-label {
+  right: 3px;
   background: #394c30eb;
   color: #fae7b4;
-  font-size: 0.65rem;
+}
+/* A cell that already holds more than one facility. */
+.build-city-grid .stacked-label {
+  left: 3px;
+  background: #8a5a12;
+  color: #fff;
+  font-weight: 800;
+}
+.stacked-hint {
+  margin: 6px 0 0;
+  padding: 5px 8px;
+  border-left: 3px solid #8a5a12;
+  color: #5c3d0e;
+  background: #8a5a1214;
+  font-size: 12px;
+  line-height: 1.5;
 }
 .buried-facilities {
   display: flex;
@@ -228,30 +249,71 @@
   margin-top: 0.8rem;
 }
 .buried-facilities button,
-.supply-stack button {
-  font-family: "Segoe UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
-  border: 1px solid #a59b79;
-  background: #e3dfc8;
-  color: #414735;
-  padding: 0.4rem;
-  cursor: pointer;
-  font-size: 0.75rem;
-}
+/* Facilities lying under a supply card: a dark inset in the card's own tones,
+   one row per layer with a strip of its face. */
 .supply-stack {
   display: grid;
-  gap: 0.3rem;
-  padding: 0.5rem;
-  background: #d4d5c0;
+  gap: 4px;
+  padding: 6px;
+  background: #2e271e;
+  border: 1px solid #6d5d41;
+  border-radius: 2px;
 }
-/* The label sits on a light panel: dark, bold text so it reads at a glance. */
-.app-shell.playing-table .supply-stack.supply-stack > small,
-.app-shell.playing-table .supply-stack.supply-stack button,
-.supply-stack > small {
+.app-shell.playing-table .supply-stack.supply-stack :is(small, b, button) {
   font-family: var(--table-reading, "Segoe UI", "Microsoft YaHei", sans-serif);
-  color: #2f3324;
-  font-size: 0.8rem;
+  letter-spacing: 0;
+  line-height: 1.35;
+}
+.app-shell.playing-table .supply-stack.supply-stack > small {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  color: #e6c98c;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+}
+.app-shell.playing-table .supply-stack.supply-stack > small span {
+  color: #c9bb9b;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.supply-stack button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px;
+  color: #f0e2c2;
+  text-align: left;
+  background: #4a4032;
+  border: 1px solid #7d6b4b;
+  border-radius: 2px;
+  cursor: pointer;
+}
+.supply-stack button:hover {
+  background: #5a4e3c;
+  border-color: #b99a5f;
+}
+.supply-stack button img {
+  flex: none;
+  width: 28px;
+  height: 32px;
+  object-fit: cover;
+  object-position: 50% 40%;
+  border-radius: 1px;
+}
+.supply-stack button > span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.app-shell.playing-table .supply-stack.supply-stack button small {
+  color: #c9bb9b;
+  font-size: 10px;
+}
+.app-shell.playing-table .supply-stack.supply-stack button b {
+  font-size: 12px;
+  font-weight: 600;
 }
 .oripathy-map-marker {
   pointer-events: none;
