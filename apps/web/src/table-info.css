@@ -1601,3 +1601,25 @@
   margin-top: 5px;
   color: #8a7a60;
 }
+
+/* Whom a used role card reached, under the side that did it. */
+.role-hits {
+  display: grid;
+  gap: 4px;
+  margin: 5px 0 6px;
+  padding: 0;
+  list-style: none;
+}
+.role-hits li {
+  padding: 4px 7px;
+  color: #3d3320;
+  font-size: 12px;
+  line-height: 1.5;
+  background: #fff8e6;
+  border-left: 3px solid var(--seat-color);
+}
+.role-hits .named-player {
+  margin-right: 6px;
+  /* The light seats' colours are too faint for text on paper. */
+  color: color-mix(in srgb, var(--seat-color) 62%, #1d1200);
+}

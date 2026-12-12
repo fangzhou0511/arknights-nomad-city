@@ -8,6 +8,7 @@ import {
   ROLE_BY_ID,
   VERIFIED_ENTERPRISES,
 } from "../packages/rules/src/data.ts";
+import { hitText } from "../apps/web/src/components/RoleHits.tsx";
 import type { GameState, Step } from "../packages/rules/src/types.ts";
 
 function choose(s: GameState, id?: string) {
@@ -28,10 +29,10 @@ function settle(s: GameState) {
   }
   return s;
 }
-function fixture() {
+function fixture(oripathy = false) {
   let s = createGame(
     Array.from({ length: 3 }, (_, i) => ({ id: `p${i}`, name: `玩家 ${i}` })),
-    { expansion: true, seed: 42 },
+    { expansion: true, oripathy, seed: 42 },
   );
   while (s.phase !== "actions") s = choose(s);
   s.activeEnterprises = [...VERIFIED_ENTERPRISES];
@@ -75,6 +76,112 @@ describe("本回合使用的角色牌与持续角色的去留", () => {
     expect(seen.coveredBacks).toEqual([]);
     s = effect(s, [{ kind: "next-round", actor: "p0" }]);
     expect(s.players.every((p) => (p.played ?? []).length === 0)).toBe(true);
+  });
+
+  describe("角色牌影响到其他玩家时记下是谁、失去和得到什么", () => {
+    const use = (s: GameState, role: string, mode: string, ids: string[]) => {
+      s.players[0].selected = role;
+      s = applyCommand(s, "p0", { type: "role", mode });
+      for (const id of ids) s = choose(s, id);
+      return s;
+    };
+    const lines = (s: GameState) =>
+      (s.players[0].played!.at(-1)!.hits ?? []).map(
+        (hit) =>
+          `${hit.side} ${hit.target} ${hitText(s.players[0].played!.at(-1)!.role, hit)}`,
+      );
+
+    it("异客策略：对手、资源和实际拿走的数量", () => {
+      const start = fixture();
+      start.players[1].wallet.ore = 3;
+      expect(lines(use(start, "passenger", "strategy", ["p1:ore"]))).toEqual([
+        "strategy p1 被取走 3 源石，获得 1 分",
+      ]);
+      start.players[1].wallet.ore = 0;
+      expect(lines(use(start, "passenger", "strategy", ["p1:ore"]))).toEqual([
+        "strategy p1 没有该资源可取，获得 1 分",
+      ]);
+    });
+    it("雷蛇计谋：移除对手的影响力要写，放置和移除自己的不写", () => {
+      const other = use(fixture(), "liskarm", "tactic", ["yes", "D-1:0"]);
+      expect(lines(other)).toEqual(["tactic p1 D-1 的影响力被移除"]);
+      expect(
+        projectView(other, "p2").players.find((p) => p.id === "p0")!.played![0]
+          .hits,
+      ).toHaveLength(1);
+      expect(
+        lines(use(fixture(), "liskarm", "tactic", ["yes", "A-1:0"])),
+      ).toEqual([]);
+    });
+    it("先计谋后策略：各记在自己那一面", () => {
+      const s = fixture(true);
+      s.players[0].persistent = [{ roleId: "o-amiya", markers: 0, stash: [] }];
+      s.players[1].wallet.rock = 2;
+      const after = use(s, "silverash", "tactic-strategy", [
+        "A-1:0",
+        "D-1:0",
+        "D-1:1",
+        "rock",
+        "p1",
+      ]);
+      expect(lines(after)).toEqual([
+        "tactic p1 D-1 的影响力被移除",
+        "tactic p2 D-1 的影响力被移除",
+        "strategy p1 售出 2 源岩，获得 8 金券",
+      ]);
+    });
+    it("银灰、坎诺特、玛恩纳：强制出售和共同升级", () => {
+      const start = fixture();
+      start.players[1].wallet.rock = 2;
+      start.players[2].wallet.rock = 5;
+      expect(
+        lines(use(start, "silverash", "strategy", ["rock", "p2"])),
+      ).toEqual(["strategy p2 售出 5 源岩，获得 20 金券"]);
+      expect(lines(use(start, "cannott", "tactic", ["rock"]))).toEqual([
+        "tactic p1 售出 2 源岩，获得 4 金券",
+        "tactic p2 售出 5 源岩，获得 10 金券",
+      ]);
+    });
+    it("W 计谋：两名对手各失去一个影响力", () => {
+      expect(
+        lines(use(fixture(), "w", "tactic", ["yes", "D-1:0", "D-1:1"])),
+      ).toEqual([
+        "tactic p1 D-1 的影响力被移除",
+        "tactic p2 D-1 的影响力被移除",
+      ]);
+    });
+    it("玛恩纳策略：对手的合作等级和升级奖励", () => {
+      const s = fixture();
+      for (const p of s.players) p.enterprise.heide = 2;
+      expect(lines(use(s, "mlynar", "strategy", ["heide"]))).toEqual([
+        "strategy p1 获得 1 分，海德兄弟合作等级 +1",
+        "strategy p2 获得 1 分，海德兄弟合作等级 +1",
+      ]);
+    });
+    it("感染者：杰西卡借用谁的特效、诗怀雅请了谁、刻俄柏交给谁", () => {
+      expect(
+        lines(use(fixture(true), "o-jessica", "strategy", ["p1:heide:1"])),
+      ).toEqual(["strategy p1 被借用海德兄弟 1 级特效"]);
+      expect(
+        lines(use(fixture(true), "o-swire", "tactic", ["p2", "done"])),
+      ).toEqual(["tactic p2 放置 1 个合作标记"]);
+      const s = fixture(true);
+      s.cause = { actor: "p0", text: "刻俄柏 · 计谋", side: "tactic" };
+      s.players[0].played = [{ role: "o-ceobe", mode: "tactic" }];
+      const given = effect(s, [
+        { kind: "o:ceobe-give-at", actor: "p0", data: { to: "p1" } },
+      ]);
+      expect(lines(given)).toEqual(["tactic p1 收下了这张角色牌"]);
+    });
+    it("角色结算完，之后的行动不再记到牌上", () => {
+      let s = use(fixture(), "passenger", "strategy", ["p1:ore"]);
+      const before = lines(s);
+      expect(s.decision).toBeNull();
+      s = applyCommand(s, "p0", { type: "main", action: "deploy" });
+      s = settle(s);
+      expect(s.cause?.side).toBeUndefined();
+      expect(lines(s)).toEqual(before);
+    });
   });
 
   it("持续角色结束时记一条日志，说出角色牌去了哪里", () => {

@@ -44,6 +44,50 @@ function playTo(game: GameState, round: number) {
 const texas = ROLE_BY_ID.texas.name;
 const dorothy = ROLE_BY_ID.dorothy.name;
 
+test("角色牌影响到别人时写明是谁、拿走什么；自己的影响力不写", async ({
+  page,
+}, info) => {
+  const { id } = await fixture(page, "actions", 2);
+  const [me, friend] = await seed(page, id, (g) => {
+    const [a, b] = g.players;
+    a.selected = null;
+    a.revealed = true;
+    a.played = [
+      {
+        role: "passenger",
+        mode: "strategy",
+        hits: [
+          { side: "strategy", target: b.id, wallet: { ore: -3, score: 1 } },
+        ],
+      },
+      {
+        role: "liskarm",
+        mode: "strategy-tactic",
+        hits: [{ side: "tactic", target: b.id, removed: ["B-2"] }],
+      },
+    ];
+    return g;
+  });
+  await page
+    .locator(".game-sidebar .player-row")
+    .first()
+    .locator(".role-slot")
+    .click();
+  const cards = page
+    .getByRole("dialog", { name: new RegExp(`^${me}第 \\d+ 回合的角色牌$`) })
+    .locator(".role-popover-card");
+  await expect(cards.nth(0).locator(".role-hits li")).toHaveText([
+    `${friend}被取走 3 源石，获得 1 分`,
+  ]);
+  // 雷蛇's own placements say nothing; only the tactic's removal does.
+  await expect(cards.nth(1).locator(".role-hits li")).toHaveText([
+    `${friend}B-2 的影响力被移除`,
+  ]);
+  await page.screenshot({
+    path: `test-results/${info.project.name}-role-hits.png`,
+  });
+});
+
 test("头像左侧的角色牌位可点：翻开后显示用过的牌和策略或计谋，盖着时只说卡背", async ({
   page,
 }, info) => {
