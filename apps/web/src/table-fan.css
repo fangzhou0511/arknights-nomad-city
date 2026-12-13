@@ -574,6 +574,10 @@ body:has(.game-layout) {
   padding: 1px 6px;
   border: 1px solid #8d7856;
 }
+/* Alone, it stands as tall as the covered card beside it. */
+.role-ability-links:has(> :only-child) {
+  align-self: stretch;
+}
 .fan-empty {
   position: absolute;
   bottom: 80px;

@@ -378,4 +378,19 @@ test("设施供应里查看城市时也标出已宣告的设施", async ({ page 
   await page.screenshot({
     path: `test-results/${info.project.name}-supply-declared.png`,
   });
+  // Resting on a facility shows what it does in a styled note, above the
+  // window, in place of the browser's own tooltip.
+  const cell = peek.locator(".supply-city-cell.is-used");
+  await expect(cell).not.toHaveAttribute("title");
+  await cell.hover();
+  const tip = page.locator(".facility-tip");
+  await expect(tip.locator("header b")).toHaveText(FACILITIES[0].name);
+  await expect(tip.locator("p").first()).toHaveText(/^入场.+/);
+  await expect(tip.locator("footer")).toContainText("已用于宣告");
+  expect(await tip.evaluate((el) => el.matches(":popover-open"))).toBe(true);
+  await page.screenshot({
+    path: `test-results/${info.project.name}-facility-tip.png`,
+  });
+  await page.mouse.move(2, 2);
+  await expect(tip).toHaveCount(0);
 });

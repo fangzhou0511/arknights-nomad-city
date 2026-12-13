@@ -5,6 +5,7 @@ import type {
   PlayerView,
 } from "../../../../packages/rules/src/types.ts";
 import { assetUrl } from "../resource-media.ts";
+import { useHoverTip } from "./HoverTip.tsx";
 import { ROLE_MODE_SHORT, ROLE_MODE_TEXT, roleName } from "../role-status.ts";
 
 type SeatPlayer = PlayerView["players"][number];
@@ -68,6 +69,7 @@ export function RoleSlot({
   open: boolean;
   onOpen: (event: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>) => void;
 }) {
+  const { show, hide, tip } = useHoverTip("compact-tip");
   const backs = player.coveredBacks ?? [];
   const played = player.played ?? [];
   if (!backs.length && !played.length) return null;
@@ -88,10 +90,15 @@ export function RoleSlot({
       aria-haspopup="dialog"
       aria-expanded={open}
       aria-label={`查看${label}`}
-      title={`${label} · 点击查看`}
-      onClick={onOpen}
+      onMouseEnter={(e) => !open && show(e.currentTarget, <p>点击查看详细</p>)}
+      onMouseLeave={hide}
+      onClick={(event) => {
+        hide();
+        onOpen(event);
+      }}
       onKeyDown={onOpen}
     >
+      {tip}
       {played.map((v, i) => (
         <span key={`${v.role}-${i}`} className="played-role" data-mode={v.mode}>
           <img src={assetUrl(ROLE_BY_ID[v.role]?.image ?? "")} alt="" />

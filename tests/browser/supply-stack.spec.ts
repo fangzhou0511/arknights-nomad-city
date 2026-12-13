@@ -20,7 +20,7 @@ test("供应叠层的说明文字清晰可读", async ({ page }, info) => {
       });
     // A facility stacked on top of another in the supply.
     const top = game.market[0];
-    game.oripathy!.marketUnder[top] = ["quarry-yellow@7"];
+    game.oripathy!.marketUnder[top] = ["quarry-yellow@7", "escort@8"];
     room.game = game;
     room.revision++;
     store.save(room);
@@ -32,8 +32,8 @@ test("供应叠层的说明文字清晰可读", async ({ page }, info) => {
     .getByRole("button", { name: "设施供应与城市样式", exact: true })
     .click();
   const label = page.locator(".supply-stack > small").first();
-  await expect(label).toHaveText("供应叠层 · 只能建设最上层");
-  // Dark text on the light panel: at least a 4.5 : 1 contrast.
+  await expect(label).toHaveText("供应叠层 只能建设最上层");
+  // Readable on its panel: at least a 4.5 : 1 contrast.
   const ratio = await label.evaluate((el) => {
     const rgb = (v: string) => v.match(/\d+/g)!.slice(0, 3).map(Number);
     const lum = ([r, g, b]: number[]) => {
@@ -52,9 +52,13 @@ test("供应叠层的说明文字清晰可读", async ({ page }, info) => {
   expect(
     await label.evaluate((el) => getComputedStyle(el).fontFamily),
   ).not.toContain("Nomad Resource Hand");
+  // One row per layer, with its face and name; a click shows the card.
+  const rows = page.locator(".supply-stack button");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first().locator("small")).toHaveText("下层 1");
+  await expect(rows.first().locator("img")).toBeVisible();
   await page
-    .locator(".supply-stack")
-    .first()
+    .locator(".supply-card", { has: page.locator(".supply-stack") })
     .screenshot({
       path: `test-results/${info.project.name}-supply-stack.png`,
     });

@@ -31,7 +31,7 @@ export type HistoryCommand = {
   playerId: string;
   command: Command;
   /** Untagged commands were recorded by the v0.24.0 replay engine. */
-  engine?: "v0.25" | "v0.26";
+  engine?: "v0.25" | "v0.26" | "v0.28" | "v0.28.1" | "v0.29";
   /**
    * Journal entries the server added after the command itself, such as a
    * bot's remarks; replayed as they were written.
@@ -57,7 +57,7 @@ export function commandRow(
     body: JSON.stringify({
       playerId,
       command,
-      engine: "v0.26",
+      engine: "v0.29",
       ...(notes?.length ? { notes } : {}),
     } satisfies HistoryCommand),
   };
@@ -76,6 +76,42 @@ export function commandRows(
       ? [snapshotRow("checkpoint", after)]
       : []),
   ];
+}
+
+/**
+ * Readings corrected since "v0.26", the rest of the engine being the same:
+ * any 建设 could build from 马丁's blueprints, and 动员配套体系 placed an
+ * influence instead of replacing one. Commands recorded then are replayed
+ * under the rule of their time; the flags are not kept. Development builds
+ * also wrote "v0.28" (only the blueprints corrected) and "v0.28.1" (both).
+ */
+function applyAsThen(
+  state: GameState,
+  playerId: string,
+  command: Command,
+  engine: "v0.26" | "v0.28" | "v0.28.1",
+): GameState {
+  const {
+    mobilizePlaces: _,
+    legacyShift: _shift,
+    ...after
+  } = applyCommand(
+    {
+      ...state,
+      legacyShift: true,
+      mobilizePlaces: engine !== "v0.28.1",
+      ...(state.oripathy && engine === "v0.26"
+        ? { oripathy: { ...state.oripathy, openBlueprints: true } }
+        : {}),
+    },
+    playerId,
+    command,
+  );
+  if (after.oripathy) {
+    const { openBlueprints: _, ...oripathy } = after.oripathy;
+    after.oripathy = oripathy;
+  }
+  return after;
 }
 
 const sameEvent = (a: GameEvent, b: GameEvent) =>
@@ -123,7 +159,13 @@ export function rebuild(
           state = applyV024Command(state, playerId, command);
         else if (engine === "v0.25")
           state = applyV025Command(state, playerId, command);
-        else if (engine === "v0.26")
+        else if (
+          engine === "v0.26" ||
+          engine === "v0.28" ||
+          engine === "v0.28.1"
+        )
+          state = applyAsThen(state, playerId, command, engine);
+        else if (engine === "v0.29")
           state = applyCommand(state, playerId, command);
         else break;
       } catch {

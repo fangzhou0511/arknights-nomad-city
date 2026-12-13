@@ -378,11 +378,83 @@ function cityNeighbours(view: PlayerView, cell: number) {
 
 const isSlot = (id: string) => /^[A-Z]-\d{2}:\d+$/.test(id);
 
+/** Compare a paid main ability with the ordinary action it displaces.
+ * Quick abilities compete with ending the turn, so skip a wasted payment. */
+function expertScore({ view, action, value }: ChoiceContext) {
+  const player = me(view);
+  const expert = player.oripathy;
+  const [, roundText] = action.command.action!.split(":");
+  const round = Number(roundText);
+  const side = expert?.dilemmas.find((d) => d.round === round)?.side;
+  if (!expert || !side) return;
+  const quick = action.group === "quick";
+  const canPlace = player.availableMarkers > 0;
+  const skip = -110;
+  switch (expert.entrepreneur) {
+    case "martin":
+      if (round === 1) {
+        if (side === "A") {
+          const explore = view.explorationTargets?.length;
+          if (!explore && !canPlace) return 6;
+          return explore ? 53 : player.availableMarkers >= 2 ? 48 : 28;
+        }
+        return player.city && view.market.length ? 49 - value.ore : 12;
+      }
+      if (round === 5) {
+        if (quick) return 18;
+        return expert.blueprint.length ? 54 - 2 * value.cash : skip;
+      }
+      if (side === "A")
+        return Object.values(player.built).some((b) => b.cardId !== "core")
+          ? 8
+          : skip;
+      return canPlace || view.actions.some((a) => a.id === "build") ? 12 : skip;
+    case "agnes": {
+      if (round === 7) return player.city && !player.selected ? 40 : 14;
+      const deploy = round === 1;
+      const paidRemoval = round === 3 && side === "B";
+      if (
+        (deploy && !canPlace && !quick) ||
+        (paidRemoval && player.wallet.ore < 2)
+      )
+        return quick ? skip : 10 * value.cash;
+      if (quick) return paidRemoval ? 15 : 20;
+      // When commands can pay for the quick form, keep the main action free.
+      if (expert.markers >= 2) return 20;
+      const tactic = deploy ? 43 : paidRemoval ? 38 : 47;
+      return tactic + 10 * value.cash + (player.wallet.cash < 10 ? 6 : 0);
+    }
+    case "paul":
+      if (round === 1) {
+        const hasPiece = Object.values(view.sites).some((s) =>
+          s.slots.includes(view.me),
+        );
+        return hasPiece ? 6 : skip;
+      }
+      if (round === 3) return expert.gangSlots.length < 4 ? 14 : skip;
+      return expert.gangSlots.some(
+        (slot) => view.sites[slot.split(":")[0]]?.resource,
+      )
+        ? 12
+        : skip;
+    case "thiago":
+      return 18;
+  }
+}
+
 export function scoreChoice(c: ChoiceContext): number | undefined {
   const { view, action, kind, id, value } = c;
   const player = me(view);
   const title = view.decision?.title ?? "";
+  if (action.command.type === "ability" && action.id.startsWith("expert:"))
+    return expertScore(c);
   switch (kind) {
+    case "o:martin-explore-place":
+      return id === "place" && player.availableMarkers >= 2 && view.round >= 4
+        ? 2
+        : id === "explore"
+          ? 1
+          : 0;
     // Equal apart from a small per-game draw; with a room seed the seat's
     // taste decides (see TASTE_KINDS in bot.ts).
     case "o:entrepreneur-draft":

@@ -20,6 +20,7 @@ import {
 import { RoomStore } from "../apps/server/src/store.ts";
 import { chooseBotCommand } from "../packages/rules/src/bot.ts";
 import { StateReceiver } from "../packages/shared/state-sync.ts";
+import { chatCooldown, type ChatLine } from "../packages/shared/chat.ts";
 import { deflateRawSync } from "node:zlib";
 type App = ReturnType<typeof createGameServer>;
 const running: App[] = [];
@@ -108,6 +109,96 @@ async function client(
   return { ws, next, frames };
 }
 describe("房间服务", () => {
+  it("同席相隔恰好 5 秒不算连发，冷却只从第二条起算", () => {
+    const message = (at: number, playerId = "a"): ChatLine => ({
+      id: String(at),
+      playerId,
+      name: playerId,
+      text: "你好",
+      at,
+    });
+    const history = [message(0), message(3000, "b"), message(4999)];
+    expect(chatCooldown(history, "a", 4999)).toBe(5000);
+    expect(chatCooldown(history, "b", 5000)).toBe(0);
+    expect(chatCooldown(history, "a", 9998)).toBe(1);
+    expect(chatCooldown(history, "a", 9999)).toBe(0);
+    expect(chatCooldown([...history, message(9999)], "a", 9999)).toBe(0);
+    expect(chatCooldown([message(0), message(5000)], "a", 5000)).toBe(0);
+  });
+  it("聊天核验发言席位、隔离房间并在重连后恢复，不改写对局", async () => {
+    const server = await start();
+    const create = async (name: string) =>
+      (await post(server.url + "/api/rooms", { name })).body;
+    const host = await create("房主");
+    const guest = (
+      await post(server.url + "/api/rooms/" + host.room.id + "/join", {
+        name: "好友",
+      })
+    ).body;
+    const other = await create("旁桌");
+    const room = server.app.store.get(host.room.id)!;
+    room.game = createGame(room.seats, { seed: 12 });
+    server.app.store.save(room);
+    const saved = server.app.store.get(room.id)!;
+    const connect = async (id: string, token: string) => {
+      const conn = await client(server.ws, id, token);
+      await conn.next((m) => m.type === "state");
+      return conn;
+    };
+    const a = await connect(room.id, host.token);
+    const b = await connect(room.id, guest.token);
+    const outside = await connect(other.room.id, other.token);
+    a.ws.send(JSON.stringify({ type: "chat", text: "x".repeat(121) }));
+    expect((await a.next((m) => m.type === "error")).message).toContain("120");
+    a.ws.send(
+      JSON.stringify({
+        type: "chat",
+        text: "  下一轮见！ ",
+        name: "好友",
+        playerId: room.seats[1].id,
+      }),
+    );
+    const { line } = await b.next((m) => m.type === "chat");
+    expect(line).toMatchObject({
+      text: "下一轮见！",
+      name: "房主",
+      playerId: room.seats[0].id,
+    });
+    expect((await a.next((m) => m.type === "chat")).line).toEqual(line);
+    const say = (text: string) => JSON.stringify({ type: "chat", text });
+    a.ws.send(say("第二条"));
+    expect((await a.next((m) => m.type === "chat-cooldown")).cooldownMs).toBe(
+      5000,
+    );
+    const second = (await b.next((m) => m.type === "chat")).line;
+    expect(second.text).toBe("第二条");
+    a.ws.send(say("第三条"));
+    expect(
+      (await a.next((m) => m.type === "chat-cooldown")).cooldownMs,
+    ).toBeGreaterThan(0);
+    b.ws.send(say("好友正常发言"));
+    const reply = (await b.next((m) => m.type === "chat")).line;
+    expect(reply.text).toBe("好友正常发言");
+    const back = await connect(room.id, host.token);
+    const history = await back.next((m) => m.type === "chat-history");
+    expect(history.cooldownMs).toBeGreaterThan(0);
+    back.ws.send(say("重连后仍在冷却"));
+    expect(
+      (await back.next((m) => m.type === "chat-cooldown")).cooldownMs,
+    ).toBeLessThanOrEqual(history.cooldownMs);
+    const reconnect = await connect(room.id, guest.token);
+    expect(
+      await reconnect.next((m) => m.type === "chat-history"),
+    ).toMatchObject({
+      lines: [line, second, reply],
+      cooldownMs: 0,
+    });
+    expect(outside.frames.some((m) => m.type.startsWith("chat"))).toBe(false);
+    expect(server.app.store.get(room.id)).toMatchObject({
+      revision: saved.revision,
+      game: saved.game,
+    });
+  });
   it("整组退回角色只保存一次，拒绝部分请求且重连恢复一致", async () => {
     const database = join(
       mkdtempSync(join(tmpdir(), "nomad-batch-")),
@@ -428,7 +519,9 @@ describe("房间服务", () => {
     expect((await review(0)).missing).toContain("没有这条日志");
     // Reviewing changes nothing.
     expect(server.app.store.get(host.room.id)!.revision).toBe(revision);
-  }, 30000);
+    // This exercises a full eight rounds with the default hard worker,
+    // including the late-game 1.5s search budgets, then two full replays.
+  }, 150000);
   it("真人离线时暂停人机，服务重启后连接原席位继续待选", async () => {
     const directory = mkdtempSync(join(tmpdir(), "nomad-bots-"));
     const database = join(directory, "rooms.sqlite");

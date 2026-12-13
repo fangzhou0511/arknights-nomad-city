@@ -14,6 +14,7 @@ import {
   canLookAhead,
   determinize,
   lookahead,
+  searchOptions,
 } from "../packages/rules/src/bot-lookahead.ts";
 import type { GameState } from "../packages/rules/src/types.ts";
 import { ROLE_BY_ID } from "../packages/rules/src/data.ts";
@@ -41,6 +42,65 @@ function actionsPhase(seed: number, config = {}): GameState {
 }
 
 describe("困难人机的短程前瞻", () => {
+  it("马丁没有私人图纸时跳过付费图纸建设", () => {
+    const game = actionsPhase(15, { oripathy: true, expert: true });
+    const player = game.players[0];
+    const expert = player.oripathy!;
+    expert.entrepreneur = "martin";
+    expert.dilemmas = [{ round: 5, side: "B", marker: true, used: false }];
+    player.wallet.cash = 8;
+    game.round = 5;
+    game.decision = null;
+    game.active = 0;
+    const score = () =>
+      rankBotActions(projectView(game, player.id)).find(
+        (entry) => entry.action.id === "expert:dilemma:5:main",
+      )!.score;
+    expert.blueprint = [];
+    expect(score()).toBeLessThan(-50);
+    expert.blueprint = [game.market[0]];
+    expect(score()).toBeGreaterThan(40);
+  });
+  it("企业家主要行动进入候选，推演按阶段分配时间且不带入历史日志", () => {
+    const game = actionsPhase(15, { oripathy: true, expert: true });
+    const expert = game.players[0].oripathy!;
+    expert.entrepreneur = "martin";
+    expert.dilemmas = [{ round: 1, side: "A", marker: true, used: false }];
+    game.decision = null;
+    game.active = 0;
+    const view = projectView(game, "p0");
+    const style = { persona: "balanced" as const, insight: true };
+    const ranked = rankBotActions(view, style);
+    const skill = ranked.find((r) => r.action.id === "expert:dilemma:1:main");
+    expect(skill?.score).toBeGreaterThan(40);
+    expect(searchOptions(view).budgetMs).toBe(900);
+    expect(searchOptions({ ...view, round: 6 }).budgetMs).toBe(1500);
+    const prior = structuredClone(game.log);
+    const report = vi.fn();
+    const logs: number[] = [];
+    const rest = ranked.filter((r) => r !== skill);
+    lookahead(
+      game,
+      view,
+      [...rest, skill!],
+      style,
+      (next) => {
+        logs.push(next.log.length);
+        return null;
+      },
+      7,
+      { ...searchOptions(view), samples: 1, width: 2 },
+      0,
+      Infinity,
+      report,
+    );
+    expect(report).toHaveBeenCalledWith(
+      expect.objectContaining({ samples: 1, candidates: 2 }),
+    );
+    expect(logs.length).toBeGreaterThan(0);
+    expect(Math.max(...logs)).toBeLessThan(prior.length);
+    expect(game.log).toEqual(prior);
+  });
   it("相同公开局面的暗牌排列不影响抽样，不把基础角色放入罗德岛牌库", () => {
     const game = actionsPhase(15, { oripathy: true, expert: true });
     const opponent = game.players[1];

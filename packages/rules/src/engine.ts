@@ -6,6 +6,7 @@ import { batchChoice } from "./batch-choices.ts";
 import { ownedSlotText, slotText } from "./slot-label.ts";
 import { uniqueConflict } from "./unique.ts";
 import { specialLabel } from "./special-label.ts";
+import { noteRoleHits, roleHitMarks } from "./role-hits.ts";
 import {
   allBuilt,
   dilemmaDescription,
@@ -1655,7 +1656,11 @@ function buildOptions(
   const pool = [
     ...cards,
     ...(data.source === "deck" || data.source === "blueprint" ? [] : stash),
-    ...(!data.marketOnly && !data.source ? (p.oripathy?.blueprint ?? []) : []),
+    // 马丁's blueprints are not supply: only his 第 5 回合 B 面 (source
+    // "blueprint") builds from them.
+    ...(s.oripathy?.openBlueprints && !data.marketOnly && !data.source
+      ? (p.oripathy?.blueprint ?? [])
+      : []),
   ];
   const options: Option[] = [];
   for (const instance of [...new Set(pool)]) {
@@ -1900,9 +1905,53 @@ function restoreDilemmaMarkers(saved: GameState): GameState {
   return s;
 }
 
+// Older saves materialized private plans alongside supply in the pending menu.
+// Filter those entries before both projection and validation. Once a construction
+// has been selected (e.g. stack payment), its saved steps must stay intact.
+function restoreBuildChoice(saved: GameState): GameState {
+  const d = saved.decision;
+  if (
+    !d ||
+    (d.kind !== "build" && d.kind !== "o:mortgage-build") ||
+    d.blueprintOnly ||
+    saved.oripathy?.openBlueprints
+  )
+    return saved;
+  const plans = player(saved, d.playerId).oripathy?.blueprint;
+  if (!plans?.length) return saved;
+  const options = d.options.filter((o) => !plans.includes(o.id.split(":")[0]));
+  if (options.length === d.options.length) return saved;
+  if (options.length) return { ...saved, decision: { ...d, options } };
+  // Pre-flag 5B menus only contain plans. A nested ability can retain the
+  // enclosing cause, so also recognize the activation just before its fee.
+  const fee = saved.log.at(-1);
+  const activation = saved.log.at(-2);
+  if (
+    d.kind === "build" &&
+    (saved.cause?.text === "马丁 · 建设图纸" ||
+      (activation?.actor === d.playerId &&
+        activation.text.endsWith("→ 马丁 · 建设图纸") &&
+        fee?.actor === d.playerId &&
+        fee.text === "支付 2 金券"))
+  )
+    return saved;
+  const s = structuredClone(saved);
+  s.decision = null;
+  if (
+    s.cause?.text === "建设" &&
+    s.cause.actor === d.playerId &&
+    !s.queue.length
+  )
+    grantMain(s, false);
+  advance(s);
+  return s;
+}
+
 /** Upgrade pending legacy rounds without changing already paid fees or placed cards. */
 function withParallelPhase(saved: GameState, historical = false): GameState {
-  const original = historical ? saved : restoreDilemmaMarkers(saved);
+  const original = historical
+    ? saved
+    : restoreBuildChoice(restoreDilemmaMarkers(saved));
   if (original.parallel || !original.decision) return original;
   const kind =
     original.phase === "select"
@@ -1943,7 +1992,9 @@ function advance(s: GameState) {
     ensure(++iterations < 10000, "效果链超过上限");
     const current = s.queue.shift()!;
     const lasting = s.players.map((p) => p.persistent.map((v) => v.roleId));
+    const marks = roleHitMarks(s);
     execute(s, current);
+    noteRoleHits(s, marks, current);
     noteLastingEnds(s, lasting);
   }
 }
@@ -2078,6 +2129,9 @@ function execute(s: GameState, step: Step) {
       return;
     case "cause":
       s.cause = { actor: id, text: data.text };
+      return;
+    case "role-side":
+      if (s.cause) s.cause.side = data.side;
       return;
     case "draft-company": {
       const pool: string[] =
@@ -2450,18 +2504,35 @@ function execute(s: GameState, step: Step) {
       const possible = occupied(s, owner, id).filter(
         (slot) => emptySlotsForMoving(s, owner, slot).length,
       );
+      if (!possible.length) return;
       decide(
         s,
         id,
         `移动影响力 · 剩 ${count} 次`,
-        possible.map((slot) =>
-          option(
-            slot,
-            `起点 ${ownedSlotText(s, slot)}`,
-            [task("shift-target", id, { ...data, owner, slot, count })],
-            slotParts(slot)[0],
+        [
+          ...possible.map((slot) =>
+            option(
+              slot,
+              `起点 ${ownedSlotText(s, slot)}`,
+              [task("shift-target", id, { ...data, owner, slot, count })],
+              slotParts(slot)[0],
+            ),
           ),
-        ),
+          // The main action moves up to two pieces (rulebook p.6, 「至多2次」),
+          // so each move may be given up. Moves from card effects may not
+          // (p.13, 「若非条件式效果，则不能放弃执行」).
+          // Last here, so the first option stays a move; the window lists it
+          // first. It gives up one move, and the rest are still offered.
+          ...(data.upTo
+            ? [
+                option("skip", "不移动影响力", [
+                  ...(count > 1
+                    ? [task("shift", id, { ...data, count: count - 1 })]
+                    : []),
+                ]),
+              ]
+            : []),
+        ],
         "shift-from",
       );
       return;
@@ -2617,6 +2688,8 @@ function execute(s: GameState, step: Step) {
         "build",
         data.source === "deck",
       );
+      if (data.source === "blueprint" && s.decision)
+        s.decision.blueprintOnly = true;
       return;
     case "construct": {
       const cardId = data.instance.split("@")[0];
@@ -3566,7 +3639,7 @@ function execute(s: GameState, step: Step) {
         if (claim.uses > 0) claim.uses--;
         // The journal names the pattern and what it does, uses left included
         // (a borrowed pattern is named by the choice that borrowed it).
-        log(s, id, `使用 ${specialLabel(p, pattern.id)}`);
+        log(s, id, `使用 ${specialLabel(p, pattern.id, s.mobilizePlaces)}`);
       }
       if (
         !data.borrowed &&
@@ -3586,7 +3659,13 @@ function execute(s: GameState, step: Step) {
           steps.push(task("place", id, { count: Math.min(3, markers) }));
           break;
         case "mobilize":
-          steps.push(task("place", id, { count: 1 }));
+          // The card shows the replace icon (green and red arrows), as on
+          // 佣兵指挥部 and 雷蛇's tactic, not the single green place arrow.
+          steps.push(
+            s.mobilizePlaces
+              ? task("place", id, { count: 1 })
+              : task("replace", id),
+          );
           break;
         case "composite":
           steps.push(task("composite-payment", id));
@@ -4018,9 +4097,17 @@ function mainOptions(s: GameState, id: string): Option[] {
     )
   )
     options.push(
-      option("shift", "调度 · 移动两次影响力", [
-        task("shift", id, { count: 2 }),
-      ]),
+      option(
+        "shift",
+        s.legacyShift ? "调度 · 移动两次影响力" : "调度 · 至多移动两次影响力",
+        [
+          task(
+            "shift",
+            id,
+            s.legacyShift ? { count: 2 } : { count: 2, upTo: true },
+          ),
+        ],
+      ),
     );
   if (exploreOptions(s, id).length)
     options.push(
@@ -4076,7 +4163,7 @@ export function getLegalActions(s: GameState, id: string): LegalAction[] {
       if (!actions.some((a) => a.id === `special:${pattern.id}`))
         actions.push({
           id: `special:${pattern.id}`,
-          label: specialLabel(p, pattern.id),
+          label: specialLabel(p, pattern.id, s.mobilizePlaces),
           group: "main",
           command: { type: "special", patternId: pattern.id },
         });
@@ -4316,12 +4403,19 @@ export function applyCommand(
         (mode.includes("-") && s.active !== s.first && !s.roleDualThisTurn))
         ? [task("o:consume-amiya", id)]
         : []),
-      ...mode.split("-").flatMap((mode) => roleSteps(s, id, role, mode)),
+      ...mode
+        .split("-")
+        .flatMap((side) => [
+          task("role-side", id, { side }),
+          ...roleSteps(s, id, role, side),
+        ]),
       ...(flow ? [] : [task("finish-role", id, { role })]),
     ]);
   } else if (command.type === "ability") {
-    if (command.action === "award:1184") prepend(s, [task("o:award-use", id)]);
-    else {
+    if (command.action === "award:1184") {
+      s.cause = { actor: id, text: "授勋 · 触发企业特效" };
+      prepend(s, [task("o:award-use", id)]);
+    } else {
       // Say which entrepreneur ability was used and what its dilemma side
       // does; the ability's own steps log their choices after this.
       const used = expertActions(s, p).find(
@@ -4825,8 +4919,9 @@ export function projectView(
       : [],
     influenceMoves: (() => {
       if (decision?.playerId === id && decision.kind === "shift-from")
-        return decision.options.map((o) => {
-          const data = o.steps.find((v) => v.kind === "shift-target")!.data!;
+        return decision.options.flatMap((o) => {
+          const data = o.steps.find((v) => v.kind === "shift-target")?.data;
+          if (!data) return [];
           return {
             from: String(data.slot),
             owner: String(data.owner),

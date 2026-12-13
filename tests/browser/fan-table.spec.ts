@@ -128,6 +128,53 @@ test("影响力拖动先预览，取消和无效落点不提交，确认完成�
   await expect.poll(() => read(id).revision).toBe(before + 5);
 });
 
+test("调度时可以选不移动：地图提示和行动窗口都能选，确认后才提交", async ({
+  page,
+}, info) => {
+  const { id } = await fixture(page);
+  await change(page, id, (g) => {
+    g.sites[g.players[0].city!].slots[0] = g.players[0].id;
+    return applyCommand(g, g.players[0].id, { type: "main", action: "shift" });
+  });
+  const before = read(id);
+  expect(before.decision!.kind).toBe("shift-from");
+  await page.locator(".map-prompt").screenshot({
+    path: `test-results/${info.project.name}-shift-skip-prompt.png`,
+  });
+  await page.locator(".map-prompt .skip-shift").click();
+  const choice = page
+    .locator(".window-composer")
+    .getByRole("button", { name: "不移动影响力", exact: true });
+  await expect(choice).toHaveAttribute("aria-pressed", "true");
+  // Dozens of pieces can be listed, so this one is never below them.
+  await expect(
+    page.locator(".window-composer .action-button").first(),
+  ).toHaveAccessibleName("不移动影响力");
+  expect(read(id).revision).toBe(before.revision);
+  await page.screenshot({
+    path: `test-results/${info.project.name}-shift-skip-window.png`,
+    animations: "disabled",
+  });
+  const confirm = page
+    .locator(".window-composer")
+    .getByRole("button", { name: /^确认/ });
+  await confirm.click();
+  await expect.poll(() => read(id).revision).toBe(before.revision + 1);
+  // One choice gives up one move: the second is still on offer.
+  expect(read(id).decision!.title).toBe("移动影响力 · 剩 1 次");
+  await expect(
+    page.locator(".map-prompt, .window-composer").first(),
+  ).toContainText("剩 1 次");
+  if (!(await choice.isVisible()))
+    await page.locator(".map-prompt .skip-shift").click();
+  else await choice.click();
+  await confirm.click();
+  await expect.poll(() => read(id).revision).toBe(before.revision + 2);
+  const after = read(id);
+  expect(after.decision?.kind).not.toBe("shift-from");
+  expect(after.sites).toEqual(before.sites);
+});
+
 test("罗德岛手牌进入扇面，键盘选牌与秘密盖放，顶部和角色提示避开地图", async ({
   page,
 }, info) => {

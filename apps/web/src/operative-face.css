@@ -1,0 +1,83 @@
+.operative-face {
+  display: block;
+  position: relative;
+  container-type: inline-size;
+  width: 100%;
+  margin-inline: auto;
+  aspect-ratio: 5/7;
+  overflow: hidden;
+  border-radius: 4% / 3%;
+}
+.fan-hand .hand-card .operative-face {
+  height: 100%;
+}
+.preview-art .operative-face {
+  max-width: 171px;
+}
+.card-artwork:not(.enlarged) .operative-face {
+  max-width: 52.8dvh;
+}
+.card-artwork .artwork-viewport .operative-face > img,
+.fan-hand .hand-card .operative-face > img,
+.preview-art .operative-face > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: fill;
+  filter: contrast(1.09) saturate(1.06);
+}
+.operative-copy {
+  position: absolute;
+  inset: 52% 0 5.3%;
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  background: linear-gradient(115deg, #fff9e9, #e9e4d9);
+  color: #2f302e;
+  text-align: left;
+  text-shadow: none;
+  font:
+    500 3.9cqw/1.33 system-ui,
+    sans-serif;
+  letter-spacing: normal;
+  white-space: normal;
+}
+.operative-copy > i {
+  padding: 0 4.5%;
+  font-style: normal;
+  border-top: 0.28cqw solid #89795e85;
+}
+.operative-copy b,
+.operative-copy strong {
+  display: inline-block;
+  color: #fffaf0;
+  padding: 0 2cqw;
+  font:
+    700 4.2cqw/1.52 system-ui,
+    sans-serif;
+  margin-bottom: 1cqw;
+  background: #34332e;
+}
+.operative-copy b {
+  margin-left: -4.5cqw;
+}
+.operative-copy strong {
+  background: #37577b;
+}
+.operative-copy > i + i strong {
+  background: #986128;
+}
+.fan-hand .hand-card > .operative-face + span {
+  inset: auto 0 0;
+  font-size: 0;
+  padding: 0;
+  background: #283952;
+}
+.fan-hand .hand-card > .operative-face + span small {
+  font:
+    9px/1.3 system-ui,
+    sans-serif;
+  display: block;
+  color: #fff4dd;
+  margin: 0;
+}

@@ -30,8 +30,26 @@ export const DEFAULT_LOOKAHEAD: LookaheadOptions = {
   width: 4,
   samples: 3,
   maxSteps: 40,
-  budgetMs: 120,
+  budgetMs: 600,
 };
+
+export type SearchStats = {
+  candidates: number;
+  samples: number;
+  target: number;
+  elapsedMs: number;
+};
+
+export function searchOptions(view: PlayerView): LookaheadOptions {
+  if (view.decision || view.actions.length < 2) return DEFAULT_LOOKAHEAD;
+  const late = view.round >= 6;
+  return {
+    ...DEFAULT_LOOKAHEAD,
+    budgetMs: late ? 1500 : 900,
+    width: late ? 8 : 6,
+    samples: late ? 5 : 4,
+  };
+}
 
 function xorshift(seed: number) {
   let x = seed >>> 0 || 1;
@@ -141,17 +159,27 @@ export function lookahead(
   options: LookaheadOptions = DEFAULT_LOOKAHEAD,
   prior = 0.15,
   deadline = performance.now() + options.budgetMs,
+  report?: (stats: SearchStats) => void,
 ): LegalAction | null {
-  const candidates = ranked
-    .filter((r) => r.score > -50)
-    .slice(0, options.width);
+  const eligible = ranked.filter((r) => r.score > -50);
+  const candidates = eligible.slice(0, options.width);
   if (candidates.length < 2) return ranked[0]?.action ?? null;
+  // Reserve one comparison for an entrepreneur main action even on a
+  // crowded turn with many role combinations and declarations.
+  const ability = eligible.find(
+    ({ action }) => action.group === "main" && action.id.startsWith("expert:"),
+  );
+  if (ability && !candidates.includes(ability))
+    candidates[candidates.length - 1] = ability;
   const random = xorshift(seed);
+  // The real log was already read by observe(). Rollouts only need their own
+  // new entries. Avoid copying the entire journal at every simulated step.
+  const simulation = { ...state, log: [] };
   const totals = candidates.map(() => 0);
   let samples = 0;
   sampling: for (let d = 0; d < options.samples; d++) {
     if (performance.now() >= deadline) break;
-    const world = determinize(state, view.me, random);
+    const world = determinize(simulation, view.me, random);
     const sample: number[] = [];
     for (const [i, candidate] of candidates.entries()) {
       if (performance.now() >= deadline) break sampling;
@@ -187,6 +215,12 @@ export function lookahead(
       totals[i] += value;
     });
   }
+  report?.({
+    candidates: candidates.length,
+    samples,
+    target: options.samples,
+    elapsedMs: Math.round(performance.now() - (deadline - options.budgetMs)),
+  });
   if (!samples) return candidates[0].action;
   const top = candidates[0].score;
   let pick = 0;

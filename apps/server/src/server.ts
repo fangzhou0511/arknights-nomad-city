@@ -1,6 +1,7 @@
 import { ORIPATHY_RULES_VERSION } from "../../../packages/rules/src/oripathy-data.ts";
 import { createServer } from "node:http";
 import type { IncomingMessage } from "node:http";
+import { setTimeout as waitForTurn } from "node:timers/promises";
 import { isIP } from "node:net";
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { mediaRange } from "./media-range.ts";
@@ -50,6 +51,12 @@ import { Matchmaker, lobbyFilters, playerCount } from "./matchmaking.ts";
 import { SeatClaims, type Claim, type ClaimStatus } from "./seat-claims.ts";
 import { TABLE_ACTIONS, activeVote, tableAction } from "./table-actions.ts";
 import { capacity, modeFor } from "../../../packages/shared/lobby.ts";
+import {
+  CHAT_HISTORY,
+  CHAT_LIMIT,
+  chatCooldown,
+  type ChatLine,
+} from "../../../packages/shared/chat.ts";
 import { RESOURCE_PACK_MANIFEST } from "../../../packages/shared/resource-pack.ts";
 import {
   feedbackKinds,
@@ -129,6 +136,8 @@ export function createGameServer(options: ServerOptions = {}) {
   );
   const root = resolve(options.webRoot ?? "apps/web/dist");
   const clients = new Map<WebSocket, Client>();
+  // Ephemeral room conversation stays outside saved games and replay logs.
+  const chats = new Map<string, ChatLine[]>();
   const queues = new Map<string, Promise<void>>();
   const queued = new Map<string, number>();
   const botTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -440,65 +449,81 @@ export function createGameServer(options: ServerOptions = {}) {
       (seat) => seat.bot && projectView(room.game!, seat.id).actions.length,
     );
     if (!actor) return;
-    const timer = setTimeout(() => {
-      botTimers.delete(roomId);
-      const accepted = serial(roomId, () => {
-        const current = store.get(roomId);
-        if (
-          closing ||
-          !current?.game ||
-          current.ended ||
-          current.game.phase === "finished" ||
-          !current.seats.some((s) => !s.bot && online(roomId, s.id))
-        )
-          return;
-        const bot = current.seats.find(
-          (seat) =>
-            seat.bot && projectView(current.game!, seat.id).actions.length,
-        );
-        if (!bot) return;
-        const job = {
-          revision: current.revision,
-          controller: new AbortController(),
-        };
-        botJobs.set(roomId, job);
-        // Never hold the room's serial queue while a worker thinks: ending,
-        // loading or a simultaneous human choice must remain responsive.
-        void botExecutor
-          .plan(
-            {
-              game: current.game,
-              playerId: bot.id,
-              profile: bot.botProfile ?? DEFAULT_BOT_PROFILE,
-              memory: bot.botMemory,
-              roomId,
-            },
-            job.controller.signal,
+    const delay = options.botDelayMs ?? 650;
+    const earliestAction = performance.now() + delay;
+    const difficulty =
+      actor.botMemory?.difficulty ??
+      actor.botProfile?.difficulty ??
+      DEFAULT_BOT_PROFILE.difficulty;
+    const timer = setTimeout(
+      () => {
+        botTimers.delete(roomId);
+        const accepted = serial(roomId, () => {
+          const current = store.get(roomId);
+          if (
+            closing ||
+            !current?.game ||
+            current.ended ||
+            current.game.phase === "finished" ||
+            !current.seats.some((s) => !s.bot && online(roomId, s.id))
           )
-          .then((plan) => acceptBotPlan(roomId, bot.id, job, plan))
-          .catch((error: unknown) => {
-            if (job.controller.signal.aborted || closing) return;
-            if (!(error instanceof BotQueueFullError)) {
-              console.error(
-                JSON.stringify({
-                  event: "bot-worker-failed",
-                  room: roomId,
-                  revision: job.revision,
-                  error: String(error),
-                }),
-              );
-              // A broken worker must not strand a game; a legal first choice
-              // is the bounded fallback, never another synchronous AI search.
-              acceptBotPlan(roomId, bot.id, job, null);
-            }
-          })
-          .finally(() => {
-            if (botJobs.get(roomId) === job) botJobs.delete(roomId);
-            if (!closing) scheduleBot(roomId);
-          });
-      });
-      if (!accepted) scheduleBot(roomId);
-    }, options.botDelayMs ?? 650);
+            return;
+          const bot = current.seats.find(
+            (seat) =>
+              seat.bot && projectView(current.game!, seat.id).actions.length,
+          );
+          if (!bot) return;
+          const job = {
+            revision: current.revision,
+            controller: new AbortController(),
+          };
+          botJobs.set(roomId, job);
+          // Never hold the room's serial queue while a worker thinks: ending,
+          // loading or a simultaneous human choice must remain responsive.
+          void botExecutor
+            .plan(
+              {
+                game: current.game,
+                playerId: bot.id,
+                profile: bot.botProfile ?? DEFAULT_BOT_PROFILE,
+                memory: bot.botMemory,
+                roomId,
+              },
+              job.controller.signal,
+            )
+            .then(async (plan) => {
+              const remaining = earliestAction - performance.now();
+              if (remaining > 0)
+                await waitForTurn(remaining, undefined, {
+                  signal: job.controller.signal,
+                });
+              acceptBotPlan(roomId, bot.id, job, plan);
+            })
+            .catch((error: unknown) => {
+              if (job.controller.signal.aborted || closing) return;
+              if (!(error instanceof BotQueueFullError)) {
+                console.error(
+                  JSON.stringify({
+                    event: "bot-worker-failed",
+                    room: roomId,
+                    revision: job.revision,
+                    error: String(error),
+                  }),
+                );
+                // A broken worker must not strand a game; a legal first choice
+                // is the bounded fallback, never another synchronous AI search.
+                acceptBotPlan(roomId, bot.id, job, null);
+              }
+            })
+            .finally(() => {
+              if (botJobs.get(roomId) === job) botJobs.delete(roomId);
+              if (!closing) scheduleBot(roomId);
+            });
+        });
+        if (!accepted) scheduleBot(roomId);
+      },
+      difficulty === "hard" ? 0 : delay,
+    );
     timer.unref();
     botTimers.set(roomId, timer);
   }
@@ -1210,6 +1235,13 @@ export function createGameServer(options: ServerOptions = {}) {
           matching.claim(message.token, room.id, seat.id);
           clearTimeout(authTimer);
           broadcast(room.id);
+          const history = chats.get(room.id);
+          if (room.game && history?.length)
+            send(ws, {
+              type: "chat-history",
+              lines: history,
+              cooldownMs: chatCooldown(history, seat.id, Date.now()),
+            });
           // Requests made while this player was away still wait for an answer.
           for (const claim of claims.open(room.id, seat.id))
             send(ws, claimPrompt(claim));
@@ -1226,6 +1258,54 @@ export function createGameServer(options: ServerOptions = {}) {
       const client = clients.get(ws);
       if (!client) {
         send(ws, { type: "error", message: "请先验证席位" });
+        return;
+      }
+      if (message.type === "chat") {
+        try {
+          const lines = chats.get(client.roomId) ?? [];
+          const now = Date.now();
+          const cooldownMs = chatCooldown(lines, client.playerId, now);
+          if (cooldownMs > 0) {
+            send(ws, { type: "chat-cooldown", cooldownMs });
+            return;
+          }
+          rate(`chat:${client.playerId}`, 30);
+          const text =
+            typeof message.text === "string" ? message.text.trim() : "";
+          if (
+            !text ||
+            text.length > CHAT_LIMIT ||
+            /[\u0000-\u001f\u007f]/.test(text)
+          )
+            throw new RuleError(`请输入 1–${CHAT_LIMIT} 个字符的单行消息`);
+          const room = store.get(client.roomId);
+          if (!room?.game) throw new RuleError("开局后可在棋桌聊天");
+          const seat = room.seats.find(
+            (s) => s.id === client.playerId && !s.bot,
+          );
+          if (!seat) throw new RuleError("当前席位已失效");
+          const line: ChatLine = {
+            id: randomUUID(),
+            playerId: seat.id,
+            name: seat.name,
+            at: now,
+            text,
+          };
+          lines.push(line);
+          if (lines.length > CHAT_HISTORY) lines.shift();
+          chats.set(client.roomId, lines);
+          const remaining = chatCooldown(lines, seat.id, now);
+          if (remaining > 0)
+            send(ws, { type: "chat-cooldown", cooldownMs: remaining });
+          for (const [peer, other] of clients)
+            if (other.roomId === client.roomId)
+              send(peer, { type: "chat", line });
+        } catch (error) {
+          send(ws, {
+            type: "error",
+            message: error instanceof Error ? error.message : "发送失败",
+          });
+        }
         return;
       }
       if (message.type === "seat-claim-decision") {

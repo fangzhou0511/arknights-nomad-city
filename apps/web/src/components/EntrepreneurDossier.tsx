@@ -280,7 +280,11 @@ export function EntrepreneurDossier({
               <span>附件</span> 城市化区域 · 私有建设图纸{" "}
               <small>{e.blueprint.length} 张</small>
             </h4>
-            <p>可按建设规则筹建，或通过马丁的抉择与公共供应交换。</p>
+            <p>
+              图纸不在公共供应里，普通建设不能直接拿来建。第 1、5
+              回合的抉择可把图纸换到、叠到同色供应设施上；第 5 回合选 B 面可支付
+              2 金券从图纸中建设。
+            </p>
             <div className="oripathy-reference-list">
               {e.blueprint.map((instance) => {
                 const c = FACILITY_BY_ID[instance.split("@")[0]];

@@ -1,0 +1,225 @@
+.chat-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  font: 13px/1.5 var(--table-reading, system-ui, sans-serif);
+}
+.room-chat {
+  position: absolute;
+  right: 7px;
+  /* Keep a fixed slot just above the bottom row of role controls. */
+  bottom: 54px;
+  width: min(296px, calc(var(--map-gutter) - 14px));
+  color: #f4e9ce;
+  pointer-events: auto;
+  filter: drop-shadow(0 4px 7px #110c0870);
+}
+.room-chat.compact {
+  width: 38px;
+}
+.room-chat.compact.open {
+  width: min(304px, 82vw);
+}
+.room-chat form,
+.chat-paper {
+  border: 1px solid #b79a65a6;
+  background: linear-gradient(110deg, #30291fee, #191817db);
+  backdrop-filter: blur(7px);
+}
+.room-chat form {
+  display: flex;
+  align-items: center;
+  border-left: 3px solid #cfaa68;
+  height: 36px;
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
+}
+.room-chat input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0 6px;
+}
+.room-chat input::placeholder {
+  color: #c0b6a2;
+}
+.room-chat:not(.compact) {
+  container-type: inline-size;
+}
+@container (width < 200px) {
+  .room-chat input {
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+  .room-chat form button[type="submit"] {
+    padding-inline: 5px;
+  }
+}
+.room-chat button {
+  background: none;
+  color: #f2ce88;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  padding: 4px 9px;
+}
+.room-chat button:hover:enabled {
+  color: #fff8e7;
+  background: #f7e6af1a;
+}
+.room-chat button:disabled {
+  color: #aca18b;
+  cursor: default;
+}
+.room-chat form:focus-within {
+  border-color: #f4cf80;
+}
+.room-chat form button {
+  height: 100%;
+}
+.room-chat form button[type="submit"] {
+  border-left: 1px solid #b49c6747;
+}
+.room-chat .chat-toggle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: 34px;
+}
+.chat-toggle i {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  background: #ef814b;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #2b241c;
+}
+.chat-paper {
+  margin-bottom: 4px;
+  background: linear-gradient(115deg, #251f19ed, #201c19bf);
+  animation: chat-arrive 160ms ease-out;
+}
+.chat-paper header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 3px 4px 13px;
+  border-bottom: 1px solid #b79a6552;
+  letter-spacing: 0.12em;
+}
+.chat-lines {
+  max-height: min(32dvh, 280px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 1px 13px 6px;
+  user-select: text;
+}
+.chat-lines article {
+  padding: 7px 0;
+  border-bottom: 1px solid #e3c49126;
+}
+.chat-lines article:last-child {
+  border: none;
+}
+.chat-lines article i {
+  color: var(--speaker);
+  font-style: normal;
+}
+.chat-lines time {
+  float: right;
+  font: 11px/20px monospace;
+  color: #cebc9d;
+}
+.chat-lines p {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+.chat-lines .chat-empty {
+  padding: 18px 0;
+  color: #cfbfa3;
+  text-align: center;
+}
+.seat-speech {
+  position: absolute;
+  right: 14px;
+  transform: translateY(-65%);
+  width: max-content;
+  max-width: clamp(170px, calc(var(--map-gutter) - 26px), 280px);
+  padding: 8px 14px;
+  color: #30281e;
+  background: linear-gradient(112deg, #fff7e7, #ebdec0f5);
+  border-left: 4px solid var(--speaker);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px #7f653f9c;
+  filter: drop-shadow(0 3px 6px #100c0780);
+  animation:
+    chat-arrive 200ms ease-out,
+    chat-fade 350ms 5.65s forwards;
+}
+.seat-speech::after {
+  content: "";
+  position: absolute;
+  right: -9px;
+  top: 55%;
+  border: solid transparent;
+  border-width: 0 0 9px 10px;
+  border-left-color: #ebdec0f5;
+}
+.seat-speech b {
+  display: none;
+}
+.table-area:has(.region-influence:hover) .seat-speech {
+  visibility: hidden;
+}
+.seat-speech span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.phone-layout .room-chat {
+  bottom: 62px;
+}
+.phone-layout .seat-speech {
+  right: 55px;
+  top: auto;
+  bottom: 62px;
+  transform: none;
+  max-width: 205px;
+}
+.phone-layout .seat-speech b {
+  display: block;
+  font-size: 11px;
+}
+@keyframes chat-arrive {
+  from {
+    opacity: 0;
+    translate: 8px 3px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes chat-fade {
+  to {
+    opacity: 0;
+    translate: 4px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-paper,
+  .seat-speech {
+    animation: none;
+  }
+}
