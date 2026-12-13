@@ -202,15 +202,28 @@
   height: 48px;
   border: 3px double #9e865b;
   border-radius: 50%;
-  display: grid;
-  place-content: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  white-space: nowrap;
   background: #d3c49a;
   font:
-    700 23px Georgia,
+    700 23px/1 Georgia,
     serif;
+  font-variant-numeric: lining-nums;
 }
-.dossier-counter small {
-  font: 10px monospace;
+/* Count and limit share one line inside the ring, in the same figures. */
+.dossier-counter b.dossier-counter-limit {
+  width: 52px;
+  height: 52px;
+  font-size: 19px;
+}
+.dossier-counter b.dossier-counter-limit small {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  margin-left: 2px;
 }
 .security-contract {
   width: 100%;
@@ -374,35 +387,6 @@
 }
 .dossier-empty-card small {
   font-size: 10px;
-}
-.entrepreneur-window .oripathy-public-status {
-  gap: 0;
-  background: #d3c39e55;
-  border-block: 1px solid #b3a07b80;
-  margin: 22px 0 0;
-  padding: 12px 0;
-}
-.oripathy-public-status > span {
-  flex: 1;
-  min-width: 100px;
-  padding: 0 12px;
-  font-size: 10px;
-  color: var(--file-muted);
-  border-right: 1px solid #b3a07b66;
-}
-.oripathy-public-status > span:last-child {
-  border: 0;
-}
-.oripathy-public-status b {
-  display: block;
-  font:
-    700 24px Georgia,
-    serif;
-  color: var(--file-ink);
-  margin-top: 6px;
-}
-.oripathy-public-status small {
-  font: 12px monospace;
 }
 .dossier-attachments {
   border-top: 1px solid var(--file-rule);
@@ -569,10 +553,6 @@
   }
   .dossier-decision-status {
     font-size: 12px;
-  }
-  .oripathy-public-status > span {
-    min-width: 0;
-    padding: 0 8px;
   }
   .dossier-file-seal {
     display: none !important;

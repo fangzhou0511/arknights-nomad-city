@@ -358,16 +358,50 @@
 }
 .route-target-list button {
   border: 1px solid #687158;
-  padding: 6px 5px;
+  padding: 6px 2px;
   color: #ded9b6;
   background: #2d3d31;
   border-radius: 3px;
   font-size: 12px;
 }
 .route-target-list small {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 5px;
+  margin-top: 2px;
   color: #b9c4ab;
   font-size: 10px;
+}
+.route-yield,
+.route-site-toll > [aria-hidden] {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+/* The full wording, for screen readers; the button shows the short one. */
+.route-site-toll-full {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.route-target-list .route-yield {
+  color: #f4ead0;
+  font-size: 14px;
+  font-weight: 700;
+}
+.route-target-list .route-yield .stock-token {
+  width: 21px;
+  height: 21px;
+}
+.route-target-list .route-site-toll .stock-token {
+  width: 16px;
+  height: 14px;
 }
 .route-target-list .picked {
   border-color: #def3a9;
