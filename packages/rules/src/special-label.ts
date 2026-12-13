@@ -7,7 +7,12 @@ import type { Player } from "./types.ts";
  * three), 拓荒者据点 moves one per marker, and an advanced pattern says how
  * many uses are left.
  */
-export function specialEffectText(p: Player, patternId: string): string {
+export function specialEffectText(
+  p: Player,
+  patternId: string,
+  /** The reading 动员配套体系 had in games recorded before it was corrected. */
+  mobilizePlaces = false,
+): string {
   const pattern = PATTERN_BY_ID[patternId];
   const markers = p.claims.filter((c) => c.patternId === patternId).length;
   const effect = (() => {
@@ -19,7 +24,7 @@ export function specialEffectText(p: Player, patternId: string): string {
       case "outpost":
         return `城市资源点放置 2 个影响力，再移动 ${markers} 个影响力`;
       case "mobilize":
-        return "放置 1 个影响力";
+        return mobilizePlaces ? "放置 1 个影响力" : "替换 1 个影响力";
       case "composite":
         return "付费免费移城，经过的航道放 1 个影响力";
       case "city-expansion":
@@ -49,6 +54,10 @@ export function specialEffectText(p: Player, patternId: string): string {
   return `${effect} · 剩 ${left} 次`;
 }
 
-export function specialLabel(p: Player, patternId: string): string {
-  return `特殊行动 · ${PATTERN_BY_ID[patternId].name} · ${specialEffectText(p, patternId)}`;
+export function specialLabel(
+  p: Player,
+  patternId: string,
+  mobilizePlaces = false,
+): string {
+  return `特殊行动 · ${PATTERN_BY_ID[patternId].name} · ${specialEffectText(p, patternId, mobilizePlaces)}`;
 }

@@ -9,6 +9,7 @@ import * as v024 from "../apps/server/src/replay/v024/engine.ts";
 import * as v025 from "../apps/server/src/replay/v025/engine.ts";
 import {
   applyCommand,
+  createGame,
   getLegalActions,
   projectView,
 } from "../packages/rules/src/engine.ts";
@@ -152,7 +153,7 @@ it("复盘 v0.25.1 的指挥中枢行动，并沿原时间线接续新版指令"
     body: JSON.stringify({ playerId: "a", engine: "v0.25", command }),
   });
   const currentRow = commandRow(current, "a", pick);
-  expect(JSON.parse(currentRow.body).engine).toBe("v0.26");
+  expect(JSON.parse(currentRow.body).engine).toBe("v0.29");
   const rows = numbered([
     snapshotRow("start", start),
     row25(old, special),
@@ -161,4 +162,163 @@ it("复盘 v0.25.1 的指挥中枢行动，并沿原时间线接续新版指令"
   ]);
   expect(rebuild(rows, current, oldAfter.log.length)).toEqual(oldAfter);
   expect(rebuild(rows, current, current.log.length)).toEqual(current);
+});
+
+it("复盘 v0.29 之前马丁用普通建设造图纸的对局，之后的指令按新规则", () => {
+  const start = createGame(seats, { seed: 7, oripathy: true });
+  start.phase = "actions";
+  start.players[0].city = "B-01";
+  start.decision = null;
+  start.queue = [];
+  start.players[0].wallet.cash = 60;
+  start.players[0].oripathy!.entrepreneur = "martin";
+  start.players[0].oripathy!.blueprint = ["o-urban-red@p0-0"];
+  const build = getLegalActions(start, "a").find(
+    (a) => a.command.optionId === "build" || a.label.startsWith("建设"),
+  )!.command;
+  const now = applyCommand(start, "a", build);
+  expect(now.decision!.options.some((o) => o.id.startsWith("o-urban-"))).toBe(
+    false,
+  );
+  const open = structuredClone(start);
+  open.oripathy!.openBlueprints = true;
+  const asked = applyCommand(open, "a", build);
+  const pick = asked.decision!.options.find((o) =>
+    o.id.startsWith("o-urban-red@p0-0:"),
+  )!;
+  const choose: Command = { type: "choose", optionId: pick.id };
+  const saved: GameState = JSON.parse(JSON.stringify(asked));
+  delete saved.oripathy!.openBlueprints;
+  expect(projectView(saved, "a").actions).toEqual(
+    projectView(now, "a").actions,
+  );
+  expect(() => applyCommand(saved, "a", choose)).toThrow();
+  expect(saved.decision!.options).toContainEqual(pick);
+  saved.decision!.options = [pick];
+  saved.market = [];
+  expect(
+    getLegalActions(saved, "a").some((a) => a.command.action === "deploy"),
+  ).toBe(true);
+  expect(() => applyCommand(saved, "a", choose)).toThrow();
+  saved.decision!.kind = "o:mortgage-build";
+  expect(() => applyCommand(saved, "a", choose)).toThrow();
+  const built = applyCommand(asked, "a", choose);
+  const row26 = (game: GameState, command: Command) => ({
+    kind: "command" as const,
+    logLength: game.log.length,
+    body: JSON.stringify({ playerId: "a", engine: "v0.26", command }),
+  });
+  const rows = numbered([
+    snapshotRow("start", start),
+    row26(asked, build),
+    row26(built, choose),
+  ]);
+  const shown = rebuild(rows, built, built.log.length)!;
+  expect(shown.oripathy!.openBlueprints).toBeUndefined();
+  delete built.oripathy!.openBlueprints;
+  expect(shown).toEqual(built);
+  // The same commands under the new rule do not lead there.
+  const tagged = rows.map((r) => ({
+    ...r,
+    body: r.body.replace('"v0.26"', '"v0.29"'),
+  }));
+  expect(rebuild(tagged, built, built.log.length)).toBeNull();
+});
+
+it("马丁旧档已支付 5B 的 2 金券，恢复后可按原价继续建设且不会重复扣费", () => {
+  const start = createGame(seats, { seed: 7, oripathy: true, expert: true });
+  start.phase = "actions";
+  start.round = 5;
+  start.decision = null;
+  start.queue = [];
+  const p = start.players[0];
+  p.city = "B-01";
+  p.wallet.cash = 60;
+  p.oripathy!.entrepreneur = "martin";
+  p.oripathy!.dilemmas = [{ round: 5, side: "B", marker: true, used: false }];
+  p.oripathy!.blueprint = ["o-urban-red@p0-0"];
+  const paid = applyCommand(start, "a", {
+    type: "ability",
+    action: "dilemma:5:main",
+  });
+  expect(paid.players[0].wallet.cash).toBe(58);
+  expect(paid.decision!.blueprintOnly).toBe(true);
+  const saved: GameState = JSON.parse(JSON.stringify(paid));
+  delete saved.decision!.blueprintOnly;
+  const command = getLegalActions(paid, "a")[0].command;
+  const built = applyCommand(saved, "a", command);
+  const nested = structuredClone(saved);
+  nested.cause = { actor: "a", text: "额外执行一次主要行动" };
+  nested.log.at(-2)!.text = "额外执行一次主要行动 → 马丁 · 建设图纸";
+  expect(applyCommand(nested, "a", command).players[0].wallet).toEqual(
+    built.players[0].wallet,
+  );
+  expect(built.players[0].oripathy!.blueprint).toEqual([]);
+  expect(built.players[0].wallet).toEqual(
+    applyCommand(paid, "a", command).players[0].wallet,
+  );
+});
+
+it("旧局复盘保留原调度文本与必选移动，新局允许放弃", () => {
+  const start = createGame(seats, { seed: 7 });
+  start.phase = "actions";
+  start.decision = null;
+  start.queue = [];
+  start.players[0].city = "B-01";
+  start.sites["B-01"].slots[0] = "a";
+  const command: Command = { type: "main", action: "shift" };
+  const { legacyShift: _, ...old } = applyCommand(
+    { ...start, legacyShift: true },
+    "a",
+    command,
+  );
+  expect(old.log.at(-1)!.text).toBe("调度 · 移动两次影响力");
+  expect(old.decision!.options.some((o) => o.id === "skip")).toBe(false);
+  for (const engine of ["v0.26", "v0.28", "v0.28.1"]) {
+    const rows = numbered([
+      snapshotRow("start", start),
+      {
+        kind: "command" as const,
+        logLength: old.log.length,
+        body: JSON.stringify({ playerId: "a", engine, command }),
+      },
+    ]);
+    expect(rebuild(rows, old, old.log.length)).toEqual(old);
+  }
+  expect(
+    applyCommand(start, "a", command).decision!.options.some(
+      (o) => o.id === "skip",
+    ),
+  ).toBe(true);
+});
+
+it("复盘动员配套体系还是放置影响力时的对局，之后的指令按替换结算", () => {
+  const start = createGame(seats, { seed: 7 });
+  start.phase = "actions";
+  start.players[0].city = "B-01";
+  start.decision = null;
+  start.queue = [];
+  start.patterns = ["mobilize"];
+  start.players[0].claims = [{ patternId: "mobilize", cooldown: 0, uses: -1 }];
+  const special: Command = { type: "special", patternId: "mobilize" };
+  const { mobilizePlaces: _, ...asked } = applyCommand(
+    { ...start, mobilizePlaces: true },
+    "a",
+    special,
+  );
+  expect(asked.decision!.kind).toBe("place");
+  expect(asked.log.at(-1)!.text).toContain("放置 1 个影响力");
+  const rows = (engine: string) =>
+    numbered([
+      snapshotRow("start", start),
+      {
+        kind: "command" as const,
+        logLength: asked.log.length,
+        body: JSON.stringify({ playerId: "a", engine, command: special }),
+      },
+    ]);
+  for (const engine of ["v0.26", "v0.28"])
+    expect(rebuild(rows(engine), asked, asked.log.length)).toEqual(asked);
+  for (const engine of ["v0.28.1", "v0.29"])
+    expect(rebuild(rows(engine), asked, asked.log.length)).toBeNull();
 });

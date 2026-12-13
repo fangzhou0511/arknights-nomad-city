@@ -368,7 +368,11 @@ export function drawPatternPlan(
  * Stonehoove security), capped by the markers it has left. With `sites`,
  * only those sites count.
  */
-export function placementRoom(view: PlayerView, sites?: string[]) {
+export function placementRoom(
+  view: PlayerView,
+  sites?: string[],
+  replace = false,
+) {
   const me = view.players.find((p) => p.id === view.me);
   if (!me) return 0;
   const gang =
@@ -395,7 +399,8 @@ export function placementRoom(view: PlayerView, sites?: string[]) {
     )
       continue;
     site.slots.forEach((owner, i) => {
-      if (owner === null && !security.includes(`${siteId}:${i}`)) free++;
+      const occupied = owner !== null || security.includes(`${siteId}:${i}`);
+      if (replace ? occupied && owner !== view.me : !occupied) free++;
     });
   }
   return Math.min(free, markers);
@@ -403,7 +408,7 @@ export function placementRoom(view: PlayerView, sites?: string[]) {
 
 /**
  * Share of a pattern special action that can still be carried out: the
- * placing ones (military, mobilize, outpost) are worth little on a full map
+ * placing ones (military, outpost) are worth little on a full map
  * or without markers, outpost keeping part of its worth for its move; the
  * paid ones (industrial core, efficient production, composite power) do
  * nothing at all without the payment.
@@ -416,7 +421,14 @@ export function specialYield(view: PlayerView, patternId: string) {
     const wanted = Math.min(3, Math.max(1, marks));
     return Math.min(wanted, placementRoom(view)) / wanted;
   }
-  if (effect === "mobilize") return Math.min(1, placementRoom(view));
+  if (effect === "mobilize") {
+    if (placementRoom(view, undefined, true)) return 1;
+    // Removal still resolves when the replacement cannot be placed.
+    const rival = Object.values(view.sites).some((site) =>
+      site.slots.some((owner) => owner !== null && owner !== view.me),
+    );
+    return rival || view.oripathy?.security.length ? 0.4 : 0;
+  }
   if (effect === "outpost")
     return (
       0.4 +

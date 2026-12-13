@@ -54,6 +54,11 @@ export function useHoverTip(className = "") {
     tip &&
     createPortal(
       <div
+        // In the top layer, so it also shows over a window opened as a dialog.
+        popover="manual"
+        ref={(el) => {
+          if (el && !el.matches(":popover-open")) el.showPopover();
+        }}
         className={`hover-tip ${className} ${tip.above ? "is-above" : ""}`}
         role="tooltip"
         style={

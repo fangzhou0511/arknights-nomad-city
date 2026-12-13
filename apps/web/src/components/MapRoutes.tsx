@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import type { CSSProperties } from "react";
 import {
   PLAYER_COLORS,
@@ -11,7 +11,6 @@ import type {
   PlayerView,
 } from "../../../../packages/rules/src/types.ts";
 import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
-import { NamedText } from "./NamedText.tsx";
 
 const FREE_ROAD = "#c8f5a2";
 const BANK_GOLD = "#e9c46a";
@@ -175,6 +174,71 @@ function routeCost(label: string) {
   return n === undefined ? null : Number(n);
 }
 
+type Toll = { road: string; amount: number; recipients: string[] };
+
+/** The roads of a plan that charge a toll. */
+const tollRoads = (tolls: Toll[]) =>
+  tolls.filter((t) => t.amount > 0).map((t) => t.road);
+
+/**
+ * What each payee of a plan gets in all, players before the bank. A road
+ * whose payer may pick between several keeps them together, as 「甲 或 乙」.
+ */
+function payees(tolls: Toll[]) {
+  const sums = new Map<string, { ids: string[]; amount: number }>();
+  for (const t of tolls) {
+    if (!t.amount) continue;
+    const ids = t.recipients.length ? [...t.recipients].sort() : ["bank"];
+    const key = ids.join("|");
+    const sum = sums.get(key) ?? { ids, amount: 0 };
+    sum.amount += t.amount;
+    sums.set(key, sum);
+  }
+  return [...sums.entries()]
+    .sort(
+      ([a], [b]) =>
+        Number(a === "bank") - Number(b === "bank") || a.localeCompare(b),
+    )
+    .map(([, v]) => v);
+}
+const payeeKey = (tolls: Toll[]) => JSON.stringify(payees(tolls));
+
+/** 「甲 或 乙」: whoever a toll may go to, players in their seat colours. */
+function PayeeNames({ game, ids }: { game: PlayerView; ids: string[] }) {
+  return ids.map((id, i) => {
+    const p = game.players.find((v) => v.id === id);
+    return (
+      <Fragment key={id}>
+        {i > 0 && " 或 "}
+        {p ? (
+          <b
+            className="named-player"
+            style={{ "--seat-color": PLAYER_COLORS[p.seat] } as CSSProperties}
+          >
+            {p.name}
+          </b>
+        ) : (
+          "银行"
+        )}
+      </Fragment>
+    );
+  });
+}
+
+/** One line for each payee of a plan: the name, then what they get. */
+function Payees({ game, tolls }: { game: PlayerView; tolls: Toll[] }) {
+  const list = payees(tolls);
+  if (!list.length) return <span className="route-payee">不用付路费</span>;
+  return list.map(({ ids, amount }) => (
+    <span className="route-payee" key={ids.join("|")}>
+      <span>
+        <PayeeNames game={game} ids={ids} />
+      </span>
+      <em>{amount} 金券</em>
+    </span>
+  ));
+}
+
 export function RoutePanel({
   game,
   selected,
@@ -257,6 +321,24 @@ export function RoutePanel({
     autoPicked.current.tried.add(free.target!);
     onChoose(free.target!);
   }, [harvestKey, disabled, game.revision]);
+  // The route already settled a toll only one party can take: pay it without
+  // asking. Each is tried once, so one that fails to send is asked after all.
+  const soleToll =
+    d?.kind === "toll" && d.playerId === game.me && game.actions.length === 1
+      ? game.actions[0]
+      : null;
+  const soleKey = soleToll
+    ? `${game.round}:${game.revision}:${d!.map?.roads[0] ?? d!.title}`
+    : "";
+  const paidSole = useRef("");
+  useEffect(() => {
+    if (!soleToll || disabled || !onSend || paidSole.current === soleKey)
+      return;
+    paidSole.current = soleKey;
+    onSend(soleToll);
+  }, [soleKey, disabled]);
+  if (soleToll && onSend && (disabled || paidSole.current !== soleKey))
+    return null;
   if (
     !plannedCity &&
     (!d ||
@@ -277,13 +359,24 @@ export function RoutePanel({
   // another chosen site costs nothing more.
   const planNow = planTotal(done?.label ?? "") ?? 0;
   // Other ways to the chosen sites, cheapest first, each with what it saves.
+  // One that pays the same people the same as another is no choice at all.
+  const planTolls = harvest ? tolls : [];
+  const offered = new Set([payeeKey(planTolls)]);
   const alternatives = game.actions
     .filter((a) => a.command.optionId?.startsWith("route:"))
     .map((action) => ({
       action,
       saves: planNow - (routeCost(action.label) ?? planNow),
+      tolls:
+        d?.options.find((o) => o.id === action.command.optionId)?.preview
+          ?.tolls ?? [],
     }))
-    .sort((a, b) => b.saves - a.saves);
+    .sort((a, b) => b.saves - a.saves)
+    .filter((v) => {
+      const key = payeeKey(v.tolls);
+      return !offered.has(key) && offered.add(key);
+    });
+  const roadsNow = tollRoads(planTolls);
   const siteToll = (o: NonNullable<typeof d>["options"][number]) => {
     const exempt = d?.map?.tollExemptNodes?.includes(o.target!);
     if (o.id.startsWith("unselect:"))
@@ -309,12 +402,12 @@ export function RoutePanel({
             : harvest
               ? "规划采集路线"
               : toll
-                ? "支付路费"
+                ? "路费付给谁"
                 : "探索路线"}
         </h3>
       </header>
       <PhonePages label="路线与支付" pageKey={d?.kind}>
-        {parallel && (
+        {parallel && !toll && (
           <p className="parallel-route-note">
             全员确认后统一支付与采集。路费预算为现有金券，本阶段路费收入在结算后到账。
           </p>
@@ -353,23 +446,36 @@ export function RoutePanel({
               <div className="route-alternatives">
                 <small>
                   {alternatives.some((v) => v.saves > 0)
-                    ? "换一条航道可以更省："
-                    : "同样的路费，也可以换一条航道："}
+                    ? "换条航道可以更省"
+                    : "换条航道，路费不变"}
                 </small>
-                {alternatives.map(({ action: a, saves }) => (
-                  <button
-                    key={a.id}
-                    disabled={disabled}
-                    className={saves > 0 ? "cheaper" : undefined}
-                    onClick={() => onSend?.(a)}
-                  >
-                    {saves > 0 && <b>省 {saves} 金券 · </b>}
-                    <NamedText
-                      game={game}
-                      text={a.label.replace(/^改走另一条航道 · /, "")}
-                    />
-                  </button>
-                ))}
+                <div className="route-current">
+                  <span className="route-way">现在付给</span>
+                  <Payees game={game} tolls={planTolls} />
+                </div>
+                {alternatives.map(({ action: a, saves, tolls: next }) => {
+                  const roads = tollRoads(next);
+                  const left = roadsNow.filter((r) => !roads.includes(r));
+                  const taken = roads.filter((r) => !roadsNow.includes(r));
+                  return (
+                    <button
+                      key={a.id}
+                      disabled={disabled}
+                      className={saves > 0 ? "cheaper" : undefined}
+                      onClick={() => onSend?.(a)}
+                    >
+                      <span className="route-way">
+                        <span>
+                          {taken.length
+                            ? `改走 ${taken.join("、")}`
+                            : `不走 ${left.join("、")}`}
+                        </span>
+                        {saves > 0 && <b>省 {saves} 金券</b>}
+                      </span>
+                      <Payees game={game} tolls={next} />
+                    </button>
+                  );
+                })}
               </div>
             )}
             <strong className="route-total">{done?.label}</strong>
@@ -385,15 +491,24 @@ export function RoutePanel({
                 : "点击高亮资源点，查看到达路线与费用。"}
           </p>
         )}
-        {tolls.length > 0 && (
+        {tolls.length > 0 && !toll && (
           <ul className="toll-breakdown">
             {tolls.map((t) => (
               <li key={t.road}>
                 <b>{t.road}</b>
                 <span>
-                  {t.amount === 0
-                    ? "免费通行"
-                    : `${t.amount} 金券 → ${t.recipients.length ? t.recipients.map((id) => game.players.find((p) => p.id === id)?.name ?? "银行").join(" / ") : "银行"}`}
+                  {t.amount === 0 ? (
+                    "免费通行"
+                  ) : (
+                    <>
+                      {t.amount} 金券 →{" "}
+                      <PayeeNames
+                        game={game}
+                        ids={t.recipients.length ? t.recipients : ["bank"]}
+                      />
+                      {t.recipients.length > 1 && <small>确认后再选</small>}
+                    </>
+                  )}
                 </span>
               </li>
             ))}
@@ -402,8 +517,9 @@ export function RoutePanel({
         {toll && (
           <>
             <p>
-              {d?.map?.roads[0] ?? d?.title.split(" · ")[0]} · 支付 2
-              金券，选择收款玩家。
+              <b>{d?.map?.roads[0] ?? d?.title.split(" · ")[0]}</b> 的 2
+              金券路费，选一位收款。
+              {parallel && "全员确认后统一支付。"}
             </p>
             <div className="toll-recipients">
               {game.actions.map((a) => {
@@ -416,7 +532,7 @@ export function RoutePanel({
                     onClick={() => onSelect(a)}
                   >
                     {p && <EntrepreneurPortrait player={p} />}
-                    {a.label}
+                    {p ? <PayeeNames game={game} ids={[p.id]} /> : a.label}
                   </button>
                 );
               })}
@@ -424,7 +540,7 @@ export function RoutePanel({
           </>
         )}
         <div className="route-controls">
-          {selected && (
+          {selected && !toll && (
             <button
               className="secondary-button"
               disabled={disabled}

@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -22,6 +23,7 @@ import {
 import { coveredText } from "./CoveredBacks.tsx";
 import { blueprintsByColor, MARKER_NOTES } from "../entrepreneur-markers.ts";
 import { DiceTactic, rollThisRound } from "./DiceRoll.tsx";
+import { RoleHits } from "./RoleHits.tsx";
 
 const WIDTH = 300;
 
@@ -165,20 +167,24 @@ export function RolePopover({
                 {ROLE_MODE_TEXT[v.mode] ?? v.mode}
               </span>
               {(["strategy", "tactic"] as const).map((side) => (
-                <p
-                  key={side}
-                  className={used.includes(side) ? "is-used" : "is-unused"}
-                >
-                  <b>
-                    {side === "strategy" ? "策略" : "计谋"}
-                    {used.includes(side) ? " · 已发动" : ""}
-                  </b>
-                  {side === "tactic" && rolled ? (
-                    <DiceTactic text={role.tactic} die={rolled.die} />
-                  ) : (
-                    role[side]
-                  )}
-                </p>
+                <Fragment key={side}>
+                  <p className={used.includes(side) ? "is-used" : "is-unused"}>
+                    <b>
+                      {side === "strategy" ? "策略" : "计谋"}
+                      {used.includes(side) ? " · 已发动" : ""}
+                    </b>
+                    {side === "tactic" && rolled ? (
+                      <DiceTactic text={role.tactic} die={rolled.die} />
+                    ) : (
+                      role[side]
+                    )}
+                  </p>
+                  <RoleHits
+                    game={game}
+                    role={v.role}
+                    hits={v.hits?.filter((hit) => hit.side === side) ?? []}
+                  />
+                </Fragment>
               ))}
             </div>
           </article>

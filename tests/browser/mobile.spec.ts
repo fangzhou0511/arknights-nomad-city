@@ -193,6 +193,86 @@ for (const denied of ["lock", "fullscreen"] as const)
     ).toBeVisible();
   });
 
+test("手机调度可逐次放弃移动，刷新后保留剩余次数与原棋子", async ({ page }) => {
+  await skipWelcome(page);
+  const { id } = await fixture(page, "actions", 3, (game) => {
+    const me = game.players[0];
+    game.sites[me.city!].slots[0] = me.id;
+    return applyCommand(game, me.id, { type: "main", action: "shift" });
+  });
+  const before = read(id).game!;
+  for (const remaining of [1, 0]) {
+    await expect(page.locator(".connection")).toContainText("已连接");
+    const panel = page.locator(".window-composer");
+    if (!(await panel.isVisible()))
+      await page.getByRole("button", { name: "进行行动" }).tap();
+    const skip = panel.getByRole("button", { name: /不移动影响力/ });
+    await expect(skip).toBeVisible();
+    await fits(page, skip);
+    await skip.tap();
+    const confirm = panel.getByRole("button", { name: /^确认/ });
+    await fits(page, confirm);
+    await confirm.tap();
+    await expect
+      .poll(() => read(id).game!.decision?.title ?? "")
+      .toBe(remaining ? "移动影响力 · 剩 1 次" : "");
+    if (remaining) await page.reload();
+  }
+  const after = read(id).game!;
+  expect(after.sites).toEqual(before.sites);
+  expect(after.log.slice(before.log.length).map((e) => e.text)).toEqual([
+    "不移动影响力",
+    "不移动影响力",
+  ]);
+});
+
+test("手机配件盘点开角色牌，策略与计谋分别展示对手的损益", async ({ page }) => {
+  await skipWelcome(page);
+  const { id } = await fixture(page, "actions", 4, (game) => {
+    const [me, friend] = game.players;
+    me.selected = null;
+    me.revealed = true;
+    me.played = [
+      {
+        role: "passenger",
+        mode: "strategy",
+        hits: [
+          {
+            side: "strategy",
+            target: friend.id,
+            wallet: { ore: -3, score: 1 },
+          },
+        ],
+      },
+      {
+        role: "liskarm",
+        mode: "strategy-tactic",
+        hits: [{ side: "tactic", target: friend.id, removed: ["B-2"] }],
+      },
+    ];
+    return game;
+  });
+  const friend = read(id).game!.players[1].name;
+  await page.getByRole("button", { name: "查看资源、玩家与城市" }).tap();
+  await page
+    .locator(".game-sidebar .player-row")
+    .first()
+    .locator(".role-slot")
+    .tap();
+  const dialog = page.getByRole("dialog", { name: /回合的角色牌$/ });
+  await expect(dialog).toBeVisible();
+  await fits(page, dialog);
+  const hits = dialog.locator(".role-hits li");
+  await expect(hits).toHaveText([
+    `${friend}被取走 3 源石，获得 1 分`,
+    `${friend}B-2 的影响力被移除`,
+  ]);
+  for (const hit of await hits.all()) {
+    await hit.scrollIntoViewIfNeeded();
+    await fits(page, hit);
+  }
+});
+
 test("触控棋桌占满视野，配件盘查看城市后可直接部署", async ({ page }, info) => {
   await skipWelcome(page);
   const { id } = await fixture(page);

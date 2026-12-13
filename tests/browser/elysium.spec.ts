@@ -16,7 +16,16 @@ test("极境策略选项后用图标标出将获得的最少资源", async ({ pa
     store.close();
   }
   await page.reload();
-  await page.getByRole("button", { name: "安排角色能力 →" }).click();
+  // The only ability link is as tall as the covered card beside it.
+  const link = page.getByRole("button", { name: "安排角色能力 →" });
+  const strip = page.locator(".selected-role-summary");
+  const height = async (l: typeof link) => (await l.boundingBox())!.height;
+  expect(await height(link)).toBeCloseTo(
+    await height(strip.locator(".selected-role")),
+    0,
+  );
+  await strip.screenshot({ path: info.outputPath("role-link.png") });
+  await link.click();
   const strategy = page.locator(".action-button", { hasText: "角色策略" });
   await expect(strategy.locator(".role-gain")).toHaveAttribute(
     "aria-label",

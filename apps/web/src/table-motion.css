@@ -388,23 +388,48 @@
   color: #b9c4ab;
   font-size: 11px;
 }
-.route-alternatives button {
-  border: 1px dashed #b9a36a;
-  padding: 6px 8px;
+.route-alternatives > :is(button, .route-current) {
+  display: grid;
+  gap: 3px;
+  padding: 6px 9px;
   color: #f1e2b0;
+  border: 1px dashed #b9a36a;
   background: #33382a;
   border-radius: 3px;
   font-size: 12px;
   text-align: left;
 }
-.route-alternatives button::before {
-  content: "⇄ ";
+.route-alternatives > .route-current {
+  background: none;
+  border: 1px solid #6c705c88;
+}
+.route-way,
+.route-payee {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.route-way {
+  color: #b9c4ab;
+  font-size: 11px;
+}
+.route-way b {
+  flex: none;
+}
+.route-payee > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.route-payee em {
+  flex: none;
+  font-style: normal;
 }
 .route-alternatives button.cheaper {
   border-style: solid;
   border-color: #9fc77a;
 }
-.route-alternatives button.cheaper > b {
+.route-alternatives button.cheaper .route-way b {
   color: #b8e08f;
 }
 .toll-breakdown {
@@ -422,12 +447,17 @@
   border-bottom: 1px solid #6c705c55;
   padding-bottom: 5px;
 }
-.toll-breakdown li b {
+.toll-breakdown li > b {
   color: #d9c18b;
   white-space: nowrap;
 }
 .toll-breakdown li span {
   color: #c6d2bd;
+}
+.toll-breakdown li small {
+  margin-left: 6px;
+  color: #a3ad94;
+  white-space: nowrap;
 }
 .route-controls {
   display: grid;

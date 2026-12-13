@@ -6,6 +6,7 @@ test("采集路线按收款人上色，可改走同价航道把路费付给银�
   page,
 }, info) => {
   const { id } = await fixture(page, "actions", 2);
+  let rivalName = "";
   const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
   try {
     const room = store.get(id)!;
@@ -15,6 +16,7 @@ test("采集路线按收款人上色，可改走同价航道把路费付给银�
       site.slots.fill(null);
       site.publicRoad = false;
     }
+    rivalName = rival.name;
     me.city = "A-01";
     rival.city = "C-03";
     game.sites["A-03"].resource = "rock";
@@ -56,11 +58,15 @@ test("采集路线按收款人上色，可改走同价航道把路费付给银�
     animations: "disabled",
   });
 
+  // What is paid now, then what each other way would pay, payee by payee.
+  const now = panel.locator(".route-current .route-payee");
+  await expect(now).toHaveText([`${rivalName}2 金券`, "银行2 金券"]);
   const other = panel.locator(".route-alternatives button", {
-    hasText: "经 R-1 付银行",
+    hasText: "改走 R-1、D-2",
   });
-  await expect(other).toContainText("总路费 4");
+  await expect(other.locator(".route-payee")).toHaveText(["银行4 金券"]);
   await other.click();
+  await expect(now).toHaveText(["银行4 金券"]);
   await expect(page.locator('.route-selected[data-road="R-1"]')).toBeVisible();
   await expect(page.locator('.route-selected[data-road="A-1"]')).toHaveCount(0);
   await expect(
@@ -68,9 +74,11 @@ test("采集路线按收款人上色，可改走同价航道把路费付给银�
   ).toBeVisible();
   // The way back over the rival's road names them in their seat colour.
   await expect(panel.locator(".route-alternatives small")).toHaveText(
-    "同样的路费，也可以换一条航道：",
+    "换条航道，路费不变",
   );
-  const payee = panel.locator(".route-alternatives .named-player").first();
+  const payee = panel
+    .locator(".route-alternatives button .named-player")
+    .first();
   await expect(payee).toBeVisible();
   await expect(payee).toHaveAttribute("style", /--seat-color: #66a89d/);
   await page.screenshot({

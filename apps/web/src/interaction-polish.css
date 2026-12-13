@@ -44,6 +44,31 @@
   min-height: 28px;
   margin-right: 10px;
 }
+@media (orientation: portrait) {
+  .phone-layout .room-toolbar.in-game > div:first-child {
+    width: 100%;
+    justify-content: space-between;
+    gap: 3px;
+    white-space: nowrap;
+  }
+  .phone-layout .room-toolbar.in-game .room-back {
+    min-width: 32px;
+    margin-right: 0;
+    padding-inline: 5px;
+  }
+  .phone-layout .room-toolbar.in-game .subtle-button {
+    min-height: 34px;
+    padding: 0 4px;
+  }
+  .phone-layout .room-toolbar.in-game .room-code {
+    letter-spacing: 1px;
+  }
+}
+@media (orientation: portrait) and (max-width: 375px) {
+  .phone-layout .room-toolbar.in-game .room-back span {
+    display: none;
+  }
+}
 @media (orientation: landscape) and (max-width: 700px) {
   .phone-layout .room-toolbar.in-game {
     padding: 0 8px;

@@ -38,6 +38,16 @@ import {
 } from "../../../../packages/rules/src/oripathy-data.ts";
 import { OripathyChoices } from "./OripathyPanel.tsx";
 import { BlueprintPicker, blueprintMode } from "./BlueprintPicker.tsx";
+import {
+  HUB_COLOR_NAMES,
+  HubsLeft,
+  buildsHub,
+  facilityDetail,
+} from "./HubsLeft.tsx";
+
+/** The facilities under the top one of a stacked cell, top first. */
+const buriedNames = (b?: PlayerView["players"][number]["built"][number]) =>
+  (b?.layers ?? []).map((v) => FACILITY_BY_ID[v.cardId]?.name ?? "未知设施");
 
 /** The basic resources 极境's strategy would bring now: the lowest ones. */
 function elysiumGain(
@@ -146,6 +156,9 @@ function BuildPicker({
   });
   const cards = [...new Set(options.map((o) => o.instance))];
   const player = game.players.find((p) => p.id === game.me)!;
+  const stacked = Object.entries(player.built).filter(
+    ([, b]) => b.layers?.length,
+  );
   // Where a card comes from when it is not the public supply.
   const source = (id: string) => {
     const holder = player.persistent.find((v) => v.stash.includes(id));
@@ -191,7 +204,7 @@ function BuildPicker({
                       onDetail({
                         title: card.name,
                         image: card.image,
-                        text: facilityText(card.id),
+                        text: facilityDetail(game, card.id),
                       })
                     }
                   >
@@ -210,12 +223,14 @@ function BuildPicker({
           )}
           {instance && (
             <>
+              {buildsHub(instance.split("@")[0]) && <HubsLeft game={game} />}
               <h3>
                 <b>2</b> 放入城市
               </h3>
               <div className="build-city-grid" aria-label="选择建设城市格">
                 {Array.from({ length: 12 }, (_, i) => {
                   const built = player.built[i];
+                  const buried = buriedNames(built);
                   const legal = options.some(
                     (o) => o.instance === instance && o.cell === String(i),
                   );
@@ -223,7 +238,12 @@ function BuildPicker({
                     <button
                       key={i}
                       disabled={disabled || !legal}
-                      aria-label={`城市 ${i + 1}${built ? `，已有${FACILITY_BY_ID[built.cardId].name}${built.used ? "，已用于宣告" : ""}` : "，空地"}`}
+                      aria-label={`城市 ${i + 1}${built ? `，已有${FACILITY_BY_ID[built.cardId].name}${built.used ? "，已用于宣告" : ""}${buried.length ? `，已叠建 ${buried.length + 1} 层，下层${buried.join("、")}` : ""}` : "，空地"}`}
+                      title={
+                        buried.length
+                          ? `已叠建 ${buried.length + 1} 层\n上层：${FACILITY_BY_ID[built.cardId].name}\n下层：${buried.join("、")}`
+                          : undefined
+                      }
                       aria-pressed={cell === String(i)}
                       className={`${cell === String(i) ? "picked" : ""} ${built && legal ? "can-overbuild" : ""} ${built?.used ? "is-declared" : ""}`}
                       onClick={() => {
@@ -243,13 +263,34 @@ function BuildPicker({
                       {built?.used && (
                         <span className="declared-label">已宣告</span>
                       )}
+                      {!!buried.length && (
+                        <span className="stacked-label">
+                          已叠 {buried.length + 1} 层
+                        </span>
+                      )}
                       {built && legal && (
-                        <span className="overbuild-label">叠建</span>
+                        <span className="overbuild-label">可叠建</span>
                       )}
                     </button>
                   );
                 })}
               </div>
+              {stacked.length > 0 && (
+                <p className="stacked-hint">
+                  已叠建的格子：
+                  {stacked
+                    .map(
+                      ([i, b]) =>
+                        `${Number(i) + 1} 号格「${FACILITY_BY_ID[b.cardId].name}」下面压着${buriedNames(
+                          b,
+                        )
+                          .map((name) => `「${name}」`)
+                          .join("")}`,
+                    )
+                    .join("；")}
+                  。
+                </p>
+              )}
               {Object.values(player.built).some((b) => b?.used) && (
                 <p className="declared-hint">
                   标「已宣告」的设施已经用于宣告过样式，不能再参与新的样式宣告；规划样式时请避开这些格子。
@@ -310,12 +351,6 @@ function BuildPicker({
     </div>
   );
 }
-
-const HUB_COLOR_NAMES: Record<string, string> = {
-  red: "红",
-  blue: "蓝",
-  yellow: "黄",
-};
 
 /**
  * The logistics hub's free extension: pick one of the hubs still on offer,
@@ -599,12 +634,19 @@ export function ActionComposer({
   // Free slots on one site are interchangeable, so a placement lists each
   // site once and takes its first free slot.
   const placing = decision?.kind === "place";
-  const actions = game.actions.filter(
+  const listed = game.actions.filter(
     (a, i, all) =>
       (!target || a.target === target) &&
       (!search || a.label.includes(search)) &&
       (!placing || all.findIndex((b) => b.target === a.target) === i),
   );
+  // There can be dozens of pieces to move, so not moving comes first.
+  const isSkip = (a: LegalAction) =>
+    decision?.kind === "shift-from" && a.command.optionId === "skip";
+  const actions = [
+    ...listed.filter(isSkip),
+    ...listed.filter((a) => !isSkip(a)),
+  ];
   const label = (text: string) =>
     placing ? text.replace(/ · 格 \d+/g, "") : displayLabel(text);
   // On your own turn, main actions, quick actions and the entrepreneur's

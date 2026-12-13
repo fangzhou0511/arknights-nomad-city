@@ -1194,6 +1194,11 @@ function GameRoom({
     );
   };
   const placements = game ? placementOptions(game) : [];
+  // Pieces are picked on the map, so giving up the move needs a way there too.
+  const skipShift =
+    decision?.kind === "shift-from"
+      ? game?.actions.find((a) => a.command.optionId === "skip")
+      : undefined;
   const selectPlacement = (choice: InfluencePlacement, quick = false) => {
     if (
       !game ||
@@ -1971,6 +1976,19 @@ function GameRoom({
                             : choosingHand
                               ? "打开手牌 ↗"
                               : "打开窗口 ↗"}
+                      </button>
+                    )}
+                    {!waiting && skipShift && (
+                      <button
+                        className="skip-shift"
+                        disabled={net.busy || net.status !== "online"}
+                        onClick={() => {
+                          openAction();
+                          setTarget("");
+                          setConfirm(skipShift);
+                        }}
+                      >
+                        不移动影响力
                       </button>
                     )}
                   </div>

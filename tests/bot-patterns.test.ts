@@ -145,7 +145,13 @@ describe("地图摆满时的样式特殊行动", () => {
     const full = projectView(state, "p0");
     expect(placementRoom(full)).toBe(0);
     expect(specialYield(full, "military")).toBe(0);
-    expect(specialYield(full, "mobilize")).toBe(0);
+    expect(specialYield(full, "mobilize")).toBe(1);
+    full.players[0].availableMarkers = 0;
+    expect(specialYield(full, "mobilize")).toBe(0.4);
+    for (const owner of [null, "p0"]) {
+      for (const site of Object.values(state.sites)) site.slots.fill(owner);
+      expect(specialYield(projectView(state, "p0"), "mobilize")).toBe(0);
+    }
   });
 
   it("标记用完时同样不放", () => {
