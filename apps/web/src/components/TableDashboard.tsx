@@ -187,6 +187,7 @@ export function TableDashboard({
         {game.players.map((p) => (
           <button
             key={p.id}
+            data-chat-seat={p.id}
             className={`player-row ${p.id === game.me ? "is-me" : ""} ${p.id === activeId ? "active" : ""}`}
             style={{ "--seat-color": PLAYER_COLORS[p.seat] } as CSSProperties}
             onClick={() => onCity(p.id)}

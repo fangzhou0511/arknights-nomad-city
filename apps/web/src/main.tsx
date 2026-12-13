@@ -43,6 +43,7 @@ import {
   type RegionFocus,
 } from "./components/RegionInfluence.tsx";
 import { TableDashboard } from "./components/TableDashboard.tsx";
+import { RoomChat } from "./components/RoomChat.tsx";
 import { MarkerBox } from "./components/MarkerBox.tsx";
 import { CityPanel } from "./components/CityPanel.tsx";
 import {
@@ -1577,6 +1578,14 @@ function GameRoom({
             style={{ "--map-gutter": `${mapGutter}px` } as React.CSSProperties}
           >
             {training}
+            {!training && (
+              <RoomChat
+                key={live.id}
+                net={net}
+                compact={phone || mapGutter < 165 || zoom !== 1}
+                phone={phone}
+              />
+            )}
             {!phone && (
               <div
                 className="board-toolbar"

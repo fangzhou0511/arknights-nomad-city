@@ -15,6 +15,8 @@ export type Option = {
   image?: string;
 };
 export type Decision = {
+  /** Martin's paid 5B action. Older saves do not carry this flag. */
+  blueprintOnly?: boolean;
   playerId: string;
   title: string;
   options: Option[];
@@ -267,6 +269,7 @@ export type GameState = {
    * influence instead of replacing one. Never saved.
    */
   mobilizePlaces?: boolean;
+  legacyShift?: boolean;
   players: Player[];
   board: BoardDef;
   sites: Record<string, Site>;

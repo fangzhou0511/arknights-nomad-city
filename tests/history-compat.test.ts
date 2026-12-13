@@ -187,6 +187,21 @@ it("复盘 v0.29 之前马丁用普通建设造图纸的对局，之后的指令
     o.id.startsWith("o-urban-red@p0-0:"),
   )!;
   const choose: Command = { type: "choose", optionId: pick.id };
+  const saved: GameState = JSON.parse(JSON.stringify(asked));
+  delete saved.oripathy!.openBlueprints;
+  expect(projectView(saved, "a").actions).toEqual(
+    projectView(now, "a").actions,
+  );
+  expect(() => applyCommand(saved, "a", choose)).toThrow();
+  expect(saved.decision!.options).toContainEqual(pick);
+  saved.decision!.options = [pick];
+  saved.market = [];
+  expect(
+    getLegalActions(saved, "a").some((a) => a.command.action === "deploy"),
+  ).toBe(true);
+  expect(() => applyCommand(saved, "a", choose)).toThrow();
+  saved.decision!.kind = "o:mortgage-build";
+  expect(() => applyCommand(saved, "a", choose)).toThrow();
   const built = applyCommand(asked, "a", choose);
   const row26 = (game: GameState, command: Command) => ({
     kind: "command" as const,
@@ -208,6 +223,73 @@ it("复盘 v0.29 之前马丁用普通建设造图纸的对局，之后的指令
     body: r.body.replace('"v0.26"', '"v0.29"'),
   }));
   expect(rebuild(tagged, built, built.log.length)).toBeNull();
+});
+
+it("马丁旧档已支付 5B 的 2 金券，恢复后可按原价继续建设且不会重复扣费", () => {
+  const start = createGame(seats, { seed: 7, oripathy: true, expert: true });
+  start.phase = "actions";
+  start.round = 5;
+  start.decision = null;
+  start.queue = [];
+  const p = start.players[0];
+  p.city = "B-01";
+  p.wallet.cash = 60;
+  p.oripathy!.entrepreneur = "martin";
+  p.oripathy!.dilemmas = [{ round: 5, side: "B", marker: true, used: false }];
+  p.oripathy!.blueprint = ["o-urban-red@p0-0"];
+  const paid = applyCommand(start, "a", {
+    type: "ability",
+    action: "dilemma:5:main",
+  });
+  expect(paid.players[0].wallet.cash).toBe(58);
+  expect(paid.decision!.blueprintOnly).toBe(true);
+  const saved: GameState = JSON.parse(JSON.stringify(paid));
+  delete saved.decision!.blueprintOnly;
+  const command = getLegalActions(paid, "a")[0].command;
+  const built = applyCommand(saved, "a", command);
+  const nested = structuredClone(saved);
+  nested.cause = { actor: "a", text: "额外执行一次主要行动" };
+  nested.log.at(-2)!.text = "额外执行一次主要行动 → 马丁 · 建设图纸";
+  expect(applyCommand(nested, "a", command).players[0].wallet).toEqual(
+    built.players[0].wallet,
+  );
+  expect(built.players[0].oripathy!.blueprint).toEqual([]);
+  expect(built.players[0].wallet).toEqual(
+    applyCommand(paid, "a", command).players[0].wallet,
+  );
+});
+
+it("旧局复盘保留原调度文本与必选移动，新局允许放弃", () => {
+  const start = createGame(seats, { seed: 7 });
+  start.phase = "actions";
+  start.decision = null;
+  start.queue = [];
+  start.players[0].city = "B-01";
+  start.sites["B-01"].slots[0] = "a";
+  const command: Command = { type: "main", action: "shift" };
+  const { legacyShift: _, ...old } = applyCommand(
+    { ...start, legacyShift: true },
+    "a",
+    command,
+  );
+  expect(old.log.at(-1)!.text).toBe("调度 · 移动两次影响力");
+  expect(old.decision!.options.some((o) => o.id === "skip")).toBe(false);
+  for (const engine of ["v0.26", "v0.28", "v0.28.1"]) {
+    const rows = numbered([
+      snapshotRow("start", start),
+      {
+        kind: "command" as const,
+        logLength: old.log.length,
+        body: JSON.stringify({ playerId: "a", engine, command }),
+      },
+    ]);
+    expect(rebuild(rows, old, old.log.length)).toEqual(old);
+  }
+  expect(
+    applyCommand(start, "a", command).decision!.options.some(
+      (o) => o.id === "skip",
+    ),
+  ).toBe(true);
 });
 
 it("复盘动员配套体系还是放置影响力时的对局，之后的指令按替换结算", () => {

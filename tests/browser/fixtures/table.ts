@@ -81,6 +81,9 @@ export async function fixture(
   page: Page,
   phase: "select" | "actions" = "actions",
   playerCount = 4,
+  prepare?: (
+    game: ReturnType<typeof createGame>,
+  ) => ReturnType<typeof createGame>,
 ) {
   test.setTimeout(90000);
   const host = await roomRequest(page, "/api/rooms", "亲自落子的企业家");
@@ -126,7 +129,7 @@ export async function fixture(
       cash: 100,
       score: 0,
     };
-    room.game = game;
+    room.game = prepare ? prepare(game) : game;
     room.revision++;
     db.prepare("UPDATE rooms SET revision = ?, body = ? WHERE id = ?").run(
       room.revision,

@@ -8,7 +8,12 @@ import type {
   PlayerView,
   Resource,
 } from "./types.ts";
-import { canLookAhead, DEFAULT_LOOKAHEAD, lookahead } from "./bot-lookahead.ts";
+import {
+  canLookAhead,
+  searchOptions,
+  lookahead,
+  type SearchStats,
+} from "./bot-lookahead.ts";
 import { expectedFind } from "./bot-map.ts";
 import { explainChoice } from "./bot-teach.ts";
 import {
@@ -20,8 +25,6 @@ import {
   reservedLayout,
   specialGains,
   specialYield,
-  paulScore,
-  placeableMarkers,
   type PatternPlan,
 } from "./bot-patterns.ts";
 import {
@@ -109,8 +112,6 @@ export type BotStyle = {
   patternPlan?: PatternPlan;
   /** How strongly the persona's leanings count (1 = in full). */
   personaScale?: number;
-  /** The seat's tier, for choices scored differently by tier. */
-  difficulty?: BotDifficulty;
 };
 const STANDARD: BotStyle = { persona: "balanced", insight: true };
 const PERSONA_WINDOW = 6;
@@ -288,8 +289,6 @@ export function rankBotActions(
   };
   const baseScore = (action: LegalAction, id: string) => {
     const option = options.find((o) => o.id === id);
-    const paul = paulScore(view, action, kind ?? "", id);
-    if (paul !== undefined) return paul;
     // The company seat reads what each enterprise effect actually pays.
     if (style.persona === "company" && view.expansion) {
       const worth = enterpriseScore(view, kind ?? "", id, action.label, value);
@@ -303,7 +302,6 @@ export function rankBotActions(
           id,
           value,
           siteValue: (target) => siteValue(view, target, w, value),
-          difficulty: style.difficulty,
         })
       : undefined;
     if (special !== undefined) return special;
@@ -514,7 +512,7 @@ export function rankBotActions(
           blend(
             w.main_deploy_few,
             w.main_deploy_many,
-            placeableMarkers(me) -
+            me.availableMarkers -
               (w.main_deploy_markers + (curve.deploy ?? 0)) -
               0.5,
           ) + (view.round > 3 ? (curve.deployRank ?? 0) : 0),
@@ -779,13 +777,14 @@ export function planBotTurn(
   state?: GameState,
   /** Weight overrides, used by self-play tuning. */
   weights?: Partial<BotWeights>,
+  report?: (stats: SearchStats) => void,
 ): {
   action: LegalAction | null;
   memory: BotMemory;
   switched?: BotSwitch;
   remarks: string[];
 } {
-  const deadline = performance.now() + DEFAULT_LOOKAHEAD.budgetMs;
+  const started = performance.now();
   const start = memory ?? startMemory(view, profile, seed);
   const remarks: string[] = [];
   const beginner = start.difficulty === "beginner";
@@ -836,7 +835,6 @@ export function planBotTurn(
     // to the beginner level in Oripathy games (-32.7 against -34.6).
     insight: !beginner,
     gentle: beginner,
-    difficulty: next.difficulty,
     taste: {
       seed,
       amplitude: TASTE_AMPLITUDE[next.difficulty],
@@ -872,6 +870,7 @@ export function planBotTurn(
   const ranked = rankBotActions(view, style);
   const roll = slipRoll(view, seed);
   if (next.difficulty === "hard" && state && canLookAhead(state)) {
+    const options = searchOptions(view);
     const action = lookahead(
       state,
       view,
@@ -879,9 +878,10 @@ export function planBotTurn(
       style,
       chooseBotAction,
       Math.floor(roll("lookahead") * 4294967295),
-      undefined,
+      options,
       tuning?.prior ?? lookaheadPrior(next.persona, !!view.oripathy),
-      deadline,
+      started + options.budgetMs,
+      report,
     );
     noteRole(next, view, action ?? undefined);
     return { action, memory: next, switched, remarks };

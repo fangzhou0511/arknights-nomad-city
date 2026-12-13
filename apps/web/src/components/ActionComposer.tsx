@@ -21,7 +21,7 @@ import { ResourceToken } from "./TablePieces.tsx";
 import { BuildPatterns } from "./BuildPatterns.tsx";
 import { departmentDetail, type CardDetail } from "./EnterprisePanel.tsx";
 import { LabSwitchGain } from "./LabSwitchGain.tsx";
-import { highResolutionArt } from "../art.ts";
+import { CardFace } from "./CardArtwork.tsx";
 import { PatternPicker } from "./SupplyWindow.tsx";
 import { EnterpriseChoices, enterpriseForImage } from "./EnterpriseChoices.tsx";
 import { ActionEmblem } from "./ActionEmblem.tsx";
@@ -784,10 +784,7 @@ export function ActionComposer({
                     onClick={() => onDetail(preview)}
                     aria-label="放大所选牌面"
                   >
-                    <img
-                      src={assetUrl(highResolutionArt(preview.image))}
-                      alt={preview.title}
-                    />
+                    <CardFace src={preview.image} title={preview.title} />
                   </button>
                 )}
               {preview?.text &&

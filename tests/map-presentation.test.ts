@@ -201,10 +201,12 @@ describe("地图预览只披露行动者可见的几何与费用", () => {
     );
     const none = choose(skipped, "skip");
     expect(none.decision?.kind).not.toBe("shift-from");
+    expect(none.log.slice(game.log.length).map((entry) => entry.text)).toEqual([
+      "调度 · 至多移动两次影响力",
+      "不移动影响力",
+      "不移动影响力",
+    ]);
     expect(slots(none)).toEqual(slots(game));
-    expect(
-      none.log.filter((v) => v.text.includes("放弃一次移动影响力")).length,
-    ).toBe(2);
     const [move] = projectView(shifting, "p0").influenceMoves!;
     const once = choose(choose(shifting, move.from), move.destinations[0]);
     expect(once.decision!.kind).toBe("shift-from");

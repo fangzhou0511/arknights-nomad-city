@@ -1905,9 +1905,53 @@ function restoreDilemmaMarkers(saved: GameState): GameState {
   return s;
 }
 
+// Older saves materialized private plans alongside supply in the pending menu.
+// Filter those entries before both projection and validation. Once a construction
+// has been selected (e.g. stack payment), its saved steps must stay intact.
+function restoreBuildChoice(saved: GameState): GameState {
+  const d = saved.decision;
+  if (
+    !d ||
+    (d.kind !== "build" && d.kind !== "o:mortgage-build") ||
+    d.blueprintOnly ||
+    saved.oripathy?.openBlueprints
+  )
+    return saved;
+  const plans = player(saved, d.playerId).oripathy?.blueprint;
+  if (!plans?.length) return saved;
+  const options = d.options.filter((o) => !plans.includes(o.id.split(":")[0]));
+  if (options.length === d.options.length) return saved;
+  if (options.length) return { ...saved, decision: { ...d, options } };
+  // Pre-flag 5B menus only contain plans. A nested ability can retain the
+  // enclosing cause, so also recognize the activation just before its fee.
+  const fee = saved.log.at(-1);
+  const activation = saved.log.at(-2);
+  if (
+    d.kind === "build" &&
+    (saved.cause?.text === "马丁 · 建设图纸" ||
+      (activation?.actor === d.playerId &&
+        activation.text.endsWith("→ 马丁 · 建设图纸") &&
+        fee?.actor === d.playerId &&
+        fee.text === "支付 2 金券"))
+  )
+    return saved;
+  const s = structuredClone(saved);
+  s.decision = null;
+  if (
+    s.cause?.text === "建设" &&
+    s.cause.actor === d.playerId &&
+    !s.queue.length
+  )
+    grantMain(s, false);
+  advance(s);
+  return s;
+}
+
 /** Upgrade pending legacy rounds without changing already paid fees or placed cards. */
 function withParallelPhase(saved: GameState, historical = false): GameState {
-  const original = historical ? saved : restoreDilemmaMarkers(saved);
+  const original = historical
+    ? saved
+    : restoreBuildChoice(restoreDilemmaMarkers(saved));
   if (original.parallel || !original.decision) return original;
   const kind =
     original.phase === "select"
@@ -2482,7 +2526,6 @@ function execute(s: GameState, step: Step) {
           ...(data.upTo
             ? [
                 option("skip", "不移动影响力", [
-                  task("shift-skip", id),
                   ...(count > 1
                     ? [task("shift", id, { ...data, count: count - 1 })]
                     : []),
@@ -2494,9 +2537,6 @@ function execute(s: GameState, step: Step) {
       );
       return;
     }
-    case "shift-skip":
-      log(s, id, "放弃一次移动影响力");
-      return;
     case "shift-target": {
       const owner = data.owner ?? id;
       const slots = emptySlotsForMoving(s, owner, data.slot);
@@ -2648,6 +2688,8 @@ function execute(s: GameState, step: Step) {
         "build",
         data.source === "deck",
       );
+      if (data.source === "blueprint" && s.decision)
+        s.decision.blueprintOnly = true;
       return;
     case "construct": {
       const cardId = data.instance.split("@")[0];
@@ -4055,9 +4097,17 @@ function mainOptions(s: GameState, id: string): Option[] {
     )
   )
     options.push(
-      option("shift", "调度 · 移动两次影响力", [
-        task("shift", id, { count: 2, upTo: true }),
-      ]),
+      option(
+        "shift",
+        s.legacyShift ? "调度 · 移动两次影响力" : "调度 · 至多移动两次影响力",
+        [
+          task(
+            "shift",
+            id,
+            s.legacyShift ? { count: 2 } : { count: 2, upTo: true },
+          ),
+        ],
+      ),
     );
   if (exploreOptions(s, id).length)
     options.push(
@@ -4362,8 +4412,10 @@ export function applyCommand(
       ...(flow ? [] : [task("finish-role", id, { role })]),
     ]);
   } else if (command.type === "ability") {
-    if (command.action === "award:1184") prepend(s, [task("o:award-use", id)]);
-    else {
+    if (command.action === "award:1184") {
+      s.cause = { actor: id, text: "授勋 · 触发企业特效" };
+      prepend(s, [task("o:award-use", id)]);
+    } else {
       // Say which entrepreneur ability was used and what its dilemma side
       // does; the ability's own steps log their choices after this.
       const used = expertActions(s, p).find(

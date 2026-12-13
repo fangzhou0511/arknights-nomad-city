@@ -1,5 +1,5 @@
 import { FACILITY_BY_ID, PATTERN_BY_ID } from "./data.ts";
-import { buryValue, facilityAppeal, placementRoom } from "./bot-patterns.ts";
+import { buryValue } from "./bot-patterns.ts";
 import { regionStandings } from "./engine.ts";
 import { RHINE_DEPARTMENTS, type OriginalLabReward } from "./original-labs.ts";
 import type { LegalAction, PlayerView, Resource, Reward } from "./types.ts";
@@ -18,8 +18,6 @@ export type ChoiceContext = {
   id: string;
   value: Record<Resource, number>;
   siteValue: (target: string | undefined) => number;
-  /** The seat's tier, where a choice is scored differently by tier. */
-  difficulty?: string;
 };
 
 const RESOURCE_NAMES: Record<string, Resource> = {
@@ -338,44 +336,6 @@ function removalLoss(view: PlayerView, target: string | undefined) {
   return control + harvest;
 }
 
-/**
- * 马丁's blueprint moves, option ids "market|blueprint": what he keeps or
- * gains minus what he gives up, less what the card handed to the supply is
- * worth to the rival who wants it most (half when it is in sight, a fifth
- * when it waits under another card). Covering a supply card, or swapping it
- * away, takes it from rivals in turn.
- */
-function blueprintTrade(
-  view: PlayerView,
-  kind: string,
-  id: string,
-  title: string,
-) {
-  const [market, blueprint] = id.split("|").map((v) => v.split("@")[0]);
-  if (!market || !blueprint) return undefined;
-  const rival = (card: string) =>
-    Math.max(
-      0,
-      ...view.players
-        .filter((p) => p.id !== view.me)
-        .map((p) => facilityAppeal(view, card, p.id)),
-    );
-  const mine = (card: string) => facilityAppeal(view, card, view.me);
-  if (kind === "o:blueprint-swap")
-    return (
-      mine(market) -
-      mine(blueprint) -
-      0.5 * rival(blueprint) +
-      0.5 * rival(market)
-    );
-  const above = /上方/.test(title);
-  return above
-    ? -mine(blueprint) -
-        0.5 * rival(blueprint) +
-        0.5 * (rival(market) - mine(market))
-    : -mine(blueprint) - 0.2 * rival(blueprint);
-}
-
 /** Security contributes through contracts, never as an independent region rival. */
 function securityValue(view: PlayerView, target: string | undefined) {
   if (!target) return 0;
@@ -418,11 +378,83 @@ function cityNeighbours(view: PlayerView, cell: number) {
 
 const isSlot = (id: string) => /^[A-Z]-\d{2}:\d+$/.test(id);
 
+/** Compare a paid main ability with the ordinary action it displaces.
+ * Quick abilities compete with ending the turn, so skip a wasted payment. */
+function expertScore({ view, action, value }: ChoiceContext) {
+  const player = me(view);
+  const expert = player.oripathy;
+  const [, roundText] = action.command.action!.split(":");
+  const round = Number(roundText);
+  const side = expert?.dilemmas.find((d) => d.round === round)?.side;
+  if (!expert || !side) return;
+  const quick = action.group === "quick";
+  const canPlace = player.availableMarkers > 0;
+  const skip = -110;
+  switch (expert.entrepreneur) {
+    case "martin":
+      if (round === 1) {
+        if (side === "A") {
+          const explore = view.explorationTargets?.length;
+          if (!explore && !canPlace) return 6;
+          return explore ? 53 : player.availableMarkers >= 2 ? 48 : 28;
+        }
+        return player.city && view.market.length ? 49 - value.ore : 12;
+      }
+      if (round === 5) {
+        if (quick) return 18;
+        return expert.blueprint.length ? 54 - 2 * value.cash : skip;
+      }
+      if (side === "A")
+        return Object.values(player.built).some((b) => b.cardId !== "core")
+          ? 8
+          : skip;
+      return canPlace || view.actions.some((a) => a.id === "build") ? 12 : skip;
+    case "agnes": {
+      if (round === 7) return player.city && !player.selected ? 40 : 14;
+      const deploy = round === 1;
+      const paidRemoval = round === 3 && side === "B";
+      if (
+        (deploy && !canPlace && !quick) ||
+        (paidRemoval && player.wallet.ore < 2)
+      )
+        return quick ? skip : 10 * value.cash;
+      if (quick) return paidRemoval ? 15 : 20;
+      // When commands can pay for the quick form, keep the main action free.
+      if (expert.markers >= 2) return 20;
+      const tactic = deploy ? 43 : paidRemoval ? 38 : 47;
+      return tactic + 10 * value.cash + (player.wallet.cash < 10 ? 6 : 0);
+    }
+    case "paul":
+      if (round === 1) {
+        const hasPiece = Object.values(view.sites).some((s) =>
+          s.slots.includes(view.me),
+        );
+        return hasPiece ? 6 : skip;
+      }
+      if (round === 3) return expert.gangSlots.length < 4 ? 14 : skip;
+      return expert.gangSlots.some(
+        (slot) => view.sites[slot.split(":")[0]]?.resource,
+      )
+        ? 12
+        : skip;
+    case "thiago":
+      return 18;
+  }
+}
+
 export function scoreChoice(c: ChoiceContext): number | undefined {
   const { view, action, kind, id, value } = c;
   const player = me(view);
   const title = view.decision?.title ?? "";
+  if (action.command.type === "ability" && action.id.startsWith("expert:"))
+    return expertScore(c);
   switch (kind) {
+    case "o:martin-explore-place":
+      return id === "place" && player.availableMarkers >= 2 && view.round >= 4
+        ? 2
+        : id === "explore"
+          ? 1
+          : 0;
     // Equal apart from a small per-game draw; with a room seed the seat's
     // taste decides (see TASTE_KINDS in bot.ts).
     case "o:entrepreneur-draft":
@@ -460,32 +492,7 @@ export function scoreChoice(c: ChoiceContext): number | undefined {
     case "o:entrepreneur-cleanup":
       if (id === "done") return 0;
       if (id === "score") return view.round >= 6 ? 6 : 2;
-      // 拓荒企业家: three markers buy a prime or one influence. Normal seats
-      // take the influence while it has somewhere to go (300 paired games:
-      // rank −.033 ± .024, +0.83 points); hard seats did not gain from it
-      // (+.009 ± .024) and keep the even pick.
-      if (id === "place" && c.difficulty === "normal")
-        return placementRoom(view) > 0 ? 6 : -1;
       return 5;
-    // 保罗's cleanup: which gang influence to lift. He takes the site's
-    // harvest, every rival on it takes the same, and the site loses one of
-    // his markers (the gang comes back to hand, so half the usual loss).
-    case "o:gang-harvest": {
-      const node = id.split(":")[0];
-      const site = view.sites[node];
-      const resource = site?.resource as Resource | undefined;
-      const each = resource ? (value[resource] ?? 0) * site.amount : 0;
-      const rivals = new Set(
-        site?.slots.filter((v): v is string => !!v && v !== view.me),
-      ).size;
-      return each - 0.5 * rivals * each - 0.5 * removalLoss(view, node);
-    }
-    // 马丁 hands one blueprint to the supply: give up the one he wants least,
-    // ideally one rivals cannot use either; covering a supply card also hides
-    // that card from them (and from him).
-    case "o:blueprint-swap":
-    case "o:blueprint-stack":
-      return blueprintTrade(view, kind, id, title);
     case "o:investment":
     case "o:basic-payment":
     case "o:build-payment":

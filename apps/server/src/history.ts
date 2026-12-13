@@ -89,14 +89,19 @@ function applyAsThen(
   state: GameState,
   playerId: string,
   command: Command,
-  openBlueprints: boolean,
+  engine: "v0.26" | "v0.28" | "v0.28.1",
 ): GameState {
-  const { mobilizePlaces: _, ...after } = applyCommand(
+  const {
+    mobilizePlaces: _,
+    legacyShift: _shift,
+    ...after
+  } = applyCommand(
     {
       ...state,
-      mobilizePlaces: true,
-      ...(state.oripathy && openBlueprints
-        ? { oripathy: { ...state.oripathy, openBlueprints } }
+      legacyShift: true,
+      mobilizePlaces: engine !== "v0.28.1",
+      ...(state.oripathy && engine === "v0.26"
+        ? { oripathy: { ...state.oripathy, openBlueprints: true } }
         : {}),
     },
     playerId,
@@ -154,11 +159,13 @@ export function rebuild(
           state = applyV024Command(state, playerId, command);
         else if (engine === "v0.25")
           state = applyV025Command(state, playerId, command);
-        else if (engine === "v0.26")
-          state = applyAsThen(state, playerId, command, true);
-        else if (engine === "v0.28")
-          state = applyAsThen(state, playerId, command, false);
-        else if (engine === "v0.28.1" || engine === "v0.29")
+        else if (
+          engine === "v0.26" ||
+          engine === "v0.28" ||
+          engine === "v0.28.1"
+        )
+          state = applyAsThen(state, playerId, command, engine);
+        else if (engine === "v0.29")
           state = applyCommand(state, playerId, command);
         else break;
       } catch {

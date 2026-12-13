@@ -63,6 +63,17 @@ function effect(s: GameState, steps: Step[]) {
 const texts = (s: GameState) => s.log.map((e) => e.text);
 
 describe("本回合使用的角色牌与持续角色的去留", () => {
+  it("极境策略结束后用授勋发动黑钢，移除不归入极境的战果", () => {
+    let s = fixture(true);
+    s.players[0].selected = "elysium";
+    s.players[0].oripathy!.awards = ["1184"];
+    s = settle(applyCommand(s, "p0", { type: "role", mode: "strategy" }));
+    s = applyCommand(s, "p0", { type: "ability", action: "award:1184" });
+    s = choose(choose(choose(s, "blacksteel:1"), "remove"), "D-1:0");
+    expect(s.sites["D-1"].slots[0]).toBeNull();
+    expect(s.players[0].played![0].hits).toBeUndefined();
+    expect(s.players[0].oripathy!.awards).not.toContain("1184");
+  });
   it("使用的角色牌和策略或计谋记在玩家身上，其他玩家也看得到，新回合清空", () => {
     let s = fixture();
     s.players[0].selected = "closure";

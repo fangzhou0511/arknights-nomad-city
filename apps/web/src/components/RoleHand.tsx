@@ -6,6 +6,7 @@ import type {
   PlayerView,
 } from "../../../../packages/rules/src/types.ts";
 import { highResolutionArt } from "../art.ts";
+import { CardFace } from "./CardArtwork.tsx";
 import type { CardDetail } from "./ActionComposer.tsx";
 import { useQuickActivate } from "../useQuickActivate.ts";
 import { gameAudio } from "../audio.ts";
@@ -322,11 +323,7 @@ export function RoleHand({
                     }
                   }}
                 >
-                  <img
-                    src={assetUrl(highResolutionArt(card.image))}
-                    alt={card.name}
-                    draggable={false}
-                  />
+                  <CardFace src={card.image} title={card.name} />
                   <span>
                     {card.name}
                     <small>
