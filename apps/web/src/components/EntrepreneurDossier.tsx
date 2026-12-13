@@ -123,10 +123,10 @@ export function EntrepreneurDossier({
               )}
               {e.entrepreneur === "paul" && (
                 <div className="dossier-counter">
-                  <span>帮派影响力</span>
-                  <b>
+                  <span>场上帮派影响力</span>
+                  <b className="dossier-counter-limit">
                     {e.gangSlots.length}
-                    <small> / 4</small>
+                    <small>/ 4</small>
                   </b>
                   <p className="dossier-counter-note">{MARKER_NOTES.paul}</p>
                 </div>
@@ -244,21 +244,6 @@ export function EntrepreneurDossier({
                   </div>
                 );
               })}
-            </div>
-            <div className="oripathy-public-status" aria-label="公共供应记录">
-              <span>
-                场上安保影响力{" "}
-                <b>
-                  {game.oripathy!.security.length}
-                  <small> / 8</small>
-                </b>
-              </span>
-              <span>
-                可签安保合约 <b>{2 - game.oripathy!.contracts.length}</b>
-              </span>
-              <span>
-                剩余授勋 <b>{game.oripathy!.awards.length}</b>
-              </span>
             </div>
           </section>
         </div>

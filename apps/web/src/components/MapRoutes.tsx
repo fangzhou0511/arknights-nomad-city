@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
   PLAYER_COLORS,
   RESOURCE_NAMES,
@@ -11,10 +11,31 @@ import type {
   PlayerView,
 } from "../../../../packages/rules/src/types.ts";
 import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
+import { ResourceToken } from "./TablePieces.tsx";
 
 const FREE_ROAD = "#c8f5a2";
 const BANK_GOLD = "#e9c46a";
 const CHOICE_CREAM = "#f4ead0";
+
+/** What a site gives, as its printed token; the name stays for readers. */
+function SiteYield({ site }: { site: PlayerView["sites"][string] }) {
+  const name = `${site.amount} ${RESOURCE_NAMES[site.resource!]}`;
+  return (
+    <span className="route-yield" role="img" aria-label={name} title={name}>
+      {site.amount}
+      <ResourceToken type={site.resource!} />
+    </span>
+  );
+}
+
+function SiteToll({ full, short }: { full: string; short: ReactNode }) {
+  return (
+    <span className="route-site-toll" title={full}>
+      <span className="route-site-toll-full">{full}</span>
+      <span aria-hidden="true">{short}</span>
+    </span>
+  );
+}
 
 export function RouteOverlay({
   game,
@@ -377,14 +398,28 @@ export function RoutePanel({
       return !offered.has(key) && offered.add(key);
     });
   const roadsNow = tollRoads(planTolls);
+  /** What a site adds to the toll: in full for readers, short on the button. */
   const siteToll = (o: NonNullable<typeof d>["options"][number]) => {
     const exempt = d?.map?.tollExemptNodes?.includes(o.target!);
-    if (o.id.startsWith("unselect:"))
-      return exempt ? " · 帮派免路费 · 已选" : " · 已选";
-    if (exempt) return " · 帮派免路费";
+    const picked = o.id.startsWith("unselect:");
     const extra = (routeCost(o.label) ?? planNow) - planNow;
-    if (extra > 0) return ` · 再付 ${extra}`;
-    return planNow > 0 ? " · 不加路费" : " · 免路费";
+    if (exempt)
+      return {
+        full: picked ? "帮派免路费 · 已选" : "帮派免路费",
+        short: "帮派免费",
+      };
+    if (picked) return { full: "已选", short: "已选" };
+    if (extra > 0)
+      return {
+        full: `再付 ${extra} 金券`,
+        short: (
+          <>
+            −{extra}
+            <ResourceToken type="cash" />
+          </>
+        ),
+      };
+    return { full: planNow > 0 ? "不加路费" : "免路费", short: "免费" };
   };
   const selectedNodes =
     d?.map?.selected ??
@@ -435,9 +470,8 @@ export function RoutePanel({
                     {selectedNodes.includes(o.target!) ? "✓ " : "+ "}
                     {o.target}
                     <small>
-                      {game.sites[o.target!].amount}{" "}
-                      {RESOURCE_NAMES[game.sites[o.target!].resource!]}
-                      {siteToll(o)}
+                      <SiteYield site={game.sites[o.target!]} />
+                      <SiteToll {...siteToll(o)} />
                     </small>
                   </button>
                 ))}

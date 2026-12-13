@@ -23,9 +23,9 @@ import { RemovalAlerts } from "./RemovalAlerts.tsx";
 import { ScoreTrack } from "./TableMotion.tsx";
 import { OriginiumFog } from "./OriginiumFog.tsx";
 import {
-  OripathyLockTip,
+  OripathyMarkerTip,
   OripathyMapMarkers,
-  type LockTip,
+  type MarkerTip,
 } from "./OripathyMapMarkers.tsx";
 import { REGION_COLORS, type RegionFocus } from "./RegionInfluence.tsx";
 import {
@@ -89,7 +89,7 @@ export function BoardMap({
   const previousCities = useRef(
     Object.fromEntries(game.players.map((p) => [p.id, p.city])),
   );
-  const [lockTip, setLockTip] = useState<LockTip | null>(null);
+  const [markerTip, setMarkerTip] = useState<MarkerTip | null>(null);
   const [landings, setLandings] = useState<
     Record<
       string,
@@ -506,7 +506,7 @@ export function BoardMap({
             </g>
           );
         })}
-        <OripathyMapMarkers game={game} tip={lockTip} onTip={setLockTip} />
+        <OripathyMapMarkers game={game} tip={markerTip} onTip={setMarkerTip} />
         {game.players
           .filter((p) => p.city)
           .map((p) => {
@@ -676,7 +676,7 @@ export function BoardMap({
         <RemovalAlerts game={game} quiet={quiet} />
         <ScoreTrack game={game} bounds={bounds} />
       </svg>
-      <OripathyLockTip game={game} tip={lockTip} />
+      <OripathyMarkerTip game={game} tip={markerTip} />
     </>
   );
 }

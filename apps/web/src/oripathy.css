@@ -160,10 +160,6 @@
 .oripathy-dilemma-history {
   display: grid;
 }
-.oripathy-public-status {
-  display: flex;
-  flex-wrap: wrap;
-}
 .oripathy-reference-list {
   display: flex;
   overflow-x: auto;
@@ -359,7 +355,9 @@
 .region-lock-body {
   fill: #f5dfbb;
 }
-.region-lock-tip {
+.map-marker-tip {
+  --tip-edge: #ddc2ff;
+  --tip-ground: #241c2c;
   position: fixed;
   z-index: 60;
   transform: translate(-50%, calc(-100% - 10px));
@@ -367,9 +365,9 @@
   gap: 3px;
   max-width: 260px;
   padding: 9px 13px 10px;
-  border: 1px solid #ddc2ff;
+  border: 1px solid var(--tip-edge);
   border-radius: 5px;
-  background: #241c2c;
+  background: var(--tip-ground);
   color: #f1e5d0;
   font:
     13px/1.5 "Microsoft YaHei",
@@ -378,36 +376,67 @@
   box-shadow: 0 6px 16px #000b;
   pointer-events: none;
 }
-.region-lock-tip::after {
+.map-marker-tip.is-gavial {
+  --tip-edge: #a9cf8e;
+  --tip-ground: #1b261d;
+}
+.map-marker-tip.is-below {
+  transform: translate(-50%, 10px);
+}
+.map-marker-tip::after {
   content: "";
   position: absolute;
-  left: 50%;
+  left: calc(50% + var(--arrow-shift, 0px));
   bottom: -6px;
   width: 10px;
   height: 10px;
-  background: #241c2c;
-  border: solid #ddc2ff;
+  background: var(--tip-ground);
+  border: solid var(--tip-edge);
   border-width: 0 1px 1px 0;
   transform: translateX(-50%) rotate(45deg);
 }
-.region-lock-tip strong {
+.map-marker-tip.is-below::after {
+  top: -6px;
+  bottom: auto;
+  border-width: 1px 0 0 1px;
+}
+.map-marker-tip strong {
   color: #e6d2ff;
   font-size: 14px;
 }
-.region-lock-tip small {
+.map-marker-tip.is-gavial strong {
+  color: #d3efb9;
+}
+.map-marker-tip small {
   color: #c9b9a2;
   font-size: 12px;
 }
-.gavial-marker {
-  fill: #1f6052;
-  stroke: #c5f1d3;
-  stroke-width: 1.5;
-  filter: drop-shadow(0 3px 3px #0008);
+/* Gavial's token: her portrait in a bone hexagon with the owner's colour. */
+.gavial-token {
+  pointer-events: auto;
+  cursor: help;
+  outline: none;
 }
-.oripathy-marker-text {
-  fill: #fff2d2;
-  font-size: 10px;
-  text-anchor: middle;
+.gavial-edge {
+  fill: #f0e3c6;
+  stroke: #17201a;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 3px 3px #000a);
+  transition: fill 150ms;
+}
+.gavial-token:is(:hover, :focus-visible, [data-open]) .gavial-edge {
+  fill: #fffaf0;
+}
+.gavial-owner {
+  fill: #24382a;
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.gavial-rim {
+  stroke: #17201a;
+  stroke-width: 1;
+  stroke-linejoin: round;
 }
 @keyframes lock-trace {
   to {

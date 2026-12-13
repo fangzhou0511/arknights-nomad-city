@@ -478,7 +478,7 @@ test("淬羽赫默锁定的区块：锁标记压在航道上也清楚，指向�
     name: `${region} 区已被锁定，查看效果`,
   });
   await expect(locks.first()).toBeVisible();
-  const tip = page.locator(".region-lock-tip");
+  const tip = page.locator(".map-marker-tip");
   await expect(tip).toHaveCount(0);
   await locks.first().hover();
   await expect(tip).toContainText(`${region} 区已锁定 · 淬羽赫默`);
@@ -501,6 +501,77 @@ test("淬羽赫默锁定的区块：锁标记压在航道上也清楚，指向�
   await expect(tip).toBeVisible();
   await page.mouse.move(5, 5);
   await expect(tip).toHaveCount(0);
+});
+
+test("嘉维尔指示物：用立绘棋子标出位置与所属玩家，指向、点按或聚焦时说明效果", async ({
+  page,
+}, info) => {
+  const { id } = await infectionFixture(page);
+  let owner = "";
+  let nodes: string[] = [];
+  const put = (node: string, seat: number) =>
+    setInfectionGame(id, (game) => {
+      owner = game.players[seat].name;
+      nodes = game.board.nodes.map((n) => n.id);
+      game.oripathy!.gavial = { owner: game.players[seat].id, node };
+      return game;
+    });
+  put("A-01", 1);
+  await page.reload();
+  const token = page.getByRole("button", { name: /百炼嘉维尔指示物/ });
+  await expect(token).toHaveAccessibleName(/位于 A-01/);
+  await expect(token.locator("image")).toHaveAttribute("href", /1323/);
+  const ring = token.locator(".gavial-owner");
+  const other = await ring.getAttribute("stroke");
+  const tip = page.locator(".map-marker-tip");
+  await expect(tip).toHaveCount(0);
+  await token.hover();
+  await expect(tip).toContainText("嘉维尔指示物 · 撼地巨斧");
+  await expect(tip).toContainText(
+    "每个收尾阶段一次：转移到相邻资源点，再移动那里的 1 个影响力",
+  );
+  await expect(tip).toContainText(`现在位于 A-01 · 由${owner}放置并执行`);
+  const shot = async (name: string) => {
+    const box = (await token.boundingBox())!;
+    await page.screenshot({
+      path: `test-results/${info.project.name}-gavial-${name}.png`,
+      clip: {
+        x: Math.max(0, box.x - 170),
+        y: Math.max(0, box.y - 130),
+        width: 360,
+        height: 300,
+      },
+    });
+  };
+  await shot("a01");
+  await page.mouse.move(5, 5);
+  await expect(tip).toHaveCount(0);
+  await token.click();
+  await expect(tip).toBeVisible();
+  await page.mouse.move(5, 5);
+  await expect(tip).toHaveCount(0);
+  await token.blur();
+  await token.focus();
+  await expect(tip).toBeVisible();
+
+  // Your own token says so, and the note stays in the window on every site.
+  for (const node of nodes) {
+    put(node, 0);
+    await page.reload();
+    await expect(token).toHaveAccessibleName(new RegExp(`位于 ${node}`));
+    await page.mouse.move(5, 5);
+    await token.hover();
+    await expect(tip).toContainText(`现在位于 ${node} · 由你放置并执行`);
+    const box = (await tip.boundingBox())!;
+    const { width, height } = page.viewportSize()!;
+    expect(box.x, node).toBeGreaterThanOrEqual(0);
+    expect(box.y, node).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, node).toBeLessThanOrEqual(width);
+    expect(box.y + box.height, node).toBeLessThanOrEqual(height);
+    if (process.env.GAVIAL_SHOTS) await shot(node);
+  }
+  expect(await ring.getAttribute("stroke")).not.toBe(other);
+  await shot("last");
 });
 
 test("梅兰德 4 级列出剩余授勋牌，已被取走的标出去向", async ({
@@ -548,6 +619,61 @@ test("梅兰德 4 级列出剩余授勋牌，已被取走的标出去向", async
   const detail = page.getByRole("dialog", { name: /持续收尾奖励/ });
   await expect(detail).toContainText("每回合收尾时获得 3 金券");
   await expect(detail.locator("img")).toHaveAttribute("src", /oripathy\/1187/);
+});
+
+test("保罗档案的帮派影响力：已放数量与上限在圆章里同一行居中", async ({
+  page,
+}, info) => {
+  const { id } = await infectionFixture(page);
+  setInfectionGame(id, (game) => {
+    const p = game.players[0];
+    p.oripathy!.entrepreneur = "paul";
+    p.oripathy!.gangSlots = Object.entries(game.sites)
+      .filter(([, s]) => s.slots.length >= 2 && !s.publicRoad)
+      .slice(0, 3)
+      .map(([sid, s]) => {
+        s.slots[1] = p.id;
+        return `${sid}:1`;
+      });
+    return game;
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "感染者档案", exact: true }).click();
+  const badge = page.locator(".dossier-counter-limit");
+  await badge.scrollIntoViewIfNeeded();
+  await expect(page.locator(".dossier-counter > span")).toHaveText(
+    "场上帮派影响力",
+  );
+  await expect(badge).toHaveText("3/ 4");
+  const { ring, text, limit } = await badge.evaluate((b) => {
+    const box = (r: DOMRect) => ({
+      x: r.x,
+      y: r.y,
+      right: r.right,
+      mid: r.y + r.height / 2,
+      centre: r.x + r.width / 2,
+    });
+    const range = document.createRange();
+    range.selectNodeContents(b);
+    return {
+      ring: box(b.getBoundingClientRect()),
+      text: box(range.getBoundingClientRect()),
+      limit: box(b.querySelector("small")!.getBoundingClientRect()),
+    };
+  });
+  expect(Math.abs(limit.mid - ring.mid)).toBeLessThan(4);
+  expect(Math.abs(text.centre - ring.centre)).toBeLessThan(2);
+  expect(text.x).toBeGreaterThan(ring.x + 3);
+  expect(text.right).toBeLessThan(ring.right - 3);
+  // What the companies have left to give is on their own boards.
+  await expect(page.locator(".oripathy-dossier")).not.toContainText("剩余授勋");
+  await expect(page.locator(".oripathy-dossier")).not.toContainText(
+    "可签安保合约",
+  );
+  await page.screenshot({
+    path: `test-results/${info.project.name}-paul-dossier.png`,
+    animations: "disabled",
+  });
 });
 
 test("岩蹄安保企业板写明安保影响力和终身合约还剩多少", async ({
