@@ -72,6 +72,7 @@ export function RoleHand({
   const hand = useRef<HTMLElement>(null);
   // The card the mouse points at, judged on the fan at rest (see aimAt).
   const [aim, setAim] = useState<number | null>(null);
+  const touchedCard = useRef<HTMLButtonElement | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancelFold = () => {
     if (closeTimer.current) clearTimeout(closeTimer.current);
@@ -128,6 +129,8 @@ export function RoleHand({
    * edge from bouncing it. Leaving the lifted card toward a card further on
    * steps to the neighbour first, so a card the lifted one hid is not skipped.
    */
+  const aimFrame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(aimFrame.current), [expanded]);
   const aimAt = (x: number, y: number): number | null => {
     if (aim !== null && hand.current) {
       const lifted = hand.current.querySelectorAll(
@@ -220,10 +223,16 @@ export function RoleHand({
         id="fan-cards"
         onPointerMove={(e) => {
           if (e.pointerType !== "mouse") return;
-          const next = expanded ? aimAt(e.clientX, e.clientY) : null;
-          if (next !== aim) setAim(next);
+          const { clientX, clientY } = e;
+          cancelAnimationFrame(aimFrame.current);
+          aimFrame.current = requestAnimationFrame(() => {
+            setAim(expanded ? aimAt(clientX, clientY) : null);
+          });
         }}
-        onPointerLeave={() => setAim(null)}
+        onPointerLeave={() => {
+          cancelAnimationFrame(aimFrame.current);
+          setAim(null);
+        }}
         onPointerEnter={(e) => {
           if (e.pointerType !== "touch") {
             cancelFold();
@@ -274,9 +283,24 @@ export function RoleHand({
                       multi.selected.length >= multi.count)
                   }
                   onPointerDown={(e) => {
-                    // Keep the release on this card while its hover/focus lift moves it.
-                    if (e.button === 0)
-                      e.currentTarget.setPointerCapture(e.pointerId);
+                    if (e.button !== 0 || !e.isPrimary) return;
+                    // Chromium may snap a fingertip on the exposed corner to the
+                    // neighbouring button. Keep both tap and double tap on the
+                    // visible card at the actual contact point.
+                    const exact =
+                      e.pointerType === "touch"
+                        ? document
+                            .elementFromPoint(e.clientX, e.clientY)
+                            ?.closest<HTMLButtonElement>("button.hand-card")
+                        : null;
+                    touchedCard.current =
+                      exact && hand.current?.contains(exact) ? exact : null;
+                    (touchedCard.current ?? e.currentTarget).setPointerCapture(
+                      e.pointerId,
+                    );
+                  }}
+                  onPointerCancel={() => {
+                    touchedCard.current = null;
                   }}
                   onPointerEnter={(e) => {
                     if (e.pointerType !== "touch")
@@ -287,10 +311,26 @@ export function RoleHand({
                       quick.touch(id, e, () => onQuickCommit(choice));
                   }}
                   onDoubleClick={(e) => {
+                    if (
+                      touchedCard.current &&
+                      touchedCard.current !== e.currentTarget
+                    )
+                      return;
                     if (choice && !trim && !disabled)
                       quick.double(id, e, () => onQuickCommit(choice));
                   }}
                   onClick={(event) => {
+                    // The synthesized click can still be retargeted after capture.
+                    const exact = touchedCard.current;
+                    if (
+                      event.detail > 0 &&
+                      exact &&
+                      exact !== event.currentTarget
+                    ) {
+                      if (exact.isConnected && event.detail === 1)
+                        exact.click();
+                      return;
+                    }
                     if (quick.quiet(id) || (!trim && event.detail > 1)) return;
                     onExpand(true);
                     if (choice && multi) multi.toggle(id);

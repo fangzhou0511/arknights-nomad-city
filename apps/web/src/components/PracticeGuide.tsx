@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { PhonePages } from "./PhonePages.tsx";
 import { RESOURCE_NAMES } from "../../../../packages/rules/src/data.ts";
 import type { Resource } from "../../../../packages/rules/src/types.ts";
@@ -11,6 +11,17 @@ export function PracticeGuide({
   practice: ReturnType<typeof usePractice>;
 }) {
   const [expanded, setExpanded] = useState(true);
+  const heading = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    // A fast skip can finish the cut before the lesson chunk arrives.
+    const focused = document.activeElement;
+    if (
+      !document.querySelector("dialog[open]") &&
+      (focused === document.body || focused?.matches(".brand"))
+    ) {
+      heading.current?.focus({ preventScroll: true });
+    }
+  }, []);
   const { snapshot, complete } = practice;
   const lesson = PRACTICE_LESSONS[snapshot.lesson];
   const kind = snapshot.game.decision?.kind;
@@ -46,6 +57,7 @@ export function PracticeGuide({
     >
       <button
         className="practice-guide-heading"
+        ref={heading}
         onClick={() => setExpanded(!expanded)}
         aria-expanded={expanded}
       >

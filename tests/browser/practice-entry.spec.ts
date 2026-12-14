@@ -1,13 +1,67 @@
 import { test, expect } from "./fixtures/test.ts";
 
+test("指南分包下载失败时可关闭窗口并继续使用首页", async ({ page }) => {
+  await page.route("**/assets/HelpCenter-*.js", (route) => route.abort());
+  await page.goto("/");
+  const hero = page.locator(".home-hero");
+  await hero.getByRole("button", { name: "拓荒指南", exact: true }).click();
+  const error = page
+    .getByRole("alert")
+    .filter({ hasText: "拓荒指南暂时无法显示" });
+  await expect(error.getByRole("button", { name: "刷新页面" })).toBeVisible();
+  await error.getByRole("button", { name: "关闭窗口" }).click();
+  await expect(page.getByRole("dialog", { name: "拓荒指南" })).toHaveCount(0);
+  await expect(
+    hero.getByRole("button", { name: "实操演习", exact: true }),
+  ).toBeEnabled();
+});
+
+test("首页按需加载棋桌和指南，快速跳过时等演习脚本就绪再聚焦", async ({
+  page,
+}) => {
+  const modules: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (/\/(GameRoom|PracticeTable|HelpCenter)-[^/]+\.js$/.test(path))
+      modules.push(path);
+  });
+  await page.goto("/");
+  const start = page.getByRole("button", { name: "实操演习", exact: true });
+  await expect(start).toBeVisible();
+  expect(modules).toEqual([]);
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/assets/PracticeTable-*.js", async (route) => {
+    await pending;
+    await route.continue();
+  });
+  try {
+    await start.click();
+    await page.getByRole("button", { name: "跳过动画" }).click();
+    await expect(page.getByRole("dialog", { name: "实操推演" })).toHaveCount(0);
+    await expect(page.locator(".practice-guide-heading")).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(page.locator(".practice-guide-heading")).toBeFocused();
+  expect(modules.some((path) => path.includes("/PracticeTable-"))).toBe(true);
+});
+
 test("主视觉票签可触达，进入与退出实操播放独立过场并保留练习", async ({
   page,
+  baseURL,
 }, info) => {
   const errors: string[] = [];
   const posts: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("request", (request) => {
-    if (request.method() === "POST") posts.push(request.url());
+    if (
+      request.method() === "POST" &&
+      new URL(request.url()).origin === new URL(baseURL!).origin
+    )
+      posts.push(request.url());
   });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");

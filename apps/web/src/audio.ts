@@ -108,7 +108,7 @@ class GameAudio {
     for (const file of new Set(
       Object.values(AUDIO_CUES).map((cue) => cue.file),
     ))
-      this.file(file);
+      if (!this.buffers.has(file)) this.file(file);
     void this.loadMusic();
     void this.roleVoices.load();
   }
@@ -118,7 +118,14 @@ class GameAudio {
         file,
         assetFetch("/audio/sfx/" + file + ".mp3")
           .then((response) => (response.ok ? response.arrayBuffer() : null))
-          .catch(() => null),
+          .then((bytes) => {
+            if (!bytes) this.files.delete(file);
+            return bytes;
+          })
+          .catch(() => {
+            this.files.delete(file);
+            return null;
+          }),
       );
     return this.files.get(file)!;
   }
@@ -126,10 +133,20 @@ class GameAudio {
     if (!this.buffers.has(file)) {
       const promise = this.file(file)
         .then(async (bytes) => {
-          if (!bytes || !this.context) return null;
-          return this.context.decodeAudioData(bytes.slice(0));
+          if (!bytes || !this.context) {
+            this.buffers.delete(file);
+            return null;
+          }
+          const decoded = await this.context.decodeAudioData(bytes.slice(0));
+          // 解码完成后立即释放原始压缩字节流，避免双份音频内存驻留
+          this.files.delete(file);
+          return decoded;
         })
-        .catch(() => null);
+        .catch(() => {
+          this.files.delete(file);
+          this.buffers.delete(file);
+          return null;
+        });
       this.buffers.set(file, promise);
     }
     return this.buffers.get(file)!;

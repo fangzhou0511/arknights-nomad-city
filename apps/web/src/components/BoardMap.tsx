@@ -2,6 +2,7 @@ import { assetUrl } from "../resource-media.ts";
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEvent,
@@ -81,7 +82,8 @@ export function BoardMap({
   /** In a review: no note when the table changes. */
   quiet?: boolean;
 }) {
-  game = displayBoard(game);
+  const source = game;
+  game = useMemo(() => displayBoard(source), [source]);
   const me = game.players.find((p) => p.id === game.me);
   const quick = useQuickActivate();
   const decision = game.decision;
