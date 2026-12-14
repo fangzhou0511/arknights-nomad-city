@@ -22,6 +22,8 @@ export type RoomView = {
   oripathy?: boolean;
   expert?: boolean;
   pendingRulings?: boolean;
+  /** Ids of the fan-made cards the host chose for this table. */
+  fanCards?: string[];
   isPublic?: boolean;
   targetPlayers?: PlayerCount;
   phase: string;

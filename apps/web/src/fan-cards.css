@@ -1,0 +1,356 @@
+/* 应用同人：选局界面的入口和选卡窗口。 */
+.permit-fan {
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+.departure-stage .permit-fan.permit-expansion {
+  border-left-color: #6d5a86;
+}
+.departure-stage .permit-fan.permit-expansion.enabled {
+  background: #b9aac555;
+}
+.departure-stage .permit-fan.permit-expansion.enabled .permit-expansion-icon {
+  background: #6d5a86;
+  border-color: #6d5a86;
+}
+.modal.fan-window {
+  --fan-ink: #292720;
+  --fan-muted: #665a46;
+  --fan-line: #b9a681;
+  --fan-on: #6d5a86;
+  width: min(1080px, calc(100vw - 32px));
+  height: min(820px, calc(100dvh - 32px));
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--fan-line);
+  border-radius: 0;
+  background: #ece1c7;
+  color: var(--fan-ink);
+}
+.modal.fan-window[open] {
+  display: flex;
+  flex-direction: column;
+}
+.modal.dossier-window.fan-window > .modal-heading {
+  flex: none;
+  margin: 0;
+  background: #292720;
+  color: #f1e5ca;
+  border-bottom-color: #aa8855;
+}
+.modal.dossier-window.fan-window > .modal-heading button {
+  color: #f1e5ca;
+}
+.fan-window button:focus-visible {
+  outline: 3px solid #986f32;
+  outline-offset: 2px;
+}
+.fan-tabs {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: #d8c9a6;
+  border-bottom: 1px solid var(--fan-line);
+}
+.fan-tabs button {
+  min-height: 56px;
+  padding: 8px;
+  background: transparent;
+  border-bottom: 3px solid transparent;
+  color: var(--fan-muted);
+  font-size: 15px;
+  font-weight: 700;
+}
+.fan-tabs button[aria-pressed="true"] {
+  background: #ece1c7;
+  color: var(--fan-ink);
+  border-bottom-color: var(--fan-on);
+}
+.fan-tabs small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+}
+.fan-tabs small.chosen {
+  color: var(--fan-on);
+  font-weight: 700;
+}
+.fan-toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 24px;
+  border-bottom: 1px dashed var(--fan-line);
+}
+.fan-toolbar p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--fan-muted);
+}
+.fan-toolbar > div {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.fan-toolbar button,
+.fan-view {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--fan-line);
+  border-radius: 0;
+  background: #faf2de;
+  color: var(--fan-ink);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.fan-toolbar button:disabled {
+  opacity: 0.45;
+}
+.fan-grid {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  align-content: start;
+  gap: 20px 16px;
+  padding: 20px 24px;
+}
+.fan-grid.wide {
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+}
+.fan-grid article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: center;
+  gap: 8px;
+}
+.fan-card {
+  grid-column: 1 / -1;
+  position: relative;
+  padding: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #3a352b;
+  box-shadow: 0 2px 6px #29272055;
+  transition:
+    transform 160ms,
+    box-shadow 160ms;
+}
+.fan-card:hover {
+  transform: translateY(-2px);
+}
+.fan-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 600 / 850;
+  object-fit: cover;
+  filter: saturate(0.7) brightness(0.9);
+  transition: filter 160ms;
+}
+.fan-grid.wide .fan-card img {
+  aspect-ratio: 930 / 600;
+}
+.fan-card:hover img,
+article.chosen .fan-card img {
+  filter: none;
+}
+article.chosen .fan-card {
+  box-shadow:
+    0 0 0 4px var(--fan-on),
+    0 4px 10px #29272066;
+}
+.fan-card i {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #f1e5ca;
+  border-radius: 50%;
+  background: #292720aa;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 700;
+}
+article.chosen .fan-card i {
+  background: var(--fan-on);
+  color: #fff;
+}
+.fan-grid strong,
+.fan-footer strong {
+  display: block;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.fan-grid article small,
+.fan-footer small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--fan-muted);
+}
+.fan-grid article .fan-waiting {
+  color: #943a2f;
+  font-weight: 600;
+}
+.fan-view {
+  align-self: start;
+  padding-inline: 10px;
+}
+.fan-footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 24px;
+  background: #d8c9a6;
+  border-top: 1px solid var(--fan-line);
+}
+.fan-footer p {
+  margin: 0;
+}
+.fan-footer .primary-button {
+  flex: none;
+  min-height: 44px;
+  padding-inline: 28px;
+}
+.fan-sheet {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  align-content: start;
+  gap: 20px;
+  padding: 20px 24px;
+}
+.fan-sheet figure {
+  margin: 0;
+}
+.fan-sheet img {
+  display: block;
+  width: 100%;
+  border-radius: 6px;
+}
+.fan-sheet figcaption {
+  margin-top: 6px;
+  text-align: center;
+  font-size: 13px;
+}
+.fan-sheet.single {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  align-content: stretch;
+}
+.fan-sheet.single figure {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  height: 100%;
+  min-height: 0;
+}
+.fan-sheet.single img {
+  width: auto;
+  max-width: 100%;
+  max-height: 100%;
+}
+.dossier-facts .dossier-fan dt {
+  flex: none;
+  white-space: nowrap;
+}
+.dossier-facts .dossier-fan small {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.6;
+  opacity: 0.8;
+}
+@media (max-width: 640px) {
+  .fan-tabs button {
+    font-size: 13px;
+    padding-inline: 2px;
+  }
+  .fan-toolbar,
+  .fan-footer {
+    padding: 8px 12px;
+  }
+  .fan-toolbar p {
+    font-size: 12px;
+  }
+  .fan-grid,
+  .fan-sheet {
+    padding: 12px;
+  }
+  .fan-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+  .fan-grid.wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fan-grid:not(.wide) article {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fan-grid:not(.wide) .fan-view {
+    width: 100%;
+  }
+}
+/* Phones on their side: keep the height for the cards. */
+@media (max-height: 480px) {
+  .modal.fan-window {
+    height: calc(100dvh - 8px);
+  }
+  .fan-tabs button {
+    min-height: 36px;
+    padding: 4px;
+    font-size: 13px;
+  }
+  .fan-tabs small {
+    display: inline;
+    margin-left: 6px;
+  }
+  .fan-toolbar,
+  .fan-footer {
+    padding: 4px 16px;
+  }
+  .fan-footer p {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 12px;
+  }
+  .fan-footer .primary-button {
+    min-height: 36px;
+  }
+  .fan-grid,
+  .fan-sheet {
+    padding: 10px 16px;
+  }
+  .fan-grid:not(.wide) {
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  }
+  .fan-grid.wide {
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  }
+  .fan-grid:not(.wide) article {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fan-card,
+  .fan-card img {
+    transition: none;
+  }
+}

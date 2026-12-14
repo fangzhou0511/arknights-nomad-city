@@ -17,6 +17,7 @@ import {
   ORIPATHY_ENTERPRISE_TEXT,
   oripathyEnterpriseImage,
 } from "../packages/rules/src/oripathy-data.ts";
+import { isFanId } from "../packages/rules/src/fan/index.ts";
 import oripathyEvidence from "../assets/oripathy-evidence.json" with { type: "json" };
 import originalLabs from "../assets/original-labs.json" with { type: "json" };
 const baseFacilities = FACILITIES.filter((f) => !f.expansion).reduce(
@@ -107,7 +108,7 @@ const catalog = {
       addedOption: "失去 1 分，选择一家企业提升一级并触发其企业特效",
     },
   ],
-  patterns: PATTERNS.map((p) => ({
+  patterns: PATTERNS.filter((p) => !isFanId(p.id)).map((p) => ({
     ...p,
     copies: 1,
     evidence: [

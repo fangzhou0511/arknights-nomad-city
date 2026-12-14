@@ -53,6 +53,34 @@ it("三类来信独立入库，重试只产生一条记录，正文仅维护者�
   expect(app.store.count()).toBe(0);
 });
 
+it("建房时保存同人卡选择：只收目录里的编号，去重并按目录排序", async () => {
+  const { app, url } = await start();
+  const create = async (fanCards: unknown) => {
+    const { status, body } = await post(url + "/api/rooms", {
+      name: "房主",
+      fanCards,
+    });
+    expect(status).toBe(201);
+    expect(app.store.get(body.room.id)!.fanCards).toEqual(body.room.fanCards);
+    return body.room.fanCards;
+  };
+  expect(
+    await create(["pattern-325", "role-191", "role-191", "unknown", 7, null]),
+  ).toEqual(["role-191", "pattern-325"]);
+  expect(await create(undefined)).toEqual([]);
+  expect(await create("role-191")).toEqual([]);
+
+  const { body } = await post(url + "/api/rooms", {
+    name: "房主",
+    fanCards: ["entrepreneur-mizuki"],
+  });
+  expect(body.room).toMatchObject({
+    expansion: true,
+    oripathy: true,
+    expert: true,
+  });
+});
+
 it("来信校验类别、正文、编号，拒绝覆盖已有来信", async () => {
   const { url } = await start();
   const endpoint = url + "/api/feedback";

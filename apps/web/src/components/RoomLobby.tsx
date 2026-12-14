@@ -11,6 +11,11 @@ import {
   capacity,
   type PlayerCount,
 } from "../../../../packages/shared/lobby.ts";
+import {
+  FAN_CARDS,
+  fanCounts,
+  fanReady,
+} from "../../../../packages/shared/fan-cards.ts";
 import { RoomRecruitment } from "./RoomRecruitment.tsx";
 import { useDisplayMode } from "../display-mode.ts";
 import { PhonePages } from "./PhonePages.tsx";
@@ -333,6 +338,29 @@ export function RoomLobby({
                     : "铸基者 · 基础版"}
               </dd>
             </div>
+            {!!room.fanCards?.length && (
+              <div className="dossier-fan">
+                <dt>同人卡</dt>
+                <dd>
+                  {fanCounts(room.fanCards).join(" · ")}
+                  {[true, false].map((ready) => {
+                    const names = FAN_CARDS.filter(
+                      (card) =>
+                        room.fanCards!.includes(card.id) &&
+                        fanReady(card.id) === ready,
+                    ).map((card) => card.name);
+                    return (
+                      names.length > 0 && (
+                        <small key={String(ready)}>
+                          {!ready && "未实装，不进牌池："}
+                          {names.join("、")}
+                        </small>
+                      )
+                    );
+                  })}
+                </dd>
+              </div>
+            )}
             <div>
               <dt>拓荒周期</dt>
               <dd>8 回合</dd>

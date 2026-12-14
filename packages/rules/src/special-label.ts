@@ -1,4 +1,5 @@
 import { PATTERN_BY_ID } from "./data.ts";
+import { fanSpecialText } from "./fan/index.ts";
 import type { Player } from "./types.ts";
 
 /**
@@ -44,7 +45,7 @@ export function specialEffectText(
       case "o-offices":
         return "同一家企业提升两次并触发特效";
       default:
-        return pattern.description;
+        return fanSpecialText(patternId, markers) ?? pattern.description;
     }
   })();
   if (pattern.level !== 2) return effect;

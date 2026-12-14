@@ -25,6 +25,7 @@ import { useHoverTip } from "./HoverTip.tsx";
 import { HubsLeft, buildsHub, facilityDetail } from "./HubsLeft.tsx";
 import { OwnWallet } from "./ResourceStock.tsx";
 import { uniqueConflict } from "../../../../packages/rules/src/unique.ts";
+import { fanDeclaredText } from "../../../../packages/rules/src/fan/index.ts";
 
 export function SupplyWindow({
   game,
@@ -273,6 +274,8 @@ function PatternDeclarers({
             {effect === "military" &&
               ` · 执行放 ${Math.min(3, times)} 个影响力`}
             {effect === "outpost" && ` · 执行移动 ${times} 次`}
+            {fanDeclaredText(patternId, times) &&
+              ` · ${fanDeclaredText(patternId, times)}`}
           </span>
         </li>
       ))}

@@ -52,6 +52,8 @@ import {
 } from "./components/ExpeditionEntry.tsx";
 import { RoomLobby } from "./components/RoomLobby.tsx";
 import { LobbyWindow } from "./components/LobbyWindow.tsx";
+import { FanCardWindow } from "./components/FanCardWindow.tsx";
+import { fanAllowed, fanMode } from "../../../packages/shared/fan-cards.ts";
 import { useMatchmaking } from "./useMatchmaking.ts";
 import { lobbyRequest } from "./lobby-api.ts";
 import {
@@ -135,6 +137,7 @@ import "./table-copy.css";
 import "./feedback-desk.css";
 import "./field-station.css";
 import "./role-skill-reveal.css";
+import "./fan-cards.css";
 import { PhonePages } from "./components/PhonePages.tsx";
 import { EntrepreneurPortrait } from "./components/EntrepreneurPortrait.tsx";
 import {
@@ -185,6 +188,19 @@ function App() {
   const [expert, setExpert] = useState(true);
   // Stays false while the lobby's trial-rulings switch is hidden (see ExpeditionPermit).
   const [pendingRulings, setPendingRulings] = useState(false);
+  const [fanCards, setFanCards] = useState<string[]>([]);
+  const [fanWindow, setFanWindow] = useState(false);
+  /** Switching an expansion off also drops the fan cards that need it. */
+  function setMode(mode: {
+    expansion: boolean;
+    oripathy: boolean;
+    expert: boolean;
+  }) {
+    setExpansion(mode.expansion);
+    setOripathy(mode.oripathy);
+    setExpert(mode.expert);
+    setFanCards((ids) => fanAllowed(ids, mode));
+  }
   const [isPublic, setPublic] = useState(false);
   const [targetPlayers, setPlayers] = useState<PlayerCount>(null);
   const [discovery, setDiscovery] = useState<"match" | "rooms" | null>(null);
@@ -296,6 +312,7 @@ function App() {
             oripathy,
             expert,
             pendingRulings,
+            fanCards,
             isPublic,
             targetPlayers,
           }),
@@ -477,30 +494,40 @@ function App() {
           expert={expert}
           pendingRulings={pendingRulings}
           onPendingRulings={setPendingRulings}
+          fanCards={fanCards}
+          onFanCards={() => setFanWindow(true)}
           isPublic={isPublic}
           targetPlayers={targetPlayers}
           onPublic={setPublic}
           onPlayers={setPlayers}
           onDiscover={setDiscovery}
-          onOripathy={(enabled) => {
-            setOripathy(enabled);
-            if (enabled) setExpansion(true);
-          }}
-          onExpert={setExpert}
+          onOripathy={(enabled) =>
+            setMode({
+              expansion: expansion || enabled,
+              oripathy: enabled,
+              expert,
+            })
+          }
+          onExpert={(enabled) =>
+            setMode({ expansion, oripathy, expert: enabled })
+          }
           loading={loading}
           error={entryError}
           onName={setName}
           onCode={setEntryCode}
-          onExpansion={(enabled) => {
-            setExpansion(enabled);
-            if (!enabled) setOripathy(false);
-          }}
+          onExpansion={(enabled) =>
+            setMode({
+              expansion: enabled,
+              oripathy: enabled && oripathy,
+              expert,
+            })
+          }
           onEnter={enter}
           onResumeGame={resumeSaved}
           onHome={home}
           onGuide={() => setGuide("tutorial")}
           onPractice={() => practice.start()}
-          paused={!!guide || help || audioSettings}
+          paused={!!guide || help || audioSettings || fanWindow}
         />
       ) : activeRoom ? (
         <GameRoom
@@ -531,6 +558,16 @@ function App() {
           match={matching}
           onJoin={joinPublic}
           onClose={() => setDiscovery(null)}
+        />
+      )}
+      {fanWindow && (
+        <FanCardWindow
+          selected={fanCards}
+          onChange={(ids) => {
+            setMode(fanMode(ids, { expansion, oripathy, expert }));
+            setFanCards(ids);
+          }}
+          onClose={() => setFanWindow(false)}
         />
       )}
       {claimTarget && (

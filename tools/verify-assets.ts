@@ -13,9 +13,13 @@ import {
   ENTREPRENEURS,
   oripathyArt,
 } from "../packages/rules/src/oripathy-data.ts";
+import { isFanId } from "../packages/rules/src/fan/index.ts";
 const root = resolve("apps/web/public");
 const images = new Set(
-  [...FACILITIES, ...ROLES, ...EVENTS, ...PATTERNS].map((x) => x.image),
+  [...FACILITIES, ...ROLES, ...EVENTS, ...PATTERNS]
+    // Fan pictures are made locally and stay out of the repository.
+    .filter((x) => !isFanId(x.id))
+    .map((x) => x.image),
 );
 for (const image of Object.values(ENTERPRISE_IMAGES)) {
   images.add(image);

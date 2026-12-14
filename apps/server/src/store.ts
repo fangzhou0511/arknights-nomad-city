@@ -32,6 +32,8 @@ export type Room = {
   expert?: boolean;
   /** Trial rulings for three Oripathy roles (see pendingRulings in the rules). */
   pendingRulings?: boolean;
+  /** Fan-made cards the host chose; see packages/shared/fan-cards.ts. */
+  fanCards?: string[];
   /** Missing fields in existing invitation rooms remain private/unrestricted. */
   isPublic?: boolean;
   targetPlayers?: PlayerCount;

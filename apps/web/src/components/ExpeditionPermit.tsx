@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { MyGames } from "./MyGames.tsx";
 import { RecruitmentOptions } from "./RecruitmentOptions.tsx";
 import type { PlayerCount } from "../../../../packages/shared/lobby.ts";
+import { fanCounts } from "../../../../packages/shared/fan-cards.ts";
 
 export function ExpeditionPermit({
   code,
@@ -12,6 +13,8 @@ export function ExpeditionPermit({
   expert,
   pendingRulings,
   onPendingRulings,
+  fanCards,
+  onFanCards,
   onOripathy,
   onExpert,
   loading,
@@ -37,6 +40,9 @@ export function ExpeditionPermit({
   /** Trial rulings for 阿米娅, 缪尔赛思 and 百炼嘉维尔, off by default. */
   pendingRulings: boolean;
   onPendingRulings: (enabled: boolean) => void;
+  /** Ids of the fan-made cards chosen for the new room. */
+  fanCards: string[];
+  onFanCards: () => void;
   onOripathy: (enabled: boolean) => void;
   onExpert: (enabled: boolean) => void;
   loading: boolean;
@@ -197,6 +203,30 @@ export function ExpeditionPermit({
             )}
             */}
           </div>
+        )}
+        {!code && (
+          <button
+            type="button"
+            className={`permit-expansion permit-fan ${fanCards.length ? "enabled" : ""}`}
+            aria-haspopup="dialog"
+            onClick={onFanCards}
+            disabled={loading}
+          >
+            <span className="permit-expansion-icon" aria-hidden="true">
+              ✦
+            </span>
+            <span>
+              <strong>应用同人</strong>
+              <small>
+                {fanCards.length
+                  ? fanCounts(fanCards).join(" · ")
+                  : "挑选同人企业家、角色、设施与城市样式"}
+              </small>
+            </span>
+            <b aria-hidden="true">
+              {fanCards.length ? `已选 ${fanCards.length}` : "挑选"}
+            </b>
+          </button>
         )}
         {!code && (
           <p className="permit-edition" aria-live="polite">

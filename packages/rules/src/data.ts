@@ -7,6 +7,7 @@ import {
 } from "./oripathy-data.ts";
 import type { Facility, Reward, Role, BoardDef, Resource } from "./types.ts";
 import { COMPLETE_RHINE_RULES } from "./original-labs.ts";
+import { FAN_PATTERNS } from "./fan/index.ts";
 export const RULES_VERSION = "founders-2023.1";
 /** Printed maps: four players open at 4, three at 5; two-player appendix p.23 overrides to 6. */
 export function redZoneOpensAt(playerCount: number): number {
@@ -575,6 +576,7 @@ export type Pattern = {
 };
 export const PATTERNS: Pattern[] = [
   ...ORIPATHY_PATTERNS,
+  ...FAN_PATTERNS,
   {
     id: "military",
     name: "军工化区域",

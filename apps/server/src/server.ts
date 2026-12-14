@@ -51,6 +51,7 @@ import { Matchmaker, lobbyFilters, playerCount } from "./matchmaking.ts";
 import { SeatClaims, type Claim, type ClaimStatus } from "./seat-claims.ts";
 import { TABLE_ACTIONS, activeVote, tableAction } from "./table-actions.ts";
 import { capacity, modeFor } from "../../../packages/shared/lobby.ts";
+import { fanMode, fanSelection } from "../../../packages/shared/fan-cards.ts";
 import {
   CHAT_HISTORY,
   CHAT_LIMIT,
@@ -289,6 +290,7 @@ export function createGameServer(options: ServerOptions = {}) {
       oripathy: !!room.oripathy,
       expert: !!room.expert,
       pendingRulings: !!room.pendingRulings,
+      fanCards: room.fanCards ?? [],
       isPublic: !!room.isPublic,
       targetPlayers: room.targetPlayers ?? null,
       revision: room.revision,
@@ -879,14 +881,18 @@ export function createGameServer(options: ServerOptions = {}) {
               id = randomBytes(4).toString("hex").slice(0, 6).toUpperCase();
             } while (store.get(id));
             const date = new Date().toISOString();
-            const room: Room = {
-              id,
-              hostId: seat.id,
+            const fanCards = fanSelection(input.fanCards);
+            const mode = fanMode(fanCards, {
               expansion: input.expansion === true || input.oripathy === true,
               oripathy: input.oripathy === true,
               expert: input.oripathy === true && input.expert === true,
-              pendingRulings:
-                input.oripathy === true && input.pendingRulings === true,
+            });
+            const room: Room = {
+              id,
+              hostId: seat.id,
+              ...mode,
+              pendingRulings: mode.oripathy && input.pendingRulings === true,
+              fanCards,
               isPublic: input.isPublic === true,
               targetPlayers: playerCount(input.targetPlayers),
               revision: 0,
@@ -1500,6 +1506,7 @@ export function createGameServer(options: ServerOptions = {}) {
               oripathy: room.oripathy,
               expert: room.expert,
               pendingRulings: room.pendingRulings,
+              fanCards: room.fanCards,
               seed: randomBytes(4).readUInt32LE(),
               // Seats follow join order, so the host would always start.
               first: randomInt(room.seats.length),

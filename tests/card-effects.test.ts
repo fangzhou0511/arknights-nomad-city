@@ -12,6 +12,7 @@ import {
   ROLE_BY_ID,
   VERIFIED_ENTERPRISES,
 } from "../packages/rules/src/data.ts";
+import { isFanId } from "../packages/rules/src/fan/index.ts";
 import type { GameState, Resource, Step } from "../packages/rules/src/types.ts";
 
 function choose(s: GameState, id?: string) {
@@ -483,7 +484,7 @@ describe("企业升级与连锁裁定", () => {
 });
 
 describe("城市样式和收尾边界", () => {
-  it.each(PATTERNS.filter((p) => !p.oripathy))(
+  it.each(PATTERNS.filter((p) => !p.oripathy && !isFanId(p.id)))(
     "$name：宣告得分和特殊行动可自动裁定",
     (pattern) => {
       let s = fixture();

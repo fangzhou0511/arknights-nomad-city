@@ -1,0 +1,174 @@
+import { useState } from "react";
+import {
+  FAN_CARDS,
+  FAN_CATEGORIES,
+  fanCounts,
+  fanImage,
+  fanReady,
+  fanSelection,
+  type FanCard,
+  type FanCategory,
+} from "../../../../packages/shared/fan-cards.ts";
+import { assetUrl } from "../resource-media.ts";
+import { Modal } from "./Modal.tsx";
+
+const HINTS: Record<FanCategory, string> = {
+  entrepreneur: "加入可选企业家。选入会自动打开感染者专家规则。",
+  role: "与罗德岛干员混洗，抽回原来的数量。选入会自动打开企业扩展。",
+  facility: "与设施牌混洗，抽回原来的数量。高档写字楼需要企业扩展。",
+  pattern: "放进样式池，按规则随机抽取。选入会自动打开企业扩展。",
+};
+
+/** Lets the host pick which fan-made cards join the next table. */
+export function FanCardWindow({
+  selected,
+  onChange,
+  onClose,
+}: {
+  selected: string[];
+  onChange: (ids: string[]) => void;
+  onClose: () => void;
+}) {
+  const [category, setCategory] = useState<FanCategory>("entrepreneur");
+  const [viewing, setViewing] = useState<FanCard | null>(null);
+  const cards = FAN_CARDS.filter((card) => card.category === category);
+  const current = FAN_CATEGORIES.find((item) => item.id === category)!;
+  const ids = cards.map((card) => card.id);
+  const chosen = ids.filter((id) => selected.includes(id)).length;
+  const waiting = selected.filter((id) => !fanReady(id)).length;
+  const set = (changed: string[], on: boolean) =>
+    onChange(
+      fanSelection(
+        on
+          ? [...selected, ...changed]
+          : selected.filter((id) => !changed.includes(id)),
+      ),
+    );
+  return (
+    <>
+      <Modal
+        title="应用同人"
+        className="dossier-window fan-window"
+        paged={false}
+        onClose={onClose}
+      >
+        <div className="fan-tabs" role="group" aria-label="同人卡分类">
+          {FAN_CATEGORIES.map((item) => {
+            const all = FAN_CARDS.filter((card) => card.category === item.id);
+            const count = all.filter((c) => selected.includes(c.id)).length;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={item.id === category}
+                onClick={() => setCategory(item.id)}
+              >
+                {item.name}
+                <small className={count ? "chosen" : ""}>
+                  {count} / {all.length}
+                </small>
+              </button>
+            );
+          })}
+        </div>
+        <div className="fan-toolbar">
+          <p>{HINTS[category]}</p>
+          <div>
+            <button
+              type="button"
+              disabled={chosen === ids.length}
+              onClick={() => set(ids, true)}
+            >
+              全选{current.name}
+            </button>
+            <button
+              type="button"
+              disabled={!chosen}
+              onClick={() => set(ids, false)}
+            >
+              清空
+            </button>
+          </div>
+        </div>
+        <div
+          className={`fan-grid ${category === "pattern" ? "wide" : ""}`}
+          key={category}
+        >
+          {cards.map((card) => {
+            const on = selected.includes(card.id);
+            const ready = fanReady(card.id);
+            return (
+              <article key={card.id} className={on ? "chosen" : ""}>
+                <button
+                  type="button"
+                  className="fan-card"
+                  aria-pressed={on}
+                  aria-label={`${card.name}${card.note ? `，${card.note}` : ""}${ready ? "" : "，未实装"}`}
+                  onClick={() => set([card.id], !on)}
+                >
+                  <img
+                    src={assetUrl(fanImage(card.images[0].file))}
+                    alt=""
+                    draggable={false}
+                  />
+                  <i aria-hidden="true">{on ? "✓" : ""}</i>
+                </button>
+                <div>
+                  <strong>{card.name}</strong>
+                  {card.note && <small>{card.note}</small>}
+                  {!ready && <small className="fan-waiting">未实装</small>}
+                </div>
+                <button
+                  type="button"
+                  className="fan-view"
+                  aria-label={`查看${card.name}大图`}
+                  onClick={() => setViewing(card)}
+                >
+                  {card.images.length > 1
+                    ? `看全部 ${card.images.length} 张`
+                    : "看大图"}
+                </button>
+              </article>
+            );
+          })}
+        </div>
+        <div className="fan-footer">
+          <p aria-live="polite">
+            <strong>
+              {selected.length
+                ? `已选：${fanCounts(selected).join(" · ")}`
+                : "还没有选同人卡"}
+            </strong>
+            {waiting > 0 && (
+              <small>其中 {waiting} 项未实装，开局时不会进牌池。</small>
+            )}
+          </p>
+          <button type="button" className="primary-button" onClick={onClose}>
+            选好了
+          </button>
+        </div>
+      </Modal>
+      {viewing && (
+        <Modal
+          title={viewing.name}
+          className="dossier-window fan-window fan-viewer"
+          paged={false}
+          onClose={() => setViewing(null)}
+        >
+          <div
+            className={`fan-sheet ${viewing.category === "pattern" ? "wide" : ""} ${viewing.images.length === 1 ? "single" : ""}`}
+          >
+            {viewing.images.map((image) => (
+              <figure key={image.file}>
+                <img src={assetUrl(fanImage(image.file))} alt={image.caption} />
+                {viewing.images.length > 1 && (
+                  <figcaption>{image.caption}</figcaption>
+                )}
+              </figure>
+            ))}
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}

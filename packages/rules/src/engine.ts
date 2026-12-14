@@ -2,6 +2,7 @@ import {
   ORIPATHY_ENTERPRISE_TEXT,
   oripathyEnterpriseImage,
 } from "./oripathy-data.ts";
+import { executeFan, fanContent, fanSpecial, isFanId } from "./fan/index.ts";
 import { batchChoice } from "./batch-choices.ts";
 import { ownedSlotText, slotText } from "./slot-label.ts";
 import { uniqueConflict } from "./unique.ts";
@@ -26,6 +27,7 @@ import {
   ENTREPRENEURS,
 } from "./oripathy-data.ts";
 import { executeOripathy, oripathyRoleSteps } from "./oripathy-effects.ts";
+import type { OripathyRuntime } from "./oripathy-effects.ts";
 import {
   BASIC,
   BASE_ROLES,
@@ -976,6 +978,8 @@ export function createGame(
     expert?: boolean;
     /** Trial rulings for three Oripathy roles; see pendingRulings. */
     pendingRulings?: boolean;
+    /** Chosen fan cards; the ones with rules are shuffled into the pools. */
+    fanCards?: string[];
     seed?: number;
     /**
      * Seat index of the first round's starting player (大总统). Defaults to
@@ -999,6 +1003,7 @@ export function createGame(
   // Seats in turn order from the starting player.
   const order = players.map((_, i) => players[(first + i) % players.length]);
   const expansion = !!config.expansion || !!config.oripathy;
+  const fan = fanContent(config.fanCards);
   const board = boardFor(players.length);
   const s: GameState = {
     rulesVersion: config.oripathy ? ORIPATHY_RULES_VERSION : RULES_VERSION,
@@ -1007,7 +1012,10 @@ export function createGame(
       ? {
           oripathy: {
             expert: !!config.expert,
-            entrepreneurs: ENTREPRENEURS.map((v) => v.id),
+            entrepreneurs: [
+              ...ENTREPRENEURS.map((v) => v.id).filter((v) => !isFanId(v)),
+              ...fan.entrepreneurs,
+            ],
             security: [],
             contracts: [],
             awards: ["1184", "1185", "1186", "1187"],
@@ -1091,10 +1099,14 @@ export function createGame(
     finalScores: [],
     winners: [],
   };
-  s.facilityDeck = shuffle(
-    s,
+  // Fan cards join the official ones, and as many as before stay in the game.
+  // The rest go back to the box: nothing records or announces which.
+  const blend = (official: string[], added: string[]) =>
+    shuffle(s, [...official, ...added]).slice(0, official.length);
+  s.facilityDeck = blend(
     FACILITIES.filter(
       (f) =>
+        !isFanId(f.id) &&
         f.id !== "core" &&
         !f.id.startsWith("extension-") &&
         (s.expansion || !f.expansion) &&
@@ -1103,6 +1115,7 @@ export function createGame(
     ).flatMap((f) =>
       Array.from({ length: f.copies }, (_, i) => `${f.id}@${i}`),
     ),
+    fan.facilities,
   );
   refill(s);
   for (const tier of ["green", "yellow", "red"])
@@ -1112,32 +1125,28 @@ export function createGame(
         (e) => e.tier === tier && (players.length === 4 || !e.fourOnly),
       ).map((e) => e.id),
     );
+  const patternPool = (level: 1 | 2) =>
+    PATTERNS.filter(
+      (p) => p.level === level && !isFanId(p.id) && (s.oripathy || !p.oripathy),
+    )
+      .map((p) => p.id)
+      .concat(fan.patterns.filter((v) => PATTERN_BY_ID[v].level === level));
   s.patterns = s.expansion
     ? [
-        ...shuffle(
-          s,
-          PATTERNS.filter(
-            (p) => p.level === 1 && (s.oripathy || !p.oripathy),
-          ).map((p) => p.id),
-        ).slice(0, 4),
-        ...shuffle(
-          s,
-          PATTERNS.filter(
-            (p) => p.level === 2 && (s.oripathy || !p.oripathy),
-          ).map((p) => p.id),
-        ).slice(0, 2),
+        ...shuffle(s, patternPool(1)).slice(0, 4),
+        ...shuffle(s, patternPool(2)).slice(0, 2),
       ]
-    : PATTERNS.filter((p) => !p.expansion).map((p) => p.id);
+    : PATTERNS.filter((p) => !p.expansion && !isFanId(p.id)).map((p) => p.id);
   if (s.expansion) {
     s.enterpriseDeck = shuffle(s, [
       ...VERIFIED_ENTERPRISES,
       ...(s.oripathy ? ["stonehoove", "maylander"] : []),
     ]);
-    s.operativeDeck = shuffle(
-      s,
+    s.operativeDeck = blend(
       [...OPERATIVES, ...(s.oripathy ? ORIPATHY_OPERATIVES : [])].map(
         (r) => r.id,
       ),
+      fan.roles,
     );
     if (s.oripathy?.expert)
       s.queue.push(
@@ -1674,7 +1683,7 @@ function buildOptions(
     )
       continue;
     if (uniqueConflict(p.built, card.id)) continue;
-    if (data.nonWild && card.color === "wild") continue;
+    if ((data.nonWild || data.colouredOnly) && card.color === "wild") continue;
     const stackable =
       p.oripathy?.entrepreneur === "martin" &&
       !data.nonWild &&
@@ -2018,6 +2027,32 @@ function noteLastingEnds(s: GameState, before: string[][]) {
     }
   });
 }
+/** Engine functions handed to the effects kept in other files. */
+const runtime = (s: GameState): OripathyRuntime => ({
+  task,
+  gain,
+  pay,
+  option,
+  player,
+  decide,
+  prepend,
+  log,
+  random,
+  stock,
+  emptySlots,
+  occupied,
+  unlocked: (company, level) => unlocked(company, level, !!s.oripathy),
+  enterpriseSteps,
+  mainOptions,
+  buildOptions,
+  roleSteps,
+  canPay,
+  entrySteps,
+  freeCells,
+  removeInfluence,
+  removalText,
+  cityOptions,
+});
 function execute(s: GameState, step: Step) {
   const id = step.actor;
   const p = player(s, id);
@@ -2025,31 +2060,11 @@ function execute(s: GameState, step: Step) {
   const data = d as Record<string, any>;
   const count = Number(data.count ?? 1);
   if (step.kind.startsWith("o:")) {
-    executeOripathy(s, step, {
-      task,
-      gain,
-      pay,
-      option,
-      player,
-      decide,
-      prepend,
-      log,
-      random,
-      stock,
-      emptySlots,
-      occupied,
-      unlocked: (company, level) => unlocked(company, level, !!s.oripathy),
-      enterpriseSteps,
-      mainOptions,
-      buildOptions,
-      roleSteps,
-      canPay,
-      entrySteps,
-      freeCells,
-      removeInfluence,
-      removalText,
-      cityOptions,
-    });
+    executeOripathy(s, step, runtime(s));
+    return;
+  }
+  if (step.kind.startsWith("fan:")) {
+    executeFan(s, step, runtime(s));
     return;
   }
   switch (step.kind) {
@@ -2683,11 +2698,13 @@ function execute(s: GameState, step: Step) {
       decide(
         s,
         id,
-        "选择设施、城市位置与支付方式",
+        `选择设施、城市位置与支付方式${data.note ? ` · ${data.note}` : ""}`,
         buildOptions(s, id, data),
         "build",
         data.source === "deck",
       );
+      if (data.colouredOnly && !s.decision)
+        log(s, id, "没有可以建设的非彩色设施，跳过");
       if (data.source === "blueprint" && s.decision)
         s.decision.blueprintOnly = true;
       return;
@@ -3718,8 +3735,11 @@ function execute(s: GameState, step: Step) {
         case "security":
           steps.push(task("security", id, { count: 2 }));
           break;
-        default:
-          throw new RuleError("该样式没有特殊行动");
+        default: {
+          const fan = fanSpecial(s, id, pattern.id, markers, runtime(s));
+          if (!fan) throw new RuleError("该样式没有特殊行动");
+          steps.push(...fan);
+        }
       }
       prepend(s, steps);
       return;
