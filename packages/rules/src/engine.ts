@@ -7,9 +7,11 @@ import {
   fanContent,
   fanCost,
   fanEntry,
+  fanRoleSteps,
   fanSpecial,
   isFanId,
 } from "./fan/index.ts";
+import type { FanApi } from "./fan/types.ts";
 import { batchChoice } from "./batch-choices.ts";
 import { ownedSlotText, slotText } from "./slot-label.ts";
 import { uniqueConflict } from "./unique.ts";
@@ -1240,7 +1242,7 @@ function entrySteps(
     case "enterprise":
       return [task("trigger", id)];
     default: {
-      const fan = fanEntry(s, id, cardId, cell, runtime(s));
+      const fan = fanEntry(s, id, cardId, cell, fanRuntime(s));
       if (!fan) throw new RuleError("设施效果未注册");
       return fan;
     }
@@ -1420,8 +1422,11 @@ function roleSteps(
             }),
             gain(id, { iron: 3 }),
           ];
-    default:
-      throw new RuleError("角色效果未注册");
+    default: {
+      const fan = fanRoleSteps(s, id, roleId, strategy, fanRuntime(s));
+      if (!fan) throw new RuleError("角色效果未注册");
+      return fan;
+    }
   }
 }
 function enterpriseSteps(
@@ -2068,6 +2073,15 @@ const runtime = (s: GameState): OripathyRuntime => ({
   removalText,
   cityOptions,
 });
+const fanRuntime = (s: GameState): FanApi => ({
+  ...runtime(s),
+  enterpriseName: (company) => ENTERPRISE_NAMES[company] ?? company,
+  enterpriseImage: (state, company) =>
+    state.oripathy
+      ? (oripathyEnterpriseImage(company) ?? ENTERPRISE_IMAGES[company])
+      : ENTERPRISE_IMAGES[company],
+  ownedSlotText,
+});
 function execute(s: GameState, step: Step) {
   const id = step.actor;
   const p = player(s, id);
@@ -2079,7 +2093,7 @@ function execute(s: GameState, step: Step) {
     return;
   }
   if (step.kind.startsWith("fan:")) {
-    executeFan(s, step, runtime(s));
+    executeFan(s, step, fanRuntime(s));
     return;
   }
   switch (step.kind) {
@@ -2530,24 +2544,42 @@ function execute(s: GameState, step: Step) {
     }
     case "shift": {
       if (count <= 0) return;
-      const owner = data.owner ?? id;
-      const possible = occupied(s, owner, id).filter(
-        (slot) => emptySlotsForMoving(s, owner, slot).length,
-      );
+      const who = data.owner ?? id;
+      const slotOwner = (slot: string) => {
+        const [site, index] = slotParts(slot);
+        return s.sites[site].slots[index];
+      };
+      const possible = occupied(s, who, id).filter((slot) => {
+        const pieceOwner = who === "opponent" ? slotOwner(slot) : who;
+        return (
+          !!pieceOwner && emptySlotsForMoving(s, pieceOwner, slot).length > 0
+        );
+      });
       if (!possible.length) return;
       decide(
         s,
         id,
-        `移动影响力 · 剩 ${count} 次`,
+        `${data.source ? `${data.source} · ` : ""}移动影响力 · 剩 ${count} 次`,
         [
-          ...possible.map((slot) =>
-            option(
+          ...possible.map((slot) => {
+            const pieceOwner =
+              (who === "opponent" ? slotOwner(slot) : who) ?? id;
+            return option(
               slot,
               `起点 ${ownedSlotText(s, slot)}`,
-              [task("shift-target", id, { ...data, owner, slot, count })],
+              [
+                task("shift-target", id, {
+                  ...data,
+                  // Only fan cards move "any opponent"; official steps stay as saved before.
+                  ...(who === "opponent" ? { who } : {}),
+                  owner: pieceOwner,
+                  slot,
+                  count,
+                }),
+              ],
               slotParts(slot)[0],
-            ),
-          ),
+            );
+          }),
           // The main action moves up to two pieces (rulebook p.6, 「至多2次」),
           // so each move may be given up. Moves from card effects may not
           // (p.13, 「若非条件式效果，则不能放弃执行」).
@@ -2573,7 +2605,7 @@ function execute(s: GameState, step: Step) {
       decide(
         s,
         id,
-        "选择影响力目标位置",
+        `${data.source ? `${data.source} · ` : ""}选择影响力目标位置`,
         slots.map((slot) =>
           option(
             slot,
@@ -2581,7 +2613,13 @@ function execute(s: GameState, step: Step) {
             [
               task("shift-at", id, { from: data.slot, to: slot, owner }),
               ...(count > 1
-                ? [task("shift", id, { ...data, count: count - 1 })]
+                ? [
+                    task("shift", id, {
+                      ...data,
+                      owner: data.who ?? owner,
+                      count: count - 1,
+                    }),
+                  ]
                 : []),
             ],
             slotParts(slot)[0],
@@ -3243,7 +3281,7 @@ function execute(s: GameState, step: Step) {
       decide(
         s,
         id,
-        "选择提升合作等级的企业",
+        `${data.source ? `${data.source} · ` : ""}选择提升合作等级的企业`,
         companies.map((c) =>
           option(
             c,
@@ -3334,7 +3372,13 @@ function execute(s: GameState, step: Step) {
         );
         return;
       }
-      decide(s, id, "选择一个已解锁的企业特效", options, "trigger");
+      decide(
+        s,
+        id,
+        `${data.source ? `${data.source} · ` : ""}选择一个已解锁的企业特效`,
+        options,
+        "trigger",
+      );
       return;
     }
     case "trigger-all-company":
@@ -3751,7 +3795,7 @@ function execute(s: GameState, step: Step) {
           steps.push(task("security", id, { count: 2 }));
           break;
         default: {
-          const fan = fanSpecial(s, id, pattern.id, markers, runtime(s));
+          const fan = fanSpecial(s, id, pattern.id, markers, fanRuntime(s));
           if (!fan) throw new RuleError("该样式没有特殊行动");
           steps.push(...fan);
         }
@@ -5050,6 +5094,8 @@ function cleanupLabel(s: GameState, effect: Step): string {
   switch (effect.kind) {
     case "remove":
       return `${data.source ? `${data.source}：` : ""}收回 ${data.count ?? 1} 个临时放置的影响力`;
+    case "upgrade":
+      return `${data.source ? `${data.source}：` : ""}选择一家企业提升${Number(data.count ?? 1) > 1 ? ` ${data.count} 级` : ""}合作等级`;
     case "conditional":
       return `${role("mudrock")}：支付 2 源岩，放置 1 个影响力`;
     case "dorothy-cleanup":

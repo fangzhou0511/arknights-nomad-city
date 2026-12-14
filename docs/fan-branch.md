@@ -4,15 +4,16 @@
 
 - 分支：`local/fan-cards`，从 `dev` 的 `12ce045`（v0.29.2 的内容）分出
 - 用途：建房时挑选同人卡，和官方卡一起玩
+- 动手前再读 [fan-habits.md](fan-habits.md)：做事流程、哪些要问用户、代码和文字习惯、交付前自查、审查记录
 - 制作角色和企业家时，接着读 [fan-roles-entrepreneurs.md](fan-roles-entrepreneurs.md)：牌面文字、做法、要加的接口、要问用户的问题和测试
 - 本文更新于 2026-12-15。代码和本文不一致时，以代码为准，并顺手改正本文
 
 ## 不能做的事
 
-**这个分支不会向主库提交 PR，只在本地使用。** 主库是 `origin`（`ignorantichliebedich/arknights-nomad-city`）。
+**这个分支不会向主库提交 PR，平时只在本地使用。** 主库是 `origin`（`ignorantichliebedich/arknights-nomad-city`）。
 
 1. 不从这个分支向主库开 PR，也不把这里的提交合并或摘取到要提给主库的分支（`dev`、`feat/*`、`fix/*`）。
-2. 不推送到任何远端，包括自己的 `fork`。推到 fork 等于公开，要先得到用户同意。
+2. 不推送到任何远端，包括自己的 `fork`。推到 fork 等于公开，每次都要先得到用户同意。2026-12-15 用户同意推过一次，放在 fork 的 `fan-cards-preview` 分支，只供库主参考，不用来开 PR。
 3. 不把同人图片加进 git。图片在 `apps/web/public/assets/fan/`，已被忽略，不要用 `git add -f`。版权归鹰角网络和各模组作者，公开前要先征得作者同意。
 4. 没有用户同意，不提交、不改版本号、不写 `CHANGELOG.md`。`CONTRIBUTING.md` 里「递增版本」「推送 GitHub」两步在这个分支不适用。
 5. 不用 `git checkout .`、`git restore .`、`git reset --hard`、`git clean`、`git stash` 清理工作区。这里常有没提交的成果，删掉就找不回来。
@@ -83,19 +84,21 @@ fan/cards/*.ts        每张卡的数据和效果，通过 api 调用引擎函�
 
 ### 引擎调用插件
 
-| 函数                                       | 谁在用                        | 作用                                     |
-| ------------------------------------------ | ----------------------------- | ---------------------------------------- |
-| `FAN_PATTERNS`、`FAN_FACILITIES`           | `data.ts`                     | 把同人样式、设施并入官方牌表             |
-| `FAN_FACILITY_TEXT`、`fanFacilityNote(id)` | `data.ts`                     | 设施的入场说明和补充说明                 |
-| `fanContent(chosen)`                       | `createGame`                  | 选中的卡各往牌池加什么                   |
-| `fanSpecial(…)`                            | `engine.ts` 的 `special` 步骤 | 取得样式的特殊行动                       |
-| `fanEntry(…)`                              | `engine.ts` 的 `entrySteps`   | 取得设施的入场效果                       |
-| `fanCost(…)`                               | `engine.ts` 的 `buildOptions` | 修改建造费用，资源和金券两种付款都会经过 |
-| `executeFan(…)`                            | `engine.ts` 的 `execute`      | 执行以 `fan:` 开头的步骤                 |
-| `fanSpecialText(…)`                        | `special-label.ts`            | 行动按钮和日志的说明                     |
-| `fanDeclaredText(…)`                       | `SupplyWindow.tsx`            | 供应窗口里，宣告次数旁的说明             |
-| `fanReady(id)`                             | `fan-cards.ts`                | 这张卡是否已实装                         |
-| `isFanId(id)`                              | 引擎、工具和测试              | 是否为同人卡的规则编号                   |
+| 函数                                          | 谁在用                             | 作用                                     |
+| --------------------------------------------- | ---------------------------------- | ---------------------------------------- |
+| `FAN_PATTERNS`、`FAN_FACILITIES`、`FAN_ROLES` | `data.ts`                          | 把同人样式、设施、角色并入官方牌表       |
+| `FAN_FACILITY_TEXT`、`fanFacilityNote(id)`    | `data.ts`                          | 设施的入场说明和补充说明                 |
+| `FAN_ROLE_SKILLS`、`fanRoleLasting(id)`       | `role-skills.ts`、`role-status.ts` | 角色的技能名与持续状态说明               |
+| `fanContent(chosen)`                          | `createGame`                       | 选中的卡各往牌池加什么                   |
+| `fanSpecial(…)`                               | `engine.ts` 的 `special` 步骤      | 取得样式的特殊行动                       |
+| `fanEntry(…)`                                 | `engine.ts` 的 `entrySteps`        | 取得设施的入场效果                       |
+| `fanRoleSteps(…)`                             | `engine.ts` 的 `roleSteps`         | 取得角色的策略或计谋效果                 |
+| `fanCost(…)`                                  | `engine.ts` 的 `buildOptions`      | 修改建造费用，资源和金券两种付款都会经过 |
+| `executeFan(…)`                               | `engine.ts` 的 `execute`           | 执行以 `fan:` 开头的步骤                 |
+| `fanSpecialText(…)`                           | `special-label.ts`                 | 行动按钮和日志的说明                     |
+| `fanDeclaredText(…)`                          | `SupplyWindow.tsx`                 | 供应窗口里，宣告次数旁的说明             |
+| `fanReady(id)`                                | `fan-cards.ts`                     | 这张卡是否已实装                         |
+| `isFanId(id)`                                 | 引擎、工具和测试                   | 是否为同人卡的规则编号                   |
 
 ### 插件调用引擎
 
@@ -113,18 +116,19 @@ fan/cards/*.ts        每张卡的数据和效果，通过 api 调用引擎函�
 
 常用的 `api` 函数如下，完整清单是 [oripathy-effects.ts](../packages/rules/src/oripathy-effects.ts) 里的 `OripathyRuntime`，官方感染者扩展用的是同一套。
 
-| 函数                                           | 作用                                                      |
-| ---------------------------------------------- | --------------------------------------------------------- |
-| `task(kind, id, data?)`                        | 生成一个引擎步骤                                          |
-| `gain(id, reward)`、`pay(id, cost)`            | 生成获得、支付步骤。失去分数也用 `pay`，如 `{ score: 1 }` |
-| `option(id, label, steps)`                     | 生成一个选项，选中后执行 `steps`                          |
-| `decide(state, id, title, options, kind)`      | 请玩家选择。没有选项时直接跳过                            |
-| `prepend(state, steps)`                        | 把步骤插到队列最前面                                      |
-| `log(state, id, text)`                         | 写日志                                                    |
-| `canPay(player, cost)`                         | 资源是否够付。不检查分数                                  |
-| `random(state)`                                | 随机数                                                    |
-| `stock`、`emptySlots`、`occupied`、`freeCells` | 查询剩余标记、可放位置、已有影响力、城市空格              |
-| `entrySteps`、`roleSteps`、`enterpriseSteps`   | 取得某张设施、角色或企业特效的步骤                        |
+| 函数                                                 | 作用                                                      |
+| ---------------------------------------------------- | --------------------------------------------------------- |
+| `task(kind, id, data?)`                              | 生成一个引擎步骤                                          |
+| `gain(id, reward)`、`pay(id, cost)`                  | 生成获得、支付步骤。失去分数也用 `pay`，如 `{ score: 1 }` |
+| `option(id, label, steps)`                           | 生成一个选项，选中后执行 `steps`                          |
+| `decide(state, id, title, options, kind)`            | 请玩家选择。没有选项时直接跳过                            |
+| `prepend(state, steps)`                              | 把步骤插到队列最前面                                      |
+| `log(state, id, text)`                               | 写日志                                                    |
+| `canPay(player, cost)`                               | 资源是否够付。不检查分数                                  |
+| `random(state)`                                      | 随机数                                                    |
+| `stock`、`emptySlots`、`occupied`、`freeCells`       | 查询剩余标记、可放位置、已有影响力、城市空格              |
+| `entrySteps`、`roleSteps`、`enterpriseSteps`         | 取得某张设施、角色或企业特效的步骤                        |
+| `enterpriseName`、`enterpriseImage`、`ownedSlotText` | 查询企业名称、企业卡图与场上格子归属说明                  |
 
 资源字段：`rock` 源岩、`ore` 源石、`iron` 异铁、`prime` 至纯源石、`cash` 金券、`score` 分数。
 
@@ -223,25 +227,26 @@ export const smallPlatform: FanModule = {
 | `note`  | 不属于入场效果的说明，如费用减免                                                                            |
 | `cost`  | 修改建造费用，见 [artificial-beach.ts](../packages/rules/src/fan/cards/artificial-beach.ts)                 |
 
-### 角色和企业家还缺入口
+### 角色剩余入口与企业家入口
 
-插件现在能把这两类加进牌池（`roles`、`entrepreneurs`），但牌面数据和效果的入口还没有。做第一张时，先在 `types.ts` 和 `fan/index.ts` 加接口，再到下列位置各加一个通用分支，做法与 `fanSpecial`、`fanEntry` 相同。完整的接口清单、逐张说明和制作顺序见 [fan-roles-entrepreneurs.md](fan-roles-entrepreneurs.md)：
+角色的基础入口（`FAN_ROLES`、`fanRoleSteps` 及界面接入）已接通；持续收尾（含自定义收尾步骤标签）、事件与特殊机制入口随后续角色按需补齐。企业家牌面数据和效果入口还没有。完整的接口清单、逐张说明和制作顺序见 [fan-roles-entrepreneurs.md](fan-roles-entrepreneurs.md)：
 
 | 类别   | 引擎里要接的位置                                                                                                                            |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| 角色   | `data.ts` 的 `ROLES`；`engine.ts` 的 `roleSteps`                                                                                            |
+| 角色   | 已接 `ROLES`、`roleSteps`、`cleanupLabel`；待按需接 `cleanup`、事件、移动城市费用、建设减费与双用来源                                       |
 | 企业家 | `oripathy-experts.ts` 里挑选、抉择、行动和收尾的步骤；`engine.ts` 的计分。官方名单 `ENTREPRENEURS` 不动，同人的另列一份。牵涉最多，留到最后 |
 
 企业家这一项需要在 `oripathy-*.ts` 里加通用入口，是上面「不改」的唯一例外，动手前先把方案给用户看。
 
 ## 进度
 
-| 类别     | 卡                                                                                           | 状态               |
-| -------- | -------------------------------------------------------------------------------------------- | ------------------ |
-| 城市样式 | 小型采集平台、大型采集平台、城建开拓区（同人）                                               | 已完成             |
-| 设施     | 高档写字楼、“非法”黑市、城防炮、附属指挥塔、人工海滩                                         | 已完成             |
-| 角色     | 温米、空弦、魔王、海蒂、圣约送葬人、但书、伺夜、霍尔海雅、阿米娅·医疗、阿米娅·术士、菲亚梅塔 | 未实装，效果未讨论 |
-| 企业家   | 开斯特公爵代理人（含灰礼帽 3 张）、水月                                                      | 未实装，效果未讨论 |
+| 类别     | 卡                                                                           | 状态               |
+| -------- | ---------------------------------------------------------------------------- | ------------------ |
+| 城市样式 | 小型采集平台、大型采集平台、城建开拓区（同人）                               | 已完成             |
+| 设施     | 高档写字楼、“非法”黑市、城防炮、附属指挥塔、人工海滩                         | 已完成             |
+| 角色     | 海蒂、霍尔海雅                                                               | 已完成             |
+| 角色     | 温米、空弦、魔王、圣约送葬人、但书、伺夜、阿米娅·医疗、阿米娅·术士、菲亚梅塔 | 未实装，效果未讨论 |
+| 企业家   | 开斯特公爵代理人（含灰礼帽 3 张）、水月                                      | 未实装，效果未讨论 |
 
 ### 已确认的裁定
 
@@ -255,7 +260,11 @@ export const smallPlatform: FanModule = {
 - 附属指挥塔：没有效果，彩色，唯一。它不是核心指挥塔，不触发针对核心指挥塔的效果。
 - 人工海滩：没有入场效果。城市里每有 1 种彩色设施，建造费用减 2 金券；按牌名计种类，核心指挥塔也算；两种付款方式都减，最低减到 0。
 
-角色和企业家的效果还没有讨论，不要自己读牌面就直接实装。每张要问用户的问题已列在 [fan-roles-entrepreneurs.md](fan-roles-entrepreneurs.md)，得到答复后记在这里。
+- 同人角色通用界面：在游戏内规则手册／功能查询中列出，标题统一标「（同人）」（与同人设施一致）。
+- 海蒂：策略触发 1 家企业，收尾阶段必须选 1 家企业提升（不能放弃，仅在无可提升企业时自动跳过）；计谋选 3 家不同企业提升，不足 3 家可升时能升几家算几家（0 家时直接结算离场），用后放回游戏盒。
+- 霍尔海雅：策略为条件式（可跳过），付 16 金券或 1 至纯源石后选 1 家企业触发两次，可触发同一已解锁特效两次或该企业两个不同等级特效；计谋执行 2 次，每遍均为条件式（可单独跳过），移除对手影响力或中立岩蹄安保标记时移动任意 1 名对手的影响力（不必是被移除者），若移除自己的影响力则该遍改为移动自己的影响力、选 1 家企业提升并获得 1 至纯源石。
+
+其余角色和企业家的效果还没有讨论，不要自己读牌面就直接实装。每张要问用户的问题已列在 [fan-roles-entrepreneurs.md](fan-roles-entrepreneurs.md)，得到答复后记在这里。
 
 ## 图片
 
@@ -269,11 +278,13 @@ node tools/prepare-fan-cards.ts
 
 ## 检查
 
+完整的自查表和手机测试方法见 [fan-habits.md](fan-habits.md#交付前自查)。
+
 ```sh
 pnpm check
 npx vitest run
 npx vite build --config apps/web/vite.config.ts
-npx playwright test tests/browser/fan-cards.spec.ts tests/browser/fan-patterns.spec.ts tests/browser/fan-facilities.spec.ts --project=edge-1366
+npx playwright test tests/browser/fan-cards.spec.ts tests/browser/fan-patterns.spec.ts tests/browser/fan-facilities.spec.ts tests/browser/fan-roles.spec.ts --project=edge-1366
 ```
 
 - 浏览器测试用的是构建结果，改过代码要先构建。每次运行会清空 `test-results/`。
@@ -285,6 +296,8 @@ npx playwright test tests/browser/fan-cards.spec.ts tests/browser/fan-patterns.s
 | `tests/fan-cards.test.ts`              | 选卡目录、牌池张数、没选时与原来一致 |
 | `tests/fan-patterns.test.ts`           | 三张样式的规则和人机整局             |
 | `tests/fan-facilities.test.ts`         | 五种设施的规则和人机整局             |
+| `tests/fan-roles.test.ts`              | 同人角色的规则、人机整局、随机与回放 |
 | `tests/browser/fan-cards.spec.ts`      | 选卡窗口                             |
 | `tests/browser/fan-patterns.spec.ts`   | 三张样式在对局界面里的流程           |
 | `tests/browser/fan-facilities.spec.ts` | 设施在对局界面里的流程               |
+| `tests/browser/fan-roles.spec.ts`      | 角色在桌面与手机界面里的流程         |

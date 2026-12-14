@@ -11,6 +11,7 @@ import {
   FAN_FACILITIES,
   FAN_FACILITY_TEXT,
   FAN_PATTERNS,
+  FAN_ROLES,
   fanFacilityNote,
 } from "./fan/index.ts";
 export const RULES_VERSION = "founders-2023.1";
@@ -540,6 +541,7 @@ export const ROLES = [
   AMIYA,
   ...ORIPATHY_OPERATIVES,
   ...FLOW_ROLES,
+  ...FAN_ROLES,
 ];
 export const ROLE_BY_ID = Object.fromEntries(ROLES.map((r) => [r.id, r]));
 export const ENTERPRISES = [

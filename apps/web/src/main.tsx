@@ -1231,11 +1231,10 @@ function GameRoom({
     );
   };
   const placements = game ? placementOptions(game) : [];
-  // Pieces are picked on the map, so giving up the move needs a way there too.
-  const skipShift =
-    decision?.kind === "shift-from"
-      ? game?.actions.find((a) => a.command.optionId === "skip")
-      : undefined;
+  // Pieces are picked on the map, so giving up needs a way there too.
+  const skipShift = boardChoice
+    ? game?.actions.find((a) => a.command.optionId === "skip" && !a.target)
+    : undefined;
   const selectPlacement = (choice: InfluencePlacement, quick = false) => {
     if (
       !game ||
@@ -2025,7 +2024,7 @@ function GameRoom({
                           setConfirm(skipShift);
                         }}
                       >
-                        不移动影响力
+                        {skipShift.label}
                       </button>
                     )}
                   </div>

@@ -1,6 +1,6 @@
 # 同人角色和企业家制作方案
 
-给接手制作 11 张角色和 2 位企业家的人或 AI 工具看。先读完 [fan-branch.md](fan-branch.md)，那里的禁止事项、改动范围和检查方法在这里同样有效。
+给接手制作 11 张角色和 2 位企业家的人或 AI 工具看。先读完 [fan-branch.md](fan-branch.md) 和 [fan-habits.md](fan-habits.md)，那里的禁止事项、改动范围、习惯和检查方法在这里同样有效。
 
 本文写于 2026-12-15，对应提交 `3e60f7f`。**这是方案，代码还没写。** 标了「待新增」的名字现在都不存在，可以改名，但一项能力只做一个入口。
 
@@ -101,16 +101,16 @@ export type FanRole = {
 
 ### 入口清单
 
-| 编号 | 待新增的入口               | 接在哪里                                                      | 谁需要                                              |
-| ---- | -------------------------- | ------------------------------------------------------------- | --------------------------------------------------- |
-| R1   | `FAN_ROLES`                | `data.ts` 的 `ROLES`                                          | 全部                                                |
-| R2   | `fanRoleSteps(…)`          | `engine.ts` 的 `roleSteps`，`default` 报错之前                | 全部                                                |
-| R3   | `fanCleanup(…)`            | `execute` 的 `cleanup`，遍历 `v.persistent` 的地方            | 菲亚梅塔、阿米娅·术士、伺夜、圣约、但书、温米、魔王 |
-| R4   | `fanStepText(step)`        | `cleanupLabel` 的 `default`                                   | 同上，收尾有多个效果时要能分清                      |
-| R5   | `fanReact(…)`，事件        | 见下一节                                                      | 空弦、圣约、温米、魔王、但书                        |
-| R6   | `fanCityCost(…)`           | `cityOptions`、`mainOptions` 里写死的 3 源石                  | 温米                                                |
-| R7   | `build` 的 `discount` 数据 | `buildOptions`                                                | 魔王                                                |
-| R8   | `fanDualSource(…)`         | `getLegalActions` 的 `dualSources`，`applyCommand` 的角色分支 | 魔王                                                |
+| 编号 | 入口                       | 状态   | 接在哪里                                                      | 谁需要                                              |
+| ---- | -------------------------- | ------ | ------------------------------------------------------------- | --------------------------------------------------- |
+| R1   | `FAN_ROLES`                | 已新增 | `data.ts` 的 `ROLES`                                          | 全部                                                |
+| R2   | `fanRoleSteps(…)`          | 已新增 | `engine.ts` 的 `roleSteps`，`default` 报错之前                | 全部                                                |
+| R3   | `fanCleanup(…)`            | 待新增 | `execute` 的 `cleanup`，遍历 `v.persistent` 的地方            | 菲亚梅塔、阿米娅·术士、伺夜、圣约、但书、温米、魔王 |
+| R4   | `fanStepText(step)`        | 待新增 | `cleanupLabel` 的 `default`（`upgrade` 已支持 `source`）      | 同上，收尾有多个效果时要能分清                      |
+| R5   | `fanReact(…)`，事件        | 待新增 | 见下一节                                                      | 空弦、圣约、温米、魔王、但书                        |
+| R6   | `fanCityCost(…)`           | 待新增 | `cityOptions`、`mainOptions` 里写死的 3 源石                  | 温米                                                |
+| R7   | `build` 的 `discount` 数据 | 待新增 | `buildOptions`                                                | 魔王                                                |
+| R8   | `fanDualSource(…)`         | 待新增 | `getLegalActions` 的 `dualSources`，`applyCommand` 的角色分支 | 魔王                                                |
 
 - 不要一次全做，做到需要它的那张卡时再加。
 - 普通的 `upgrade`、`remove` 被 `schedule` 到收尾时，`cleanupLabel` 认不出来源。让它们也读 `data.source`，像 `remove` 现在那样。
@@ -139,11 +139,11 @@ export type FanRole = {
 
 | 位置                                                | 要做的事                                                                           |
 | --------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `apps/web/src/role-skills.ts` 的 `ROLE_SKILL_NAMES` | 并入 `skills`。`tests/role-skills.test.ts` 要求它和 `ROLES` 一一对应               |
-| `apps/web/src/voice-catalog.ts` 的 `VOICED_ROLES`   | 排除 `isFanId`。同人角色没有语音，不排除的话 `tests/role-voices.test.ts` 会失败    |
-| `apps/web/src/role-status.ts`                       | `LASTING_MARKER_CAP`、`lastingStatus`、`lastingCount` 先查插件的 `lasting`         |
+| `apps/web/src/role-skills.ts` 的 `ROLE_SKILL_NAMES` | 已接入 `FAN_ROLE_SKILLS`                                                           |
+| `apps/web/src/voice-catalog.ts` 的 `VOICED_ROLES`   | 已排除 `isFanId`                                                                   |
+| `apps/web/src/role-status.ts`                       | 已先查 `fanRoleLasting`                                                            |
 | `apps/web/src/components/DiceRoll.tsx`              | 骰子动画按日志文字识别，只认刻俄柏。空弦要加一条识别规则                           |
-| `apps/web/src/components/guide-content.ts`          | 规则手册列出全部 `ROLES`。同人角色会跟着出现，先看效果，再问用户要不要             |
+| `apps/web/src/components/guide-content.ts`          | 已在规则手册列出，标题加「（同人）」（与同人设施一致）                             |
 | 选择窗口                                            | `ActionComposer.tsx` 按选项通用显示，一般不用改。目标在地图上时，给选项填 `target` |
 
 牌背按 `operative` 决定，补上这个字段就是罗德岛牌背。
@@ -152,27 +152,28 @@ export type FanRole = {
 
 编号是目录编号，图号就是数字部分。「入口」只列 R1、R2 以外的。
 
-### 海蒂 `role-221`
+### 海蒂 `role-221`（已完成）
 
 - 策略「私人信使」：选 1 家企业触发；收尾阶段，选 1 家企业提升。
 - 计谋「情报分享」①：选 3 家不同企业提升；此牌进入弃牌区时改为放回游戏盒。
 - 做法：策略是 `trigger` 加 `schedule`（`upgrade`）。计谋写一个自己的步骤，逐次选择、排除已选，再接 `retire-role`。`o:distinct-upgrade` 可以参考，但不能用。
 - 入口：R4 的来源文字。
-- 要问：
-  1. 不足 3 家可提升时，能升几家算几家，还是不能用？倾向：能升几家算几家。
-  2. 策略的收尾提升能否放弃？倾向：不能，牌面没有条件箭头。
+- 已确认裁定：
+  1. 不足 3 家可提升时，能升几家算几家（0 家时直接放回游戏盒）。
+  2. 策略的收尾提升不能放弃，无可提升企业时自动跳过。
 
-### 霍尔海雅 `role-236`
+### 霍尔海雅 `role-236`（已完成）
 
 - 策略「文献顾问」：支付 16 金券或 1 至纯源石 → 选择一家企业，触发两次。
 - 计谋「博览风云」：移除 → 移动 1 个对手的影响力，执行 2 次。若因此移除你的影响力，则改为移动自己的影响力，选择一家企业提升，获得 1 至纯源石。
-- 做法：策略先选付款方式或跳过，再选企业，然后排两次 `trigger`，带 `company`。计谋自己列移除目标，移除前看清是谁的，再排后续。移动对手的影响力用 `shift`，`owner` 填对手。
-- 入口：无。
-- 要问：
-  1. 触发两次，可以是同一个特效两次，也可以是两个不同的吗？倾向：都可以。
-  2. 「执行 2 次」是整个「移除 → 移动」做两遍吗？「改为」只影响那一遍吗？倾向：都是。
-  3. 移动的对手影响力，可以和被移除的不是同一名对手吗？倾向：可以。
-  4. 移除岩蹄安保标记时，按「对手的」处理吗？倾向：是。
+- 做法：策略先选付款方式或跳过，再选企业，然后排两次 `trigger`，带 `company`。计谋自己列移除目标，移除前看清是谁的，再排后续。移动对手的影响力用 `shift`，`owner` 填 `"opponent"`。
+- 入口：无（`shift` 已支持 `owner: "opponent"` 与 `source`）。
+- 已确认裁定：
+  1. 触发两次可以是同一家企业的同一个特效两次，也可以是两个不同等级的特效。
+  2. 「执行 2 次」是整段「移除 → 移动…」做两遍，「改为」只影响移除了自己影响力的那一遍。
+  3. 牌面带红色条件箭头，每遍都可以选择不移除（跳过）。
+  4. 移动的对手影响力可以与被移除的不属于同一名对手。
+  5. 移除岩蹄安保标记时按非己方分支处理（移动 1 个对手的影响力，不能移动岩蹄安保）。
 
 ### 菲亚梅塔 `role-335`
 
@@ -520,6 +521,8 @@ export type FanDilemma = {
 - 电脑端和手机端都要看截图。手机端的目标列表要点「进行行动」才展开。
 
 ## 完成标准
+
+先过一遍 [fan-habits.md](fan-habits.md#交付前自查) 的自查表，再核对：
 
 1. 用户确认过效果，裁定已写进 `fan-branch.md`。
 2. 引擎和官方规则文件里没有具体卡名。

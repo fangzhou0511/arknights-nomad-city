@@ -4,13 +4,14 @@ import {
   FACILITY_BY_ID,
   OPERATIVES,
   PATTERN_BY_ID,
+  ROLE_BY_ID,
 } from "../packages/rules/src/data.ts";
 import {
   ENTREPRENEURS,
   ORIPATHY_OPERATIVES,
 } from "../packages/rules/src/oripathy-data.ts";
 import { FAN_MODULES } from "../packages/rules/src/fan/index.ts";
-import type { FanModule } from "../packages/rules/src/fan/types.ts";
+import type { FanModule, FanRole } from "../packages/rules/src/fan/types.ts";
 import {
   FAN_CARDS,
   fanAllowed,
@@ -37,11 +38,21 @@ const facilities = (g: ReturnType<typeof createGame>) => [
   ...g.facilityDeck,
 ];
 
+const roleStandIn = (id: string): FanRole => ({
+  card: ROLE_BY_ID[id],
+  skills: ["策略", "计谋"],
+  strategy: () => [],
+  tactic: () => [],
+});
+
 describe("同人卡加入牌池", () => {
   // Cards of the Oripathy box stand in for fan cards at an expansion table,
   // where they are otherwise absent.
   const standIns = () => {
-    standIn({ id: "role-191", roles: ["o-silence", "o-ceobe"] });
+    standIn({
+      id: "role-191",
+      roles: [roleStandIn("o-silence"), roleStandIn("o-ceobe")],
+    });
     standIn({
       id: "facility-black-market",
       facilities: [{ card: FACILITY_BY_ID["o-settlement"] }],
@@ -94,7 +105,7 @@ describe("同人卡加入牌池", () => {
   });
 
   it("感染者局的罗德岛牌堆仍是 16 张", () => {
-    standIn({ id: "role-191", roles: ["o-flow-a"] });
+    standIn({ id: "role-191", roles: [roleStandIn("o-flow-a")] });
     for (const g of games({ oripathy: true, fanCards: ["role-191"] }, 20))
       expect(g.operativeDeck).toHaveLength(
         OPERATIVES.length + ORIPATHY_OPERATIVES.length,

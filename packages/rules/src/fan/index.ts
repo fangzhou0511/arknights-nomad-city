@@ -8,10 +8,12 @@ import { blackMarket } from "./cards/black-market.ts";
 import { cityCannon } from "./cards/city-cannon.ts";
 import { cityExpansion } from "./cards/city-expansion.ts";
 import { commandAnnex } from "./cards/command-annex.ts";
+import { heidi } from "./cards/heidi.ts";
+import { hoolheyak } from "./cards/hoolheyak.ts";
 import { largePlatform } from "./cards/large-platform.ts";
 import { officeTower } from "./cards/office-tower.ts";
 import { smallPlatform } from "./cards/small-platform.ts";
-import type { Facility, GameState, Reward, Step } from "../types.ts";
+import type { Facility, GameState, Reward, Role, Step } from "../types.ts";
 import type { FanApi, FanContext, FanModule } from "./types.ts";
 
 export const FAN_MODULES: FanModule[] = [
@@ -23,6 +25,8 @@ export const FAN_MODULES: FanModule[] = [
   cityCannon,
   commandAnnex,
   artificialBeach,
+  heidi,
+  hoolheyak,
 ];
 
 const patterns = FAN_MODULES.flatMap((m) =>
@@ -37,8 +41,21 @@ const facilities = FAN_MODULES.flatMap((m) =>
 const facilityOf = (id: string) =>
   facilities.find((v) => v.facility.card.id === id);
 
+const rolesOf = () =>
+  FAN_MODULES.flatMap((m) =>
+    (m.roles ?? []).map((role) => ({ module: m, role })),
+  );
+const roleOf = (id: string) => rolesOf().find((v) => v.role.card.id === id);
+
 /** Card data, for the same tables the official cards are in. */
 export const FAN_PATTERNS = patterns.map((v) => v.pattern.card);
+export const FAN_ROLES: Role[] = rolesOf().map(({ role }) => ({
+  ...role.card,
+  operative: true,
+}));
+export const FAN_ROLE_SKILLS: Record<string, [string, string]> =
+  Object.fromEntries(rolesOf().map(({ role }) => [role.card.id, role.skills]));
+export const fanRoleLasting = (id: string) => roleOf(id)?.role.lasting;
 export const FAN_FACILITIES: Facility[] = facilities.map(({ facility }) => ({
   ...facility.card,
   effect: facility.entry ? facility.card.id : "none",
@@ -60,7 +77,7 @@ export const fanReady = (id: string) => FAN_MODULES.some((m) => m.id === id);
 export function fanContent(chosen: readonly string[] = []) {
   const content = FAN_MODULES.filter((m) => chosen.includes(m.id));
   return {
-    roles: content.flatMap((m) => m.roles ?? []),
+    roles: content.flatMap((m) => (m.roles ?? []).map((v) => v.card.id)),
     facilities: content.flatMap((m) =>
       (m.facilities ?? []).flatMap(({ card }) =>
         Array.from({ length: card.copies }, (_, i) => `${card.id}@${i}`),
@@ -134,3 +151,17 @@ export const fanSpecialText = (patternId: string, markers: number) =>
   patternOf(patternId)?.pattern.specialText(markers);
 export const fanDeclaredText = (patternId: string, markers: number) =>
   patternOf(patternId)?.pattern.declaredText?.(markers);
+
+/** A fan role's strategy or tactic steps, or null for any other role. */
+export function fanRoleSteps(
+  state: GameState,
+  id: string,
+  roleId: string,
+  strategy: boolean,
+  api: FanApi,
+): Step[] | null {
+  const found = roleOf(roleId);
+  if (!found) return null;
+  const ctx = context(found.module, state, id, api);
+  return strategy ? found.role.strategy(ctx) : found.role.tactic(ctx);
+}

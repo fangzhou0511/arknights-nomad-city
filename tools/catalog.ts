@@ -73,7 +73,7 @@ const catalog = {
       },
     ],
   })),
-  roles: ROLES.map((r) => ({
+  roles: ROLES.filter((r) => !isFanId(r.id)).map((r) => ({
     ...r,
     copies: r.operative || r.id.startsWith("o-flow-") ? 1 : 4,
     evidence: [

@@ -1,4 +1,5 @@
 import { ROLE_BY_ID } from "../../../packages/rules/src/data.ts";
+import { fanRoleLasting } from "../../../packages/rules/src/fan/index.ts";
 import type { Persistent } from "../../../packages/rules/src/types.ts";
 
 /** How a role card was used, as the log says it. */
@@ -30,6 +31,8 @@ export const LASTING_MARKER_CAP: Record<string, number> = {
  * game's trial-rulings switch, under which 阿米娅 waits for a chosen turn.
  */
 export function lastingStatus(effect: Persistent, pending = false): string {
+  const fan = fanRoleLasting(effect.roleId);
+  if (fan) return fan.status(effect);
   const cap = LASTING_MARKER_CAP[effect.roleId];
   if (cap) return `标记 ${effect.markers} / ${cap}`;
   switch (effect.roleId) {
@@ -55,6 +58,8 @@ export function lastingStatus(effect: Persistent, pending = false): string {
  * when it holds nothing that counts down.
  */
 export function lastingCount(effect: Persistent): number | null {
+  const fan = fanRoleLasting(effect.roleId);
+  if (fan) return fan.cap ? effect.markers : null;
   if (LASTING_MARKER_CAP[effect.roleId]) return effect.markers;
   if (effect.roleId === "closure") return effect.stash.length;
   if (effect.roleId === "o-swire") return effect.owners?.length ?? 0;

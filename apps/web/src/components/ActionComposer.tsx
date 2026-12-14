@@ -640,9 +640,11 @@ export function ActionComposer({
       (!search || a.label.includes(search)) &&
       (!placing || all.findIndex((b) => b.target === a.target) === i),
   );
-  // There can be dozens of pieces to move, so not moving comes first.
+  // There can be dozens of pieces on the map, so giving up comes first.
   const isSkip = (a: LegalAction) =>
-    decision?.kind === "shift-from" && a.command.optionId === "skip";
+    !!decision?.options.some((o) => o.target) &&
+    a.command.optionId === "skip" &&
+    !a.target;
   const actions = [
     ...listed.filter(isSkip),
     ...listed.filter((a) => !isSkip(a)),

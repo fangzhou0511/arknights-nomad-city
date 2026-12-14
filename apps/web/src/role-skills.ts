@@ -1,9 +1,11 @@
 import { ROLES } from "../../../packages/rules/src/data.ts";
+import { FAN_ROLE_SKILLS } from "../../../packages/rules/src/fan/index.ts";
 import type { PlayerView } from "../../../packages/rules/src/types.ts";
 
 export type SkillKind = "strategy" | "tactic";
 // Titles transcribed from the printed cards. Effects remain in the rules module.
 export const ROLE_SKILL_NAMES: Record<string, [string, string]> = {
+  ...FAN_ROLE_SKILLS,
   liskarm: ["安保协议", "控制阵地"],
   elysium: ["后勤调遣", "导航通讯"],
   texas: ["特别递送", "叙拉古人"],

@@ -152,7 +152,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
   ...GUIDE_FEATURES,
   ...ROLES.map((card) => ({
     id: `role:${card.id}`,
-    title: card.name,
+    title: isFanId(card.id) ? `${card.name}（同人）` : card.name,
     category: "角色",
     keywords: card.operative ? "罗德岛合作 干员 手牌" : "手牌 角色牌",
     text: `策略：${card.strategy}\n计谋：${card.tactic}`,

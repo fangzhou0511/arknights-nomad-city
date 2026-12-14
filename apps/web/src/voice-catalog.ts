@@ -1,4 +1,5 @@
 import { ROLES } from "../../../packages/rules/src/data.ts";
+import { isFanId } from "../../../packages/rules/src/fan/index.ts";
 
 /** Summons and the unvoiced trader use table sounds, never another person's voice. */
 export const UNVOICED_ROLES = new Set([
@@ -8,7 +9,7 @@ export const UNVOICED_ROLES = new Set([
   "o-flow-c",
 ]);
 export const VOICED_ROLES = ROLES.filter(
-  (role) => !UNVOICED_ROLES.has(role.id),
+  (role) => !UNVOICED_ROLES.has(role.id) && !isFanId(role.id),
 );
 export const VOICE_CUES = [
   "battle-1",

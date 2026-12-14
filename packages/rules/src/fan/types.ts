@@ -1,9 +1,21 @@
 import type { Pattern } from "../data.ts";
 import type { OripathyRuntime } from "../oripathy-effects.ts";
-import type { Facility, GameState, Player, Reward, Step } from "../types.ts";
+import type {
+  Facility,
+  GameState,
+  Persistent,
+  Player,
+  Reward,
+  Role,
+  Step,
+} from "../types.ts";
 
 /** Engine functions a fan card may call. */
-export type FanApi = OripathyRuntime;
+export type FanApi = OripathyRuntime & {
+  enterpriseName: (company: string) => string;
+  enterpriseImage: (s: GameState, company: string) => string | undefined;
+  ownedSlotText: (s: GameState, slot: string) => string;
+};
 
 export type FanContext = {
   state: GameState;
@@ -43,6 +55,20 @@ export type FanFacility = {
   cost?: (cost: Reward, city: Facility[]) => Reward;
 };
 
+export type FanRole = {
+  /** The printed card; rules ids start with "fan-". */
+  card: Omit<Role, "operative" | "expansion" | "oripathy">;
+  /** Strategy and tactic titles, for the public skill banner. */
+  skills: [string, string];
+  strategy: (ctx: FanContext) => Step[];
+  tactic: (ctx: FanContext) => Step[];
+  /** Present when the tactic stays in play. */
+  lasting?: {
+    cap?: number;
+    status: (effect: Persistent) => string;
+  };
+};
+
 /**
  * One selectable fan card. Data and effects live together in one file under
  * fan/cards; the engine only knows the hooks in fan/index.ts.
@@ -53,7 +79,7 @@ export type FanModule = {
   id: string;
   patterns?: FanPattern[];
   /** Rhodes Island operatives. */
-  roles?: string[];
+  roles?: FanRole[];
   facilities?: FanFacility[];
   entrepreneurs?: string[];
   /**
