@@ -7,7 +7,12 @@ import {
 } from "./oripathy-data.ts";
 import type { Facility, Reward, Role, BoardDef, Resource } from "./types.ts";
 import { COMPLETE_RHINE_RULES } from "./original-labs.ts";
-import { FAN_PATTERNS } from "./fan/index.ts";
+import {
+  FAN_FACILITIES,
+  FAN_FACILITY_TEXT,
+  FAN_PATTERNS,
+  fanFacilityNote,
+} from "./fan/index.ts";
 export const RULES_VERSION = "founders-2023.1";
 /** Printed maps: four players open at 4, three at 5; two-player appendix p.23 overrides to 6. */
 export function redZoneOpensAt(playerCount: number): number {
@@ -334,6 +339,8 @@ export const FACILITIES: Facility[] = [
     false,
     true,
   ),
+  // Last, so the official cards keep their places.
+  ...FAN_FACILITIES,
 ];
 export const FACILITY_BY_ID = Object.fromEntries(
   FACILITIES.map((f) => [f.id, f]),
@@ -364,6 +371,7 @@ export const FACILITY_EFFECT_TEXT: Record<string, string> = {
   "remove-move-explore":
     "入场：移除一个影响力并移动一次自己的影响力，或执行一次探索。",
   enterprise: "入场：选择一家合作企业，触发其中一个已解锁特效。",
+  ...FAN_FACILITY_TEXT,
 };
 export function facilityText(id: string): string {
   const card = FACILITY_BY_ID[id];
@@ -372,6 +380,7 @@ export function facilityText(id: string): string {
     id === "industrial"
       ? "资源支付时，城市里每种非彩色设施颜色降低 1 源岩费用；红、黄、蓝各计算一次，最多降低 3 源岩。"
       : "",
+    fanFacilityNote(id) ?? "",
     id.startsWith("extension-") ? "只能通过物流中枢的入场效果建设。" : "",
     card.unique ? "唯一：同名设施在自己的城市内只能建设一张。" : "",
   ]

@@ -14,6 +14,7 @@ import {
   EVENTS,
   redZoneOpensAt,
 } from "../packages/rules/src/data.ts";
+import { isFanId } from "../packages/rules/src/fan/index.ts";
 import type { Command, GameState } from "../packages/rules/src/types.ts";
 
 function choose(s: GameState, id?: string) {
@@ -58,7 +59,10 @@ describe("规则来源与配件数量", () => {
     expect(
       FACILITIES.filter(
         (f) =>
-          !f.expansion && f.id !== "core" && !f.id.startsWith("extension-"),
+          !isFanId(f.id) &&
+          !f.expansion &&
+          f.id !== "core" &&
+          !f.id.startsWith("extension-"),
       ).reduce((n, f) => n + f.copies, 0),
     ).toBe(41);
     expect(FACILITIES.find((f) => f.id === "core")!.copies).toBe(4);

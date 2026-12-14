@@ -1,6 +1,6 @@
 import type { Pattern } from "../data.ts";
 import type { OripathyRuntime } from "../oripathy-effects.ts";
-import type { GameState, Player, Step } from "../types.ts";
+import type { Facility, GameState, Player, Reward, Step } from "../types.ts";
 
 /** Engine functions a fan card may call. */
 export type FanApi = OripathyRuntime;
@@ -27,6 +27,22 @@ export type FanPattern = {
   declaredText?: (markers: number) => string;
 };
 
+export type FanFacility = {
+  /** The printed card; `copies` is how many join the deck. */
+  card: Omit<Facility, "index" | "effect">;
+  /** The entry effect, as engine steps in order. */
+  entry?: (ctx: FanContext & { cell: string }) => Step[];
+  /** What the entry effect does, for the card details and the journal. */
+  text?: string;
+  /** A rule that is not an entry effect, shown with the card details. */
+  note?: string;
+  /**
+   * Changes what building costs, for either way of paying. `city` is every
+   * facility the player has built, the core tower and buried ones included.
+   */
+  cost?: (cost: Reward, city: Facility[]) => Reward;
+};
+
 /**
  * One selectable fan card. Data and effects live together in one file under
  * fan/cards; the engine only knows the hooks in fan/index.ts.
@@ -38,8 +54,7 @@ export type FanModule = {
   patterns?: FanPattern[];
   /** Rhodes Island operatives. */
   roles?: string[];
-  /** Facility ids and how many copies of each join the deck. */
-  facilities?: Record<string, number>;
+  facilities?: FanFacility[];
   entrepreneurs?: string[];
   /**
    * The card's own steps. A queued step is saved with the game, so renaming

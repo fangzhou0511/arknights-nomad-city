@@ -11,6 +11,7 @@ import {
   ORIPATHY_ENTERPRISE_TEXT,
   oripathyEnterpriseImage,
 } from "../../../../packages/rules/src/oripathy-data.ts";
+import { isFanId } from "../../../../packages/rules/src/fan/index.ts";
 
 /** 感染者 enterprises use their own board; base ones keep the base board. */
 const baseCompany = (id: string) =>
@@ -159,7 +160,7 @@ export const GUIDE_TOPICS: GuideTopic[] = [
   })),
   ...FACILITIES.map((card) => ({
     id: `facility:${card.id}`,
-    title: card.name,
+    title: isFanId(card.id) ? `${card.name}（同人）` : card.name,
     category: "设施",
     keywords: "建筑 建设",
     text: facilityText(card.id),

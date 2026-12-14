@@ -3,16 +3,26 @@
  * listed here. A card enters the game once it is listed; until then the lobby
  * marks it 未实装 and choosing it changes nothing.
  */
+import { artificialBeach } from "./cards/artificial-beach.ts";
+import { blackMarket } from "./cards/black-market.ts";
+import { cityCannon } from "./cards/city-cannon.ts";
 import { cityExpansion } from "./cards/city-expansion.ts";
+import { commandAnnex } from "./cards/command-annex.ts";
 import { largePlatform } from "./cards/large-platform.ts";
+import { officeTower } from "./cards/office-tower.ts";
 import { smallPlatform } from "./cards/small-platform.ts";
-import type { GameState, Step } from "../types.ts";
+import type { Facility, GameState, Reward, Step } from "../types.ts";
 import type { FanApi, FanContext, FanModule } from "./types.ts";
 
 export const FAN_MODULES: FanModule[] = [
   largePlatform,
   smallPlatform,
   cityExpansion,
+  officeTower,
+  blackMarket,
+  cityCannon,
+  commandAnnex,
+  artificialBeach,
 ];
 
 const patterns = FAN_MODULES.flatMap((m) =>
@@ -21,8 +31,27 @@ const patterns = FAN_MODULES.flatMap((m) =>
 const patternOf = (id: string) =>
   patterns.find((v) => v.pattern.card.id === id);
 
+const facilities = FAN_MODULES.flatMap((m) =>
+  (m.facilities ?? []).map((facility) => ({ module: m, facility })),
+);
+const facilityOf = (id: string) =>
+  facilities.find((v) => v.facility.card.id === id);
+
 /** Card data, for the same tables the official cards are in. */
 export const FAN_PATTERNS = patterns.map((v) => v.pattern.card);
+export const FAN_FACILITIES: Facility[] = facilities.map(({ facility }) => ({
+  ...facility.card,
+  effect: facility.entry ? facility.card.id : "none",
+  // Only official cards have a place on a printed sheet.
+  index: -1,
+}));
+/** Entry effects in words, by `effect` like the official ones. */
+export const FAN_FACILITY_TEXT: Record<string, string> = Object.fromEntries(
+  facilities.flatMap(({ facility: { card, entry, text } }) =>
+    entry && text ? [[card.id, text]] : [],
+  ),
+);
+export const fanFacilityNote = (id: string) => facilityOf(id)?.facility.note;
 
 export const isFanId = (id: string) => id.startsWith("fan-");
 export const fanReady = (id: string) => FAN_MODULES.some((m) => m.id === id);
@@ -33,8 +62,8 @@ export function fanContent(chosen: readonly string[] = []) {
   return {
     roles: content.flatMap((m) => m.roles ?? []),
     facilities: content.flatMap((m) =>
-      Object.entries(m.facilities ?? {}).flatMap(([id, copies]) =>
-        Array.from({ length: copies }, (_, i) => `${id}@${i}`),
+      (m.facilities ?? []).flatMap(({ card }) =>
+        Array.from({ length: card.copies }, (_, i) => `${card.id}@${i}`),
       ),
     ),
     patterns: content.flatMap((m) => (m.patterns ?? []).map((v) => v.card.id)),
@@ -74,6 +103,25 @@ export function fanSpecial(
       })
     : null;
 }
+/** A fan facility's entry effect, or null for any other facility. */
+export function fanEntry(
+  state: GameState,
+  id: string,
+  cardId: string,
+  cell: string,
+  api: FanApi,
+): Step[] | null {
+  const found = facilityOf(cardId);
+  return found
+    ? (found.facility.entry?.({
+        ...context(found.module, state, id, api),
+        cell,
+      }) ?? [])
+    : null;
+}
+/** What building the facility costs in this city; official prices pass through. */
+export const fanCost = (cardId: string, cost: Reward, city: Facility[]) =>
+  facilityOf(cardId)?.facility.cost?.(cost, city) ?? cost;
 /** Runs a card's own step, queued as "fan:<card id>:<step name>". */
 export function executeFan(state: GameState, step: Step, api: FanApi) {
   const [, moduleId, name] = step.kind.split(":");

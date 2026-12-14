@@ -20,10 +20,10 @@ import {
 import { isFanId } from "../packages/rules/src/fan/index.ts";
 import oripathyEvidence from "../assets/oripathy-evidence.json" with { type: "json" };
 import originalLabs from "../assets/original-labs.json" with { type: "json" };
-const baseFacilities = FACILITIES.filter((f) => !f.expansion).reduce(
-  (n, f) => n + f.copies,
-  0,
-);
+const officialFacilities = FACILITIES.filter((f) => !isFanId(f.id));
+const baseFacilities = officialFacilities
+  .filter((f) => !f.expansion)
+  .reduce((n, f) => n + f.copies, 0);
 const catalog = {
   rulesVersion: RULES_VERSION,
   oripathyRulesVersion: ORIPATHY_RULES_VERSION,
@@ -61,7 +61,7 @@ const catalog = {
       groups: oripathyEvidence.componentGroups,
     },
   },
-  facilities: FACILITIES.map((f) => ({
+  facilities: officialFacilities.map((f) => ({
     ...f,
     text: facilityText(f.id),
     evidence: [

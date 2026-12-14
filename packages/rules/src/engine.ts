@@ -2,7 +2,14 @@ import {
   ORIPATHY_ENTERPRISE_TEXT,
   oripathyEnterpriseImage,
 } from "./oripathy-data.ts";
-import { executeFan, fanContent, fanSpecial, isFanId } from "./fan/index.ts";
+import {
+  executeFan,
+  fanContent,
+  fanCost,
+  fanEntry,
+  fanSpecial,
+  isFanId,
+} from "./fan/index.ts";
 import { batchChoice } from "./batch-choices.ts";
 import { ownedSlotText, slotText } from "./slot-label.ts";
 import { uniqueConflict } from "./unique.ts";
@@ -1232,8 +1239,11 @@ function entrySteps(
       return [task("garage", id)];
     case "enterprise":
       return [task("trigger", id)];
-    default:
-      throw new RuleError("设施效果未注册");
+    default: {
+      const fan = fanEntry(s, id, cardId, cell, runtime(s));
+      if (!fan) throw new RuleError("设施效果未注册");
+      return fan;
+    }
   }
 }
 function roleSteps(
@@ -1672,6 +1682,7 @@ function buildOptions(
       : []),
   ];
   const options: Option[] = [];
+  const city = allBuilt(p).map((v) => FACILITY_BY_ID[v.cardId]);
   for (const instance of [...new Set(pool)]) {
     const cardId = instance.split("@")[0];
     const card = FACILITY_BY_ID[cardId];
@@ -1697,9 +1708,13 @@ function buildOptions(
         const cost: Reward =
           mode === "free"
             ? {}
-            : mode === "cash"
-              ? { cash: card.cashCost }
-              : buildCost(p, cardId);
+            : fanCost(
+                cardId,
+                mode === "cash"
+                  ? { cash: card.cashCost }
+                  : buildCost(p, cardId),
+                city,
+              );
         const discount =
           s.players.some(
             (v) =>

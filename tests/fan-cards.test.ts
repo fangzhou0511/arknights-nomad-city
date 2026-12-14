@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createGame } from "../packages/rules/src/engine.ts";
-import { OPERATIVES, PATTERN_BY_ID } from "../packages/rules/src/data.ts";
+import {
+  FACILITY_BY_ID,
+  OPERATIVES,
+  PATTERN_BY_ID,
+} from "../packages/rules/src/data.ts";
 import {
   ENTREPRENEURS,
   ORIPATHY_OPERATIVES,
@@ -40,7 +44,7 @@ describe("同人卡加入牌池", () => {
     standIn({ id: "role-191", roles: ["o-silence", "o-ceobe"] });
     standIn({
       id: "facility-black-market",
-      facilities: { "o-settlement": 3 },
+      facilities: [{ card: FACILITY_BY_ID["o-settlement"] }],
     });
   };
   const chosen = ["role-191", "facility-black-market", "pattern-086-1"];
