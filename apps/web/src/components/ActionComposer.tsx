@@ -734,14 +734,27 @@ export function ActionComposer({
     !isFacilityChoice &&
     (decision.kind === "sell" ||
       decision.options.some((o) => WALLET_WORDS.test(o.label)));
+  const atHelm = !decision && !hideOptions;
   return (
     <>
+      {atHelm && (
+        <div className="helm-screen">
+          <div className="helm-cycle">
+            <span>第 {game.round} 回合</span>
+            <span>第 {game.lap} 轮</span>
+          </div>
+          <div className="helm-monitor" aria-hidden="true" />
+          <div className="helm-location">
+            移动城市　·　{me.city ?? "尚未停靠"}
+          </div>
+        </div>
+      )}
       <div
-        className={`composer-body ${isEnterpriseChoice ? "enterprise-composer" : ""}`}
+        className={`composer-body ${isEnterpriseChoice ? "enterprise-composer" : ""}${atHelm ? " helm-controls" : ""}`}
         ref={body}
       >
         <p className="decision-title">
-          {decision?.title ?? "这一步，由你决定"}
+          {decision?.title ?? (atHelm ? "选择行动" : "这一步，由你决定")}
         </p>
         <p className="interaction-hint">
           {isEnterpriseChoice

@@ -65,6 +65,7 @@ import "./table-copy.css";
 import "./feedback-desk.css";
 import "./field-station.css";
 import "./role-skill-reveal.css";
+import "./brass-console.css";
 
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 const GameRoom = React.lazy(() => import("./GameRoom.tsx"));

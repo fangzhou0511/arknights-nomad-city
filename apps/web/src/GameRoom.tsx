@@ -875,7 +875,8 @@ export default function GameRoom({
           )}
           {game && !training && (
             <strong>
-              第 {game.round} / 8 回合 · {phaseNames[game.phase]}
+              第 {game.round} / 8 回合{" "}
+              <span className="phase-indicator">{phaseNames[game.phase]}</span>
             </strong>
           )}
         </div>

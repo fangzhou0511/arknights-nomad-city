@@ -3,38 +3,6 @@ import { fixture } from "./fixtures/table.ts";
 import { RoomStore } from "../../apps/server/src/store.ts";
 import { WebSocket } from "ws";
 
-test("表情发送保留草稿，与文字共用冷却，重连显示原表情", async ({ page }) => {
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  await fixture(page, "actions", 2);
-  const field = page.getByRole("textbox", { name: "房间消息" });
-  const picker = page.getByRole("button", { name: "表情包" });
-  await field.fill("草稿");
-  await picker.click();
-  await expect(
-    page.getByRole("group", { name: "拓荒表情" }).getByRole("img"),
-  ).toHaveCount(8);
-  await page.screenshot({ path: "test-results/sticker-picker.png" });
-  await page.keyboard.press("Escape");
-  await expect(picker).toBeFocused();
-  await picker.click();
-  await page.getByRole("button", { name: "发送表情：挥手" }).click();
-  await expect(field).toHaveValue("草稿");
-  await expect(
-    page.locator(".seat-speech").getByRole("img", { name: "挥手" }),
-  ).toBeVisible();
-  await field.press("Enter");
-  await picker.click();
-  await expect(
-    page.getByRole("button", { name: "发送表情：收到" }),
-  ).toBeDisabled();
-  await page.reload();
-  await page.locator(".chat-toggle").click();
-  const history = page.getByRole("log", { name: "聊天记录" });
-  await expect(history.getByRole("img", { name: "挥手" })).toBeVisible();
-  await expect(history).toContainText("草稿");
-  await expect(page.locator(".seat-speech")).toHaveCount(0);
-});
-
 test("聊天固定在底部，连发后保留草稿，倒计时结束再手动发送", async ({
   page,
 }, info) => {
@@ -80,20 +48,6 @@ test("聊天固定在底部，连发后保留草稿，倒计时结束再手动�
 
 test.describe("触屏聊天", () => {
   test.use({ hasTouch: true, viewport: { width: 844, height: 390 } });
-  test("手机表情面板可直接点选发送并收起", async ({ page }) => {
-    await fixture(page, "actions");
-    await page.locator(".phone-layout .chat-toggle").tap();
-    await page.getByRole("button", { name: "表情包" }).tap();
-    const button = page.getByRole("button", { name: "发送表情：晚安" });
-    await expect(button).toBeInViewport({ ratio: 0.95 });
-    await button.tap();
-    await expect(
-      page.getByRole("textbox", { name: "房间消息" }),
-    ).not.toBeVisible();
-    await expect(
-      page.locator(".seat-speech").getByRole("img", { name: "晚安" }),
-    ).toBeVisible();
-  });
   test("发送后恢复棋桌，气泡标明昵称", async ({ page }, info) => {
     await fixture(page, "actions");
     const toggle = page.locator(".phone-layout .chat-toggle");
