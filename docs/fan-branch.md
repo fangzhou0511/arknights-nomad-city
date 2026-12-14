@@ -4,6 +4,7 @@
 
 - 分支：`local/fan-cards`，从 `dev` 的 `12ce045`（v0.29.2 的内容）分出
 - 用途：建房时挑选同人卡，和官方卡一起玩
+- 制作角色和企业家时，接着读 [fan-roles-entrepreneurs.md](fan-roles-entrepreneurs.md)：牌面文字、做法、要加的接口、要问用户的问题和测试
 - 本文更新于 2026-12-15。代码和本文不一致时，以代码为准，并顺手改正本文
 
 ## 不能做的事
@@ -224,12 +225,12 @@ export const smallPlatform: FanModule = {
 
 ### 角色和企业家还缺入口
 
-插件现在能把这两类加进牌池（`roles`、`entrepreneurs`），但牌面数据和效果的入口还没有。做第一张时，先在 `types.ts` 和 `fan/index.ts` 加接口，再到下列位置各加一个通用分支，做法与 `fanSpecial`、`fanEntry` 相同：
+插件现在能把这两类加进牌池（`roles`、`entrepreneurs`），但牌面数据和效果的入口还没有。做第一张时，先在 `types.ts` 和 `fan/index.ts` 加接口，再到下列位置各加一个通用分支，做法与 `fanSpecial`、`fanEntry` 相同。完整的接口清单、逐张说明和制作顺序见 [fan-roles-entrepreneurs.md](fan-roles-entrepreneurs.md)：
 
-| 类别   | 引擎里要接的位置                                                                |
-| ------ | ------------------------------------------------------------------------------- |
-| 角色   | `data.ts` 的 `ROLES`；`engine.ts` 的 `roleSteps`                                |
-| 企业家 | `oripathy-data.ts` 的 `ENTREPRENEURS`，以及各回合抉择的结算。牵涉最多，留到最后 |
+| 类别   | 引擎里要接的位置                                                                                                                            |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 角色   | `data.ts` 的 `ROLES`；`engine.ts` 的 `roleSteps`                                                                                            |
+| 企业家 | `oripathy-experts.ts` 里挑选、抉择、行动和收尾的步骤；`engine.ts` 的计分。官方名单 `ENTREPRENEURS` 不动，同人的另列一份。牵涉最多，留到最后 |
 
 企业家这一项需要在 `oripathy-*.ts` 里加通用入口，是上面「不改」的唯一例外，动手前先把方案给用户看。
 
@@ -254,7 +255,7 @@ export const smallPlatform: FanModule = {
 - 附属指挥塔：没有效果，彩色，唯一。它不是核心指挥塔，不触发针对核心指挥塔的效果。
 - 人工海滩：没有入场效果。城市里每有 1 种彩色设施，建造费用减 2 金券；按牌名计种类，核心指挥塔也算；两种付款方式都减，最低减到 0。
 
-角色和企业家的效果还没有讨论，不要自己读牌面就直接实装。
+角色和企业家的效果还没有讨论，不要自己读牌面就直接实装。每张要问用户的问题已列在 [fan-roles-entrepreneurs.md](fan-roles-entrepreneurs.md)，得到答复后记在这里。
 
 ## 图片
 
