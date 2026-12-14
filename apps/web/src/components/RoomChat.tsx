@@ -11,6 +11,12 @@ import {
 } from "../../../../packages/rules/src/data.ts";
 import { CHAT_LIMIT } from "../../../../packages/shared/chat.ts";
 import type { useRoom } from "../network.ts";
+import {
+  ChatSticker,
+  ChatContent,
+  stickers,
+  stickerText,
+} from "./ChatSticker.tsx";
 import "../room-chat.css";
 
 type ChatNetwork = Pick<
@@ -28,6 +34,21 @@ export function RoomChat({
   phone: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const pickerButton = useRef<HTMLButtonElement>(null);
+  function closePicker() {
+    setPicking(false);
+    pickerButton.current?.focus({ preventScroll: true });
+  }
+  useEffect(() => {
+    if (!picking) return;
+    const outside = (e: PointerEvent) => {
+      if (e.target instanceof Node && !layer.current?.contains(e.target))
+        setPicking(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [picking]);
   const [draft, setDraft] = useState("");
   const [seconds, setSeconds] = useState(0);
   useLayoutEffect(() => {
@@ -92,7 +113,7 @@ export function RoomChat({
     if (follow.current || last?.playerId === net.room!.me)
       panel.scrollTop = panel.scrollHeight;
     setSeen(last?.id);
-  }, [last, open, net.room!.me]);
+  }, [last, open, net.room!.me, picking]);
   useEffect(() => {
     if (open && !phone) field.current?.focus();
   }, [open, phone]);
@@ -118,10 +139,46 @@ export function RoomChat({
         className={`room-chat ${compact ? "compact" : ""} ${open ? "open" : ""}`}
         onKeyDown={(event) => {
           event.stopPropagation();
-          if (event.key === "Escape") setOpen(false);
+          if (event.key === "Escape") {
+            if (picking) closePicker();
+            else setOpen(false);
+          }
         }}
       >
-        {open && (
+        {picking && (
+          <div
+            className="chat-paper sticker-picker"
+            role="group"
+            aria-label="拓荒表情"
+          >
+            <header>
+              <strong>{seconds > 0 ? `冷却 ${seconds} 秒` : "点按发送"}</strong>
+              <button type="button" aria-label="收起表情" onClick={closePicker}>
+                收起 ▾
+              </button>
+            </header>
+            <div className="sticker-grid">
+              {stickers.map((name) => (
+                <button
+                  type="button"
+                  key={name}
+                  aria-label={`发送表情：${name}`}
+                  disabled={seconds > 0 || net.status !== "online"}
+                  onClick={() => {
+                    if (net.sendChat(stickerText(name))) {
+                      closePicker();
+                      setOpen(false);
+                    }
+                  }}
+                >
+                  <ChatSticker name={name} />
+                  <span>{name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {open && !picking && (
           <div className="chat-paper">
             <header>
               <strong>房间通讯</strong>
@@ -159,7 +216,9 @@ export function RoomChat({
                         minute: "2-digit",
                       })}
                     </time>
-                    <p>{line.text}</p>
+                    <p>
+                      <ChatContent text={line.text} />
+                    </p>
                   </article>
                 );
               })}
@@ -171,6 +230,7 @@ export function RoomChat({
             e.preventDefault();
             if (draft.trim() && net.sendChat(draft.trim())) {
               setDraft("");
+              setPicking(false);
               if (compact) setOpen(false);
             }
           }}
@@ -182,7 +242,8 @@ export function RoomChat({
             aria-expanded={open}
             onClick={() => {
               follow.current = true;
-              setOpen(!open);
+              setPicking(false);
+              setOpen(picking || !open);
             }}
           >
             <svg
@@ -211,6 +272,29 @@ export function RoomChat({
                 }
                 onChange={(e) => setDraft(e.target.value)}
               />
+              <button
+                type="button"
+                ref={pickerButton}
+                className="sticker-toggle"
+                aria-label="表情包"
+                aria-expanded={picking}
+                title="表情包"
+                onClick={() => setPicking(!picking)}
+              >
+                <svg
+                  width="19"
+                  height="19"
+                  viewBox="0 0 22 22"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <rect x="2" y="5" width="18" height="15" rx="5" />
+                  <path d="M11 5V2M9 2h4M7 11v-1m8 1v-1M8 14q3 4 6 0" />
+                </svg>
+              </button>
               <button
                 type="submit"
                 disabled={
@@ -250,7 +334,7 @@ function Speech({
   return (
     <div className="seat-speech" role="status" style={{ ...style, top }}>
       <b>{line.name}</b>
-      <span>{line.text}</span>
+      <ChatContent text={line.text} />
     </div>
   );
 }
