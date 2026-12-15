@@ -1,4 +1,4 @@
-import { recallable } from "./fan/index.ts";
+import { blocksCity, recallable } from "./fan/index.ts";
 import {
   executeExpert,
   expertActions,
@@ -248,6 +248,10 @@ export function executeOripathy(
       );
       return;
     case "o:lock":
+      if (!p.city) {
+        prepend(s, [g(id, { score: 1 })]);
+        return;
+      }
       s.oripathy.lock = {
         owner: id,
         turn: s.oripathy.turn,
@@ -322,7 +326,7 @@ export function executeOripathy(
       );
       return;
     case "o:ceobe-give-at":
-      p.selected = null;
+      if (p.selected === "o-ceobe") p.selected = null;
       p.coveredFlows = p.coveredFlows?.filter((v) => v !== "o-ceobe");
       p.hand = p.hand.filter((v) => v !== "o-ceobe");
       p.discard = p.discard.filter((v) => v !== "o-ceobe");
@@ -478,6 +482,7 @@ export function executeOripathy(
       p.oripathy!.turnBlocked = true;
       return;
     case "o:gavial-city":
+      if (!p.city) return;
       if (s.oripathy?.pendingRulings) {
         // A city move's reach: one road from the city, without its cost;
         // the road and the site are cleared as on any city move.
@@ -492,7 +497,8 @@ export function executeOripathy(
                     n !== p.city &&
                     s.sites[n].resource &&
                     !s.players.some((v) => v.city === n) &&
-                    !paulBlocksCityMove(s, n),
+                    !paulBlocksCityMove(s, n) &&
+                    !blocksCity(s, n),
                 )
                 .map((n) =>
                   o(
@@ -514,7 +520,8 @@ export function executeOripathy(
               n.id !== p.city &&
               s.sites[n.id].resource &&
               !s.players.some((v) => v.city === n.id) &&
-              !paulBlocksCityMove(s, n.id),
+              !paulBlocksCityMove(s, n.id) &&
+              !blocksCity(s, n.id),
           )
           .map((n) =>
             o(
@@ -680,7 +687,11 @@ export function executeOripathy(
       return;
     case "o:mortgage-cleanup": {
       const effect = p.persistent.find((v) => v.roleId === "o-jessica");
-      if (!effect?.cell || !p.built[effect.cell]) return;
+      if (
+        !effect?.cell ||
+        (!p.built[effect.cell] && effect.cell !== "instruction")
+      )
+        return;
       const cost =
         FACILITY_BY_ID[effect.mortgageCardId ?? p.built[effect.cell].cardId]
           .cashCost + 2;

@@ -17,6 +17,7 @@ import { fiammetta } from "./cards/fiammetta.ts";
 import { heidi } from "./cards/heidi.ts";
 import { hoolheyak } from "./cards/hoolheyak.ts";
 import { largePlatform } from "./cards/large-platform.ts";
+import { mizuki } from "./cards/mizuki.ts";
 import { officeTower } from "./cards/office-tower.ts";
 import { proviso } from "./cards/proviso.ts";
 import { smallPlatform } from "./cards/small-platform.ts";
@@ -47,6 +48,7 @@ export const FAN_MODULES: FanModule[] = [
   amiyaMedic,
   theresa,
   casterAgent,
+  mizuki,
 ];
 
 const patterns = FAN_MODULES.flatMap((m) =>
@@ -75,9 +77,14 @@ export const FAN_EXPERTS = FAN_MODULES.flatMap((m) =>
 );
 export const fanExpert = (id?: string | null) =>
   id?.startsWith("fan-") ? FAN_EXPERTS.find((e) => e.id === id) : undefined;
+export function blocksCity(s: GameState, node: string) {
+  return s.players.some((p) =>
+    fanExpert(p.oripathy?.entrepreneur)?.blocksCity?.(s, p, node),
+  );
+}
 export const attachedExpert = (role: string) =>
   role.startsWith("fan-")
-    ? FAN_EXPERTS.find((e) => e.attached.some((r) => r.card.id === role))
+    ? FAN_EXPERTS.find((e) => e.attached?.some((r) => r.card.id === role))
     : undefined;
 export const recallable = (p: FanContext["player"]) =>
   p.discard.filter((r) => {

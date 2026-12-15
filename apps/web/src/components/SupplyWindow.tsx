@@ -214,6 +214,9 @@ export function SupplyWindow({
               <div>
                 <strong>{card.name}</strong>
                 <span>
+                  {game.players.some((p) => p.instructions?.[5]?.pattern === id)
+                    ? "进食样式 · "
+                    : ""}
                   等级 {card.level} · {card.score} 分
                 </span>
                 <PatternDeclarers game={game} patternId={id} />

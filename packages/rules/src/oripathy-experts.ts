@@ -146,7 +146,14 @@ export function takeMarket(s: GameState, instance: string): boolean {
   return true;
 }
 
-export function expertActions(s: GameState, p: Player): LegalAction[] {
+export function expertActions(
+  s: GameState,
+  p: Player,
+  available = 0,
+  canPay: OripathyRuntime["canPay"] = () => false,
+  canDock: (state: GameState, id: string, node: string) => boolean = () =>
+    false,
+): LegalAction[] {
   const e = p.oripathy;
   if (!s.oripathy?.expert || !e?.entrepreneur) return [];
   const actions: LegalAction[] = [];
@@ -163,7 +170,7 @@ export function expertActions(s: GameState, p: Player): LegalAction[] {
       command: { type: "ability", action },
     });
   };
-  fanExpert(e.entrepreneur)?.actions(p, add);
+  fanExpert(e.entrepreneur)?.actions(p, add, s, available, canPay, canDock);
   for (const d of e.dilemmas.filter((v) => v.marker && !v.used)) {
     const key = `dilemma:${d.round}`;
     if (

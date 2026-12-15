@@ -112,7 +112,7 @@ export const executorAlter: FanModule = {
       if (index < 0) return;
       const [effect] = player.persistent.splice(index, 1);
       api.prepend(state, [
-        api.task("retire-role", id, { role: ROLE_ID }),
+        api.task("retire-role", id, { role: ROLE_ID, lastingEnd: true }),
         step("spend", { count: effect.markers }),
       ]);
     },

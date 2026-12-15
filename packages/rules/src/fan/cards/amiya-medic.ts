@@ -125,14 +125,17 @@ export const amiyaMedic: FanModule = {
         chosen.map((role) => step("use", { role })),
       );
     },
-    use: ({ state, id, data, api }) => {
+    use: ({ state, id, data, api, player }) => {
       const role: string = data.role;
       const card = api.roleCard(role);
       api.decide(
         state,
         id,
         `${TACTIC} · 使用${card?.name ?? role}`,
-        ["strategy", "tactic"].map((side) =>
+        (player.disabledTactics?.includes(role)
+          ? ["strategy"]
+          : ["strategy", "tactic"]
+        ).map((side) =>
           api.option(side, side === "strategy" ? "使用策略" : "使用计谋", [
             api.task("fan-use-role", id, { role, side }),
           ]),

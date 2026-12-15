@@ -6,6 +6,7 @@ import {
   executeFan,
   fanContent,
   attachedExpert,
+  blocksCity,
   canRetire,
   recallable,
   expertStep,
@@ -251,6 +252,8 @@ function removeInfluence(
   if (p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 3, "A"))
     steps.push(task("o:commands", owner, { count: 1 }));
   if (actor) steps.push(...fanReactions(s, actor, { kind: "removed" }));
+  if (actor && !gang)
+    steps.push(...expertStep(player(s, actor), "removed", { owner }));
   return steps;
 }
 function paymentOptions(
@@ -304,6 +307,20 @@ function decide(
   if (options.length)
     s.decision = { playerId: p, title, options, kind, private: privateInfo };
 }
+function changeScore(s: GameState, p: Player, n: number) {
+  if (!n) return;
+  const convert = fanExpert(p.oripathy?.entrepreneur)?.frozenScore;
+  if (p.freezeRound === s.round && convert) {
+    const placed = convert(p, n, stock(s, p.id));
+    log(
+      s,
+      p.id,
+      n > 0
+        ? "分数冻结，" + n + " 分改放 " + placed + " 个标记"
+        : "分数冻结，不失分",
+    );
+  } else p.wallet.score += n;
+}
 function stock(s: GameState, id: string): number {
   const p = player(s, id);
   return (
@@ -313,6 +330,15 @@ function stock(s: GameState, id: string): number {
       0,
     ) -
     p.claims.length -
+    s.players.reduce(
+      (total, seat) =>
+        total +
+        Object.values(seat.instructions ?? {}).reduce(
+          (n, card) => n + card.owners.filter((owner) => owner === id).length,
+          0,
+        ),
+      0,
+    ) -
     Object.keys(p.enterprise).length -
     p.persistent.reduce((n, v) => n + v.markers, 0) -
     s.players.reduce(
@@ -761,7 +787,8 @@ function planHarvest(
     selected = [],
     roads = [],
     free = false,
-  }: Partial<NonNullable<Decision["map"]>>,
+    region,
+  }: Partial<NonNullable<Decision["map"]>> & { region?: string },
   tollExemptNodes = paulTollExemptNodes(s, id),
 ): Decision {
   const p = player(s, id);
@@ -777,7 +804,12 @@ function planHarvest(
       [
         ...tollSteps(s, id, roads, free),
         ...selected.map((n) =>
-          gain(id, { [s.sites[n].resource!]: s.sites[n].amount }),
+          p.instructions
+            ? task("gain", id, {
+                reward: { [s.sites[n].resource!]: s.sites[n].amount },
+                harvest: true,
+              })
+            : gain(id, { [s.sites[n].resource!]: s.sites[n].amount }),
         ),
       ],
     ),
@@ -790,6 +822,7 @@ function planHarvest(
         `撤回 ${node} 的采集选择`,
         [
           task("harvest", id, {
+            ...(region ? { region } : {}),
             free,
             selected: remaining,
             roads: pruneHarvestRoads(
@@ -806,7 +839,9 @@ function planHarvest(
   }
   if (selected.length) {
     options.push(
-      option("reset", "清空本次采集选择", [task("harvest", id, { free })]),
+      option("reset", "清空本次采集选择", [
+        task("harvest", id, { ...(region ? { region } : {}), free }),
+      ]),
     );
   }
   // The same toll can often be paid on another road: offer each other way to
@@ -834,13 +869,21 @@ function planHarvest(
           option(
             `route:${seen.size - 1}`,
             `改走另一条航道 · ${routeNote(s, id, next)} · 总路费 ${cost}`,
-            [task("harvest", id, { free, selected, roads: next })],
+            [
+              task("harvest", id, {
+                ...(region ? { region } : {}),
+                free,
+                selected,
+                roads: next,
+              }),
+            ],
           ),
         );
       }
     }
   }
-  for (const { id: node } of s.board.nodes) {
+  for (const { id: node, region: area } of s.board.nodes) {
+    if (region && region !== area) continue;
     const site = s.sites[node];
     if (!site.resource || selected.includes(node)) continue;
     const byContract =
@@ -868,6 +911,7 @@ function planHarvest(
         `${node} · ${site.amount} ${RESOURCE_NAMES[site.resource]} · 总路费 ${cost}${exempt ? "（帮派免路费）" : ""}`,
         [
           task("harvest", id, {
+            ...(region ? { region } : {}),
             free,
             selected: [...selected, node],
             roads: nextRoads,
@@ -880,7 +924,9 @@ function planHarvest(
   return {
     playerId: id,
     kind: "harvest",
-    title: "选择采集资源点，共用航道只付一次路费",
+    title:
+      (region ? region + " 区 · " : "") +
+      "选择采集资源点，共用航道只付一次路费",
     options,
     map: { roads, selected, free, tollExemptNodes },
   };
@@ -1745,7 +1791,14 @@ function buildOptions(
       card.cashCost > data.maximumCashPrice
     )
       continue;
-    if (uniqueConflict(p.built, card.id)) continue;
+    if (
+      uniqueConflict(p.built, card.id) ||
+      (card.unique &&
+        Object.values(p.instructions ?? {}).some((d) =>
+          d.facilities.some((f) => FACILITY_BY_ID[f.cardId].name === card.name),
+        ))
+    )
+      continue;
     if ((data.nonWild || data.colouredOnly) && card.color === "wild") continue;
     const stackable =
       p.oripathy?.entrepreneur === "martin" &&
@@ -1755,7 +1808,12 @@ function buildOptions(
             (cell) => card.points > FACILITY_BY_ID[p.built[cell].cardId].points,
           )
         : [];
-    for (const cell of [...freeCells(p), ...stackable])
+    const slot = fanExpert(p.oripathy?.entrepreneur)?.buildingSlot?.(p);
+    for (const cell of [
+      ...freeCells(p),
+      ...stackable,
+      ...(slot ? ["instruction"] : []),
+    ])
       for (const mode of data.free ? ["free"] : ["resources", "cash"]) {
         const cost: Reward =
           mode === "free"
@@ -1813,7 +1871,7 @@ function buildOptions(
         options.push(
           option(
             `${instance}:${cell}:${mode}`,
-            `${card.name} → 城市 ${Number(cell) + 1} · ${reduced && reduced.length > 1 ? "选择减免后的付款" : moneyText(reduced?.[0] ?? altered)}${p.built[cell] ? "（叠建另移除自己的一个影响力）" : ""}`,
+            `${card.name} → ${cell === "instruction" ? "指令卡" : "城市 " + (Number(cell) + 1)} · ${reduced && reduced.length > 1 ? "选择减免后的付款" : moneyText(reduced?.[0] ?? altered)}${p.built[cell] ? "（叠建另移除自己的一个影响力）" : ""}`,
             [
               ...(reduced && reduced.length > 1
                 ? [
@@ -1859,6 +1917,7 @@ function cityOptions(
           nodeOpen(s, n) &&
           !s.players.some((v) => v.id !== id && v.city === n) &&
           !paulBlocksCityMove(s, n) &&
+          !blocksCity(s, n) &&
           (!data.requiredOwn || s.sites[n].slots.includes(id)),
       )
       .map((n) =>
@@ -1888,6 +1947,7 @@ function compositePayments(p: Player) {
 }
 function exploreOptions(s: GameState, id: string): Option[] {
   const p = player(s, id);
+  if (!p.city) return [];
   return s.board.nodes
     .filter((n) => !s.sites[n.id].resource && nodeOpen(s, n.id))
     .flatMap((n) => {
@@ -2110,7 +2170,7 @@ function advance(s: GameState) {
     execute(s, current);
     if (s.oripathy?.expert)
       for (const seat of s.players)
-        fanExpert(seat.oripathy?.entrepreneur)?.reconcile(s, seat, log);
+        fanExpert(seat.oripathy?.entrepreneur)?.reconcile?.(s, seat, log);
     noteRoleHits(s, marks, current);
     noteLastingEnds(s, lasting);
   }
@@ -2162,8 +2222,16 @@ const runtime = (s: GameState, actor?: string): OripathyRuntime => ({
   removalText,
   cityOptions,
 });
+const canDock: FanApi["canDock"] = (state, id, node) =>
+  nodeOpen(state, node) &&
+  !state.players.some((v) => v.id !== id && v.city === node) &&
+  !paulBlocksCityMove(state, node);
 const fanRuntime = (s: GameState): FanApi => ({
   ...runtime(s),
+  pattern: (key) => PATTERN_BY_ID[key],
+  facility: (key) => FACILITY_BY_ID[key],
+  canDeclare: (p, key) => patternMatches(p, key).length > 0,
+  canDock,
   recallable,
   enterpriseName: (company) => ENTERPRISE_NAMES[company] ?? company,
   roleCard: (id) => ROLE_BY_ID[id],
@@ -2219,8 +2287,14 @@ function execute(s: GameState, step: Step) {
     }
     case "gain": {
       const reward = data.reward as Reward;
-      for (const r of RESOURCES) p.wallet[r] += reward[r] ?? 0;
-      log(s, id, `获得 ${moneyText(reward)}`);
+      for (const r of RESOURCES)
+        if (r !== "score") p.wallet[r] += reward[r] ?? 0;
+      changeScore(s, p, reward.score ?? 0);
+      const shown =
+        p.freezeRound === s.round ? { ...reward, score: 0 } : reward;
+      if (shown === reward || Object.values(shown).some(Boolean))
+        log(s, id, "获得 " + moneyText(shown));
+      if (data.harvest) prepend(s, expertStep(p, "harvested", { reward }));
       return;
     }
     case "pay": {
@@ -2255,9 +2329,11 @@ function execute(s: GameState, step: Step) {
         RESOURCES.every((r) => r === "score" || p.wallet[r] >= (cost[r] ?? 0)),
         "资源不足",
       );
-      for (const r of RESOURCES) p.wallet[r] -= cost[r] ?? 0;
-      if (Object.values(cost).some(Boolean))
-        log(s, id, `支付 ${moneyText(cost)}`);
+      for (const r of RESOURCES) if (r !== "score") p.wallet[r] -= cost[r] ?? 0;
+      changeScore(s, p, -(cost.score ?? 0));
+      const shown = p.freezeRound === s.round ? { ...cost, score: 0 } : cost;
+      if (Object.values(shown).some(Boolean))
+        log(s, id, "支付 " + moneyText(shown));
       return;
     }
     case "spend-markers": {
@@ -2829,7 +2905,7 @@ function execute(s: GameState, step: Step) {
       return;
     case "relocate": {
       const from = p.city;
-      ensure(from, "城市尚未入场");
+      ensure(from || data.dock, "城市尚未入场");
       p.city = data.to;
       if (s.oripathy?.lock?.owner === id)
         s.oripathy.lock.region = s.board.nodes.find(
@@ -2857,14 +2933,20 @@ function execute(s: GameState, step: Step) {
             }
           }
         });
-      log(s, id, `城市从 ${from} 移动到 ${data.to}`);
+      log(
+        s,
+        id,
+        data.dock
+          ? `城市重新停靠于 ${data.to}`
+          : `城市从 ${from} 移动到 ${data.to}`,
+      );
       if (!s.sites[data.to].resource)
         next.push(task("discover", id, { node: data.to }));
       // The influence goes on the site the city left (铸基者 errata of
       // 2023-12-15 to rulebook p.7: 「在出发点放置影响力」). A free move is the
       // same move without its cost, so it places there too; a card that also
       // places on the road it travelled adds that placement.
-      next.push(task("place", id, { count: 1, targets: [from] }));
+      if (from) next.push(task("place", id, { count: 1, targets: [from] }));
       if (data.placeRoad)
         next.push(task("place", id, { count: 1, targets: [data.road] }));
       if (data.gavial && displaced) next.push(task("place", id));
@@ -2903,9 +2985,16 @@ function execute(s: GameState, step: Step) {
     case "construct": {
       const cardId = data.instance.split("@")[0];
       const card = FACILITY_BY_ID[cardId];
+      const slot =
+        data.cell === "instruction"
+          ? fanExpert(p.oripathy?.entrepreneur)?.buildingSlot?.(p)
+          : undefined;
       const previous = p.built[data.cell];
       ensure(!previous || data.stack, "城市位置已被占用");
-      ensure(previous || freeCells(p).includes(data.cell), "城市位置不存在");
+      ensure(
+        slot || previous || freeCells(p).includes(data.cell),
+        "城市位置不存在",
+      );
       if (previous)
         ensure(
           p.oripathy?.entrepreneur === "martin" &&
@@ -2936,18 +3025,25 @@ function execute(s: GameState, step: Step) {
         p.persistent = p.persistent.filter((v) => v !== completedStash);
         p.discard.push("closure");
       }
-      p.built[data.cell] = {
-        cardId,
-        used: false,
-        ...(previous
-          ? {
-              layers: [
-                { ...previous, layers: undefined },
-                ...(previous.layers ?? []),
-              ],
-            }
-          : {}),
-      };
+      if (slot)
+        p.instructions![slot].facilities.push({
+          cardId,
+          color: card.color,
+          inverted: false,
+        });
+      else
+        p.built[data.cell] = {
+          cardId,
+          used: false,
+          ...(previous
+            ? {
+                layers: [
+                  { ...previous, layers: undefined },
+                  ...(previous.layers ?? []),
+                ],
+              }
+            : {}),
+        };
       if (data.mortgage) {
         p.persistent.push({
           roleId: "o-jessica",
@@ -2958,9 +3054,16 @@ function execute(s: GameState, step: Step) {
         });
         if (p.selected === "o-jessica") p.selected = null;
       }
-      p.wallet.score += card.points;
+      changeScore(s, p, card.points);
       refill(s);
-      log(s, id, `建设 ${card.name}，获得 ${card.points} 分`);
+      log(
+        s,
+        id,
+        "建设 " +
+          card.name +
+          (slot ? "（指令卡）" : "") +
+          (p.freezeRound === s.round ? "" : "，获得 " + card.points + " 分"),
+      );
       if (card.effect !== "none" && FACILITY_EFFECT_TEXT[card.effect])
         log(s, id, `${card.name} · ${FACILITY_EFFECT_TEXT[card.effect]}`);
       prepend(s, [
@@ -3007,7 +3110,7 @@ function execute(s: GameState, step: Step) {
         "延伸枢纽或城市位置不可用",
       );
       p.built[data.cell] = { cardId: data.cardId, used: false };
-      p.wallet.score -= 1;
+      changeScore(s, p, -1);
       s.extensions = s.extensions.filter((v) => v !== data.cardId);
       log(s, id, `建设延伸枢纽，失去 1 分`);
       prepend(s, fanReactions(s, id, { kind: "built" }));
@@ -3403,12 +3506,19 @@ function execute(s: GameState, step: Step) {
           markers: data.markers,
           stash: [],
         });
-      p.selected = null;
+      if (p.selected === data.role) p.selected = null;
       if (data.discardAtZero && data.markers === 0)
         log(s, id, `${ROLE_BY_ID[data.role].name} 未放标记，进入角色弃牌区`);
       else log(s, id, `${ROLE_BY_ID[data.role].name} 的持续效果生效`);
       return;
     case "retire-role":
+      if (
+        !data.lastingEnd &&
+        fanExpert(p.oripathy?.entrepreneur)?.keepOnce?.(p)
+      ) {
+        prepend(s, expertStep(p, "disable", { role: data.role }));
+        return;
+      }
       log(s, id, `${ROLE_BY_ID[data.role]?.name ?? data.role} 移出游戏`);
       p.removed.push(data.role);
       p.discard = p.discard.filter((r) => r !== data.role);
@@ -3825,6 +3935,7 @@ function execute(s: GameState, step: Step) {
       prepend(s, [gain(id, { cash: 10 })]);
       return;
     case "harvest":
+      if (!p.city) return;
       s.decision = planHarvest(s, id, data);
       return;
     case "pattern-declare": {
@@ -3859,8 +3970,25 @@ function execute(s: GameState, step: Step) {
         uses: pattern.level === 2 ? (already ? 0 : 2) : -1,
         cells: [...data.cells],
       });
-      p.wallet.score += pattern.score;
-      log(s, id, `宣告 ${pattern.name}，获得 ${pattern.score} 分`);
+      if (data.extraCash) p.wallet.cash += data.extraCash;
+      else changeScore(s, p, pattern.score);
+      log(
+        s,
+        id,
+        "宣告 " +
+          pattern.name +
+          (data.extraCash
+            ? "，获得 " + data.extraCash + " 金券"
+            : p.freezeRound === s.round
+              ? ""
+              : "，获得 " + pattern.score + " 分"),
+      );
+      if (!data.extraCash)
+        for (const seat of s.players)
+          prepend(
+            s,
+            expertStep(seat, "declared", { actor: id, pattern: pattern.id }),
+          );
       for (const cell of data.cells)
         if (p.built[cell]?.cardId === "o-settlement")
           prepend(s, [task("o:settlement-return", id, { cell })]);
@@ -4090,7 +4218,7 @@ function execute(s: GameState, step: Step) {
         s.players.forEach((v, i) => {
           const place = (i - s.first + s.players.length) % s.players.length;
           v.wallet.cash += funds[place];
-          if (s.players.length === 2 && place === 1) v.wallet.score += 3;
+          if (s.players.length === 2 && place === 1) changeScore(s, v, 3);
         });
       }
       s.phase = "select";
@@ -4145,6 +4273,7 @@ function execute(s: GameState, step: Step) {
         for (const v of s.players)
           if (v.oripathy?.entrepreneur === "agnes" && hasDilemma(v, 1))
             steps.push(task("o:commands", v.id, { count: 1 }));
+      for (const seat of s.players) steps.push(...expertStep(seat, "round"));
       steps.push(task("parallel-roles", id));
       for (const v of s.players) steps.push(...expertStep(v, "cover"));
       steps.push(task("begin-actions", id));
@@ -4291,6 +4420,7 @@ function execute(s: GameState, step: Step) {
           v.selected = null;
         }
         v.revealed = false;
+        delete v.freezeRound;
         delete v.prediction;
         v.played = [];
         if (v.fanCityRemovals !== undefined) delete v.fanCityRemovals;
@@ -4418,7 +4548,9 @@ export function getLegalActions(s: GameState, id: string): LegalAction[] {
   if (s.parallel) return [];
   if (s.phase !== "actions" || s.players[s.active].id !== id || s.queue.length)
     return [];
-  const actions: LegalAction[] = [...expertActions(s, p)];
+  const actions: LegalAction[] = [
+    ...expertActions(s, p, stock(s, id), canPay, canDock),
+  ];
   if (!s.mainDone) {
     for (const o of mainOptions(s, id))
       actions.push({
@@ -4516,7 +4648,9 @@ export function getLegalActions(s: GameState, id: string): LegalAction[] {
       fanDual && roleModes.length === 2 && !amiya
         ? ["strategy", "tactic", "strategy-tactic", "tactic-strategy"]
         : roleModes;
-    for (const mode of modes)
+    for (const mode of p.disabledTactics?.includes(p.selected)
+      ? ["strategy"]
+      : modes)
       actions.push({
         id: `role:${mode}`,
         label:
@@ -4541,9 +4675,11 @@ export function getLegalActions(s: GameState, id: string): LegalAction[] {
     });
   if (!s.roleBlocked)
     for (const role of p.coveredFlows ?? [])
-      for (const mode of attachedExpert(role)
-        ? ["strategy", "tactic"]
-        : roleModes)
+      for (const mode of p.disabledTactics?.includes(role)
+        ? ["strategy"]
+        : attachedExpert(role)
+          ? ["strategy", "tactic"]
+          : roleModes)
         actions.push({
           id: `role:flow:${role}:${mode}`,
           label: `${ROLE_BY_ID[role].name} · ${mode.includes("-") ? "策略与计谋" : mode === "strategy" ? "策略" : "计谋"}`,
@@ -4743,7 +4879,7 @@ export function applyCommand(
     } else {
       // Say which entrepreneur ability was used and what its dilemma side
       // does; the ability's own steps log their choices after this.
-      const used = expertActions(s, p).find(
+      const used = expertActions(s, p, stock(s, id), canPay, canDock).find(
         (a) => a.command.action === command.action,
       );
       const round = Number(String(command.action).split(":")[1]);
@@ -5041,6 +5177,7 @@ export function scoreGame(s: GameState): ScoreLine[] {
       if (hasDilemma(p, 7, "A"))
         expert["区块治理"] = Object.keys(regions).length;
     }
+    Object.assign(expert, fanExpert(p.oripathy?.entrepreneur)?.score?.(p));
     if (paul && hasDilemma(p, 7, "B")) expert["帮派秩序"] = gangRegions(p).size;
     if (p.oripathy?.entrepreneur === "pioneer" && hasDilemma(p, 7))
       expert[hasDilemma(p, 7, "A") ? "至纯源石储备" : "荒野管辖"] = hasDilemma(
@@ -5148,6 +5285,23 @@ export function projectView(
       availableMarkers: stock(s, p.id),
       selected: p.id === id || p.revealed ? p.selected : null,
       coveredFlows: p.id === id ? p.coveredFlows : [],
+      ...(p.instructions
+        ? {
+            instructions: Object.fromEntries(
+              Object.entries(p.instructions).map(([key, card]) => [
+                key,
+                {
+                  ...card,
+                  roles:
+                    p.id === id ? card.roles : card.roles.map(() => "hidden"),
+                },
+              ]),
+            ),
+            disabledTactics: p.disabledTactics,
+            freezeRound: p.freezeRound,
+            harvestTrack: p.harvestTrack,
+          }
+        : {}),
       ...(p.prediction && (p.id === id || p.prediction.public)
         ? { prediction: p.prediction }
         : {}),

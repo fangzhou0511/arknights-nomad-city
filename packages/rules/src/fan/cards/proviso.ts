@@ -138,7 +138,9 @@ export const proviso: FanModule = {
       player.persistent = player.persistent.filter(
         (effect) => effect.roleId !== ROLE_ID,
       );
-      api.prepend(state, [api.task("retire-role", id, { role: ROLE_ID })]);
+      api.prepend(state, [
+        api.task("retire-role", id, { role: ROLE_ID, lastingEnd: true }),
+      ]);
     },
   },
 };

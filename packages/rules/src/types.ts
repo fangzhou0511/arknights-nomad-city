@@ -122,7 +122,28 @@ export type Persistent = {
   cell?: string;
   mortgageCardId?: string;
 };
+/** Components on a dilemma, separate from its action marker. */
+export type Instruction = {
+  owners: string[];
+  resources: Resource[];
+  roles: string[];
+  facilities: { cardId: string; color: Color; inverted: boolean }[];
+  spent: Color[];
+  company?: string;
+  pattern?: string;
+  city?: boolean;
+};
 export type Player = {
+  instructions?: Record<number, Instruction>;
+  disabledTactics?: string[];
+  harvestTrack?: {
+    round: number;
+    totals: Reward;
+    placed: Resource[];
+    previous: Resource[];
+  };
+  freezeRound?: number;
+
   id: string;
   name: string;
   seat: number;

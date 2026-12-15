@@ -12,6 +12,11 @@ import type {
 
 /** Engine functions a fan card may call. */
 export type FanApi = OripathyRuntime & {
+  pattern: (id: string) => Pattern;
+  facility: (id: string) => Facility;
+  canDeclare: (p: Player, id: string) => boolean;
+  canDock: (s: GameState, id: string, node: string) => boolean;
+
   recallable: (p: Player) => string[];
   enterpriseName: (company: string) => string;
   enterpriseImage: (s: GameState, company: string) => string | undefined;
@@ -106,10 +111,19 @@ export type FanModule = {
     actions: (
       p: Player,
       add: (action: string, label: string, timing?: "free") => void,
+      state: GameState,
+      available: number,
+      canPay: FanApi["canPay"],
+      canDock: FanApi["canDock"],
     ) => void;
-    attached: FanRole[];
-    back: "hat";
-    reconcile: (s: GameState, p: Player, log: FanApi["log"]) => void;
+    buildingSlot?: (p: Player) => number | undefined;
+    keepOnce?: (p: Player) => boolean;
+    blocksCity?: (s: GameState, p: Player, node: string) => boolean;
+    score?: (p: Player) => Record<string, number>;
+    frozenScore?: (p: Player, n: number, stock: number) => number;
+    attached?: FanRole[];
+    back?: "hat";
+    reconcile?: (s: GameState, p: Player, log: FanApi["log"]) => void;
   };
   /**
    * The card's own steps. A queued step is saved with the game, so renaming

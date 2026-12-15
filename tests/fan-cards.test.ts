@@ -136,7 +136,7 @@ describe("同人卡加入牌池", () => {
   });
 
   it("企业家加入可选名单，原来的都保留；没选时不出现", () => {
-    standIn({ id: "entrepreneur-mizuki", entrepreneurs: ["fan-mizuki"] });
+    expect(fanReady("entrepreneur-mizuki")).toBe(true);
     const official = ENTREPRENEURS.map((v) => v.id);
     const config = { oripathy: true, expert: true, seed: 5 };
     expect(

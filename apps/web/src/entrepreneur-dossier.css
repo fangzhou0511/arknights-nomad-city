@@ -647,3 +647,48 @@
     transition: none;
   }
 }
+
+.instruction-stock {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.instruction-stock strong {
+  color: #86442b;
+}
+.instruction-stock[data-fed="true"] strong {
+  color: #245850;
+}
+.instruction-stock button,
+.instruction-site {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #eee5cf;
+  border: 1px solid #957954;
+  color: #382f22;
+  text-align: left;
+  padding: 5px;
+  cursor: pointer;
+  font: inherit;
+}
+.instruction-stock img {
+  width: 25px;
+  max-height: 36px;
+  object-fit: contain;
+}
+.instruction-site {
+  margin: 6px 0 10px;
+  width: 100%;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 9px;
+}
+.instruction-site[aria-pressed="true"],
+.instruction-site:hover,
+.instruction-stock button:hover {
+  color: white;
+  background: #275751;
+}

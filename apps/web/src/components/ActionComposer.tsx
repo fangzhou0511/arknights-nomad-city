@@ -147,7 +147,7 @@ function BuildPicker({
   );
   const [cell, setCell] = useState("");
   const options = game.actions.flatMap((action) => {
-    const match = /^(.+):(\d+):(resources|cash|free)$/.exec(
+    const match = /^(.+):(\d+|instruction):(resources|cash|free)$/.exec(
       action.command.optionId ?? "",
     );
     return match
@@ -225,8 +225,28 @@ function BuildPicker({
             <>
               {buildsHub(instance.split("@")[0]) && <HubsLeft game={game} />}
               <h3>
-                <b>2</b> 放入城市
+                <b>2</b>{" "}
+                {options.some((o) => o.cell === "instruction")
+                  ? "选择建设位置"
+                  : "放入城市"}
               </h3>
+              {options.some(
+                (o) => o.instance === instance && o.cell === "instruction",
+              ) && (
+                <button
+                  type="button"
+                  className="instruction-site"
+                  aria-pressed={cell === "instruction"}
+                  disabled={disabled}
+                  onClick={() => {
+                    setCell("instruction");
+                    onSelect(null);
+                  }}
+                >
+                  深蓝之心 · 建在指令卡上
+                  <small>正常得分和入场，不参与城市样式</small>
+                </button>
+              )}
               <div className="build-city-grid" aria-label="选择建设城市格">
                 {Array.from({ length: 12 }, (_, i) => {
                   const built = player.built[i];
@@ -344,7 +364,11 @@ function BuildPicker({
         onDetail={onDetail}
         cells={[
           ...new Set(
-            options.filter((o) => o.instance === instance).map((o) => o.cell),
+            options
+              .filter(
+                (o) => o.instance === instance && o.cell !== "instruction",
+              )
+              .map((o) => o.cell),
           ),
         ]}
       />

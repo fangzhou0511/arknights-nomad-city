@@ -1,3 +1,4 @@
+import { fed } from "../../../../packages/rules/src/fan/cards/mizuki.ts";
 import { assetUrl } from "../resource-media.ts";
 import {
   DILEMMA_MARKER_NOTE,
@@ -13,6 +14,9 @@ import {
   oripathyArt,
 } from "../../../../packages/rules/src/oripathy-data.ts";
 import {
+  PATTERN_BY_ID,
+  ENTERPRISE_NAMES,
+  RESOURCE_NAMES,
   FACILITY_BY_ID,
   PLAYER_COLORS,
   PLAYER_SYMBOLS,
@@ -151,7 +155,9 @@ export function EntrepreneurDossier({
           >
             <div className="dossier-section-heading">
               <div>
-                <span className="dossier-section-label">02 / 抉择记录</span>
+                <span className="dossier-section-label">
+                  02 / {p.instructions ? "指令卡" : "抉择记录"}
+                </span>
                 <h4 id="dossier-decisions-title">在荒野留下你的选择</h4>
               </div>
               <small>{e.dilemmas.length} / 4</small>
@@ -171,6 +177,7 @@ export function EntrepreneurDossier({
                           (d.side === "B" ? "-back" : ""),
                       )
                     : null;
+                const food = p.instructions?.[round];
                 const state = d ? dilemmaState(d) : null;
                 const uses =
                   d && p.id === game.me
@@ -222,6 +229,114 @@ export function EntrepreneurDossier({
                           {identity ? `第 ${round} 回合开启` : "未启用抉择"}
                         </small>
                       </div>
+                    )}
+                    {food && (
+                      <section
+                        className="instruction-stock"
+                        data-fed={fed(food)}
+                      >
+                        <strong>
+                          {fed(food) ? "进食" : "未进食"}
+                          {round === 7 && p.freezeRound === game.round
+                            ? " · 分数冻结"
+                            : ""}
+                        </strong>
+                        {food.city && <span>移动城市离图</span>}
+                        {food.company && (
+                          <span>{ENTERPRISE_NAMES[food.company]}</span>
+                        )}
+                        {food.pattern && (
+                          <span>
+                            {PATTERN_BY_ID[food.pattern].name} ·{" "}
+                            {game.players.reduce(
+                              (n, v) =>
+                                n +
+                                v.claims.filter(
+                                  (c) => c.patternId === food.pattern,
+                                ).length,
+                              0,
+                            )}{" "}
+                            个标记
+                          </span>
+                        )}
+                        {game.players.map((v) => {
+                          const count = food.owners.filter(
+                            (o) => o === v.id,
+                          ).length;
+                          return count ? (
+                            <span key={v.id}>
+                              {v.name} × {count}
+                            </span>
+                          ) : null;
+                        })}
+                        {food.resources.length > 0 && (
+                          <span>
+                            {food.resources
+                              .map((r) => RESOURCE_NAMES[r])
+                              .join("、")}
+                          </span>
+                        )}
+                        {food.roles.map((r, i) =>
+                          ROLE_BY_ID[r] ? (
+                            <button
+                              key={i}
+                              onClick={() =>
+                                onDetail({
+                                  title: ROLE_BY_ID[r].name,
+                                  image: ROLE_BY_ID[r].image,
+                                })
+                              }
+                            >
+                              {ROLE_BY_ID[r].name} ↗
+                            </button>
+                          ) : (
+                            <span key={i}>秘密盖牌</span>
+                          ),
+                        )}
+                        {round === 3 &&
+                          p.disabledTactics?.map((r) => (
+                            <span key={r}>{ROLE_BY_ID[r].name} · 计谋已用</span>
+                          ))}
+                        {food.facilities.map((f, i) => {
+                          const c = FACILITY_BY_ID[f.cardId];
+                          return (
+                            <button
+                              key={i}
+                              onClick={() =>
+                                onDetail({ title: c.name, image: c.image })
+                              }
+                            >
+                              <img src={assetUrl(c.image)} alt="" />
+                              {
+                                {
+                                  red: "红",
+                                  yellow: "黄",
+                                  blue: "蓝",
+                                  wild: "彩",
+                                }[f.color]
+                              }{" "}
+                              · {c.name}
+                              {f.inverted ? " · 倒置" : ""}
+                            </button>
+                          );
+                        })}
+                        {food.spent.length > 0 && (
+                          <span>
+                            已用颜色 ·{" "}
+                            {food.spent
+                              .map(
+                                (c) =>
+                                  ({
+                                    red: "红",
+                                    yellow: "黄",
+                                    blue: "蓝",
+                                    wild: "彩",
+                                  })[c],
+                              )
+                              .join("、")}
+                          </span>
+                        )}
+                      </section>
                     )}
                     {uses.map((a) => (
                       <button

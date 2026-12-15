@@ -1,0 +1,87 @@
+import { test, expect } from "./fixtures/test.ts";
+import { fixture } from "./fixtures/table.ts";
+import { RoomStore } from "../../apps/server/src/store.ts";
+import { applyCommand, createGame } from "../../packages/rules/src/engine.ts";
+
+test.use({ actionTimeout: 10000 });
+test("水月 · 离图时在指令卡建设，感染者档案可查设施", async ({
+  page,
+}, info) => {
+  const { id } = await fixture(page, "actions", 3);
+  const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  try {
+    const room = store.get(id)!;
+    room.fanCards = ["entrepreneur-mizuki"];
+    room.expansion = room.oripathy = room.expert = true;
+    let g = createGame(room.seats, {
+      seed: 42,
+      oripathy: true,
+      expert: true,
+      fanCards: room.fanCards,
+    });
+    while (g.decision)
+      g = applyCommand(g, g.decision.playerId, {
+        type: "choose",
+        optionId: g.decision.options[0].id,
+      });
+    const me = g.players[0];
+    me.oripathy!.entrepreneur = "fan-mizuki";
+    me.oripathy!.dilemmas = [
+      { round: 3, side: "B", used: false, marker: false },
+      { round: 7, side: "B", used: false, marker: true },
+    ];
+    me.instructions = {
+      3: { roles: [], resources: [], owners: [], spent: [], facilities: [] },
+      7: {
+        roles: [],
+        resources: [],
+        owners: [],
+        spent: [],
+        facilities: [],
+        city: true,
+      },
+    };
+    me.city = null;
+    g.active = g.first = 0;
+    g.round = 7;
+    g.market = ["quarry-yellow@0"];
+    me.wallet = { cash: 99, rock: 10, iron: 10, ore: 10, prime: 1, score: 0 };
+    room.game = applyCommand(g, me.id, { type: "main", action: "build" });
+    room.revision++;
+    store.save(room);
+    await page.reload();
+    await expect(page.locator(".connection")).toContainText("已连接");
+    const modal = page.getByRole("dialog", { name: "行动安排", exact: true });
+    if (!(await modal.isVisible()))
+      await page.getByRole("button", { name: "进行行动" }).click();
+    await modal.getByRole("button", { name: /选择设施 固源岩提纯厂/ }).click();
+    await modal.locator(".instruction-site").click();
+    await modal.getByRole("button", { name: /支付金券/ }).click();
+    await page.screenshot({
+      path: info.outputPath("build.png"),
+      animations: "disabled",
+    });
+    await modal.getByRole("button", { name: "确认选择 →" }).click();
+    await expect
+      .poll(
+        () =>
+          store.get(id)!.game!.players[0].instructions![3].facilities.length,
+      )
+      .toBe(1);
+    await page
+      .getByRole("button", { name: /继续拓荒/ })
+      .click({ timeout: 6000 });
+    await page.getByRole("button", { name: "感染者档案", exact: true }).click();
+    const dossier = page.getByRole("dialog", { name: "感染者 · 企业家档案" });
+    const item = dossier.getByRole("button", { name: /固源岩提纯厂/ });
+    await item.scrollIntoViewIfNeeded();
+    await expect(item).toBeVisible();
+    await expect(dossier).toContainText("移动城市离图");
+    await page.screenshot({
+      path: info.outputPath("dossier.png"),
+      animations: "disabled",
+    });
+  } finally {
+    store.close();
+  }
+});
