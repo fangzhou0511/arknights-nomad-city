@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { fanExpert } from "../../packages/rules/src/fan/index.ts";
 import { test, expect } from "./fixtures/test.ts";
 import { fixture } from "./fixtures/table.ts";
 import { RoomStore } from "../../apps/server/src/store.ts";
@@ -138,6 +140,102 @@ test("对手单独使用额外灰礼帽，自己的盖牌和另一张灰礼帽�
     expect(after.players[0].id).toBe(me.id);
     expect(after.players[0].selected).toBe(g.players[0].selected);
     expect(after.players[0].coveredFlows).toEqual(["fan-hat-2"]);
+  } finally {
+    store.close();
+  }
+});
+
+test("同人企业家在侧栏显示头像，行动区显示半身像，档案直接显示能力牌", async ({
+  page,
+}, info) => {
+  const { id } = await fixture(page, "actions", 3);
+  const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  try {
+    const room = store.get(id)!;
+    room.fanCards = ["entrepreneur-mizuki", "entrepreneur-caster-agent"];
+    room.expansion = room.oripathy = room.expert = true;
+    let g = createGame(room.seats, {
+      seed: 42,
+      oripathy: true,
+      expert: true,
+      fanCards: room.fanCards,
+    });
+    while (g.decision)
+      g = applyCommand(g, g.decision.playerId, {
+        type: "choose",
+        optionId: g.decision.options[0].id,
+      });
+    room.game = g;
+    const identities = ["fan-caster-agent", "fan-mizuki"];
+    for (const who of identities) {
+      g.players[0].oripathy!.entrepreneur = who;
+      g.players[2].oripathy!.entrepreneur = identities.find((v) => v !== who)!;
+      g.first = 1;
+      g.active = 0;
+      room.revision++;
+      store.save(room);
+      await page.reload();
+      const bust = page.locator(".entrepreneur-bust");
+      const face = page
+        .locator(".player-row")
+        .first()
+        .locator(".entrepreneur-image");
+      await expect(bust).toHaveAttribute("data-entrepreneur", who);
+      await expect(face).toHaveAttribute("data-entrepreneur", who);
+      const paths = fanExpert(who)!.portraits!;
+      const check = async (
+        image: typeof face,
+        variant: keyof typeof paths,
+        width: number,
+        height: number,
+      ) => {
+        await expect(image).toHaveAttribute("data-entrepreneur", who);
+        const path = paths[variant];
+        const installed = path && existsSync("apps/web/public" + path);
+        await expect
+          .poll(() =>
+            image.evaluate((img: HTMLImageElement) => [
+              img.naturalWidth,
+              img.naturalHeight,
+            ]),
+          )
+          .toEqual(installed ? [width, height] : [821, 1163]);
+        if (!installed)
+          await expect(image).toHaveAttribute(
+            "src",
+            /^(blob:|\/assets\/fan\/\d+\.webp$)/,
+          );
+      };
+      await check(face, "avatar", 365, 365);
+      await check(bust, "bust", 735, 810);
+      await bust.screenshot({
+        path: info.outputPath(who + "-bust.png"),
+        animations: "disabled",
+      });
+      await face.screenshot({
+        path: info.outputPath(who + "-face.png"),
+        animations: "disabled",
+      });
+      await page
+        .getByRole("button", { name: "感染者档案", exact: true })
+        .click();
+      const card = page
+        .locator(".dossier-identity")
+        .getByRole("img", { name: "企业家能力", exact: true });
+      await expect(card).toBeVisible();
+      await expect
+        .poll(() =>
+          card.evaluate((img: HTMLImageElement) => [
+            img.naturalWidth,
+            img.naturalHeight,
+          ]),
+        )
+        .toEqual([821, 1163]);
+      await card.screenshot({
+        path: info.outputPath(who + "-ability.png"),
+        animations: "disabled",
+      });
+    }
   } finally {
     store.close();
   }

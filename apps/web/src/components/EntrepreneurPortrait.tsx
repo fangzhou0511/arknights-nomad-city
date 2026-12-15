@@ -1,4 +1,4 @@
-import { assetUrl } from "../resource-media.ts";
+import { assetUrl, optionalAssetUrl } from "../resource-media.ts";
 import { entrepreneurPresentation } from "../entrepreneur.ts";
 
 export function EntrepreneurPortrait({
@@ -28,7 +28,14 @@ export function EntrepreneurPortrait({
     <img
       className={`${className} entrepreneur-image`}
       data-entrepreneur={art.id}
-      src={assetUrl(art[variant])}
+      key={art[variant]}
+      src={optionalAssetUrl(art[variant], art.fallback)}
+      onError={(event) => {
+        if (!art.fallback) return;
+        const fallback = assetUrl(art.fallback);
+        if (event.currentTarget.getAttribute("src") !== fallback)
+          event.currentTarget.src = fallback;
+      }}
       alt={label}
       draggable={false}
     />

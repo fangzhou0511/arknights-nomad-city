@@ -44,6 +44,13 @@ export function assetUrl<T extends string | null | undefined>(
   return url;
 }
 
+/** Imported packs list every available file. Direct HTTP assets rely on img.onerror. */
+export function optionalAssetUrl(src: string, fallback?: string) {
+  if (fallback && localFiles.size && !localFiles.has(mediaPath(src)))
+    return assetUrl(fallback);
+  return assetUrl(src);
+}
+
 export function assetFetch(src: string, options?: RequestInit) {
   const file = localFiles.size ? localFiles.get(mediaPath(src)) : undefined;
   return file ? Promise.resolve(new Response(file)) : fetch(src, options);

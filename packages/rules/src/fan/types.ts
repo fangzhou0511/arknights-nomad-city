@@ -105,6 +105,7 @@ export type FanModule = {
     id: string;
     name: string;
     face: string;
+    portraits?: Partial<Record<"avatar" | "bust", string>>;
     dilemmas: string[];
     describe: (round: number, side: string) => string;
     marked: (round: number, side: string) => boolean;

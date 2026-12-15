@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium } from "@playwright/test";
 import { FAN_CARDS } from "../packages/shared/fan-cards.ts";
+import { FAN_EXPERTS } from "../packages/rules/src/fan/index.ts";
 
 const source = resolve(process.argv[2] ?? "../二创资源");
 const out = resolve("apps/web/public/assets/fan");
@@ -41,6 +42,53 @@ mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: "msedge" });
 try {
   const page = await browser.newPage();
+  // Finished portraits never pass through the card cutter or its scaling.
+  const sizes = { avatar: [365, 365], bust: [735, 810] };
+  const ready = new Map<string, Buffer>();
+  const errors: string[] = [];
+  for (const { portraits } of FAN_EXPERTS) {
+    if (!portraits) continue;
+    for (const variant of Object.keys(sizes) as (keyof typeof sizes)[]) {
+      const asset = portraits[variant];
+      if (!asset) continue;
+      const file = asset.slice("/assets/fan/".length);
+      const webp = resolve(source, "企业家头像", file);
+      const path = existsSync(webp) ? webp : webp.replace(/\.webp$/, ".png");
+      const [width, height] = sizes[variant];
+      if (!existsSync(path)) continue;
+      const bytes = readFileSync(path);
+      const png = path.endsWith(".png");
+      try {
+        const converted = await page.evaluate(
+          async ({ src, png, width, height }) => {
+            const image = new Image();
+            image.src = src;
+            await image.decode();
+            if (image.naturalWidth !== width || image.naturalHeight !== height)
+              throw new Error(
+                `实际 ${image.naturalWidth}×${image.naturalHeight}，需要 ${width}×${height}`,
+              );
+            if (!png) return null;
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            canvas.getContext("2d")!.drawImage(image, 0, 0);
+            return canvas.toDataURL("image/webp", 1).split(",")[1];
+          },
+          {
+            src: `data:image/${png ? "png" : "webp"};base64,${bytes.toString("base64")}`,
+            png,
+            width,
+            height,
+          },
+        );
+        ready.set(file, converted ? Buffer.from(converted, "base64") : bytes);
+      } catch (error) {
+        errors.push(`${path}：${error}`);
+      }
+    }
+  }
+  if (errors.length) throw new Error(errors.join("\n"));
   const files = [
     ...new Set(FAN_CARDS.flatMap((card) => card.images.map((i) => i.file))),
   ];
@@ -125,7 +173,10 @@ try {
     );
     writeFileSync(resolve(out, `${file}.webp`), Buffer.from(data, "base64"));
   }
-  console.info(`已生成 ${files.length} 张同人卡图：${out}`);
+  for (const [file, bytes] of ready) writeFileSync(resolve(out, file), bytes);
+  console.info(
+    `已生成 ${files.length} 张同人卡图和 ${ready.size} 张企业家图片：${out}`,
+  );
 } finally {
   await browser.close();
 }

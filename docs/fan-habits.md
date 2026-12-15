@@ -153,6 +153,15 @@ npx playwright test --config zz-mobile.config.ts
 | 一次性牌用完还在弃牌区             | 计谋最后要加 `retire-role`                                                            |
 | 收尾顺序窗口里写着「结算收尾效果」 | 没有给收尾步骤写名称                                                                  |
 
+### 资源包版本排查
+
+如果图片地址能打开，游戏里却仍显示整张能力牌，先确认这个位置是否已有专用图。只检查座位头像和行动区半身像。感染者档案直接显示能力牌属于正常行为。
+
+1. 核对插件声明、`apps/web/public/assets/fan/` 下的输出文件和 ZIP 内的 `assets/fan/` 条目。缺文件时按[打包与导入](fan-branch.md#打包与导入)重建。
+2. 在**实际游戏页面的同一域名和端口**打开 `/resource-packs/current.json`，核对 `version` 与新 ZIP 文件名里的完整版本号。静态图片返回 200 只能说明服务器有文件，浏览器仍可能使用先前导入的包。
+3. 本次排查中，开发服务 `5173` 返回旧清单，构建服务 `3000` 已是新版。Windows 上 Vite 的公共目录和文件事件可能使用不同的斜杠。`tools/resource-pack.ts` 用 `relative(publicDir, path)` 取相对路径，再统一为正斜杠交给 `resourceType`，命中时清除清单缓存。改动监听逻辑后，验证新增和替换图片都能刷新版本。开发服务仍未更新时重启 Vite，构建服务则检查是否重新构建。
+4. 清单一致后刷新游戏，在当前站点导入匹配的 ZIP。确认侧栏和行动区实际显示人像，再打开感染者档案，确认无需点击放大就能看到能力牌。无需清空浏览器数据。
+
 ## 交付前自查
 
 ### 看代码
@@ -170,6 +179,8 @@ npx playwright test --config zz-mobile.config.ts
 - [ ] 每个选择的标题都能看出是哪张牌引起的，包括收尾阶段只有这一个效果的时候
 - [ ] 策略和计谋连用时，两种顺序都对
 - [ ] 没选同人卡时，对局和以前一样
+- [ ] 改动人像时验证无图、部分有图和替换已有图。核对座位头像（365×365）和行动区半身像（735×810）的实际尺寸。档案要直接显示对应企业家的完整能力牌，点击可放大。
+- [ ] 改动资源包时核对实际游戏站点的清单版本和新 ZIP，验证导入后刷新仍能显示。
 
 ### 跑检查
 
@@ -179,6 +190,13 @@ npx vitest run
 npx vite build --config apps/web/vite.config.ts
 npx playwright test tests/browser/fan-cards.spec.ts tests/browser/fan-patterns.spec.ts tests/browser/fan-facilities.spec.ts tests/browser/fan-roles.spec.ts --project=edge-1366
 npx prettier --check --end-of-line crlf <改过的文件>
+```
+
+涉及企业家人像或资源包时，在构建后补跑以下检查。
+
+```sh
+npx vitest run tests/entrepreneur-presentation.test.ts
+npx playwright test tests/browser/fan-entrepreneurs.spec.ts tests/browser/resource-pack.spec.ts --project=edge-1366
 ```
 
 有界面变化时再跑手机测试。失败了就照实告诉用户，并附上输出。

@@ -97,6 +97,10 @@ export const casterAgent: FanModule = {
   id: "entrepreneur-caster-agent",
   expert: {
     id: "fan-caster-agent",
+    portraits: {
+      avatar: "/assets/fan/entrepreneur-caster-agent-avatar.webp",
+      bust: "/assets/fan/entrepreneur-caster-agent-bust.webp",
+    },
     name: "开斯特公爵代理人",
     face: "fan/405",
     dilemmas: ["fan/410/524", "fan/409/523", "fan/408/522", "fan/407/521"],

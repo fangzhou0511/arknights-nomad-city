@@ -1,3 +1,4 @@
+import { fanExpert } from "../../../packages/rules/src/fan/index.ts";
 import {
   ALL_ENTREPRENEURS,
   oripathyArt,
@@ -21,6 +22,7 @@ export function entrepreneurPresentation(player: IdentityPlayer) {
   const identity = ALL_ENTREPRENEURS.find(
     (who) => who.id === player.oripathy?.entrepreneur,
   );
+  const portraits = fanExpert(identity?.id)?.portraits;
   const index = identity ? PORTRAITS[identity.id] : player.seat;
   return {
     identity,
@@ -38,6 +40,8 @@ export function entrepreneurPresentation(player: IdentityPlayer) {
       index === undefined
         ? oripathyArt(identity!.face)
         : `/assets/entrepreneur-bust-${index}.webp`,
+    ...portraits,
+    fallback: portraits && identity ? oripathyArt(identity.face) : undefined,
     silhouette: identity?.id === "pioneer",
   };
 }

@@ -235,6 +235,10 @@ export const mizuki: FanModule = {
   id: "entrepreneur-mizuki",
   expert: {
     id: "fan-mizuki",
+    portraits: {
+      avatar: "/assets/fan/entrepreneur-mizuki-avatar.webp",
+      bust: "/assets/fan/entrepreneur-mizuki-bust.webp",
+    },
     name: "水月",
     face: "fan/504",
     dilemmas: ["fan/503/540", "fan/502/539", "fan/501/538", "fan/500/537"],

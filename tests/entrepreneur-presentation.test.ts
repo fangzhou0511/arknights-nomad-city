@@ -1,7 +1,40 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { entrepreneurPresentation } from "../apps/web/src/entrepreneur.ts";
 
+import {
+  assetUrl,
+  optionalAssetUrl,
+  useLocalMedia,
+} from "../apps/web/src/resource-media.ts";
+
 describe("企业家身份与立绘", () => {
+  it("同人企业家只导入头像时，半身像回退到能力牌，大厅沿用牌面", () => {
+    const art = entrepreneurPresentation({
+      seat: 0,
+      oripathy: { entrepreneur: "fan-caster-agent" },
+    });
+    vi.stubGlobal("location", { origin: "http://localhost" });
+    vi.stubGlobal("document", {
+      documentElement: { style: { setProperty: vi.fn() } },
+    });
+    try {
+      useLocalMedia([
+        [art.avatar, new Blob(["avatar"])],
+        [art.fallback!, new Blob(["card"])],
+      ]);
+      expect(optionalAssetUrl(art.avatar, art.fallback)).toBe(
+        assetUrl(art.avatar),
+      );
+      expect(art.portrait).toBe("/assets/fan/405.webp");
+      expect(optionalAssetUrl(art.bust, art.fallback)).toBe(
+        assetUrl(art.fallback),
+      );
+      expect(assetUrl(art.avatar)).not.toBe(assetUrl(art.fallback));
+    } finally {
+      useLocalMedia([]);
+      vi.unstubAllGlobals();
+    }
+  });
   it.each([0, 1, 2, 3])("常规玩法第 %i 席沿用本席头像", (seat) => {
     const art = entrepreneurPresentation({ seat });
     expect(art.avatar).toBe(`/assets/avatar-${seat}.webp`);

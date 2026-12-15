@@ -246,13 +246,31 @@
 
 ### 界面
 
-| 位置                                                               | 要做的事                                                                    |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| `OripathyPanel.tsx`                                                | 仅列本局可选和已被选走的企业家                                              |
-| `DilemmaPopover.tsx`、`EntrepreneurDossier.tsx`、`entrepreneur.ts` | 用查找函数。官方抉择图靠 `-back` 后缀区分 A、B，同人的 A、B 是两张不同的图  |
-| `entrepreneur-markers.ts`                                          | 显示情报计数、预言及公开状态                                                |
-| `EntrepreneurPortrait`                                             | 同人企业家没有立绘。`entrepreneurPresentation` 会退回到牌面图，确认显示正常 |
-| 对局记录和计分窗口                                                 | `expert` 的键直接当名称显示，用中文短语                                     |
+| 位置                                                               | 要做的事                                                                   |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `OripathyPanel.tsx`                                                | 仅列本局可选和已被选走的企业家                                             |
+| `DilemmaPopover.tsx`、`EntrepreneurDossier.tsx`、`entrepreneur.ts` | 用查找函数。官方抉择图靠 `-back` 后缀区分 A、B，同人的 A、B 是两张不同的图 |
+| `entrepreneur-markers.ts`                                          | 显示情报计数、预言及公开状态                                               |
+| `EntrepreneurPortrait`                                             | 头像和半身像独立选图，缺图的位置退回能力牌                                 |
+| 对局记录和计分窗口                                                 | `expert` 的键直接当名称显示，用中文短语                                    |
+
+### 企业家人像接口
+
+在 `packages/rules/src/fan/cards/` 对应插件的 `expert` 中填写 `portraits`。例如：
+
+```ts
+portraits: {
+  avatar: "/assets/fan/entrepreneur-caster-agent-avatar.webp",
+  bust: "/assets/fan/entrepreneur-caster-agent-bust.webp",
+},
+```
+
+同人插件只接受 `avatar` 和 `bust`，两个字段都可选。准备脚本按插件声明查找成品，命名、尺寸和导入步骤见[分支开发档案](fan-branch.md#企业家人像)。
+
+- `entrepreneurPresentation` 通过 `fanExpert` 查找插件，用已声明的路径覆盖对应位置，保留 `expert.face` 对应的能力牌作为后备图。新增企业家时不在通用界面里判断卡名。
+- `EntrepreneurPortrait` 复用普通图片组件。导入过资源包时，`optionalAssetUrl` 先查包内文件，缺图直接使用后备图。直接访问静态资源或图片解码失败时，由 `onError` 回退。一个位置缺图不会影响另一个位置。
+- `EntrepreneurDossier` 在已选企业家时直接用 `oripathyArt(identity.face)` 显示能力牌，点击可放大。没有企业家身份的常规对局沿用座位默认图。
+- `RoomLobby` 的座位卡保留原有显示逻辑。同人企业家在大厅使用能力牌，不需要额外准备图片。
 
 ### 人机
 
