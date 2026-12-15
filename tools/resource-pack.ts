@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { zipSync } from "fflate";
 import type { Plugin } from "vite";
 import {
@@ -82,11 +82,9 @@ export function resourcePackPlugin(downloads: ResourcePackDownloads): Plugin {
     },
     configureServer(server) {
       server.watcher.on("all", (_event, path) => {
-        if (
-          path.startsWith(publicDir) &&
-          resourceType(path.slice(publicDir.length + 1).replaceAll("\\", "/"))
-        )
-          manifest = undefined;
+        // Vite uses forward slashes for publicDir, but Windows watcher events can use backslashes.
+        const file = relative(publicDir, path).replaceAll("\\", "/");
+        if (resourceType(file)) manifest = undefined;
       });
       server.middlewares.use((req, res, next) => {
         const path = req.url?.split("?")[0];
