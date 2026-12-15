@@ -1590,6 +1590,44 @@
   }
 }
 /* An entrepreneur marker: its name and count, then what it is for. */
+.hover-tip.dilemma-tip {
+  background: #302a22;
+  color: #fff1d3;
+  border-color: #bf9a59;
+  box-shadow: 0 5px 16px #160e0566;
+  padding: 10px 12px;
+}
+.dilemma-tip::before {
+  background: #302a22;
+  border-color: #bf9a59;
+}
+.dilemma-tip header {
+  border-color: #d7b87c47;
+  align-items: center;
+  font-size: 13px;
+  padding-bottom: 7px;
+}
+.dilemma-tip header > span {
+  padding: 1px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #ddd5c5;
+  background: #575146;
+  border-radius: 3px;
+}
+.dilemma-tip header > [data-state="ready"] {
+  color: #e1f2c8;
+  background: #40572f;
+}
+.dilemma-tip header > [data-state="passive"] {
+  color: #deebff;
+  background: #384b62;
+}
+.dilemma-tip small {
+  display: block;
+  color: #e0bf83;
+  font-size: 11px;
+}
 .marker-tip header b {
   color: #3e3528;
 }

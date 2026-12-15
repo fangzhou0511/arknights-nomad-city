@@ -110,6 +110,7 @@ export function TableDashboard({
     round: number;
     anchor: DOMRect;
   } | null>(null);
+  const dilemmaTip = useHoverTip("dilemma-tip");
   const closeDilemma = useCallback(() => setDilemma(null), []);
   // The tags sit inside the seat button: open the card, not the city.
   const openDilemma =
@@ -119,6 +120,7 @@ export function TableDashboard({
       event.preventDefault();
       event.stopPropagation();
       const anchor = event.currentTarget.getBoundingClientRect();
+      dilemmaTip.hide();
       setSeatPop(null);
       setDilemma((open) =>
         open?.playerId === playerId && open.round === round
@@ -139,6 +141,7 @@ export function TableDashboard({
     (playerId: string, roleId: string | null) =>
     (event: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>) => {
       if ("key" in event && event.key !== "Enter" && event.key !== " ") return;
+      dilemmaTip.hide();
       event.preventDefault();
       event.stopPropagation();
       const anchor = event.currentTarget.getBoundingClientRect();
@@ -154,6 +157,7 @@ export function TableDashboard({
   return (
     <>
       {markerTip.tip}
+      {dilemmaTip.tip}
       <ResourceScoreTip player={me} players={game.players.length}>
         <div className="section-label">
           <h2>资源储备</h2>
@@ -293,6 +297,26 @@ export function TableDashboard({
                 >
                   {p.oripathy.dilemmas.map((d) => {
                     const state = dilemmaState(d);
+                    const glyph = { ready: "●", used: "✓", passive: "∞" }[
+                      state
+                    ];
+                    const explain = (target: HTMLElement) => {
+                      if (dilemma) return;
+                      dilemmaTip.show(
+                        target,
+                        <>
+                          <header>
+                            <b>
+                              第 {d.round} 回合 · {d.side} 方案
+                            </b>
+                            <span data-state={state}>
+                              {glyph} {DILEMMA_STATE_TEXT[state]}
+                            </span>
+                          </header>
+                          <small>点击查看抉择牌 ↗</small>
+                        </>,
+                      );
+                    };
                     return (
                       <span
                         key={d.round}
@@ -306,15 +330,22 @@ export function TableDashboard({
                           dilemma.round === d.round
                         }
                         aria-label={`查看${p.name}第 ${d.round} 回合 ${d.side} 方案（${DILEMMA_STATE_TEXT[state]}）`}
-                        title={`第 ${d.round} 回合 ${d.side} 方案 · ${DILEMMA_STATE_TEXT[state]} · 点击查看`}
+                        onMouseEnter={(event) => explain(event.currentTarget)}
+                        onMouseLeave={dilemmaTip.hide}
+                        onFocus={(event) => {
+                          if (event.currentTarget.matches(":focus-visible"))
+                            explain(event.currentTarget);
+                        }}
+                        onBlur={dilemmaTip.hide}
                         onClick={openDilemma(p.id, d.round)}
-                        onKeyDown={openDilemma(p.id, d.round)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Escape") dilemmaTip.hide();
+                          openDilemma(p.id, d.round)(event);
+                        }}
                       >
                         {d.round}
                         {d.side}
-                        <i aria-hidden="true">
-                          {{ ready: "●", used: "✓", passive: "∞" }[state]}
-                        </i>
+                        <i aria-hidden="true">{glyph}</i>
                       </span>
                     );
                   })}

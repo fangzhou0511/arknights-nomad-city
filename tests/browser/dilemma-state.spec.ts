@@ -68,6 +68,32 @@ test("抉择牌标出可用、已使用与持续效果，自己可用的牌能�
     "aria-label",
     /第 1 回合 A 本回合已使用，第 3 回合 B 本回合可使用/,
   );
+  const hint = page.locator(".dilemma-tip");
+  const passive = chips(0).nth(1);
+  await expect(passive).not.toHaveAttribute("title", /.+/);
+  await passive.hover();
+  await expect(hint).toContainText("持续效果");
+  await expect(hint).toBeInViewport({ ratio: 1 });
+  await page.screenshot({
+    path: info.outputPath("dilemma-hint.png"),
+    animations: "disabled",
+  });
+  await passive.click();
+  await expect(hint).toHaveCount(0);
+  await expect(page.locator(".dilemma-popover")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".dilemma-popover")).toHaveCount(0);
+  await chips(0).nth(0).hover();
+  await expect(hint).toContainText("本回合可使用");
+  await chips(1).first().hover();
+  await expect(hint).toContainText("本回合已使用");
+  await page.mouse.move(0, 0);
+  await expect(hint).toHaveCount(0);
+  await passive.focus();
+  await page.keyboard.press("Tab");
+  await expect(hint).toContainText("本回合已使用");
+  await page.keyboard.press("Escape");
+  await expect(hint).toHaveCount(0);
   // The special counter says what it is for.
   await expect(
     rows.nth(1).locator(".entrepreneur-special span").first(),
