@@ -95,6 +95,85 @@ test("水月 · 离图时在指令卡建设，感染者档案可查设施", asyn
   }
 });
 
+test("水月 · 指令卡按座位着色，进食样式展示每位玩家的标记数", async ({
+  page,
+}, info) => {
+  const { id } = await fixture(page, "actions", 3);
+  const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  const counts = [2, 4, 5];
+  const names: string[] = [];
+  try {
+    const room = store.get(id)!;
+    const g = mizukiGame(room);
+    g.round = 5;
+    const me = g.players[0];
+    me.oripathy!.dilemmas = [
+      { round: 1, side: "B", used: false, marker: false },
+      { round: 5, side: "B", used: false, marker: false },
+    ];
+    me.instructions = {
+      1: {
+        roles: [],
+        resources: [],
+        owners: [me.id],
+        spent: [],
+        facilities: [],
+      },
+      5: {
+        roles: [],
+        resources: [],
+        owners: [],
+        spent: [],
+        facilities: [],
+        pattern: "relay",
+      },
+    };
+    g.players.forEach((p, i) => {
+      names.push(p.name);
+      p.claims = Array.from({ length: counts[i] }, () => ({
+        patternId: "relay",
+        cooldown: 0,
+        uses: 0,
+      }));
+    });
+    room.game = g;
+    room.revision++;
+    store.save(room);
+  } finally {
+    store.close();
+  }
+  await page.reload();
+  await page.getByRole("button", { name: "感染者档案", exact: true }).click();
+  const dossier = page.getByRole("dialog", { name: "感染者 · 企业家档案" });
+  const source = dossier.locator(".instruction-source");
+  await expect(source).toContainText(names[0] + " × 1");
+  const label = dossier.getByText("物资中继站 · 11 个标记", { exact: true });
+  await expect(label).toHaveCSS("text-decoration-line", "underline");
+  await label.hover();
+  const tip = page.getByRole("tooltip").filter({ hasText: "共 11 个标记" });
+  await expect(tip).toBeInViewport({ ratio: 1 });
+  const rows = tip.locator(".instruction-source");
+  await expect(rows).toHaveCount(3);
+  for (const [i, count] of counts.entries()) {
+    await expect(rows.nth(i)).toContainText(names[i] + " × " + count);
+  }
+  const colors = await rows
+    .locator("i")
+    .evaluateAll((nodes) => nodes.map((n) => getComputedStyle(n).color));
+  expect(new Set(colors).size).toBe(3);
+  await expect(source.locator("i")).toHaveCSS("color", colors[0]);
+  await page.screenshot({
+    path: info.outputPath("marker-sources.png"),
+    animations: "disabled",
+  });
+  await page.mouse.move(0, 0);
+  await expect(tip).toHaveCount(0);
+  await label.focus();
+  await expect(tip).toBeVisible();
+  await label.blur();
+  await expect(tip).toHaveCount(0);
+});
+
 test("进食样式悬停说明直接宣告与额外宣告", async ({ page }, info) => {
   const { id } = await fixture(page, "actions", 3);
   const store = new RoomStore(process.env.E2E_DATABASE_PATH!);

@@ -30,6 +30,79 @@ import type {
 import type { CardDetail } from "./ActionComposer.tsx";
 import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
 
+import { useHoverTip } from "./HoverTip.tsx";
+
+function MarkerSource({
+  player,
+  count,
+}: {
+  player: PlayerView["players"][number];
+  count: number;
+}) {
+  return (
+    <span
+      className="instruction-source"
+      style={{ "--marker-color": PLAYER_COLORS[player.seat] } as CSSProperties}
+    >
+      <i aria-hidden="true">{PLAYER_SYMBOLS[player.seat]}</i>
+      <b>{player.name}</b> × {count}
+    </span>
+  );
+}
+
+function PatternMarkers({
+  game,
+  patternId,
+}: {
+  game: PlayerView;
+  patternId: string;
+}) {
+  const { show, hide, tip } = useHoverTip("instruction-marker-tip");
+  const name = PATTERN_BY_ID[patternId].name;
+  const sources = game.players
+    .map((player) => ({
+      player,
+      count: player.claims.filter((c) => c.patternId === patternId).length,
+    }))
+    .filter((source) => source.count > 0);
+  const total = sources.reduce((n, source) => n + source.count, 0);
+  if (!total) return <span>{name} · 0 个标记</span>;
+  const explain = (target: HTMLElement) =>
+    show(
+      target,
+      <>
+        <header>
+          <b>{name}</b>
+          <span>共 {total} 个标记</span>
+        </header>
+        {sources.map(({ player, count }) => (
+          <MarkerSource key={player.id} player={player} count={count} />
+        ))}
+      </>,
+    );
+  return (
+    <>
+      <span
+        className="pattern-note-label"
+        tabIndex={0}
+        aria-description={sources
+          .map(({ player, count }) => `${player.name} × ${count}`)
+          .join("，")}
+        onMouseEnter={(event) => explain(event.currentTarget)}
+        onMouseLeave={hide}
+        onFocus={(event) => explain(event.currentTarget)}
+        onBlur={hide}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") hide();
+        }}
+      >
+        {name} · {total} 个标记
+      </span>
+      {tip}
+    </>
+  );
+}
+
 export function EntrepreneurDossier({
   game,
   onDetail,
@@ -240,27 +313,17 @@ export function EntrepreneurDossier({
                           <span>{ENTERPRISE_NAMES[slot.stock.company]}</span>
                         )}
                         {slot.stock.pattern && (
-                          <span>
-                            {PATTERN_BY_ID[slot.stock.pattern].name} ·{" "}
-                            {game.players.reduce(
-                              (n, v) =>
-                                n +
-                                v.claims.filter(
-                                  (c) => c.patternId === slot.stock.pattern,
-                                ).length,
-                              0,
-                            )}{" "}
-                            个标记
-                          </span>
+                          <PatternMarkers
+                            game={game}
+                            patternId={slot.stock.pattern}
+                          />
                         )}
                         {game.players.map((v) => {
                           const count = slot.stock.owners.filter(
                             (o) => o === v.id,
                           ).length;
                           return count ? (
-                            <span key={v.id}>
-                              {v.name} × {count}
-                            </span>
+                            <MarkerSource key={v.id} player={v} count={count} />
                           ) : null;
                         })}
                         {slot.stock.resources.length > 0 && (

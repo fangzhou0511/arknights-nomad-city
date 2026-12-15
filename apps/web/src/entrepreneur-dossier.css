@@ -655,6 +655,24 @@
   font-size: 12px;
   overflow-wrap: anywhere;
 }
+.instruction-stock .pattern-note-label {
+  justify-self: start;
+}
+.instruction-source {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.instruction-source i {
+  margin-right: 5px;
+  color: var(--marker-color);
+  font-style: normal;
+}
+.instruction-source b {
+  color: color-mix(in srgb, var(--marker-color) 58%, #21190f);
+}
+.instruction-marker-tip .instruction-source {
+  margin-top: 2px;
+}
 .instruction-stock strong {
   color: #86442b;
 }
