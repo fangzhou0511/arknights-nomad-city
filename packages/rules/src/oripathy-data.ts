@@ -1,10 +1,20 @@
+import { FAN_EXPERTS } from "./fan/index.ts";
 import type { Facility, Role } from "./types.ts";
 import type { Pattern } from "./data.ts";
 
 /** Official rulebook dated 2024-11-11, printed pp. 2–10. */
 export const ORIPATHY_RULES_VERSION = "oripathy-2024.1111";
 export const SECURITY_PLAYER_ID = "@stonehoove";
-export const oripathyArt = (face: string) => `/assets/oripathy/${face}.webp`;
+export const oripathyArt = (face: string) => {
+  const fan = face.endsWith("-back") ? face.slice(0, -5) : face;
+  if (fan.startsWith("fan/"))
+    return (
+      "/assets/fan/" +
+      fan.slice(4).split("/")[face.endsWith("-back") ? 1 : 0] +
+      ".webp"
+    );
+  return `/assets/oripathy/${face}.webp`;
+};
 export const ORIPATHY_ENTERPRISE_TEXT: Record<string, string> = {
   rhodes:
     "1 级：提升另一家企业一级。\n2 级：在航道放置一个影响力，按自己在全部航道的影响力数量获得金券。\n3 级：收回一张弃牌，弃置其余手牌，获得 10 金券。\n4 级升级奖励：从干员牌堆直接选择一张干员进行特派。\n5 级升级奖励：获得 2 分。",
@@ -304,6 +314,8 @@ export const ENTREPRENEURS = [
     dilemmas: ["1393", "1392", "1391", "1390"],
   },
 ] as const;
+
+export const ALL_ENTREPRENEURS = [...ENTREPRENEURS, ...FAN_EXPERTS];
 
 /** What each 梅兰德 授勋 card gives, in the order of the supply. */
 export const AWARD_TEXT: Record<string, string> = {

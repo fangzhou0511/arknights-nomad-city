@@ -34,13 +34,13 @@ export const warmie: FanModule = {
   ],
   steps: {
     recover: ({ state, id, player, api, step }) => {
-      if (!player.discard.length) return;
+      if (!api.recallable(player).length) return;
       api.decide(
         state,
         id,
         `${STRATEGY} · 收回弃牌`,
         [
-          ...player.discard.map((role) => {
+          ...api.recallable(player).map((role) => {
             const card = api.roleCard(role);
             return api.option(
               role,

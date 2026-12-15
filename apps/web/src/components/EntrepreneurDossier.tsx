@@ -9,7 +9,7 @@ import {
 } from "../entrepreneur-markers.ts";
 import { useState, type CSSProperties } from "react";
 import {
-  ENTREPRENEURS,
+  ALL_ENTREPRENEURS,
   oripathyArt,
 } from "../../../../packages/rules/src/oripathy-data.ts";
 import {
@@ -39,7 +39,7 @@ export function EntrepreneurDossier({
   const [playerId, setPlayerId] = useState(game.me);
   const p = game.players.find((p) => p.id === playerId) ?? game.players[0];
   const e = p.oripathy!;
-  const identity = ENTREPRENEURS.find((who) => who.id === e.entrepreneur);
+  const identity = ALL_ENTREPRENEURS.find((who) => who.id === e.entrepreneur);
   const markerName = ENTREPRENEUR_MARKER_NAMES[e.entrepreneur ?? ""];
   const hasContract = game.oripathy!.contracts.includes(p.id);
   const cardButton = (
@@ -290,7 +290,7 @@ export function EntrepreneurDossier({
         {p.id === game.me && !!p.coveredFlows?.length && (
           <section className="dossier-attachments">
             <h4>
-              <span>私密</span> 额外盖放的流形
+              <span>私密</span> 额外盖放的角色牌
             </h4>
             <div className="oripathy-reference-list">
               {p.coveredFlows.map((id) => {

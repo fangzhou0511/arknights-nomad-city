@@ -1,5 +1,5 @@
 import {
-  ENTREPRENEURS,
+  ALL_ENTREPRENEURS,
   oripathyArt,
 } from "../../../packages/rules/src/oripathy-data.ts";
 
@@ -7,7 +7,9 @@ type IdentityPlayer = {
   seat: number;
   oripathy?: { entrepreneur: string | null };
 };
-const PORTRAITS: Partial<Record<(typeof ENTREPRENEURS)[number]["id"], number>> = {
+const PORTRAITS: Partial<
+  Record<(typeof ALL_ENTREPRENEURS)[number]["id"], number>
+> = {
   thiago: 0,
   martin: 1,
   paul: 2,
@@ -16,7 +18,7 @@ const PORTRAITS: Partial<Record<(typeof ENTREPRENEURS)[number]["id"], number>> =
 
 /** Seat colours stay fixed; the selected identity determines every portrait. */
 export function entrepreneurPresentation(player: IdentityPlayer) {
-  const identity = ENTREPRENEURS.find(
+  const identity = ALL_ENTREPRENEURS.find(
     (who) => who.id === player.oripathy?.entrepreneur,
   );
   const index = identity ? PORTRAITS[identity.id] : player.seat;

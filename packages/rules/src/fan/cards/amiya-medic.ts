@@ -32,7 +32,7 @@ export const amiyaMedic: FanModule = {
   steps: {
     exchange: ({ state, id, player, data, api, step }) => {
       const fromHand = !!data.fromHand;
-      const cards = fromHand ? player.hand : player.discard;
+      const cards = fromHand ? player.hand : api.recallable(player);
       if (!cards.length) return;
       api.decide(
         state,

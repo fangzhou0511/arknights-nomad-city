@@ -5,7 +5,7 @@ import type {
 } from "../../../../packages/rules/src/types.ts";
 import type { CardDetail } from "./ActionComposer.tsx";
 import {
-  ENTREPRENEURS,
+  ALL_ENTREPRENEURS,
   oripathyArt,
 } from "../../../../packages/rules/src/oripathy-data.ts";
 
@@ -25,6 +25,13 @@ export function OripathyChoices({
 }) {
   const dilemma = game.decision?.kind === "o:dilemma";
   const remaining = game.oripathy?.entrepreneurs.length ?? game.actions.length;
+  const roster = ALL_ENTREPRENEURS.filter(
+    (who) =>
+      game.oripathy?.entrepreneurs.includes(who.id) ||
+      game.players.some((p) => p.oripathy?.entrepreneur === who.id),
+  );
+  const title =
+    roster.length === 5 ? "五位企业家" : roster.length + " 位企业家";
   const choices = dilemma
     ? game.actions.map((action) => {
         const option = game.decision!.options.find(
@@ -38,7 +45,7 @@ export function OripathyChoices({
           owner: undefined as string | undefined,
         };
       })
-    : ENTREPRENEURS.map((who) => ({
+    : roster.map((who) => ({
         id: who.id,
         label: who.name,
         image: oripathyArt(who.face),
@@ -53,13 +60,15 @@ export function OripathyChoices({
     <>
       {!dilemma && (
         <div className="identity-offer-summary" role="status">
-          <strong>五位企业家 · 剩余 {remaining} 位可选</strong>
+          <strong>
+            {title} · 剩余 {remaining} 位可选
+          </strong>
           <span>从末位玩家开始逆序选择；灰色牌已被其他玩家选走。</span>
         </div>
       )}
       <div
         className={`oripathy-choices ${dilemma ? "dilemma-choices" : "entrepreneur-choices"}`}
-        aria-label={dilemma ? "抉择方案" : "五位企业家名册"}
+        aria-label={dilemma ? "抉择方案" : title + "名册"}
       >
         {choices.map(({ id, label, image, action, owner }) => {
           const picked = !!action && selected?.id === action.id;

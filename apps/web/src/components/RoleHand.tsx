@@ -62,7 +62,11 @@ export function RoleHand({
   const coverFlow = picking && game.decision?.kind === "o:cover-flow";
   const cards = coverFlow
     ? me.hand.filter((id) => id.startsWith("o-flow-"))
-    : me.hand;
+    : trim
+      ? me.hand.filter((id) =>
+          game.actions.some((a) => a.command.optionId === id),
+        )
+      : me.hand;
   const picked =
     picking && selected?.command.type === "choose"
       ? ROLE_BY_ID[selected.command.optionId!]
@@ -427,7 +431,12 @@ export function RoleHand({
       {(me.selected || !!me.coveredFlows?.length) && (
         // The covered role and any Flow covered beside it sit together in the
         // corner, each a card back with its name; a click shows the card.
-        <div className="selected-role-summary">
+        <div
+          className="selected-role-summary"
+          data-hats={
+            me.coveredFlows?.some((r) => !r.startsWith("o-flow-")) || undefined
+          }
+        >
           {me.selected && (
             // A Flow covered as the round's role looks like the extra Flow
             // beside it: its face, in the Flow colour.
@@ -460,13 +469,20 @@ export function RoleHand({
             <button
               key={id}
               className="selected-role covered-flow"
+              data-short={
+                id.startsWith("o-flow-")
+                  ? ROLE_BY_ID[id].name.slice(-1)
+                  : "帽" + ROLE_BY_ID[id].name.slice(-1)
+              }
               onClick={() => detail(id)}
-              aria-label={`查看额外盖放的流形：${ROLE_BY_ID[id].name}`}
+              aria-label={`查看额外盖放的${id.startsWith("o-flow-") ? "流形" : "灰礼帽"}：${ROLE_BY_ID[id].name}`}
             >
               {/* Only you see it, so it shows its face, not the shared back. */}
               <img src={assetUrl(ROLE_BY_ID[id].image)} alt="" />
               <span>
-                <small>额外盖放 · 流形</small>
+                <small>
+                  额外盖放 · {id.startsWith("o-flow-") ? "流形" : "灰礼帽"}
+                </small>
                 <strong>{ROLE_BY_ID[id].name}</strong>
               </span>
             </button>
@@ -490,7 +506,11 @@ export function RoleHand({
                   disabled={disabled}
                   onClick={onAction}
                 >
-                  安排流形能力 →
+                  安排
+                  {me.coveredFlows?.every((id) => id.startsWith("o-flow-"))
+                    ? "流形"
+                    : "额外角色"}
+                  能力 →
                 </button>
               )}
             </div>

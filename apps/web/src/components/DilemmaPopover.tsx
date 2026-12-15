@@ -7,7 +7,7 @@ import {
   dilemmaState,
 } from "../entrepreneur-markers.ts";
 import {
-  ENTREPRENEURS,
+  ALL_ENTREPRENEURS,
   oripathyArt,
 } from "../../../../packages/rules/src/oripathy-data.ts";
 import { dilemmaDescription } from "../../../../packages/rules/src/oripathy-experts.ts";
@@ -63,7 +63,7 @@ export function DilemmaPopover({
   }, [onClose]);
   const p = game.players.find((v) => v.id === playerId);
   const d = p?.oripathy?.dilemmas.find((v) => v.round === round);
-  const identity = ENTREPRENEURS.find(
+  const identity = ALL_ENTREPRENEURS.find(
     (v) => v.id === p?.oripathy?.entrepreneur,
   );
   if (!p || !d || !identity) return null;

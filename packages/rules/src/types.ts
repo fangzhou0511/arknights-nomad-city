@@ -148,6 +148,7 @@ export type Player = {
    */
   played?: { role: string; mode: string; hits?: RoleHit[] }[];
   coveredFlows?: string[];
+  prediction?: { action: string; label: string; public: boolean };
   fanDual?: { round: number; source: string };
   fanCityRemovals?: number;
   oripathy?: {
@@ -379,7 +380,7 @@ export type RegionStanding = {
   points: number;
 };
 /** The back of a face-down role card: which of the three decks it came from. */
-export type CardBack = "role" | "rhodes" | "flow";
+export type CardBack = "role" | "rhodes" | "flow" | "hat";
 export type PlayerView = Omit<
   GameState,
   | "queue"

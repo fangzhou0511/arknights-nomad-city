@@ -1,3 +1,4 @@
+import { recallable } from "./fan/index.ts";
 import {
   executeExpert,
   expertActions,
@@ -453,7 +454,7 @@ export function executeOripathy(
     case "o:hellagur-cover":
       choose(
         "赫拉格：秘密盖放一张手牌或弃牌，本轮不能使用",
-        [...p.hand, ...p.discard]
+        [...p.hand, ...recallable(p)]
           .filter((v, i, a) => a.indexOf(v) === i)
           .map((role) =>
             o(

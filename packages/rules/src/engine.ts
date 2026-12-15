@@ -5,6 +5,11 @@ import {
 import {
   executeFan,
   fanContent,
+  attachedExpert,
+  canRetire,
+  recallable,
+  expertStep,
+  fanExpert,
   fanCost,
   fanEntry,
   fanHasReactions,
@@ -39,6 +44,7 @@ import {
   ORIPATHY_OPERATIVES,
   ORIPATHY_RULES_VERSION,
   ENTREPRENEURS,
+  ALL_ENTREPRENEURS,
 } from "./oripathy-data.ts";
 import { executeOripathy, oripathyRoleSteps } from "./oripathy-effects.ts";
 import type { OripathyRuntime } from "./oripathy-effects.ts";
@@ -2102,6 +2108,9 @@ function advance(s: GameState) {
     const lasting = s.players.map((p) => p.persistent.map((v) => v.roleId));
     const marks = roleHitMarks(s);
     execute(s, current);
+    if (s.oripathy?.expert)
+      for (const seat of s.players)
+        fanExpert(seat.oripathy?.entrepreneur)?.reconcile(s, seat, log);
     noteRoleHits(s, marks, current);
     noteLastingEnds(s, lasting);
   }
@@ -2155,6 +2164,7 @@ const runtime = (s: GameState, actor?: string): OripathyRuntime => ({
 });
 const fanRuntime = (s: GameState): FanApi => ({
   ...runtime(s),
+  recallable,
   enterpriseName: (company) => ENTERPRISE_NAMES[company] ?? company,
   roleCard: (id) => ROLE_BY_ID[id],
   startingRole: (id) => BASE_ROLES.some((role) => role.id === id),
@@ -2377,20 +2387,22 @@ function execute(s: GameState, step: Step) {
         s,
         id,
         `选择放回游戏盒的角色（剩 ${count} 张）`,
-        p.hand.map((role) =>
-          option(
-            role,
-            ROLE_BY_ID[role].name,
-            [
-              task("retire-hand", id, { role, private: true }),
-              ...(count > 1
-                ? [task("trim-hand", id, { count: count - 1 })]
-                : []),
-            ],
-            undefined,
-            ROLE_BY_ID[role].image,
+        p.hand
+          .filter(canRetire)
+          .map((role) =>
+            option(
+              role,
+              ROLE_BY_ID[role].name,
+              [
+                task("retire-hand", id, { role, private: true }),
+                ...(count > 1
+                  ? [task("trim-hand", id, { count: count - 1 })]
+                  : []),
+              ],
+              undefined,
+              ROLE_BY_ID[role].image,
+            ),
           ),
-        ),
         "trim",
         true,
       );
@@ -3257,9 +3269,9 @@ function execute(s: GameState, step: Step) {
       );
       return;
     case "recall": {
-      const cards = [...p.discard];
+      const cards = recallable(p);
       p.hand.push(...cards);
-      p.discard = [];
+      p.discard = p.discard.filter((r) => !cards.includes(r));
       if (cards.length) log(s, id, `回收 ${cards.length} 张角色牌`);
       prepend(
         s,
@@ -3720,7 +3732,10 @@ function execute(s: GameState, step: Step) {
             gain(id, { score: 1 }),
             task("return-operatives", id, { roles: pool }),
           ]),
-          ...(p.hand.length || p.discard.length ? pool : []).map((role) =>
+          ...(p.hand.some(canRetire) || p.discard.some(canRetire)
+            ? pool
+            : []
+          ).map((role) =>
             option(
               role,
               ROLE_BY_ID[role].name,
@@ -3743,18 +3758,20 @@ function execute(s: GameState, step: Step) {
         s,
         id,
         "选择公开退役一张手牌或弃牌",
-        [...p.hand, ...p.discard].map((role) =>
-          option(
-            role,
-            ROLE_BY_ID[role].name,
-            [
-              task("retire-hand", id, { role }),
-              task("operative-recruit-at", id, { ...data, retire: role }),
-            ],
-            undefined,
-            ROLE_BY_ID[role].image,
+        [...p.hand, ...p.discard]
+          .filter(canRetire)
+          .map((role) =>
+            option(
+              role,
+              ROLE_BY_ID[role].name,
+              [
+                task("retire-hand", id, { role }),
+                task("operative-recruit-at", id, { ...data, retire: role }),
+              ],
+              undefined,
+              ROLE_BY_ID[role].image,
+            ),
           ),
-        ),
         "operative-retire",
       );
       return;
@@ -3773,7 +3790,7 @@ function execute(s: GameState, step: Step) {
         s,
         id,
         "罗德岛：收回一张弃牌，其余手牌弃置",
-        p.discard.map((role) =>
+        recallable(p).map((role) =>
           option(
             role,
             ROLE_BY_ID[role].name,
@@ -4114,10 +4131,11 @@ function execute(s: GameState, step: Step) {
       for (let i = 0; i < s.players.length; i++) {
         const v = s.players[(s.first + i) % s.players.length];
         if (!v.hand.length) {
-          if (v.discard.length)
-            log(s, v.id, `手牌用完，回收 ${v.discard.length} 张角色牌`);
-          v.hand.push(...v.discard);
-          v.discard = [];
+          const cards = recallable(v);
+          if (cards.length)
+            log(s, v.id, `手牌用完，回收 ${cards.length} 张角色牌`);
+          v.hand.push(...cards);
+          v.discard = v.discard.filter((r) => !cards.includes(r));
         }
       }
       if (s.oripathy?.expert && s.round % 2 === 1)
@@ -4128,6 +4146,7 @@ function execute(s: GameState, step: Step) {
           if (v.oripathy?.entrepreneur === "agnes" && hasDilemma(v, 1))
             steps.push(task("o:commands", v.id, { count: 1 }));
       steps.push(task("parallel-roles", id));
+      for (const v of s.players) steps.push(...expertStep(v, "cover"));
       steps.push(task("begin-actions", id));
       prepend(s, steps);
       return;
@@ -4266,11 +4285,13 @@ function execute(s: GameState, step: Step) {
         for (const claim of v.claims) claim.cooldown = 0;
         for (const d of v.oripathy?.dilemmas ?? []) d.used = false;
         if (v.selected) {
-          v.hand.push(v.selected, ...v.discard);
-          v.discard = [];
+          const cards = recallable(v);
+          v.hand.push(v.selected, ...cards);
+          v.discard = v.discard.filter((r) => !cards.includes(r));
           v.selected = null;
         }
         v.revealed = false;
+        delete v.prediction;
         v.played = [];
         if (v.fanCityRemovals !== undefined) delete v.fanCityRemovals;
         if (v.fanDual && v.fanDual.round <= s.round) delete v.fanDual;
@@ -4370,6 +4391,11 @@ function mainOptions(s: GameState, id: string): Option[] {
     );
   if (buildOptions(s, id, {}).length)
     options.push(option("build", "建设 · 购买并放置设施", [task("build", id)]));
+  for (const v of s.players)
+    if (v.id !== id && v.prediction) {
+      const match = options.find((o) => o.id === v.prediction?.action);
+      if (match) match.steps.unshift(...expertStep(v, "hit", { actor: id }));
+    }
   return options;
 }
 export function getLegalActions(s: GameState, id: string): LegalAction[] {
@@ -4515,7 +4541,9 @@ export function getLegalActions(s: GameState, id: string): LegalAction[] {
     });
   if (!s.roleBlocked)
     for (const role of p.coveredFlows ?? [])
-      for (const mode of roleModes)
+      for (const mode of attachedExpert(role)
+        ? ["strategy", "tactic"]
+        : roleModes)
         actions.push({
           id: `role:flow:${role}:${mode}`,
           label: `${ROLE_BY_ID[role].name} · ${mode.includes("-") ? "策略与计谋" : mode === "strategy" ? "策略" : "计谋"}`,
@@ -4641,6 +4669,11 @@ export function applyCommand(
       : null;
     const role = flow ? flow[1] : p.selected!;
     const mode = flow ? flow[2] : command.mode!;
+    const attached = attachedExpert(role);
+    const owner =
+      attached &&
+      s.players.find((v) => v.oripathy?.entrepreneur === attached.id);
+
     const usesFanDual =
       !flow &&
       mode.includes("-") &&
@@ -4675,7 +4708,11 @@ export function applyCommand(
         `${ROLE_BY_ID[role].name} · ${part === "strategy" ? "策略" : "计谋"}效果：${ROLE_BY_ID[role][part]}`,
       );
     prepend(s, [
-      ...(p.persistent.some((v) => v.roleId === "o-amiya") &&
+      ...(owner && (flow || !original.players[s.active].revealed)
+        ? expertStep(owner, "flip", { role })
+        : []),
+      ...(!(attached && flow) &&
+      p.persistent.some((v) => v.roleId === "o-amiya") &&
       role !== "o-amiya" &&
       // Optional 合作协议 is spent only when it is what grants both sides.
       (!pendingRulings(s) ||
@@ -4692,6 +4729,9 @@ export function applyCommand(
           ...roleSteps(s, id, role, side),
         ]),
       ...(flow ? [] : [task("finish-role", id, { role })]),
+      ...(owner && owner.id !== id
+        ? expertStep(owner, "copy", { role, mode })
+        : []),
       ...(fanHasReactions(p)
         ? [task("fan-role-event", id, { event: { kind: "role-used", role } })]
         : []),
@@ -4737,7 +4777,11 @@ export function applyCommand(
     const next = (s.active + 1) % s.players.length;
     if (next === s.first && s.lap === 2) {
       s.phase = "harvest";
-      prepend(s, [task("parallel-harvest", id), task("cleanup", id)]);
+      prepend(s, [
+        ...s.players.flatMap((v) => expertStep(v, "unused")),
+        task("parallel-harvest", id),
+        task("cleanup", id),
+      ]);
     } else {
       s.active = next;
       if (next === s.first) s.lap = 2;
@@ -4822,11 +4866,12 @@ export function resourceScoring(
  */
 export function coveredBacks(p: Player): CardBack[] {
   const back = (role: string): CardBack =>
-    role.startsWith("o-flow-")
+    attachedExpert(role)?.back ??
+    (role.startsWith("o-flow-")
       ? "flow"
       : ROLE_BY_ID[role]?.operative
         ? "rhodes"
-        : "role";
+        : "role");
   return [
     ...(p.selected && !p.revealed ? [back(p.selected)] : []),
     ...(p.coveredFlows ?? []).map(back),
@@ -5103,6 +5148,9 @@ export function projectView(
       availableMarkers: stock(s, p.id),
       selected: p.id === id || p.revealed ? p.selected : null,
       coveredFlows: p.id === id ? p.coveredFlows : [],
+      ...(p.prediction && (p.id === id || p.prediction.public)
+        ? { prediction: p.prediction }
+        : {}),
       coveredBacks: coveredBacks(p),
       oripathy: p.oripathy,
     })),
@@ -5324,7 +5372,7 @@ function cleanupLabel(s: GameState, effect: Step): string {
     case "o:entrepreneur-cleanup": {
       const who = s.players.find((p) => p.id === effect.actor)?.oripathy
         ?.entrepreneur;
-      const name = ENTREPRENEURS.find((v) => v.id === who)?.name;
+      const name = ALL_ENTREPRENEURS.find((v) => v.id === who)?.name;
       return name ? `企业家收尾：${name}` : "企业家收尾";
     }
     default:

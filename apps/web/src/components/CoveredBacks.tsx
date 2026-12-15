@@ -14,6 +14,7 @@ export const BACK_NAMES: Record<CardBack, string> = {
   role: "普通角色牌",
   rhodes: "罗德岛特派",
   flow: "流形",
+  hat: "灰礼帽",
 };
 
 function backImage(back: CardBack, seat: number) {
@@ -48,7 +49,9 @@ export function CoveredBacks({ player }: { player: SeatPlayer }) {
       {backs.map((back, i) => (
         <span key={i} className="covered-back" data-back={back}>
           <img src={assetUrl(backImage(back, player.seat))} alt="" />
-          {back !== "role" && <b>{back === "flow" ? "流形" : "罗德岛"}</b>}
+          {back !== "role" && (
+            <b>{back === "rhodes" ? "罗德岛" : BACK_NAMES[back]}</b>
+          )}
         </span>
       ))}
     </span>
@@ -72,8 +75,14 @@ export function RoleSlot({
   const { show, hide, tip } = useHoverTip("compact-tip");
   const backs = player.coveredBacks ?? [];
   const played = player.played ?? [];
-  if (!backs.length && !played.length) return null;
+  const exposed =
+    player.revealed &&
+    player.selected &&
+    !played.some((v) => v.role === player.selected) &&
+    player.selected;
+  if (!backs.length && !played.length && !exposed) return null;
   const parts = [
+    ...(exposed ? ["已公示 " + roleName(exposed)] : []),
     ...played.map(
       (v) => `已用 ${roleName(v.role)}（${ROLE_MODE_TEXT[v.mode] ?? v.mode}）`,
     ),
@@ -105,6 +114,12 @@ export function RoleSlot({
           <b>{ROLE_MODE_SHORT[v.mode] ?? v.mode}</b>
         </span>
       ))}
+      {exposed && (
+        <span className="played-role">
+          <img src={assetUrl(ROLE_BY_ID[exposed].image)} alt="" />
+          <b>示</b>
+        </span>
+      )}
       <CoveredBacks player={player} />
     </span>
   );

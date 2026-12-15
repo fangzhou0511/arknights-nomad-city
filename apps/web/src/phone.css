@@ -450,6 +450,34 @@
 .phone-layout .selected-role-summary small {
   display: none;
 }
+
+/* The seat can hold a role, a Flow and two extra cards together. */
+.phone-layout .selected-role-summary[data-hats] {
+  width: 42%;
+  gap: 2px;
+  justify-content: flex-end;
+}
+.phone-layout .selected-role-summary[data-hats] .selected-role {
+  position: relative;
+  min-width: 0;
+  flex: 0 1 42px;
+  justify-content: center;
+  padding: 2px;
+  overflow: hidden;
+}
+.phone-layout .selected-role-summary[data-hats] .selected-role span,
+.phone-layout .selected-role-summary[data-hats] .role-ability-links {
+  display: none;
+}
+.phone-layout .selected-role-summary[data-hats] [data-short]::after {
+  content: attr(data-short);
+  position: absolute;
+  inset: auto 0 0;
+  text-align: center;
+  background: #201928eb;
+  color: #f6e6c1;
+  font-size: 10px;
+}
 .phone-layout .game-sidebar[popover]:not(:popover-open) {
   display: none;
 }

@@ -8,6 +8,7 @@ import { archetto } from "./cards/archetto.ts";
 import { amiyaCaster } from "./cards/amiya-caster.ts";
 import { amiyaMedic } from "./cards/amiya-medic.ts";
 import { blackMarket } from "./cards/black-market.ts";
+import { casterAgent } from "./cards/caster-agent.ts";
 import { cityCannon } from "./cards/city-cannon.ts";
 import { cityExpansion } from "./cards/city-expansion.ts";
 import { commandAnnex } from "./cards/command-annex.ts";
@@ -45,6 +46,7 @@ export const FAN_MODULES: FanModule[] = [
   warmie,
   amiyaMedic,
   theresa,
+  casterAgent,
 ];
 
 const patterns = FAN_MODULES.flatMap((m) =>
@@ -61,9 +63,40 @@ const facilityOf = (id: string) =>
 
 const rolesOf = () =>
   FAN_MODULES.flatMap((m) =>
-    (m.roles ?? []).map((role) => ({ module: m, role })),
+    [...(m.roles ?? []), ...(m.expert?.attached ?? [])].map((role) => ({
+      module: m,
+      role,
+    })),
   );
 const roleOf = (id: string) => rolesOf().find((v) => v.role.card.id === id);
+
+export const FAN_EXPERTS = FAN_MODULES.flatMap((m) =>
+  m.expert ? [m.expert] : [],
+);
+export const fanExpert = (id?: string | null) =>
+  id?.startsWith("fan-") ? FAN_EXPERTS.find((e) => e.id === id) : undefined;
+export const attachedExpert = (role: string) =>
+  role.startsWith("fan-")
+    ? FAN_EXPERTS.find((e) => e.attached.some((r) => r.card.id === role))
+    : undefined;
+export const recallable = (p: FanContext["player"]) =>
+  p.discard.filter((r) => {
+    const expert = attachedExpert(r);
+    return !expert || expert.id === p.oripathy?.entrepreneur;
+  });
+export const canRetire = (role: string) => !attachedExpert(role);
+export function expertStep(
+  p: FanContext["player"],
+  name: string,
+  data?: Record<string, unknown>,
+): Step[] {
+  const expert = fanExpert(p.oripathy?.entrepreneur);
+  if (!expert) return [];
+  const module = FAN_MODULES.find((m) => m.expert === expert)!;
+  return module.steps?.[name]
+    ? [{ kind: "fan:" + module.id + ":" + name, actor: p.id, data }]
+    : [];
+}
 
 /** Card data, for the same tables the official cards are in. */
 export const FAN_PATTERNS = patterns.map((v) => v.pattern.card);
@@ -102,7 +135,9 @@ export function fanContent(chosen: readonly string[] = []) {
       ),
     ),
     patterns: content.flatMap((m) => (m.patterns ?? []).map((v) => v.card.id)),
-    entrepreneurs: content.flatMap((m) => m.entrepreneurs ?? []),
+    entrepreneurs: content.flatMap((m) =>
+      m.expert ? [m.expert.id] : (m.entrepreneurs ?? []),
+    ),
   };
 }
 

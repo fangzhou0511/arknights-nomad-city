@@ -39,7 +39,7 @@ export const fiammetta: FanModule = {
         state,
         id,
         `${STRATEGY} · 收回一张角色牌`,
-        player.discard.map((role) => {
+        api.recallable(player).map((role) => {
           const card = api.roleCard(role);
           return api.option(
             role,

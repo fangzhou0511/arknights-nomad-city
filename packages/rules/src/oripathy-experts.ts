@@ -1,3 +1,4 @@
+import { expertStep, fanExpert } from "./fan/index.ts";
 import {
   BASIC,
   FACILITY_BY_ID,
@@ -6,7 +7,7 @@ import {
 } from "./data.ts";
 import {
   BLUEPRINT_TITLES,
-  ENTREPRENEURS,
+  ALL_ENTREPRENEURS,
   oripathyArt,
 } from "./oripathy-data.ts";
 import { slotText } from "./slot-label.ts";
@@ -92,7 +93,8 @@ const AGNES_TACTICS: Record<string, string> = {
   "5B": "移动或移除影响力，得 1 指令",
 };
 const marked = (who: string, round: number, side: string) =>
-  who === "thiago"
+  fanExpert(who)?.marked(round, side) ??
+  (who === "thiago"
     ? round === 7
     : who === "agnes"
       ? agnesTactic(round, side) || (round === 7 && side === "B")
@@ -100,7 +102,7 @@ const marked = (who: string, round: number, side: string) =>
         ? round === 1 || round === 5 || (round === 3 && side === "A")
         : who === "martin"
           ? round !== 3
-          : false;
+          : false);
 
 /** Also used when a saved decision is still waiting to take the marker. */
 export function obsoleteDilemmaMarker(p: Player, round: number) {
@@ -148,15 +150,20 @@ export function expertActions(s: GameState, p: Player): LegalAction[] {
   const e = p.oripathy;
   if (!s.oripathy?.expert || !e?.entrepreneur) return [];
   const actions: LegalAction[] = [];
-  const add = (action: string, label: string, main = false) => {
-    if (main && (s.mainDone || s.extraOnly)) return;
+  const add = (
+    action: string,
+    label: string,
+    main: boolean | "free" = false,
+  ) => {
+    if (main === true && (s.mainDone || s.extraOnly)) return;
     actions.push({
       id: `expert:${action}`,
       label,
-      group: main ? "main" : "quick",
+      group: main === "free" ? "free" : main ? "main" : "quick",
       command: { type: "ability", action },
     });
   };
+  fanExpert(e.entrepreneur)?.actions(p, add);
   for (const d of e.dilemmas.filter((v) => v.marker && !v.used)) {
     const key = `dilemma:${d.round}`;
     if (
@@ -232,6 +239,8 @@ export const dilemmaDescription = (
   round: number,
   side: string,
 ) => {
+  const fan = fanExpert(who);
+  if (fan) return fan.describe(round, side);
   const text: Record<string, string[]> = {
     thiago: [
       "基础资源与低价投资／贷款资金",
@@ -329,7 +338,7 @@ export function executeExpert(
     case "o:entrepreneur-draft":
       choice(
         "选择本局企业家 · 从末位开始逆序挑选",
-        ENTREPRENEURS.filter((v) =>
+        ALL_ENTREPRENEURS.filter((v) =>
           s.oripathy!.entrepreneurs.includes(v.id),
         ).map((v) =>
           o(
@@ -346,6 +355,8 @@ export function executeExpert(
       if (!s.oripathy.entrepreneurs.includes(data.who))
         throw new Error("企业家已被选择");
       e.entrepreneur = data.who;
+      for (const role of fanExpert(data.who)?.attached ?? [])
+        p.hand.push(role.card.id);
       s.oripathy.entrepreneurs = s.oripathy.entrepreneurs.filter(
         (v) => v !== data.who,
       );
@@ -354,11 +365,15 @@ export function executeExpert(
         e.blueprint = ["red", "blue", "yellow"].flatMap((color) =>
           [0, 1, 2].map((i) => `o-urban-${color}@${id}-${i}`),
         );
-      log(s, id, `选择 ${ENTREPRENEURS.find((v) => v.id === data.who)!.name}`);
+      log(
+        s,
+        id,
+        `选择 ${ALL_ENTREPRENEURS.find((v) => v.id === data.who)!.name}`,
+      );
       return true;
     case "o:dilemma": {
       if (!e.entrepreneur) return true;
-      const expert = ENTREPRENEURS.find((v) => v.id === e.entrepreneur)!;
+      const expert = ALL_ENTREPRENEURS.find((v) => v.id === e.entrepreneur)!;
       const face = expert.dilemmas[(s.round - 1) / 2];
       choice(
         `第 ${s.round} 回合 · ${expert.name}的抉择`,
@@ -384,6 +399,7 @@ export function executeExpert(
       const steps: Step[] = [];
       if (marked(e.entrepreneur!, round, side))
         steps.push(t("o:dilemma-marker", id, { round }));
+      steps.push(...expertStep(p, "dilemma", { round, side }));
       switch (e.entrepreneur) {
         case "thiago":
           if (round === 1)
@@ -598,6 +614,10 @@ export function executeExpert(
       return true;
     }
     case "o:entrepreneur-cleanup": {
+      if (fanExpert(e.entrepreneur)) {
+        prepend(s, expertStep(p, "cleanup"));
+        return true;
+      }
       const out: Option[] = [o("done", "完成企业家收尾", [])];
       if (e.entrepreneur === "thiago") {
         const cost = investmentCost(),
@@ -808,6 +828,10 @@ export function executeExpert(
       );
       return true;
     case "o:ability": {
+      if (fanExpert(e.entrepreneur)) {
+        prepend(s, expertStep(p, "ability", data));
+        return true;
+      }
       const [kind, number, mode] = String(data.action).split(":"),
         round = Number(number),
         d = e.dilemmas.find((v) => v.round === round);

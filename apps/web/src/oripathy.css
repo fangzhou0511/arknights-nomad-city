@@ -54,6 +54,9 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
 }
+.oripathy-choices.entrepreneur-choices:has(article:nth-child(6)) {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
 .entrepreneur-choices .oripathy-choice-art img {
   max-height: clamp(142px, 32dvh, 310px);
 }
@@ -76,7 +79,8 @@
   object-fit: cover;
 }
 @media (max-width: 600px) and (min-height: 561px) {
-  .oripathy-choices.entrepreneur-choices {
+  .oripathy-choices.entrepreneur-choices,
+  .oripathy-choices.entrepreneur-choices:has(article:nth-child(6)) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

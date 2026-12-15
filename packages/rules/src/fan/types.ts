@@ -12,6 +12,7 @@ import type {
 
 /** Engine functions a fan card may call. */
 export type FanApi = OripathyRuntime & {
+  recallable: (p: Player) => string[];
   enterpriseName: (company: string) => string;
   enterpriseImage: (s: GameState, company: string) => string | undefined;
   ownedSlotText: (s: GameState, slot: string) => string;
@@ -95,6 +96,21 @@ export type FanModule = {
   roles?: FanRole[];
   facilities?: FanFacility[];
   entrepreneurs?: string[];
+  expert?: {
+    id: string;
+    name: string;
+    face: string;
+    dilemmas: string[];
+    describe: (round: number, side: string) => string;
+    marked: (round: number, side: string) => boolean;
+    actions: (
+      p: Player,
+      add: (action: string, label: string, timing?: "free") => void,
+    ) => void;
+    attached: FanRole[];
+    back: "hat";
+    reconcile: (s: GameState, p: Player, log: FanApi["log"]) => void;
+  };
   /**
    * The card's own steps. A queued step is saved with the game, so renaming
    * one breaks games that are waiting on it.

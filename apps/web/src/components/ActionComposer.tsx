@@ -970,7 +970,13 @@ export function ActionComposer({
                             <SkillLabel
                               game={game}
                               text={label(a.label)}
-                              way={a.group === "main" ? "main" : "quick"}
+                              way={
+                                a.group === "free"
+                                  ? "free"
+                                  : a.group === "main"
+                                    ? "main"
+                                    : "quick"
+                              }
                             />
                           ) : (
                             <SpecialLabel game={game} text={label(a.label)} />
@@ -1139,14 +1145,14 @@ function SkillLabel({
 }: {
   game: PlayerView;
   text: string;
-  way: "main" | "quick";
+  way: "main" | "quick" | "free";
 }) {
   const note = /^(.*)（(?:快速行动|特殊行动)：(.+)）$/.exec(text);
   return (
     <span className="skill-label">
       <NamedText game={game} text={note ? note[1] : text} />
       <small className="skill-way" data-way={way}>
-        {way === "main" ? "主要行动" : "快速行动"}
+        {way === "free" ? "自由兑换" : way === "main" ? "主要行动" : "快速行动"}
         {note && ` · ${note[2]}`}
       </small>
     </span>

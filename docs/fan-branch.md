@@ -233,23 +233,24 @@ export const smallPlatform: FanModule = {
 
 ### 角色剩余入口与企业家入口
 
-角色的基础入口、持续收尾、事件、移动减费、建设减费和双用权已接通。企业家牌面数据和效果入口还没有。完整的接口清单和逐张说明见 [fan-roles-entrepreneurs.md](fan-roles-entrepreneurs.md)：
+角色的基础入口、持续收尾、事件、移动减费、建设减费和双用权已接通。代理人的选人、抉择、额外盖牌、行动和收尾已接通。完整的接口清单和逐张说明见 [fan-roles-entrepreneurs.md](fan-roles-entrepreneurs.md)：
 
 | 类别   | 引擎里要接的位置                                                                                                                            |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | 角色   | 已接 `ROLES`、`roleSteps`、收尾及事件；城市移动、建设和双用权分别接入对应的合法行动与结算步骤                                               |
-| 企业家 | `oripathy-experts.ts` 里挑选、抉择、行动和收尾的步骤；`engine.ts` 的计分。官方名单 `ENTREPRENEURS` 不动，同人的另列一份。牵涉最多，留到最后 |
+| 企业家 | `oripathy-experts.ts` 里挑选、抉择、行动和收尾的步骤；`engine.ts` 的计分。官方名单 `ENTREPRENEURS` 不动，同人的另列一份。水月的计分仍待确认 |
 
-企业家这一项需要在 `oripathy-*.ts` 里加通用入口，是上面「不改」的唯一例外，动手前先把方案给用户看。
+用户已同意为代理人在 `oripathy-*.ts` 里加入通用入口。企业家由 `FanModule.expert` 提供，附属角色只进入角色查询表，由选中该企业家的玩家领取。
 
 ## 进度
 
-| 类别     | 卡                                                                                           | 状态               |
-| -------- | -------------------------------------------------------------------------------------------- | ------------------ |
-| 城市样式 | 小型采集平台、大型采集平台、城建开拓区（同人）                                               | 已完成             |
-| 设施     | 高档写字楼、“非法”黑市、城防炮、附属指挥塔、人工海滩                                         | 已完成             |
-| 角色     | 海蒂、霍尔海雅、菲亚梅塔、阿米娅·术士、伺夜、空弦、圣约送葬人、但书、温米、阿米娅·医疗、魔王 | 已实装             |
-| 企业家   | 开斯特公爵代理人（含灰礼帽 3 张）、水月                                                      | 未实装，效果未讨论 |
+| 类别     | 卡                                                                                           | 状态       |
+| -------- | -------------------------------------------------------------------------------------------- | ---------- |
+| 城市样式 | 小型采集平台、大型采集平台、城建开拓区（同人）                                               | 已完成     |
+| 设施     | 高档写字楼、“非法”黑市、城防炮、附属指挥塔、人工海滩                                         | 已完成     |
+| 角色     | 海蒂、霍尔海雅、菲亚梅塔、阿米娅·术士、伺夜、空弦、圣约送葬人、但书、温米、阿米娅·医疗、魔王 | 已实装     |
+| 企业家   | 开斯特公爵代理人（8 面抉择、3 张灰礼帽）                                                     | 已实装     |
+| 企业家   | 水月                                                                                         | 待用户确认 |
 
 ### 已确认的裁定
 
@@ -278,7 +279,15 @@ export const smallPlatform: FanModule = {
 - 阿米娅·医疗：初始角色牌只算基础初始角色组。先锁定并弃置两张，再依次分别使用；锡人收回第二张后仍结算其效果，第二张留在手牌。两张都计作角色牌的使用。策略可收回刚弃置的那张。
 - 魔王：减费最低为 0，减费后仍无法建设时不给移除选项。只有使用后未留场的角色牌可计标记，魔王自己的上场计谋不计；同一张双用只计一次。上限受玩家可用标记数限制。双用机会只在下一回合有效。
 
-企业家的待确认裁定见 [fan-roles-entrepreneurs.md](fan-roles-entrepreneurs.md)。
+#### 开斯特公爵代理人
+
+- 每次盖牌后秘密预言部署、调度、探索、城市移动或建设。其他玩家首次命中时公开，每次命中均可拿 1 情报。额外执行的普通主要行动也算，特殊行动和企业家专属行动不算。
+- 每次获得情报都能在 0 到可用标记与奖励数量的较小值之间自选。仅在自己行动和收尾时兑换，支付费用时不插入兑换。第 1、3 张抉择各自的快速行动在两次行动机会间共用一次额度，收尾后重置。
+- 灰礼帽不参与开局修剪和招募退役。自己可正常盖放并按资格双用。对手收到的是额外盖牌，收发双方知道是哪张，其他人只见牌背和数量。对手使用时只选一面，自身盖牌仍可用。对手结算后代理人跟随触发同一面，各选目标、各付费用。
+- 翻开一张可获得 1 情报。对手未用时翻开后进对手弃牌区，另可获得 4 情报。对手不能收回灰礼帽。未退役的灰礼帽全部在弃牌区时立即一起回到代理人手中。
+- 士兵任选已解锁特效，水手允许特殊行动。老总可叠加，允许同一对手收两张，每次都检查其弃牌区。邦德查看一名收牌对手的原盖牌，公示不消耗该牌。收尾可从任意位置移出一张灰礼帽，先策略后计谋，再获得至多 2 情报。博士对第 3 张抉择的快速行动和每次收尾兑换都减 1 情报。
+
+水月的待确认裁定见 [fan-roles-entrepreneurs.md](fan-roles-entrepreneurs.md)。
 
 ## 图片
 
@@ -298,21 +307,23 @@ node tools/prepare-fan-cards.ts
 pnpm check
 npx vitest run
 npx vite build --config apps/web/vite.config.ts
-npx playwright test tests/browser/fan-cards.spec.ts tests/browser/fan-patterns.spec.ts tests/browser/fan-facilities.spec.ts tests/browser/fan-roles.spec.ts --project=edge-1366
+npx playwright test tests/browser/fan-cards.spec.ts tests/browser/fan-patterns.spec.ts tests/browser/fan-facilities.spec.ts tests/browser/fan-roles.spec.ts tests/browser/fan-entrepreneurs.spec.ts --project=edge-1366
 ```
 
 - 浏览器测试用的是构建结果，改过代码要先构建。每次运行会清空 `test-results/`。
 - 工作区文件是 CRLF 换行，用脚本改文件时要保留，否则整份文件都会显示为改动。
 - 只格式化改过的文件：`npx prettier --write --end-of-line crlf <文件>`。不要运行 `pnpm format`，它会重写整个仓库。
 
-| 测试                                   | 覆盖内容                                         |
-| -------------------------------------- | ------------------------------------------------ |
-| `tests/fan-cards.test.ts`              | 选卡目录、牌池张数、没选时与原来一致             |
-| `tests/fan-patterns.test.ts`           | 三张样式的规则和人机整局                         |
-| `tests/fan-facilities.test.ts`         | 五种设施的规则和人机整局                         |
-| `tests/fan-roles.test.ts`              | 同人角色的规则、人机整局、随机与回放             |
-| `tests/fan-roles-remaining.test.ts`    | 持续收尾、事件、移动与建设减费、角色复制和双用权 |
-| `tests/browser/fan-cards.spec.ts`      | 选卡窗口                                         |
-| `tests/browser/fan-patterns.spec.ts`   | 三张样式在对局界面里的流程                       |
-| `tests/browser/fan-facilities.spec.ts` | 设施在对局界面里的流程                           |
-| `tests/browser/fan-roles.spec.ts`      | 角色在桌面与手机界面里的流程                     |
+| 测试                                      | 覆盖内容                                         |
+| ----------------------------------------- | ------------------------------------------------ |
+| `tests/fan-cards.test.ts`                 | 选卡目录、牌池张数、没选时与原来一致             |
+| `tests/fan-patterns.test.ts`              | 三张样式的规则和人机整局                         |
+| `tests/fan-facilities.test.ts`            | 五种设施的规则和人机整局                         |
+| `tests/fan-roles.test.ts`                 | 同人角色的规则、人机整局、随机与回放             |
+| `tests/fan-roles-remaining.test.ts`       | 持续收尾、事件、移动与建设减费、角色复制和双用权 |
+| `tests/browser/fan-cards.spec.ts`         | 选卡窗口                                         |
+| `tests/browser/fan-patterns.spec.ts`      | 三张样式在对局界面里的流程                       |
+| `tests/browser/fan-facilities.spec.ts`    | 设施在对局界面里的流程                           |
+| `tests/fan-entrepreneurs.test.ts`         | 预言、情报、抉择、附属牌归属、整局和回放         |
+| `tests/browser/fan-entrepreneurs.spec.ts` | 六人名册、抉择、领取情报和额外灰礼帽的使用       |
+| `tests/browser/fan-roles.spec.ts`         | 角色在桌面与手机界面里的流程                     |

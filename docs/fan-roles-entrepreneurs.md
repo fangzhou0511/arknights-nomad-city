@@ -205,7 +205,7 @@
 - 计谋「赠与未来」∞：每次使用非持续留在场上的角色牌的效果时，可在此牌放 1 个标记（连续使用 1 张角色牌的策略和计谋时只放 1 个）。每收尾阶段一次：移除此牌上 3 个标记 → 下回合翻开盖放的角色牌时，可使用其策略和计谋。
 - 裁定见 [分支开发档案](fan-branch.md#已确认的裁定)。
 
-## 待新增的入口：企业家
+## 企业家入口
 
 ### 官方企业家现在怎么运作
 
@@ -221,53 +221,26 @@
 
 `ENTREPRENEURS` 保持 5 位。`tests/oripathy.test.ts`、`tests/oripathy-invariants.test.ts`、`tests/browser/oripathy.spec.ts`、`tools/verify-assets.ts` 都按 5 位官方企业家逐个运行，加进去会出错。
 
-同人企业家放进单独的 `FAN_ENTREPRENEURS`，再加一个查找函数，替换各处的 `ENTREPRENEURS.find(…)`。
+同人名单由 `FanModule.expert` 汇总为 `FAN_EXPERTS`。`ALL_ENTREPRENEURS` 合并两份数据供查找，开局仍按房间选择筛选。附属牌在 `attached` 中声明。代理人牌面编号使用 `fan/405`，双面抉择使用 `fan/410/524`，统一由 `oripathyArt` 解析。
 
-### 数据形状
-
-```ts
-export type FanEntrepreneur = {
-  id: string; // fan- 开头
-  name: string;
-  image: string; // /assets/fan/405.webp
-  /** 自己计数的名称和说明，例如「情报」。 */
-  counter?: { name: string; note: string };
-  /** 只跟随这位企业家的角色牌，不进罗德岛牌堆。 */
-  roles?: FanRole[];
-  /** 第 1、3、5、7 回合，每回合 A、B 两面。 */
-  dilemmas: Record<1 | 3 | 5 | 7, Record<"A" | "B", FanDilemma>>;
-  actions?: (ctx: FanContext) => FanAction[];
-  cleanup?: (ctx: FanContext) => Option[];
-  cover?: (ctx: FanContext) => Step[];
-  react?: (ctx: FanContext, event: FanEvent) => Step[];
-  score?: (ctx: FanContext) => Record<string, number>;
-};
-export type FanDilemma = {
-  image: string;
-  text: string;
-  /** 有行动指示槽，占用一个玩家标记。 */
-  marked?: boolean;
-  /** 选定时立即执行。 */
-  enter?: (ctx: FanContext) => Step[];
-};
-```
+代理人已接入 E1–E6 和 E7 的主要行动部分。水月的其余事件、计分和存放字段待确认。
 
 ### 入口清单
 
-| 编号 | 待新增的入口                       | 接在哪里                                                                                 |
+| 编号 | 入口                               | 接在哪里                                                                                 |
 | ---- | ---------------------------------- | ---------------------------------------------------------------------------------------- |
-| E1   | `FAN_ENTREPRENEURS`、查找函数      | `o:entrepreneur-draft`、`o:entrepreneur-at`、`o:dilemma`、`cleanupLabel`，以及下面的界面 |
+| E1   | `FAN_EXPERTS`、查找函数            | `o:entrepreneur-draft`、`o:entrepreneur-at`、`o:dilemma`、`cleanupLabel`，以及下面的界面 |
 | E2   | 抉择的图、说明、立即效果、`marked` | `o:dilemma`、`o:dilemma-at`、`dilemmaDescription`、`marked`                              |
 | E3   | 行动按钮和执行                     | `expertActions`、`o:ability`                                                             |
 | E4   | 收尾选项                           | `o:entrepreneur-cleanup`                                                                 |
 | E5   | 盖牌阶段的效果                     | `start-round`，排在 `parallel-roles` 与 `begin-actions` 之间                             |
-| E6   | 秘密信息                           | `GameState` 上新的可选字段，`projectView` 里去掉，只给本人                               |
-| E7   | 事件                               | 与 R5 共用；另外需要 `main-used`、`harvested`、`declared`、`scored`                      |
+| E6   | 秘密信息                           | `Player.prediction` 仅本人可见，命中后公开；邦德用私密选择                               |
+| E7   | 事件                               | `mainOptions` 同时覆盖普通及额外主要行动，其余事件待水月确认                             |
 | E8   | 终局计分                           | `scoreGame` 的 `expert`                                                                  |
 | E9   | 抉择牌上放别的东西                 | 抉择记录加可选字段，`stock` 同步统计                                                     |
 
 - 抉择行动的 `id` 沿用 `expert:dilemma:<回合>:quick`，抉择弹窗和档案页就能自动显示按钮（`dilemmaActions` 按这个格式识别）。
-- `o:ability` 只认抉择行动。企业家牌本身的能力（如花费情报）没有对应的抉择，要先分出来，再进原来的判断。
+- `o:ability` 在官方抉择判断前派发同人企业家能力。情报兑换属于 `free`，不会触发快速行动事件。
 - 抉择牌上的指示物、设施、角色牌、对手的标记，建议共用一个可选的存放字段（`owners`、`tokens`、`cards`）。`stock` 按 `owners` 统计，与诗怀雅的 `owners` 一样。
 - 盖牌时要付费、要影响别人的效果，放在所有人盖完之后依次进行。这样不用改同时选择的机制。
 
@@ -275,9 +248,9 @@ export type FanDilemma = {
 
 | 位置                                                               | 要做的事                                                                    |
 | ------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| `OripathyPanel.tsx`                                                | 写死了「五位企业家」，并列出全部官方名单。改成只列本局可选的和已被选走的    |
+| `OripathyPanel.tsx`                                                | 仅列本局可选和已被选走的企业家                                              |
 | `DilemmaPopover.tsx`、`EntrepreneurDossier.tsx`、`entrepreneur.ts` | 用查找函数。官方抉择图靠 `-back` 后缀区分 A、B，同人的 A、B 是两张不同的图  |
-| `entrepreneur-markers.ts`                                          | 计数名称和说明读 `counter`                                                  |
+| `entrepreneur-markers.ts`                                          | 显示情报计数、预言及公开状态                                                |
 | `EntrepreneurPortrait`                                             | 同人企业家没有立绘。`entrepreneurPresentation` 会退回到牌面图，确认显示正常 |
 | 对局记录和计分窗口                                                 | `expert` 的键直接当名称显示，用中文短语                                     |
 
@@ -317,27 +290,7 @@ export type FanDilemma = {
 | 之二   | 403  | 放置            | 移除                  |
 | 之三   | 402  | 选 1 家企业提升 | 支付 5 金券 → 1 分    |
 
-做法：
-
-- 情报用 `player.oripathy.markers`。`o:markers-gain` 在标记不够时会报错，获得前先按 `stock` 取小。
-- 预言、邦德看到的牌是秘密还是公开，决定要不要用 E6。未公开前不能出现在别人的视图和日志里。
-- 灰礼帽盖给对手，可以参考 `coveredFlows`：它已经支持在盖牌旁再放一张并单独使用，人机和界面也认识。要另外处理的是：用后进谁的弃牌区、没用时不回对手手牌、不能双用、`parallel-harvest` 会把没用的 `coveredFlows` 还给持有者。
-- 灰礼帽的归属要一直能查到。所有收回弃牌的地方都要排除别人的灰礼帽：`recall`、`rhodes-recall`、`start-round`、`next-round`，以及温米、菲亚梅塔、阿米娅·医疗的收回。
-- 罗德岛招募时要退役一张手牌或弃牌（`operative-recruit`），也要排除。
-
-要问：
-
-1. 预言公开还是秘密？额外的主要行动、特殊行动、企业家的主要行动算不算？
-2. 「任意时刻」做到什么程度？倾向：自己行动时和收尾时可以换。别人回合中、付路费时临时换，需要打断流程，成本很高。
-3. 灰礼帽是在对手自己的盖牌之外多一张吗？对手知道盖来的是灰礼帽吗？能看到是哪一张吗？
-4. 对手使用灰礼帽，占不占本轮使用角色的机会？它的正常盖牌还能用吗？
-5. 「你触发相同的策略或计谋」在对手之前还是之后执行？
-6. 你自己手里的灰礼帽能当普通角色牌盖放、使用吗？能策略计谋一起用吗？
-7. 对手没使用，灰礼帽回你手牌，还是进弃牌区？「剩余灰礼帽都在场上的弃牌区」指所有玩家的弃牌区合计吗？
-8. 老总的「盖放 1 张灰礼帽」，是盖给自己还是给对手？和第 1 回合的那张能叠加吗？
-9. 3A 的「触发」是任选一家企业吗？3B 的主要行动能用特殊行动吗？
-10. 开局修剪手牌时，3 张灰礼帽算不算手牌？
-11. 1A、1B 的快速行动每回合一次，3A、3B 也一样吗？
+已实装。裁定见 [分支开发档案](fan-branch.md#开斯特公爵代理人)。实现位于 `fan/cards/caster-agent.ts`。企业家附属角色不加入招募牌库，额外盖牌沿用 `coveredFlows`。新增收回弃牌的效果需用 `recallable`，避免把别人的附属角色收进手牌。玩家视图仅在预言命中后向其他人提供预言内容。
 
 ### 水月 `entrepreneur-mizuki`
 
@@ -399,7 +352,7 @@ export type FanDilemma = {
 
 ### 规则测试
 
-角色用例在 `tests/fan-roles.test.ts` 和 `tests/fan-roles-remaining.test.ts`。企业家用例可参考这些测试和 `tests/fan-facilities.test.ts`。
+角色用例在 `tests/fan-roles.test.ts` 和 `tests/fan-roles-remaining.test.ts`。代理人用例在 `tests/fan-entrepreneurs.test.ts`。
 
 每张角色至少覆盖：
 
@@ -431,7 +384,7 @@ export type FanDilemma = {
 
 ### 浏览器测试
 
-角色浏览器用例在 `tests/browser/fan-roles.spec.ts`。企业家用例可参考 `tests/browser/fan-facilities.spec.ts` 和 `tests/browser/oripathy.spec.ts`。
+角色浏览器用例在 `tests/browser/fan-roles.spec.ts`。代理人用例在 `tests/browser/fan-entrepreneurs.spec.ts`。
 
 - 牌面、技能名、持续状态和标记数显示正常，没有缺图。
 - 走完一次带地图目标的效果、一次收尾选择。

@@ -149,6 +149,14 @@ export function RolePopover({
       className="role-popover"
       onClose={onClose}
     >
+      {p.revealed &&
+        p.selected &&
+        !played.some((v) => v.role === p.selected) && (
+          <div className="role-popover-card">
+            <img src={assetUrl(ROLE_BY_ID[p.selected].image)} alt="公示牌面" />
+            <strong>已公示 · {ROLE_BY_ID[p.selected].name}</strong>
+          </div>
+        )}
       {played.map((v, i) => {
         const role = ROLE_BY_ID[v.role];
         if (!role) return null;
