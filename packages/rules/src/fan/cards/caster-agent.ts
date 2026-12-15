@@ -1,5 +1,5 @@
 import type { FanModule, FanRole, FanContext } from "../types.ts";
-import type { Player } from "../../types.ts";
+import type { Player, Resource, Reward } from "../../types.ts";
 
 const hats: FanRole[] = [
   {
@@ -83,13 +83,14 @@ function spend({ api, id }: FanContext, count: number) {
   return api.task("o:markers-spend", id, { count });
 }
 // Keep the individual choices for bots, replays and older clients.
+const exchangeRates: Reward = { cash: 3, rock: 1, ore: 1, iron: 1 };
 function offerExchange(
   { state, player, step, data }: FanContext,
   cleanup = false,
 ) {
   const count = player.oripathy!.markers;
   if (!count || !state.decision) return;
-  const rates = { cash: 3, rock: 1, ore: 1, iron: 1 };
+  const rates = { ...exchangeRates };
   state.decision.exchange = {
     batch: {
       label: "兑换情报",
@@ -126,6 +127,23 @@ export const casterAgent: FanModule = {
     dilemmas: ["fan/410/524", "fan/409/523", "fan/408/522", "fan/407/521"],
     describe: (round, s) => descriptions[round][s === "A" ? 0 : 1],
     marked: (round) => round === 1 || round === 3,
+    onMainAction({ player, step }, { actor, action, steps }) {
+      if (player.id === actor || player.prediction?.action !== action)
+        return [];
+      const hit = step("hit", { actor });
+      // Older saves may already have queued the hit in a pending extra action.
+      return steps.some((s) => s.kind === hit.kind && s.actor === player.id)
+        ? []
+        : [hit];
+    },
+    endRound(p) {
+      delete p.prediction;
+    },
+    visibleState(p, viewer) {
+      return p.prediction && (p.id === viewer || p.prediction.public)
+        ? { prediction: p.prediction }
+        : {};
+    },
     attached: hats,
     separateAttachedRecall: true,
     back: {
@@ -498,11 +516,18 @@ export const casterAgent: FanModule = {
     },
     "exchange-many"(ctx) {
       const { api, state, id, data, step, player } = ctx;
-      if (data.count > player.oripathy!.markers) throw Error("情报不足");
-      api.log(state, id, `兑换资源，支付 ${data.count} 情报`);
+      const ids: Resource[] = data.ids;
+      if (ids.length > player.oripathy!.markers) throw Error("情报不足");
+      const reward: Reward = {};
+      for (const key of ids) {
+        const rate = exchangeRates[key];
+        if (!rate) throw Error("该资源不可兑换");
+        reward[key] = (reward[key] ?? 0) + rate;
+      }
+      api.log(state, id, `兑换资源，支付 ${ids.length} 情报`);
       api.prepend(state, [
-        spend(ctx, data.count),
-        api.gain(id, data.reward),
+        spend(ctx, ids.length),
+        api.gain(id, reward),
         ...(data.resume ? [step("cleanup", data.resume)] : []),
       ]);
     },

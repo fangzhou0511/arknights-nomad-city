@@ -5,6 +5,7 @@ import {
 import {
   executeFan,
   fanContent,
+  mainActionSteps,
   attachedExpert,
   blocksCity,
   canRetire,
@@ -307,19 +308,14 @@ function decide(
   if (options.length)
     s.decision = { playerId: p, title, options, kind, private: privateInfo };
 }
+function scoreOverride(s: GameState, p: Player) {
+  return fanExpert(p.oripathy?.entrepreneur)?.scoreOverride?.(p, s.round);
+}
 function changeScore(s: GameState, p: Player, n: number) {
   if (!n) return;
-  const convert = fanExpert(p.oripathy?.entrepreneur)?.frozenScore;
-  if (p.freezeRound === s.round && convert) {
-    const placed = convert(p, n, stock(s, p.id));
-    log(
-      s,
-      p.id,
-      n > 0
-        ? "分数冻结，" + n + " 分改放 " + placed + " 个标记"
-        : "分数冻结，不失分",
-    );
-  } else p.wallet.score += n;
+  const convert = scoreOverride(s, p);
+  if (convert) log(s, p.id, convert(n, stock(s, p.id)));
+  else p.wallet.score += n;
 }
 function stock(s: GameState, id: string): number {
   const p = player(s, id);
@@ -333,10 +329,8 @@ function stock(s: GameState, id: string): number {
     s.players.reduce(
       (total, seat) =>
         total +
-        Object.values(seat.instructions ?? {}).reduce(
-          (n, card) => n + card.owners.filter((owner) => owner === id).length,
-          0,
-        ),
+        (fanExpert(seat.oripathy?.entrepreneur)?.storedMarkers?.(seat, id) ??
+          0),
       0,
     ) -
     Object.keys(p.enterprise).length -
@@ -804,7 +798,7 @@ function planHarvest(
       [
         ...tollSteps(s, id, roads, free),
         ...selected.map((n) =>
-          p.instructions
+          fanExpert(p.oripathy?.entrepreneur)?.tracksHarvest?.(p)
             ? task("gain", id, {
                 reward: { [s.sites[n].resource!]: s.sites[n].amount },
                 harvest: true,
@@ -1757,6 +1751,12 @@ function reducedBuildCosts(cost: Reward, count: number): Reward[] {
     }
   return costs;
 }
+function extraBuildSiteName(p: Player) {
+  return (
+    fanExpert(p.oripathy?.entrepreneur)?.presentation?.buildSite?.name ??
+    "额外建设位置"
+  );
+}
 function buildOptions(
   s: GameState,
   id: string,
@@ -1794,9 +1794,9 @@ function buildOptions(
     if (
       uniqueConflict(p.built, card.id) ||
       (card.unique &&
-        Object.values(p.instructions ?? {}).some((d) =>
-          d.facilities.some((f) => FACILITY_BY_ID[f.cardId].name === card.name),
-        ))
+        fanExpert(p.oripathy?.entrepreneur)
+          ?.storedFacilities?.(p)
+          .some((id) => FACILITY_BY_ID[id].name === card.name))
     )
       continue;
     if ((data.nonWild || data.colouredOnly) && card.color === "wild") continue;
@@ -1871,7 +1871,7 @@ function buildOptions(
         options.push(
           option(
             `${instance}:${cell}:${mode}`,
-            `${card.name} → ${cell === "instruction" ? "指令卡" : "城市 " + (Number(cell) + 1)} · ${reduced && reduced.length > 1 ? "选择减免后的付款" : moneyText(reduced?.[0] ?? altered)}${p.built[cell] ? "（叠建另移除自己的一个影响力）" : ""}`,
+            `${card.name} → ${cell === "instruction" ? extraBuildSiteName(p) : "城市 " + (Number(cell) + 1)} · ${reduced && reduced.length > 1 ? "选择减免后的付款" : moneyText(reduced?.[0] ?? altered)}${p.built[cell] ? "（叠建另移除自己的一个影响力）" : ""}`,
             [
               ...(reduced && reduced.length > 1
                 ? [
@@ -2290,8 +2290,7 @@ function execute(s: GameState, step: Step) {
       for (const r of RESOURCES)
         if (r !== "score") p.wallet[r] += reward[r] ?? 0;
       changeScore(s, p, reward.score ?? 0);
-      const shown =
-        p.freezeRound === s.round ? { ...reward, score: 0 } : reward;
+      const shown = scoreOverride(s, p) ? { ...reward, score: 0 } : reward;
       if (shown === reward || Object.values(shown).some(Boolean))
         log(s, id, "获得 " + moneyText(shown));
       if (data.harvest) prepend(s, expertStep(p, "harvested", { reward }));
@@ -2331,7 +2330,7 @@ function execute(s: GameState, step: Step) {
       );
       for (const r of RESOURCES) if (r !== "score") p.wallet[r] -= cost[r] ?? 0;
       changeScore(s, p, -(cost.score ?? 0));
-      const shown = p.freezeRound === s.round ? { ...cost, score: 0 } : cost;
+      const shown = scoreOverride(s, p) ? { ...cost, score: 0 } : cost;
       if (Object.values(shown).some(Boolean))
         log(s, id, "支付 " + moneyText(shown));
       return;
@@ -3025,12 +3024,7 @@ function execute(s: GameState, step: Step) {
         p.persistent = p.persistent.filter((v) => v !== completedStash);
         p.discard.push("closure");
       }
-      if (slot)
-        p.instructions![slot].facilities.push({
-          cardId,
-          color: card.color,
-          inverted: false,
-        });
+      if (slot) slot(cardId, card.color);
       else
         p.built[data.cell] = {
           cardId,
@@ -3061,8 +3055,8 @@ function execute(s: GameState, step: Step) {
         id,
         "建设 " +
           card.name +
-          (slot ? "（指令卡）" : "") +
-          (p.freezeRound === s.round ? "" : "，获得 " + card.points + " 分"),
+          (slot ? `（${extraBuildSiteName(p)}）` : "") +
+          (scoreOverride(s, p) ? "" : "，获得 " + card.points + " 分"),
       );
       if (card.effect !== "none" && FACILITY_EFFECT_TEXT[card.effect])
         log(s, id, `${card.name} · ${FACILITY_EFFECT_TEXT[card.effect]}`);
@@ -3979,7 +3973,7 @@ function execute(s: GameState, step: Step) {
           pattern.name +
           (data.extraCash
             ? "，获得 " + data.extraCash + " 金券"
-            : p.freezeRound === s.round
+            : scoreOverride(s, p)
               ? ""
               : "，获得 " + pattern.score + " 分"),
       );
@@ -4429,8 +4423,7 @@ function execute(s: GameState, step: Step) {
           v.selected = null;
         }
         v.revealed = false;
-        delete v.freezeRound;
-        delete v.prediction;
+        fanExpert(v.oripathy?.entrepreneur)?.endRound?.(v);
         v.played = [];
         if (v.fanCityRemovals !== undefined) delete v.fanCityRemovals;
         if (v.fanDual && v.fanDual.round <= s.round) delete v.fanDual;
@@ -4491,17 +4484,8 @@ function canMoveInfluence(s: GameState, id: string): boolean {
     (slot) => emptySlotsForMoving(s, id, slot).length > 0,
   );
 }
-// Special actions can be played directly or chosen with an extra main action.
-// Ordinary main options already carry their prediction steps.
-function queueSpecialAction(s: GameState, action: Step) {
-  const id = action.actor;
-  const category = action.kind === "special" ? "special" : "expert";
-  const hits = s.players.flatMap((v) =>
-    v.id !== id && v.prediction?.action === category
-      ? expertStep(v, "hit", { actor: id })
-      : [],
-  );
-  prepend(s, [...hits, action]);
+function queueMain(s: GameState, actor: string, action: string, steps: Step[]) {
+  prepend(s, mainActionSteps(s, actor, action, steps, fanRuntime(s)));
 }
 function mainOptions(s: GameState, id: string): Option[] {
   const options: Option[] = [];
@@ -4542,11 +4526,6 @@ function mainOptions(s: GameState, id: string): Option[] {
     );
   if (buildOptions(s, id, {}).length)
     options.push(option("build", "建设 · 购买并放置设施", [task("build", id)]));
-  for (const v of s.players)
-    if (v.id !== id && v.prediction) {
-      const match = options.find((o) => o.id === v.prediction?.action);
-      if (match) match.steps.unshift(...expertStep(v, "hit", { actor: id }));
-    }
   return options;
 }
 export function getLegalActions(s: GameState, id: string): LegalAction[] {
@@ -4669,7 +4648,10 @@ export function getLegalActions(s: GameState, id: string): LegalAction[] {
       fanDual && roleModes.length === 2 && !amiya
         ? ["strategy", "tactic", "strategy-tactic", "tactic-strategy"]
         : roleModes;
-    for (const mode of p.disabledTactics?.includes(p.selected)
+    for (const mode of fanExpert(p.oripathy?.entrepreneur)?.blocksTactic?.(
+      p,
+      p.selected,
+    )
       ? ["strategy"]
       : modes)
       actions.push({
@@ -4696,7 +4678,10 @@ export function getLegalActions(s: GameState, id: string): LegalAction[] {
     });
   if (!s.roleBlocked)
     for (const role of p.coveredFlows ?? [])
-      for (const mode of p.disabledTactics?.includes(role)
+      for (const mode of fanExpert(p.oripathy?.entrepreneur)?.blocksTactic?.(
+        p,
+        role,
+      )
         ? ["strategy"]
         : attachedExpert(role)
           ? ["strategy", "tactic"]
@@ -4763,17 +4748,8 @@ export function applyCommand(
     if (batch.exchange) {
       const s = structuredClone(original);
       const { step } = s.decision!.exchange!;
-      const reward: Reward = {};
-      for (const key of ids) {
-        const resource = key as Resource;
-        const rate = batch.exchange.rates[resource];
-        ensure(rate && rate > 0, "该资源不可兑换");
-        reward[resource] = (reward[resource] ?? 0) + rate;
-      }
       s.decision = null;
-      prepend(s, [
-        { ...step, data: { ...step.data, count: ids.length, reward } },
-      ]);
+      prepend(s, [{ ...step, data: { ...step.data, ids: [...ids] } }]);
       advance(s);
       const result = withParallelPhase(s);
       result.revision++;
@@ -4837,20 +4813,26 @@ export function applyCommand(
     const choice = choiceText(decision.title, selected.label);
     log(s, id, choice.text, decision.private ? [id] : undefined, choice.answer);
     s.decision = null;
-    const [extra] = selected.steps;
-    if (
-      decision.kind === "o:extra-action" &&
-      selected.steps.length === 1 &&
-      (extra.kind === "special" || extra.kind === "o:ability")
-    )
-      queueSpecialAction(s, extra);
-    else prepend(s, selected.steps);
+    if (decision.kind === "o:extra-action") {
+      // The option id is the action, expert action id, or pattern id.
+      const key = selected.id;
+      queueMain(
+        s,
+        id,
+        key.startsWith("expert:")
+          ? "expert"
+          : Object.hasOwn(PATTERN_BY_ID, key)
+            ? "special"
+            : key,
+        selected.steps,
+      );
+    } else prepend(s, selected.steps);
   } else if (command.type === "main") {
     const selected = mainOptions(s, id).find((o) => o.id === command.action)!;
     consumeMain(s, false);
     s.cause = { actor: id, text: selected.label.split(" · ")[0] };
     log(s, id, selected.label);
-    prepend(s, selected.steps);
+    queueMain(s, id, selected.id, selected.steps);
   } else if (command.type === "role") {
     const flow = command.mode!.startsWith("flow|")
       ? command.mode!.split("|")
@@ -4945,7 +4927,7 @@ export function applyCommand(
       const ability = task("o:ability", id, { action: command.action });
       if (command.action?.endsWith(":main")) {
         consumeMain(s, true);
-        queueSpecialAction(s, ability);
+        queueMain(s, id, "expert", [ability]);
       } else prepend(s, [ability]);
     }
   } else if (command.type === "declare") {
@@ -4960,7 +4942,9 @@ export function applyCommand(
       text: `特殊行动 · ${PATTERN_BY_ID[command.patternId!].name}`,
     };
     consumeMain(s, true);
-    queueSpecialAction(s, task("special", id, { pattern: command.patternId }));
+    queueMain(s, id, "special", [
+      task("special", id, { pattern: command.patternId }),
+    ]);
   } else if (command.type === "end") {
     s.cause = null;
     const next = (s.active + 1) % s.players.length;
@@ -5338,26 +5322,7 @@ export function projectView(
       availableMarkers: stock(s, p.id),
       selected: p.id === id || p.revealed ? p.selected : null,
       coveredFlows: p.id === id ? p.coveredFlows : [],
-      ...(p.instructions
-        ? {
-            instructions: Object.fromEntries(
-              Object.entries(p.instructions).map(([key, card]) => [
-                key,
-                {
-                  ...card,
-                  roles:
-                    p.id === id ? card.roles : card.roles.map(() => "hidden"),
-                },
-              ]),
-            ),
-            disabledTactics: p.disabledTactics,
-            freezeRound: p.freezeRound,
-            harvestTrack: p.harvestTrack,
-          }
-        : {}),
-      ...(p.prediction && (p.id === id || p.prediction.public)
-        ? { prediction: p.prediction }
-        : {}),
+      ...fanExpert(p.oripathy?.entrepreneur)?.visibleState?.(p, id),
       coveredBacks: coveredBacks(p),
       oripathy: p.oripathy,
     })),

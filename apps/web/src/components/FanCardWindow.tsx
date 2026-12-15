@@ -34,9 +34,9 @@ export function FanCardWindow({
   const [viewing, setViewing] = useState<FanCard | null>(null);
   const cards = FAN_CARDS.filter((card) => card.category === category);
   const current = FAN_CATEGORIES.find((item) => item.id === category)!;
-  const ids = cards.map((card) => card.id);
+  const ids = cards.map((card) => card.id).filter(fanReady);
   const chosen = ids.filter((id) => selected.includes(id)).length;
-  const waiting = selected.filter((id) => !fanReady(id)).length;
+  const waiting = cards.length - ids.length;
   const set = (changed: string[], on: boolean) =>
     onChange(
       fanSelection(
@@ -55,7 +55,9 @@ export function FanCardWindow({
       >
         <div className="fan-tabs" role="group" aria-label="同人卡分类">
           {FAN_CATEGORIES.map((item) => {
-            const all = FAN_CARDS.filter((card) => card.category === item.id);
+            const all = FAN_CARDS.filter(
+              (card) => card.category === item.id && fanReady(card.id),
+            );
             const count = all.filter((c) => selected.includes(c.id)).length;
             return (
               <button
@@ -103,6 +105,7 @@ export function FanCardWindow({
                 <button
                   type="button"
                   className="fan-card"
+                  disabled={!ready}
                   aria-pressed={on}
                   aria-label={`${card.name}${card.note ? `，${card.note}` : ""}${ready ? "" : "，未实装"}`}
                   onClick={() => set([card.id], !on)}
@@ -142,7 +145,7 @@ export function FanCardWindow({
                 : "还没有选同人卡"}
             </strong>
             {waiting > 0 && (
-              <small>其中 {waiting} 项未实装，开局时不会进牌池。</small>
+              <small>本类有 {waiting} 项未实装，仅可查看牌面。</small>
             )}
           </p>
           <button type="button" className="primary-button" onClick={onClose}>

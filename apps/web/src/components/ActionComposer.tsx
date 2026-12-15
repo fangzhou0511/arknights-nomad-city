@@ -246,7 +246,7 @@ function BuildPicker({
                     onSelect(null);
                   }}
                 >
-                  {buildSite?.label ?? "建在指令卡上"}
+                  {buildSite?.label ?? "额外建设位置"}
                   {buildSite?.hint && <small>{buildSite.hint}</small>}
                 </button>
               )}

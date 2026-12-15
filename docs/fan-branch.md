@@ -2,7 +2,7 @@
 
 给在这个分支上写代码的人和 AI 工具看。动手前先读完「不能做的事」和「改动范围」。
 
-- 分支：`local/fan-cards`，从 `dev` 的 `12ce045`（v0.29.2 的内容）分出
+- 当前分支为 `local/fan-cards-v0.30.1`，已同步主库 v0.30.1（`a2e4fb3`）。早期分支 `local/fan-cards` 从 `12ce045` 分出。
 - 用途：建房时挑选同人卡，和官方卡一起玩
 - 动手前再读 [fan-habits.md](fan-habits.md)：做事流程、哪些要问用户、代码和文字习惯、交付前自查、审查记录
 - 制作角色和企业家时，接着读 [fan-roles-entrepreneurs.md](fan-roles-entrepreneurs.md)：牌面文字、做法、要加的接口、要问用户的问题和测试
@@ -15,7 +15,7 @@
 **这个分支不会向主库提交 PR，平时只在本地使用。** 主库是 `origin`（`ignorantichliebedich/arknights-nomad-city`）。
 
 1. 不从这个分支向主库开 PR，也不把这里的提交合并或摘取到要提给主库的分支（`dev`、`feat/*`、`fix/*`）。
-2. 不推送到任何远端，包括自己的 `fork`。推到 fork 等于公开，每次都要先得到用户同意。2026-12-15 用户同意推过一次，放在 fork 的 `fan-cards-preview` 分支，只供库主参考，不用来开 PR。
+2. 不推送到任何远端，包括自己的 `fork`。推到 fork 等于公开，每次都要先得到用户同意。此前经用户同意推到 fork 的 `fan-cards-preview` 分支，只供库主参考，不用来开 PR。
 3. 不把同人图片加进 git。图片在 `apps/web/public/assets/fan/`，已被忽略，不要用 `git add -f`。版权归鹰角网络和各模组作者，公开前要先征得作者同意。
 4. 没有用户同意，不提交、不改版本号、不写 `CHANGELOG.md`。`CONTRIBUTING.md` 里「递增版本」「推送 GitHub」两步在这个分支不适用。
 5. 不用 `git checkout .`、`git restore .`、`git reset --hard`、`git clean`、`git stash` 清理工作区。这里常有没提交的成果，删掉就找不回来。
@@ -25,18 +25,19 @@
 
 ## 改动范围
 
-| 位置                                                                    | 能不能改                                                   |
-| ----------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `packages/rules/src/fan/cards/`                                         | 可以。一张卡一个文件，平时只需要改这里                     |
-| `packages/rules/src/fan/index.ts`、`registry.ts`、`types.ts`            | 可以。登记新卡，或增加新的入口                             |
-| `packages/shared/fan-cards.ts`                                          | 可以。选卡窗口的目录：名称、分类、图片                     |
-| `apps/web/src/components/FanCardWindow.tsx`、`fan-cards.css`            | 可以。选卡窗口                                             |
-| `tools/prepare-fan-cards.ts`、`tests/` 里的 `fan-*`                     | 可以                                                       |
-| `packages/rules/src/engine.ts`、`data.ts`、`special-label.ts`           | 只能加所有同人卡通用的入口。不写具体卡名，不改官方卡的行为 |
-| `apps/server/src/server.ts`、`store.ts`，以及 `apps/web/src` 的其他文件 | 只在接入同人卡确实需要时小改                               |
-| `packages/rules/src/oripathy-*.ts`、`original-labs.ts` 等官方规则文件   | 不改                                                       |
-| `packages/rules/src/bot*.ts`                                            | 不改。人机调优已暂停，用户说开始才动                       |
-| `apps/server/src/replay/`                                               | 不改。这是冻结的旧引擎，用来回放旧对局                     |
+| 位置                                                                                          | 能不能改                                                       |
+| --------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `packages/rules/src/fan/cards/`                                                               | 可以。一张卡一个文件，平时只需要改这里                         |
+| `packages/rules/src/fan/index.ts`、`registry.ts`、`types.ts`                                  | 可以。登记新卡，或增加新的入口                                 |
+| `packages/shared/fan-cards.ts`                                                                | 可以。选卡窗口的目录：名称、分类、图片                         |
+| `apps/web/src/components/FanCardWindow.tsx`、`fan-cards.css`                                  | 可以。选卡窗口                                                 |
+| `tools/prepare-fan-cards.ts`、`tools/audit-fan.ts`、`tests/` 里的 `fan-*`                     | 可以                                                           |
+| `packages/rules/src/engine.ts`、`data.ts`、`special-label.ts`、`types.ts`、`batch-choices.ts` | 只能加所有同人卡通用的入口。不写具体卡名，不改官方卡的行为     |
+| `apps/server/src/server.ts`、`store.ts`，以及 `apps/web/src` 的其他文件                       | 只在接入同人卡确实需要时小改                                   |
+| `packages/rules/src/oripathy-*.ts`                                                            | 优先复用现有入口。确需新增通用入口时，先说明范围并取得用户同意 |
+| `original-labs.ts` 等其他官方规则文件                                                         | 不改                                                           |
+| `packages/rules/src/bot*.ts`                                                                  | 不改。人机调优已暂停，用户说开始才动                           |
+| `apps/server/src/replay/`                                                                     | 不改。这是冻结的旧引擎，用来回放旧对局                         |
 
 发现官方规则有错时，告诉用户，在别的分支处理，不在这里顺手改。
 
@@ -70,7 +71,7 @@
 
 ### 目录、注册和本局选择
 
-- **目录**决定选卡窗口列出什么。只有目录项时显示「未实装」。扩展开关根据目录计算，即使未实装，勾选也可能打开相应扩展。
+- **目录**决定选卡窗口列出什么。只有目录项时显示「未实装」，可预览牌面，不能单选，也不计入全选。前端与服务端共用 `fanSelection` 过滤失效编号，`fanMode` 和 `fanAllowed` 也检查注册状态。未注册项不能开启扩展。
 - **注册**决定哪些规则可查。只有 `fan/registry.ts` 直接导入各卡文件。`fan/index.ts` 汇总注册数据，向引擎和界面提供查询接口。登记顺序可能影响相同种子的洗牌结果，别为排序改动旧条目的先后。
 - **本局选择**决定哪些卡参与开局。`fanContent(room.fanCards)` 忽略未注册项。抽入牌池、玩家选到身份、实际触发能力是不同阶段。公共界面要按当前身份或实际牌号查插件，不能因为已经注册就对所有人展示。
 - **停用**可在建房时取消勾选。要彻底移除源码，按[插件移除验证](fan-habits.md#插件移除验证)操作。引擎仍保留通用入口和存档字段，不支持运行中卸载。
@@ -126,7 +127,7 @@ fan/cards/*.ts        每张卡的数据和效果，通过 api 调用引擎函�
 
 公共界面只从 `fan/index.ts` 查找插件，不直接导入 `fan/cards/` 下的文件。企业家通过可选的 `expert.presentation` 提供样式标签、档案状态和特殊建设位置说明。插件决定何时显示、显示什么；界面负责排版、下划线、悬停提示和键盘焦点。具体字段见[企业家展示配置](fan-roles-entrepreneurs.md#企业家展示配置)。
 
-选卡目录和插件注册分开。只想让新对局不使用某位企业家时，建房时不勾选即可。要从源码移除插件，先在隔离副本中同时移除插件文件、`fan/registry.ts` 的导入和 `FAN_MODULES` 注册项。保留目录项时，选卡窗口会标为「未实装」。若还要隐藏选项，再移除 `packages/shared/fan-cards.ts` 的对应条目。检查方法见[插件移除验证](fan-habits.md#插件移除验证)。
+选卡目录和插件注册分开。只想让新对局不使用某位企业家时，建房时不勾选即可。要从源码移除插件，先在隔离副本中同时移除插件文件、`fan/registry.ts` 的导入和 `FAN_MODULES` 注册项。保留目录项时，选卡窗口会标为「未实装」。若还要隐藏选项，再移除 `packages/shared/fan-cards.ts` 的对应条目。移除后重新构建，仅保证新对局。已有对局或回放依赖对应插件时，保留原版本。检查方法见[插件移除验证](fan-habits.md#插件移除验证)。
 
 插件在构建时注册。已选择该企业家的旧对局、存档和回放可能仍引用专属步骤，应保留带原插件的版本供它们使用。
 
@@ -376,6 +377,10 @@ node tools/export-resource-pack.ts
 3. 使用构建版时重新运行 `pnpm build`，让构建产物包含最新清单。刷新实际游戏页面，在「导入 ZIP」中选择本次导出的文件。浏览器按站点保存资源包，在测试浏览器或其他端口导入不会更新当前站点。若仍显示整张牌，按[资源包版本排查](fan-habits.md#资源包版本排查)核对。
 
 ## 检查
+
+新增企业家先读[企业家事件与批量兑换](fan-roles-entrepreneurs.md#企业家事件与批量兑换)。引擎负责通知、校验与排队，命中条件、奖励、特殊库存和私密信息由身份插件处理。选卡界面只看注册状态，对局界面按实际身份读取可见数据。
+
+修改通用入口或同步主库后运行 `node tools/audit-fan.ts --browser`，对照原版、未选同人、移除全部插件三个版本。基线切换与单卡移除见[插件移除验证](fan-habits.md#插件移除验证)。
 
 完整的自查表和手机测试方法见 [fan-habits.md](fan-habits.md#交付前自查)。
 

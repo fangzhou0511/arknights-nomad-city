@@ -144,7 +144,9 @@ function needs(card: FanCard): "expansion" | "expert" | null {
 type Mode = { expansion: boolean; oripathy: boolean; expert: boolean };
 /** The table's expansions with everything the chosen cards need switched on. */
 export function fanMode(ids: readonly string[], mode: Mode): Mode {
-  const wanted = FAN_CARDS.filter((c) => ids.includes(c.id)).map(needs);
+  const wanted = FAN_CARDS.filter(
+    (c) => ids.includes(c.id) && fanReady(c.id),
+  ).map(needs);
   const expert = wanted.includes("expert");
   const oripathy = mode.oripathy || expert;
   return {
@@ -158,6 +160,7 @@ export function fanAllowed(ids: readonly string[], mode: Mode): string[] {
   return FAN_CARDS.filter((card) => {
     const need = needs(card);
     return (
+      fanReady(card.id) &&
       ids.includes(card.id) &&
       (need === null ||
         (need === "expert" ? mode.oripathy && mode.expert : mode.expansion))
@@ -165,11 +168,13 @@ export function fanAllowed(ids: readonly string[], mode: Mode): string[] {
   }).map((card) => card.id);
 }
 
-/** Known ids only, once each and in catalogue order; anything else is dropped. */
+/** Registered ids only, once each and in catalogue order; anything else is dropped. */
 export function fanSelection(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   const wanted = new Set(value);
-  return FAN_CARDS.filter((card) => wanted.has(card.id)).map((card) => card.id);
+  return FAN_CARDS.filter(
+    (card) => wanted.has(card.id) && fanReady(card.id),
+  ).map((card) => card.id);
 }
 /** The chosen cards by category, as "角色 3 张", leaving out empty categories. */
 export function fanCounts(ids: readonly string[]): string[] {

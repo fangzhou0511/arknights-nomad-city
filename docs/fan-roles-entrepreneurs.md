@@ -43,7 +43,7 @@ strategy: ({ id, api }) => [
 
 1. 填写 `expert.id`、`name`、`face` 和四组 `dilemmas`，顺序对应第 1、3、5、7 回合。核对每面的 `describe` 和 `marked`。
 2. 按[企业家入口清单](#企业家入口清单)把立即效果、可用行动、收尾和计分接入已有时点。按钮出现的条件与执行时的合法性都要验证。
-3. 附属角色放在 `expert.attached`。在 `expert.presentation.handLabel` 填写手牌底栏的来源名，界面自动使用企业家绿底。未填写时沿用原标签和配色。需要独立牌背时用 `expert.back` 给出 `id`、公开名称 `label` 和本人手牌上的缩写函数 `short`。新牌背编号用 `fan-` 前缀。旧灰礼帽保留 `hat`，避免改变原有对局数据。只向旁观者提供牌背类别和张数。
+3. 附属角色放在 `expert.attached`。需要与普通手牌分别检查回收条件时，设置 `expert.separateAttachedRecall`。在 `expert.presentation.handLabel` 填写手牌底栏的来源名，界面自动使用企业家绿底。未填写时沿用原标签和配色。需要独立牌背时用 `expert.back` 给出 `id`、公开名称 `label` 和本人手牌上的缩写函数 `short`。新牌背编号用 `fan-` 前缀。旧灰礼帽保留 `hat`，避免改变原有对局数据。只向旁观者提供牌背类别和张数。
 4. 在[企业家展示配置](#企业家展示配置)中填写标记和说明。用[人像接口](#企业家人像接口)提供可选图。规则插件不导入 React、音频或浏览器存储。
 5. 分别检查本人、对手、旁观者能看到的信息，再验证选人顺序、八面抉择、收尾、终局及重放。只新增使用现有入口的企业家时，无需改动官方名单或官方规则文件。
 
@@ -270,14 +270,26 @@ strategy: ({ id, api }) => [
 | E4   | 收尾选项                           | `o:entrepreneur-cleanup`                                                                 |
 | E5   | 盖牌阶段的效果                     | `start-round`，排在 `parallel-roles` 与 `begin-actions` 之间                             |
 | E6   | 秘密信息                           | `Player.prediction` 仅本人可见，命中后公开；邦德用私密选择                               |
-| E7   | 事件                               | `mainOptions` 同时覆盖普通及额外主要行动，另接入采集、移除、宣告和回合开始               |
+| E7   | 事件                               | `onMainAction` 在普通及额外主要行动确定时派发，另接入采集、移除、宣告和回合开始          |
 | E8   | 终局计分                           | `scoreGame` 的 `expert`                                                                  |
 | E9   | 抉择牌上放别的东西                 | `Player.instructions` 单独保存配件，`stock` 同步统计                                     |
 
 - 抉择行动的 `id` 沿用 `expert:dilemma:<回合>:quick`，抉择弹窗和档案页就能自动显示按钮（`dilemmaActions` 按这个格式识别）。
 - `o:ability` 在官方抉择判断前派发同人企业家能力。情报兑换属于 `free`，不会触发快速行动事件。
-- 抉择牌上的指示物、设施、角色牌、对手的标记，建议共用一个可选的存放字段（`owners`、`tokens`、`cards`）。`stock` 按 `owners` 统计，与诗怀雅的 `owners` 一样。
+- 插件自行存放抉择牌上的配件。用 `storedMarkers` 按所有者报告占用的标记，用 `storedFacilities` 报告离开供应区且未进入城市的设施。
 - 盖牌时要付费、要影响别人的效果，放在所有人盖完之后依次进行。这样不用改同时选择的机制。
+
+### 企业家事件与批量兑换
+
+以下入口都放在 `FanModule.expert`。从 [types.ts](../packages/rules/src/fan/types.ts) 查参数和返回类型。新增企业家只实现需要的回调，普通身份继续走原流程。
+
+1. **主要行动**。在 `onMainAction(ctx, { actor, action, steps })` 判断行动者、行动类型和已排队的步骤，返回要插入的步骤。普通和额外主要行动共用入口。使用城市样式对应 `special`，企业家主要行动对应 `expert`。列出选项、单纯宣告、快速行动和自由兑换不触发。代理人的预言忽略本人，兼容旧存档中已经存在的命中步骤。
+2. **可见性与清理**。用 `visibleState(p, viewer)` 生成允许该席位看到的字段。代理人在命中前仅向本人显示预言，水月对其他人隐藏秘密盖牌内容。用 `endRound` 清理本回合状态。不要把秘密数据发到客户端再用样式隐藏。
+3. **特殊规则**。水月用 `tracksHarvest` 决定是否记录采集，用 `blocksTactic` 判断指定角色的计谋是否可用。`scoreOverride` 仅在需要接管计分时返回处理函数，由该函数处理分数变化并给出日志文字。查询时不扣费、不改分。
+4. **特殊建设**。`buildingSlot(p)` 在可建造时返回放入设施的函数。选择阶段只查询，建设结算时才写入。沿用存档中的 `instruction` 位置编号。用 `presentation.buildSite.name` 提供选项与日志名称，按钮用 `label` 和 `hint`。设施照常结算入场效果，另存的设施通过库存接口统计。
+5. **批量兑换**。参考 [代理人插件](../packages/rules/src/fan/cards/caster-agent.ts) 的 `offerExchange` 和 `exchange-many`。在 `decision.exchange.batch` 填写总份数、各项上限和显示信息，用 `exchange.unit`、`rates`、`replaces` 描述单位、兑换率和被替代的单选项。保留原单选供人机与旧流程使用。界面仅预览，规则层校验提交的编号及份数，再把 `ids` 交给 `decision.exchange.step`。插件按自身费率计算奖励、扣费并恢复收尾。禁止信任客户端传入的奖励总额。
+
+验收时按[插件移除验证](fan-habits.md#插件移除验证)分别检查完整安装、未启用和空注册表。
 
 ### 界面
 
@@ -299,7 +311,7 @@ strategy: ({ id, api }) => [
 | `markers(player)`                                            | 从可见数据生成额外的名称、数值与提示列表                                   | 本人能看未公开的预言，其他人只在公开后看到                                     |
 | `patternNote(player, patternId)`                             | 匹配时返回 `label`、`source`、`lines`，其余返回 `undefined`                | `fanPatternNotes` 按已选身份汇总。供应窗口为标签加下划线，悬停或聚焦时显示说明 |
 | `dossier.title`、`dossier.slot(player, round, currentRound)` | 标题与对应回合的库存、状态、强调标记和可选说明。没有内容就返回 `undefined` | 档案按回合显示，未提供配置时沿用抉择记录                                       |
-| `buildSite`                                                  | 特殊建设位置的按钮文字 `label` 和提示 `hint`                               | 仅在引擎提供相应合法建设选项时显示                                             |
+| `buildSite`                                                  | 特殊建设位置的名称 `name`、按钮 `label` 和提示 `hint`                      | 仅在引擎提供相应合法建设选项时显示                                             |
 
 以水月为例，插件检查第 5 回合指令卡选中的样式，只有匹配的样式才出现「进食样式」。说明区分直接宣告得分和额外宣告改得 8 金券。档案与计分共用插件内部的 `fed` 判断。其他身份即使带有相同形状的数据，也不会因此得到水月的提示。
 

@@ -111,7 +111,7 @@ type ExpertPresentation = {
     player: VisiblePlayer,
     patternId: string,
   ) => PatternNote | undefined;
-  buildSite?: { label: string; hint: string };
+  buildSite?: { name: string; label: string; hint: string };
   dossier?: {
     title: string;
     slot: (
@@ -160,11 +160,38 @@ export type FanModule = {
       canPay: FanApi["canPay"],
       canDock: FanApi["canDock"],
     ) => void;
-    buildingSlot?: (p: Player) => number | undefined;
+    onMainAction?: (
+      ctx: FanContext,
+      event: { actor: string; action: string; steps: readonly Step[] },
+    ) => Step[];
+    endRound?: (p: Player) => void;
+    visibleState?: (
+      p: Player,
+      viewer: string,
+    ) => Partial<
+      Pick<
+        VisiblePlayer,
+        | "instructions"
+        | "disabledTactics"
+        | "freezeRound"
+        | "harvestTrack"
+        | "prediction"
+      >
+    >;
+    tracksHarvest?: (p: Player) => boolean;
+    blocksTactic?: (p: Player, role: string) => boolean;
+    storedMarkers?: (p: Player, owner: string) => number;
+    storedFacilities?: (p: Player) => string[];
+    buildingSlot?: (
+      p: Player,
+    ) => ((id: string, color: Facility["color"]) => void) | undefined;
     keepOnce?: (p: Player) => boolean;
     blocksCity?: (s: GameState, p: Player, node: string) => boolean;
     score?: (p: Player) => Record<string, number>;
-    frozenScore?: (p: Player, n: number, stock: number) => number;
+    scoreOverride?: (
+      p: Player,
+      round: number,
+    ) => ((delta: number, stock: number) => string) | undefined;
     attached?: FanRole[];
     /** 附属牌单独循环，回合开始时不阻止普通角色回收。 */
     separateAttachedRecall?: boolean;

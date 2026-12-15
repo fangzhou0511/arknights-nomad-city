@@ -1,0 +1,164 @@
+/** Compare the working tree with upstream and a physical copy with no fan plugins. */
+import { execFileSync } from "node:child_process";
+import { deepStrictEqual, ok } from "node:assert/strict";
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import * as current from "../packages/rules/src/engine.ts";
+
+const root = realpathSync(process.cwd());
+const ref = process.env.FAN_BASE ?? "a2e4fb32d7ef8cc65ef153860822dce24d7ff2c6";
+const git = (...args: string[]) =>
+  execFileSync("git", args, { cwd: root, encoding: "utf8" });
+const commit = git(
+  "rev-parse",
+  "--verify",
+  "--end-of-options",
+  ref + "^{commit}",
+).trim();
+const data = join(root, ".data");
+mkdirSync(data, { recursive: true });
+ok(realpathSync(data) === data, "隔离目录不能是链接");
+const temp = mkdtempSync(join(data, "fan-audit-"));
+const base = join(temp, "base"),
+  empty = join(temp, "empty");
+const url = (dir: string, file: string) =>
+  pathToFileURL(join(dir, "packages/rules/src", file + ".ts")).href;
+const run = (file: string, ...args: string[]) =>
+  execFileSync(process.execPath, [join(root, "node_modules", file), ...args], {
+    cwd: empty,
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      E2E_PORT: process.env.FAN_AUDIT_PORT ?? "3045",
+      E2E_REUSE_SERVER: "0",
+      E2E_DATABASE_PATH: join(temp, "test.sqlite"),
+      E2E_WEB_ROOT: join(empty, "apps/web/dist"),
+    },
+  });
+try {
+  console.log("原版提交", commit);
+  mkdirSync(base);
+  const archive = join(temp, "base.tar");
+  git("archive", "-o", archive, commit, "packages", "assets", "package.json");
+  execFileSync("tar", ["-xf", archive, "-C", base]);
+  const registry = "packages/rules/src/fan/registry.ts";
+  const files = git(
+    "ls-files",
+    "-co",
+    "--exclude-standard",
+    "-z",
+    "--",
+    "apps",
+    "packages",
+    "assets",
+    "tests",
+    "tools",
+    "*.config.ts",
+    "package.json",
+    "tsconfig.json",
+  );
+  for (const path of files.split("\0")) {
+    if (
+      !path ||
+      path.startsWith("packages/rules/src/fan/cards/") ||
+      path === registry ||
+      !existsSync(path)
+    )
+      continue;
+    const target = join(empty, path);
+    mkdirSync(dirname(target), { recursive: true });
+    copyFileSync(path, target);
+  }
+  writeFileSync(
+    join(empty, registry),
+    'import type { FanModule } from "./types.ts";\nexport const FAN_MODULES: FanModule[] = [];\n',
+  );
+  ok(!existsSync(join(empty, "packages/rules/src/fan/cards")));
+  run("typescript/bin/tsc", "--noEmit");
+  const upstream: typeof current = await import(url(base, "engine"));
+  const stripped: typeof current = await import(url(empty, "engine"));
+  const bot: typeof import("../packages/rules/src/bot.ts") = await import(
+    url(base, "bot")
+  );
+  const engines = [upstream, current, stripped];
+  for (const mode of [
+    {},
+    { expansion: true },
+    { oripathy: true, expert: true },
+  ]) {
+    let games = engines.map((e) =>
+      e.createGame(
+        ["a", "b", "c"].map((id) => ({ id, name: id })),
+        { seed: 42, ...mode },
+      ),
+    );
+    for (let n = 0; ; n++) {
+      ok(n < 3000, "未能结束对局");
+      const g = games[0];
+      for (const i of [1, 2])
+        deepStrictEqual(
+          games[i],
+          g,
+          `${JSON.stringify(mode)} 第 ${n} 步，${i === 1 ? "未选" : "移除"}插件后状态与原版不同`,
+        );
+      if (g.phase === "finished") {
+        console.log(mode, n, "步，状态与原版一致");
+        break;
+      }
+      const id = g.decision?.playerId ?? g.players[g.active].id;
+      const choices = engines.map((e, i) =>
+        e.getLegalActions(games[i], id).map((a) => a.command),
+      );
+      for (const i of [1, 2])
+        deepStrictEqual(choices[i], choices[0], `第 ${n} 步合法指令不同`);
+      const cmd = bot.chooseBotCommand(upstream.projectView(g, id));
+      ok(cmd);
+      games = engines.map((e, i) => e.applyCommand(games[i], id, cmd));
+    }
+  }
+  run(
+    "vitest/vitest.mjs",
+    "run",
+    "tests/game-invariants.test.ts",
+    "tests/oripathy-invariants.test.ts",
+    "--maxWorkers=2",
+  );
+  if (process.argv.includes("--browser")) {
+    cpSync(join(root, "apps/web/public"), join(empty, "apps/web/public"), {
+      recursive: true,
+      filter: (path) =>
+        basename(path) !== "fan" && !lstatSync(path).isSymbolicLink(),
+    });
+  }
+  run("vite/bin/vite.js", "build", "--config", "apps/web/vite.config.ts");
+  if (process.argv.includes("--browser")) {
+    run(
+      "@playwright/test/cli.js",
+      "test",
+      "fan-cards.spec.ts",
+      "supply-stack.spec.ts",
+      "oripathy.spec.ts",
+      "-g",
+      "空注册表|首页感染者选项|供应叠层",
+      "--project=" + (process.env.FAN_AUDIT_PROJECT ?? "edge-1366"),
+    );
+  }
+} finally {
+  ok(
+    dirname(realpathSync(temp)) === data &&
+      basename(temp).startsWith("fan-audit-") &&
+      !lstatSync(temp).isSymbolicLink(),
+  );
+  rmSync(temp, { recursive: true, force: true, maxRetries: 3 });
+}

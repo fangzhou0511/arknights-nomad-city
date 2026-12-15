@@ -149,7 +149,11 @@
     transform 160ms,
     box-shadow 160ms;
 }
-.fan-card:hover {
+.fan-card:disabled {
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+.fan-card:enabled:hover {
   transform: translateY(-2px);
 }
 .fan-card img {
@@ -163,7 +167,7 @@
 .fan-grid.wide .fan-card img {
   aspect-ratio: 930 / 600;
 }
-.fan-card:hover img,
+.fan-card:enabled:hover img,
 article.chosen .fan-card img {
   filter: none;
 }

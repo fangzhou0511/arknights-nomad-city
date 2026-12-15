@@ -1,6 +1,27 @@
+import { FAN_CARDS, fanReady } from "../../packages/shared/fan-cards.ts";
 import { test, expect } from "./fixtures/test.ts";
 import { openHomeLobby, clickRoomButton } from "./fixtures/rooms.ts";
 import { RoomStore } from "../../apps/server/src/store.ts";
+
+test("空注册表下只能查看同人牌面，不能选卡或开启扩展", async ({ page }) => {
+  test.skip(
+    FAN_CARDS.some((card) => fanReady(card.id)),
+    "仅在移除插件的副本中检查",
+  );
+  await page.goto("/");
+  await openHomeLobby(page);
+  const toggle = page.getByLabel("创建房间时启用感染者扩展");
+  const before = await toggle.isChecked();
+  await page.getByRole("button", { name: /应用同人/ }).click();
+  const dialog = page.getByRole("dialog", { name: "应用同人" });
+  await expect(dialog.locator(".fan-card").first()).toBeDisabled();
+  await expect(
+    dialog.getByRole("button", { name: /全选企业家/ }),
+  ).toBeDisabled();
+  await expect(dialog.locator(".fan-view").first()).toBeEnabled();
+  await dialog.getByRole("button", { name: "选好了" }).click();
+  expect(await toggle.isChecked()).toBe(before);
+});
 
 test("应用同人：四类分开挑选，选择显示在许可上并随房间保存", async ({
   page,

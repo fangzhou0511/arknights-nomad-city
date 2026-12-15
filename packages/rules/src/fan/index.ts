@@ -78,6 +78,27 @@ export function expertStep(
     : [];
 }
 
+/** Actor and action are fixed when a legal main action is committed. */
+export function mainActionSteps(
+  state: GameState,
+  actor: string,
+  action: string,
+  steps: Step[],
+  api: FanApi,
+): Step[] {
+  const before = state.players.flatMap((p) => {
+    const expert = fanExpert(p.oripathy?.entrepreneur);
+    if (!expert?.onMainAction) return [];
+    const module = FAN_MODULES.find((m) => m.expert === expert)!;
+    return expert.onMainAction(context(module, state, p.id, api), {
+      actor,
+      action,
+      steps,
+    });
+  });
+  return [...before, ...steps];
+}
+
 /** Card data, for the same tables the official cards are in. */
 export const FAN_PATTERNS = patterns.map((v) => v.pattern.card);
 export const FAN_ROLES: Role[] = rolesOf().map(({ role }) => ({

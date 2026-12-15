@@ -91,6 +91,18 @@ describe("开斯特公爵代理人", () => {
     s = choose(s, "1");
     expect(s.players[2].oripathy!.markers).toBe(n + 1);
   });
+  it("旧存档的额外行动已带命中步骤时只结算一次", () => {
+    let s = run(start(), "o:extra-action", {}, "a");
+    s.decision!.options.find((o) => o.id === "deploy")!.steps.unshift({
+      kind: "fan:entrepreneur-caster-agent:hit",
+      actor: "c",
+      data: { actor: "a" },
+    });
+    s = choose(JSON.parse(JSON.stringify(s)), "deploy");
+    s = choose(s, "1");
+    expect(s.log.filter((l) => l.text.includes("预言命中"))).toHaveLength(1);
+    expect(s.decision?.playerId).toBe("a");
+  });
   function predict(kind: string) {
     const setup = table();
     expect(ids(setup)).toHaveLength(7);

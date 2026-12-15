@@ -249,6 +249,7 @@ export const mizuki: FanModule = {
         };
       },
       buildSite: {
+        name: "指令卡",
         label: "深蓝之心 · 建在指令卡上",
         hint: "正常得分和入场，不参与城市样式",
       },
@@ -280,12 +281,54 @@ export const mizuki: FanModule = {
     describe: (round, s) => descriptions[round][s === "A" ? 0 : 1],
     marked: (round, s) =>
       round === 7 || ((round === 1 || round === 3) && s === "A"),
-    buildingSlot: (p) => (side(p, 3) === "B" ? 3 : undefined),
+    endRound(p) {
+      delete p.freezeRound;
+    },
+    visibleState(p, viewer) {
+      if (!p.instructions) return {};
+      return {
+        instructions: Object.fromEntries(
+          Object.entries(p.instructions).map(([key, c]) => [
+            key,
+            {
+              ...c,
+              roles: p.id === viewer ? c.roles : c.roles.map(() => "hidden"),
+            },
+          ]),
+        ),
+        disabledTactics: p.disabledTactics,
+        freezeRound: p.freezeRound,
+        harvestTrack: p.harvestTrack,
+      };
+    },
+    storedMarkers: (p, owner) =>
+      Object.values(p.instructions ?? {}).reduce(
+        (n, c) => n + c.owners.filter((v) => v === owner).length,
+        0,
+      ),
+    storedFacilities: (p) =>
+      Object.values(p.instructions ?? {}).flatMap((c) =>
+        c.facilities.map((f) => f.cardId),
+      ),
+    buildingSlot(p) {
+      const slot = p.instructions?.[3];
+      if (!slot || side(p, 3) !== "B") return;
+      return (cardId, color) => {
+        slot.facilities.push({ cardId, color, inverted: false });
+      };
+    },
     keepOnce: (p) => side(p, 3) === "A",
-    frozenScore(p, n, stock) {
-      const amount = Math.max(0, Math.min(stock, n));
-      card(p, 7).owners.push(...Array<string>(amount).fill(p.id));
-      return amount;
+    blocksTactic: (p, role) => p.disabledTactics?.includes(role) ?? false,
+    tracksHarvest: (p) => side(p, 1) === "A",
+    scoreOverride(p, round) {
+      if (p.freezeRound !== round) return;
+      return (n, stock) => {
+        const amount = Math.max(0, Math.min(stock, n));
+        card(p, 7).owners.push(...Array<string>(amount).fill(p.id));
+        return n > 0
+          ? "分数冻结，" + n + " 分改放 " + amount + " 个标记"
+          : "分数冻结，不失分";
+      };
     },
     blocksCity(s, p, node) {
       if (!p.instructions?.[7]?.city) return false;
