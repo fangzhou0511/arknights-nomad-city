@@ -142,7 +142,7 @@ test("四人桌聊天可折叠，刷新保留记录，不重播旧气泡", async
   await expect(bubble).toContainText("窄屏也能聊天");
 });
 
-test("合作干员可切换排印效果与原始扫描件", async ({ page }, info) => {
+test("合作干员手牌与放大预览始终显示原图", async ({ page }, info) => {
   const { id } = await fixture(page, "select");
   const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
   try {
@@ -155,18 +155,25 @@ test("合作干员可切换排印效果与原始扫描件", async ({ page }, inf
   }
   await page.reload();
   await page.locator(".fan-toggle").hover();
-  await expect(page.locator(".hand-card .operative-copy")).toContainText(
-    "隐蔽仓库",
-  );
+  const hand = page.locator('.hand-card img[alt="异客"]');
+  await expect(hand).toBeVisible();
+  await expect
+    .poll(() => hand.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  const original = await hand.getAttribute("src");
   await page
     .getByLabel("查看异客的完整效果")
     .evaluate((el: HTMLElement) => el.click());
-  const text = page.locator(".artwork-viewport .operative-copy");
-  await expect(text).toContainText("隐蔽仓库");
-  await page.screenshot({
-    path: `test-results/${info.project.name}-operative.png`,
-  });
-  await page.getByRole("button", { name: "扫描原图" }).click();
-  await expect(text).toHaveCount(0);
-  await expect(page.locator(".artwork-viewport img")).toBeVisible();
+  const image = page.locator(".artwork-viewport > img");
+  await expect(image).toBeVisible();
+  await expect(image).toHaveAttribute("src", original!);
+  await expect(
+    page.getByRole("button", { name: /清晰排印|扫描原图/ }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "放大牌面" }).click();
+  await expect(image).toHaveAttribute("src", original!);
+  await expect(page.locator(".operative-copy")).toHaveCount(0);
+  await image.screenshot({ path: info.outputPath("operative.png") });
+  await page.getByRole("button", { name: "适应窗口" }).click();
+  await expect(image).toHaveAttribute("src", original!);
 });

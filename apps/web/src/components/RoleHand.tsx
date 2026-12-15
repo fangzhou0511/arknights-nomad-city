@@ -267,7 +267,7 @@ export function RoleHand({
                   the card rises and bounce it. */}
               <div className="hand-lift">
                 <button
-                  className={`hand-card ${choice ? "playable" : ""} ${isPicked ? "picked" : ""}`}
+                  className={`hand-card ${card.operative ? "operative" : ""} ${choice ? "playable" : ""} ${isPicked ? "picked" : ""}`}
                   aria-label={`${choice ? "选择" : "查看"}角色 ${card.name}`}
                   aria-pressed={isPicked}
                   tabIndex={expanded ? 0 : -1}

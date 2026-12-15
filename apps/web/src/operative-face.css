@@ -1,3 +1,4 @@
+/* 清晰排印存档，与 CardArtwork.tsx 中的文字层配套。
 .operative-face {
   display: block;
   position: relative;
@@ -67,13 +68,15 @@
 .operative-copy > i + i strong {
   background: #986128;
 }
-.fan-hand .hand-card > .operative-face + span {
+*/
+
+.fan-hand .hand-card.operative > span {
   inset: auto 0 0;
   font-size: 0;
   padding: 0;
   background: #283952;
 }
-.fan-hand .hand-card > .operative-face + span small {
+.fan-hand .hand-card.operative > span small {
   font:
     9px/1.3 system-ui,
     sans-serif;
