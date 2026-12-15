@@ -109,6 +109,76 @@ async function client(
   return { ws, next, frames };
 }
 describe("房间服务", () => {
+  it("首次中英文问候只触发一轮错峰答复，重连与服务重启不重发", async () => {
+    const db = join(mkdtempSync(join(tmpdir(), "nomad-hello-")), "test.sqlite");
+    const first = await start(db, { botDelayMs: 60000 });
+    const create = async (name: string) => {
+      const { room: view, token } = (
+        await post(first.url + "/api/rooms", { name })
+      ).body;
+      const room = first.app.store.get(view.id)!;
+      for (let i = 1; i <= 3; i++)
+        room.seats.push({
+          id: randomUUID(),
+          bot: true,
+          name: "搭档" + i,
+          tokenHash: "",
+          ready: true,
+        });
+      room.game = createGame(room.seats, { seed: 12 });
+      first.app.store.save(room);
+      const c = await client(first.ws, room.id, token);
+      await c.next((m) => m.type === "state");
+      return { room, token, c };
+    };
+    const a = await create("甲"),
+      b = await create("乙");
+    const say = (text: string) => JSON.stringify({ type: "chat", text });
+    a.c.ws.send(say("hello there"));
+    await a.c.next((m) => m.type === "chat");
+    expect(
+      first.app.store.db
+        .prepare("SELECT 1 FROM metadata WHERE key=?")
+        .get("chat:greeted:" + a.room.id),
+    ).toBeUndefined();
+    a.c.ws.send(say("  HeLLo! "));
+    b.c.ws.send(say("你好～"));
+    b.c.ws.send(say("hello"));
+    await Promise.all(
+      [a, b].map(async ({ room, c }) => {
+        const replies: ChatLine[] = [];
+        for (let i = 0; i < 3; i++)
+          replies.push(
+            (
+              await c.next(
+                (m) =>
+                  m.type === "chat" && m.line.playerId !== room.seats[0].id,
+              )
+            ).line,
+          );
+        expect(replies.map((l) => l.playerId)).toEqual(
+          room.seats.slice(1).map((s) => s.id),
+        );
+        expect(new Set(replies.map((l) => l.text)).size).toBe(3);
+        expect(replies[0].text).toMatch(room === a.room ? /^Hello/ : /^你好/);
+        expect(replies[2].at - replies[0].at).toBeGreaterThan(1300);
+        expect(first.app.store.get(room.id)!.revision).toBe(room.revision);
+      }),
+    );
+    const back = await client(first.ws, b.room.id, b.token);
+    expect(
+      (await back.next((m) => m.type === "chat-history")).lines,
+    ).toHaveLength(5);
+    await first.app.close();
+    running.splice(running.indexOf(first.app), 1);
+    const second = await start(db, { botDelayMs: 60000 });
+    const again = await client(second.ws, a.room.id, a.token);
+    await again.next((m) => m.type === "state");
+    again.ws.send(say("你好"));
+    await again.next((m) => m.type === "chat");
+    await new Promise((r) => setTimeout(r, 1550));
+    expect(again.frames.filter((m) => m.type === "chat")).toHaveLength(1);
+  }, 15000);
   it("同席相隔恰好 5 秒不算连发，冷却只从第二条起算", () => {
     const message = (at: number, playerId = "a"): ChatLine => ({
       id: String(at),

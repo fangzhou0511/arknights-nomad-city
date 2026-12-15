@@ -69,15 +69,22 @@ export function SiteActionMenu({
       top: Math.max(8, Math.min(top, innerHeight - height - 8)),
     });
   }, [anchor, paying]);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const openerRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
+    openerRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     const away = (e: PointerEvent) => {
-      if (!box.current?.contains(e.target as Node)) onClose();
+      if (!box.current?.contains(e.target as Node)) closeRef.current();
     };
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") closeRef.current();
     };
     // Panning or zooming the board moves the site out from under the box.
-    const moved = () => onClose();
+    const moved = () => closeRef.current();
     document.addEventListener("pointerdown", away, true);
     document.addEventListener("keydown", key);
     document.addEventListener("wheel", moved, { passive: true });
@@ -85,8 +92,18 @@ export function SiteActionMenu({
       document.removeEventListener("pointerdown", away, true);
       document.removeEventListener("keydown", key);
       document.removeEventListener("wheel", moved);
+      const opener = openerRef.current;
+      if (
+        opener &&
+        opener.isConnected &&
+        (!document.activeElement ||
+          document.activeElement === document.body ||
+          box.current?.contains(document.activeElement))
+      ) {
+        opener.focus({ preventScroll: true });
+      }
     };
-  }, [onClose]);
+  }, []);
   useEffect(() => {
     box.current?.querySelector<HTMLButtonElement>("button")?.focus();
   }, []);

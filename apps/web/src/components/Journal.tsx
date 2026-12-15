@@ -1,4 +1,9 @@
-import { useState, type CSSProperties, type KeyboardEvent } from "react";
+import {
+  useMemo,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from "react";
 import type {
   GameEvent,
   PlayerView,
@@ -311,7 +316,7 @@ export function Journal({
   /** The entry being reviewed, if any. */
   reviewing?: number | null;
 }) {
-  const rows = journalRows(game);
+  const rows = useMemo(() => journalRows(game), [game.log]);
   const finished = (round: number) =>
     round >= 1 && (round < game.round || game.phase === "finished");
   const [everything, setEverything] = useState(false);
@@ -380,7 +385,7 @@ export function RoundSummary({
   round: number;
   onClose: () => void;
 }) {
-  const all = journalRows(game);
+  const all = useMemo(() => journalRows(game), [game.log]);
   const rows = all.filter((r) => r.event.round === round);
   // Each player's balance before the round and after it.
   const before: Record<string, Wallet> = {};

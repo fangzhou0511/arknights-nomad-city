@@ -139,6 +139,52 @@ export function createGameServer(options: ServerOptions = {}) {
   const clients = new Map<WebSocket, Client>();
   // Ephemeral room conversation stays outside saved games and replay logs.
   const chats = new Map<string, ChatLine[]>();
+  const greetings = new Set<ReturnType<typeof setTimeout>>();
+  function publishChat(roomId: string, seat: Seat, text: string, at: number) {
+    const lines = chats.get(roomId) ?? [];
+    const line: ChatLine = {
+      id: randomUUID(),
+      playerId: seat.id,
+      name: seat.name,
+      text,
+      at,
+    };
+    lines.push(line);
+    if (lines.length > CHAT_HISTORY) lines.shift();
+    chats.set(roomId, lines);
+    for (const [peer, other] of clients)
+      if (other.roomId === roomId) send(peer, { type: "chat", line });
+    return lines;
+  }
+
+  function greetOnce(room: Room, text: string) {
+    if (closing || !/^(?:你好|hello)[\s!！。.,，~～?？]*$/i.test(text)) return;
+    const bots = room.seats.filter((s) => s.bot);
+    if (!bots.length) return;
+    // Reserve the entire welcome before scheduling, even for simultaneous greetings.
+    // Only a one-bit marker survives a restart, never the conversation.
+    const claimed = store.db
+      .prepare("INSERT OR IGNORE INTO metadata(key,value) VALUES(?, '1')")
+      .run("chat:greeted:" + room.id);
+    if (!claimed.changes) return;
+    const replies = /^hello/i.test(text)
+      ? ["Hello！很高兴同桌。", "嗨，祝你开局顺利！", "你好呀，一起拓荒吧！"]
+      : ["你好呀！", "嗨，祝你开局顺利！", "你好，一起拓荒吧！"];
+    let delay = 0;
+    const roomId = room.id;
+    bots.forEach(({ id }, i) => {
+      delay += 850 + Math.floor(Math.random() * 550);
+      const timer = setTimeout(() => {
+        greetings.delete(timer);
+        if (closing) return;
+        const current = store.get(roomId);
+        const bot = current?.seats.find((s) => s.id === id && s.bot);
+        if (current?.game && bot)
+          publishChat(roomId, bot, replies[i], Date.now());
+      }, delay);
+      greetings.add(timer);
+    });
+  }
   const queues = new Map<string, Promise<void>>();
   const queued = new Map<string, number>();
   const botTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -1290,22 +1336,11 @@ export function createGameServer(options: ServerOptions = {}) {
             (s) => s.id === client.playerId && !s.bot,
           );
           if (!seat) throw new RuleError("当前席位已失效");
-          const line: ChatLine = {
-            id: randomUUID(),
-            playerId: seat.id,
-            name: seat.name,
-            at: now,
-            text,
-          };
-          lines.push(line);
-          if (lines.length > CHAT_HISTORY) lines.shift();
-          chats.set(client.roomId, lines);
-          const remaining = chatCooldown(lines, seat.id, now);
+          greetOnce(room, text);
+          const accepted = publishChat(room.id, seat, text, now);
+          const remaining = chatCooldown(accepted, seat.id, now);
           if (remaining > 0)
             send(ws, { type: "chat-cooldown", cooldownMs: remaining });
-          for (const [peer, other] of clients)
-            if (other.roomId === client.roomId)
-              send(peer, { type: "chat", line });
         } catch (error) {
           send(ws, {
             type: "error",
@@ -1679,6 +1714,8 @@ export function createGameServer(options: ServerOptions = {}) {
     wsServer,
     async close() {
       closing = true;
+      for (const timer of greetings) clearTimeout(timer);
+      greetings.clear();
       for (const timer of botTimers.values()) clearTimeout(timer);
       botTimers.clear();
       for (const job of botJobs.values()) job.controller.abort();

@@ -58,8 +58,7 @@ test("水月 · 离图时在指令卡建设，感染者档案可查设施", asyn
     await page.reload();
     await expect(page.locator(".connection")).toContainText("已连接");
     const modal = page.getByRole("dialog", { name: "行动安排", exact: true });
-    if (!(await modal.isVisible()))
-      await page.getByRole("button", { name: "进行行动" }).click();
+    await expect(modal).toBeVisible();
     await modal.getByRole("button", { name: /选择设施 固源岩提纯厂/ }).click();
     await modal.locator(".instruction-site").click();
     await modal.getByRole("button", { name: /支付金券/ }).click();

@@ -680,3 +680,24 @@
   font-variant-numeric: tabular-nums;
   color: #6b3f10;
 }
+
+/* Keep the four seats readable on short desktop displays. */
+@media (min-width: 1101px) and (max-height: 850px) {
+  .game-sidebar {
+    gap: 5px;
+    padding: 5px 8px 8px;
+  }
+  .game-sidebar .section-label,
+  .game-sidebar .player-panel > .section-label {
+    min-height: 24px;
+    padding: 2px 4px 4px;
+  }
+  .game-sidebar .player-row,
+  .game-sidebar .player-row.active {
+    padding-block: 4px;
+  }
+  .game-sidebar .table-thumbnail {
+    min-height: 52px;
+    padding-block: 3px;
+  }
+}

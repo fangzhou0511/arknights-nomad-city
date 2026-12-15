@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useMemo, useEffect, useRef, useState } from "react";
 import { chooseBotCommand } from "../../../packages/rules/src/bot.ts";
 import { projectView } from "../../../packages/rules/src/engine.ts";
 import type { Command } from "../../../packages/rules/src/types.ts";
@@ -23,9 +23,7 @@ function savedPractice() {
     return null;
   }
 }
-export function usePractice() {
-  const [active, setActive] = useState(() => location.hash === "#practice");
-  const activeRef = useRef(active);
+export function usePractice(exit: () => void) {
   const [snapshot, setSnapshot] = useState(
     () => savedPractice() ?? createPractice(),
   );
@@ -36,34 +34,16 @@ export function usePractice() {
     snapshotRef.current = next;
     setSnapshot(next);
   };
-  const complete = lessonComplete(snapshot);
+  const complete = useMemo(() => lessonComplete(snapshot), [snapshot]);
   useEffect(() => {
-    const followHash = () => {
-      activeRef.current = location.hash === "#practice";
-      setActive(activeRef.current);
-    };
-    window.addEventListener("hashchange", followHash);
-    window.addEventListener("popstate", followHash);
-    return () => {
-      window.removeEventListener("hashchange", followHash);
-      window.removeEventListener("popstate", followHash);
-    };
-  }, []);
-  useEffect(() => {
-    if (!active) return;
     try {
       localStorage.setItem(PRACTICE_KEY, JSON.stringify(snapshot));
     } catch {
       setError("浏览器未能保存练习进度，请保持本页以继续练习。");
     }
-  }, [active, snapshot]);
+  }, [snapshot]);
   useEffect(() => {
-    if (
-      !active ||
-      complete ||
-      !projectView(snapshot.game, COACH).actions.length
-    )
-      return;
+    if (complete || !projectView(snapshot.game, COACH).actions.length) return;
     const timer = setTimeout(() => {
       try {
         const current = snapshotRef.current;
@@ -75,43 +55,35 @@ export function usePractice() {
       }
     }, 500);
     return () => clearTimeout(timer);
-  }, [active, complete, snapshot.game.revision, snapshot.lesson]);
-  const room: RoomView = {
-    id: "PRACTICE",
-    hostId: LEARNER,
-    me: LEARNER,
-    revision: snapshot.game.revision,
-    expansion: false,
-    phase: snapshot.game.phase,
-    rulesVersion: snapshot.game.rulesVersion,
-    seats: [
-      { id: LEARNER, name: "你 · 拓荒学员", ready: true, connected: true },
-      { id: COACH, name: "人机教练", bot: true, ready: true, connected: true },
-    ],
-    game: practiceView(snapshot),
-  };
+  }, [complete, snapshot.game.revision, snapshot.lesson]);
+  const room = useMemo<RoomView>(
+    () => ({
+      id: "PRACTICE",
+      hostId: LEARNER,
+      me: LEARNER,
+      revision: snapshot.game.revision,
+      expansion: false,
+      phase: snapshot.game.phase,
+      rulesVersion: snapshot.game.rulesVersion,
+      seats: [
+        { id: LEARNER, name: "你 · 拓荒学员", ready: true, connected: true },
+        {
+          id: COACH,
+          name: "人机教练",
+          bot: true,
+          ready: true,
+          connected: true,
+        },
+      ],
+      game: practiceView(snapshot),
+    }),
+    [snapshot],
+  );
   return {
-    active,
     attempt,
     snapshot,
     complete,
-    start: () => {
-      if (activeRef.current) return;
-      activeRef.current = true;
-      setActive(true);
-      setError("");
-      history.pushState(
-        {},
-        "",
-        `${location.pathname}${location.search}#practice`,
-      );
-    },
-    exit: () => {
-      if (!activeRef.current) return;
-      activeRef.current = false;
-      setActive(false);
-      history.replaceState({}, "", `${location.pathname}${location.search}`);
-    },
+    exit,
     restart: () => {
       setAttempt((n) => n + 1);
       update(

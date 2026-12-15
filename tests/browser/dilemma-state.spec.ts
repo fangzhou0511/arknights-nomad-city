@@ -71,7 +71,7 @@ test("抉择牌标出可用、已使用与持续效果，自己可用的牌能�
   // The special counter says what it is for.
   await expect(
     rows.nth(1).locator(".entrepreneur-special span").first(),
-  ).toHaveAttribute("title", /指令/);
+  ).toHaveAttribute("aria-label", /指令.*支付 2 指令/);
 
   // The action window: entrepreneur skills apart from main and quick actions.
   await page.getByRole("button", { name: "进行行动", exact: true }).click();
