@@ -7,6 +7,7 @@ import type { BatchChoice, GameState } from "./types.ts";
 export function batchChoice(s: GameState, id: string): BatchChoice | undefined {
   const d = s.parallel ? s.parallel.players[id]?.decision : s.decision;
   if (!d || d.playerId !== id || !d.options.length) return;
+  if (!s.parallel && d.exchange) return d.exchange.batch;
   const rules: Record<string, { step: string; label: string }> = {
     trim: { step: "trim-hand", label: "放回卡盒" },
     allocate: { step: "allocate", label: "分配资源" },

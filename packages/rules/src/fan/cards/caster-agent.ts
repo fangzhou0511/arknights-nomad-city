@@ -58,6 +58,8 @@ const predictions: Record<string, string> = {
   explore: "探索",
   city: "城市移动",
   build: "建设",
+  special: "使用城市样式",
+  expert: "企业家主要行动",
 };
 const descriptions: Record<number, string[]> = {
   1: [
@@ -79,6 +81,24 @@ const descriptions: Record<number, string[]> = {
 };
 function spend({ api, id }: FanContext, count: number) {
   return api.task("o:markers-spend", id, { count });
+}
+// Keep the individual choices for bots, replays and older clients.
+function offerExchange(
+  { state, player, step, data }: FanContext,
+  cleanup = false,
+) {
+  const count = player.oripathy!.markers;
+  if (!count || !state.decision) return;
+  const rates = { cash: 3, rock: 1, ore: 1, iron: 1 };
+  state.decision.exchange = {
+    batch: {
+      label: "兑换情报",
+      count,
+      limits: Object.fromEntries(Object.keys(rates).map((key) => [key, count])),
+      exchange: { unit: "情报", rates, replaces: ["cash", "basic"] },
+    },
+    step: step("exchange-many", cleanup ? { resume: data } : {}),
+  };
 }
 function exchange(ctx: FanContext) {
   const { api, id } = ctx;
@@ -107,12 +127,14 @@ export const casterAgent: FanModule = {
     describe: (round, s) => descriptions[round][s === "A" ? 0 : 1],
     marked: (round) => round === 1 || round === 3,
     attached: hats,
+    separateAttachedRecall: true,
     back: {
       id: "hat",
       label: "灰礼帽",
       short: (name) => "帽" + name.slice(-1),
     },
     presentation: {
+      handLabel: "开斯特公爵",
       counter: {
         label: "情报",
         note: "每点情报占用一个玩家标记。自己行动或收尾时，1 情报可换 3 金券或 1 个基础资源。",
@@ -407,6 +429,7 @@ export const casterAgent: FanModule = {
           exchange(ctx),
           "fan-exchange",
         );
+        offerExchange(ctx);
         return;
       }
       const round = Number(data.action.split(":")[1]);
@@ -471,6 +494,17 @@ export const casterAgent: FanModule = {
           [...options, api.option("skip", "结束兑换", [])],
           "fan-cleanup",
         );
+      offerExchange(ctx, true);
+    },
+    "exchange-many"(ctx) {
+      const { api, state, id, data, step, player } = ctx;
+      if (data.count > player.oripathy!.markers) throw Error("情报不足");
+      api.log(state, id, `兑换资源，支付 ${data.count} 情报`);
+      api.prepend(state, [
+        spend(ctx, data.count),
+        api.gain(id, data.reward),
+        ...(data.resume ? [step("cleanup", data.resume)] : []),
+      ]);
     },
     retire({ state, id, player, api, data, step }) {
       const role = data.role;

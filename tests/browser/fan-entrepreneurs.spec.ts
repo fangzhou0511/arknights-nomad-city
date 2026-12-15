@@ -5,6 +5,118 @@ import { fixture } from "./fixtures/table.ts";
 import { RoomStore } from "../../apps/server/src/store.ts";
 import { createGame, applyCommand } from "../../packages/rules/src/engine.ts";
 
+test("代理人一次兑换四项资源，增减只预览，确认后统一扣除", async ({
+  page,
+}, info) => {
+  const { id } = await fixture(page, "actions", 3);
+  const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  try {
+    const room = store.get(id)!;
+    room.fanCards = ["entrepreneur-caster-agent"];
+    room.expansion = room.oripathy = room.expert = true;
+    let g = createGame(room.seats, {
+      oripathy: true,
+      expert: true,
+      fanCards: room.fanCards,
+      seed: 42,
+    });
+    while (g.decision)
+      g = applyCommand(g, g.decision.playerId, {
+        type: "choose",
+        optionId: g.decision.options[0].id,
+      });
+    const p = g.players[0];
+    p.oripathy!.entrepreneur = "fan-caster-agent";
+    p.oripathy!.markers = 6;
+    g.active = g.first = 0;
+    room.game = applyCommand(g, p.id, { type: "ability", action: "exchange" });
+    room.revision++;
+    store.save(room);
+    await page.reload();
+    const panel = page.locator(".batch-choices");
+    const button = (name: string) =>
+      panel.getByRole("button", { name, exact: true });
+    await expect(panel).toBeVisible();
+    for (const name of ["金券", "金券", "源岩", "源石", "异铁", "异铁"])
+      await button("增加 1 " + name).click();
+    await expect(button("增加 1 源石")).toBeDisabled();
+    await button("减少 1 异铁").click();
+    await expect(panel).toContainText("获得 6 金券");
+    await expect(panel).toContainText("剩余 1");
+    expect(store.get(id)!.game!.players[0].oripathy!.markers).toBe(6);
+    await page.screenshot({
+      path: info.outputPath("exchange.png"),
+      animations: "disabled",
+    });
+    await button("确认兑换情报 →").click();
+    await expect
+      .poll(() => store.get(id)!.game!.players[0].oripathy!.markers)
+      .toBe(1);
+    await expect(panel).toHaveCount(0);
+
+    const next = store.get(id)!;
+    const s = next.game!;
+    s.decision = {
+      playerId: p.id,
+      kind: "test",
+      title: "收尾",
+      options: [
+        {
+          id: "run",
+          label: "执行",
+          steps: [{ kind: "o:entrepreneur-cleanup", actor: p.id }],
+        },
+      ],
+    };
+    next.game = applyCommand(s, p.id, { type: "choose", optionId: "run" });
+    next.revision++;
+    store.save(next);
+    await page.reload();
+    await button("增加 1 金券").click();
+    await expect(button("增加 1 异铁")).toBeDisabled();
+    await button("清空选择").click();
+    await button("结束兑换").click();
+    await button("确认选择 →").click();
+    await expect(panel).toHaveCount(0);
+    expect(store.get(id)!.game!.players[0].oripathy!.markers).toBe(1);
+  } finally {
+    store.close();
+  }
+});
+test("灰礼帽手牌使用企业家绿底，合作干员保留蓝底", async ({ page }, info) => {
+  const { id } = await fixture(page, "actions", 3);
+  const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  try {
+    const room = store.get(id)!;
+    room.fanCards = ["entrepreneur-caster-agent"];
+    room.game!.players[0].hand = [
+      "silverash",
+      "fan-hat-1",
+      "fan-hat-2",
+      "fan-hat-3",
+    ];
+    room.revision++;
+    store.save(room);
+  } finally {
+    store.close();
+  }
+  await page.reload();
+  await page.locator(".fan-toggle").focus();
+  await page.keyboard.press("Enter");
+  const hats = page.locator('.hand-card[aria-label*="灰礼帽"] > span');
+  await expect(hats.locator("small")).toHaveText(Array(3).fill("开斯特公爵"));
+  for (const label of await hats.all())
+    await expect(label).toHaveCSS("background-color", "rgb(32, 91, 70)");
+  const partner = page.locator('.hand-card[aria-label*="银灰"] > span');
+  await expect(partner.locator("small")).toHaveText("罗德岛合作");
+  await expect(partner).toHaveCSS("background-color", "rgb(40, 57, 82)");
+  await hats.nth(1).locator("..").focus();
+  await page.screenshot({
+    path: info.outputPath("hat-label.png"),
+    animations: "disabled",
+  });
+});
+
 test("代理人 · 逆序选人、抉择与可选情报", async ({ page }, info) => {
   const { id, seatTokens } = await fixture(page, "actions", 3);
   const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
@@ -72,6 +184,34 @@ test("代理人 · 逆序选人、抉择与可选情报", async ({ page }, info)
     });
     await confirm.click();
     await expect(modal).toContainText("不获得情报");
+    const next = store.get(id)!;
+    let game = next.game!;
+    while (game.decision && game.decision.kind !== "fan-predict") {
+      const d = game.decision;
+      game = applyCommand(game, d.playerId, {
+        type: "choose",
+        optionId: d.options[0].id,
+      });
+    }
+    expect(game.decision?.kind).toBe("fan-predict");
+    next.game = game;
+    next.revision++;
+    store.save(next);
+    await page.reload();
+    await modal.getByRole("button", { name: /使用城市样式/ }).click();
+    await modal.getByRole("button", { name: /企业家主要行动/ }).click();
+    await page.screenshot({
+      path: info.outputPath("predictions.png"),
+      animations: "disabled",
+    });
+    await confirm.click();
+    await expect
+      .poll(
+        () =>
+          store.get(id)!.game!.players.find((p) => p.id === actor)?.prediction
+            ?.action,
+      )
+      .toBe("expert");
   } finally {
     store.close();
   }

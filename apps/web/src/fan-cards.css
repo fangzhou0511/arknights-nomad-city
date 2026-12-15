@@ -1,3 +1,7 @@
+.fan-hand .hand-card.operative > span.expert-hand-label {
+  background: #205b46;
+}
+
 /* 应用同人：选局界面的入口和选卡窗口。 */
 .permit-fan {
   width: 100%;

@@ -4258,12 +4258,21 @@ function execute(s: GameState, step: Step) {
       else steps.unshift(...marketSteps);
       for (let i = 0; i < s.players.length; i++) {
         const v = s.players[(s.first + i) % s.players.length];
-        if (!v.hand.length) {
-          const cards = recallable(v);
-          if (cards.length)
-            log(s, v.id, `手牌用完，回收 ${cards.length} 张角色牌`);
-          v.hand.push(...cards);
-          v.discard = v.discard.filter((r) => !cards.includes(r));
+        const expert = fanExpert(v.oripathy?.entrepreneur);
+        const onlyAttached =
+          v.hand.length > 0 &&
+          expert?.separateAttachedRecall &&
+          v.hand.every((r) => attachedExpert(r) === expert);
+        if (!v.hand.length || onlyAttached) {
+          const cards = recallable(v).filter(
+            (r) => !onlyAttached || attachedExpert(r) !== expert,
+          );
+          if (cards.length) {
+            const reason = onlyAttached ? "普通角色牌用完" : "手牌用完";
+            log(s, v.id, `${reason}，回收 ${cards.length} 张角色牌`);
+            v.hand.push(...cards);
+            v.discard = v.discard.filter((r) => !cards.includes(r));
+          }
         }
       }
       if (s.oripathy?.expert && s.round % 2 === 1)
@@ -4481,6 +4490,18 @@ function canMoveInfluence(s: GameState, id: string): boolean {
   return occupied(s, "self", id).some(
     (slot) => emptySlotsForMoving(s, id, slot).length > 0,
   );
+}
+// Special actions can be played directly or chosen with an extra main action.
+// Ordinary main options already carry their prediction steps.
+function queueSpecialAction(s: GameState, action: Step) {
+  const id = action.actor;
+  const category = action.kind === "special" ? "special" : "expert";
+  const hits = s.players.flatMap((v) =>
+    v.id !== id && v.prediction?.action === category
+      ? expertStep(v, "hit", { actor: id })
+      : [],
+  );
+  prepend(s, [...hits, action]);
 }
 function mainOptions(s: GameState, id: string): Option[] {
   const options: Option[] = [];
@@ -4722,11 +4743,16 @@ export function applyCommand(
     ensure(
       Object.keys(command).length === 2 &&
         Array.isArray(command.optionIds) &&
-        command.optionIds.length === batch.count &&
+        (batch.exchange
+          ? command.optionIds.length > 0 &&
+            command.optionIds.length <= batch.count
+          : command.optionIds.length === batch.count) &&
         command.optionIds.every(
           (v) => typeof v === "string" && v.length <= 128,
         ),
-      `请选满 ${batch.count} 项后确认`,
+      batch.exchange
+        ? `请选择 1 至 ${batch.count} 项`
+        : `请选满 ${batch.count} 项后确认`,
     );
     const ids = command.optionIds!;
     for (const value of new Set(ids))
@@ -4734,6 +4760,25 @@ export function applyCommand(
         ids.filter((v) => v === value).length <= (batch.limits[value] ?? 0),
         "所选项目或数量不可用",
       );
+    if (batch.exchange) {
+      const s = structuredClone(original);
+      const { step } = s.decision!.exchange!;
+      const reward: Reward = {};
+      for (const key of ids) {
+        const resource = key as Resource;
+        const rate = batch.exchange.rates[resource];
+        ensure(rate && rate > 0, "该资源不可兑换");
+        reward[resource] = (reward[resource] ?? 0) + rate;
+      }
+      s.decision = null;
+      prepend(s, [
+        { ...step, data: { ...step.data, count: ids.length, reward } },
+      ]);
+      advance(s);
+      const result = withParallelPhase(s);
+      result.revision++;
+      return result;
+    }
     const kind = (
       original.parallel
         ? original.parallel.players[id].decision
@@ -4792,7 +4837,14 @@ export function applyCommand(
     const choice = choiceText(decision.title, selected.label);
     log(s, id, choice.text, decision.private ? [id] : undefined, choice.answer);
     s.decision = null;
-    prepend(s, selected.steps);
+    const [extra] = selected.steps;
+    if (
+      decision.kind === "o:extra-action" &&
+      selected.steps.length === 1 &&
+      (extra.kind === "special" || extra.kind === "o:ability")
+    )
+      queueSpecialAction(s, extra);
+    else prepend(s, selected.steps);
   } else if (command.type === "main") {
     const selected = mainOptions(s, id).find((o) => o.id === command.action)!;
     consumeMain(s, false);
@@ -4890,10 +4942,11 @@ export function applyCommand(
         id,
         `发动 ${used?.label ?? "企业家能力"}${side && p.oripathy?.entrepreneur ? `（第 ${round} 回合抉择 ${dilemmaDescription(p.oripathy.entrepreneur, round, side)}）` : ""}`,
       );
+      const ability = task("o:ability", id, { action: command.action });
       if (command.action?.endsWith(":main")) {
         consumeMain(s, true);
-      }
-      prepend(s, [task("o:ability", id, { action: command.action })]);
+        queueSpecialAction(s, ability);
+      } else prepend(s, [ability]);
     }
   } else if (command.type === "declare") {
     s.cause = {
@@ -4907,7 +4960,7 @@ export function applyCommand(
       text: `特殊行动 · ${PATTERN_BY_ID[command.patternId!].name}`,
     };
     consumeMain(s, true);
-    prepend(s, [task("special", id, { pattern: command.patternId })]);
+    queueSpecialAction(s, task("special", id, { pattern: command.patternId }));
   } else if (command.type === "end") {
     s.cause = null;
     const next = (s.active + 1) % s.players.length;

@@ -15,6 +15,7 @@ export type Option = {
   image?: string;
 };
 export type Decision = {
+  exchange?: { batch: BatchChoice; step: Step };
   /** Martin's paid 5B action. Older saves do not carry this flag. */
   blueprintOnly?: boolean;
   playerId: string;
@@ -363,6 +364,7 @@ export type InfluencePlacement = {
   label: string;
 };
 export type BatchChoice = {
+  exchange?: { unit: string; rates: Reward; replaces: string[] };
   count: number;
   label: string;
   limits: Record<string, number>;

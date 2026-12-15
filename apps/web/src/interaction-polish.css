@@ -166,6 +166,158 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
 }
+.batch-choices:has(.exchange-grid) .batch-confirm {
+  padding: 12px 16px;
+}
+.batch-resource-grid.exchange-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.exchange-grid article > small {
+  display: block;
+  margin-top: 4px;
+}
+.exchange-grid article > b {
+  color: #315844;
+  font-size: 13px;
+}
+.exchange-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.exchange-heading h3 {
+  border-left: 4px solid #956629;
+  padding-left: 10px;
+  line-height: 1.1;
+}
+.exchange-heading span {
+  color: #5d4221;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.batch-resource-grid.exchange-grid article {
+  background: linear-gradient(#f9f3e6, #ece1c9);
+  border: 1px solid #c4ae86;
+  border-radius: 6px;
+  box-shadow:
+    0 2px 4px #60400e16,
+    inset 0 1px #fff9;
+}
+.batch-resource-grid.exchange-grid article.is-picked {
+  border-color: #a16c2b;
+  background: linear-gradient(#fff5da, #f5e3bb);
+  box-shadow:
+    inset 0 3px #b68137,
+    0 2px 5px #68411025;
+}
+.exchange-grid article:not(.is-picked) > b {
+  color: #76684f;
+  font-weight: 400;
+}
+.exchange-grid article > strong {
+  font-size: 17px;
+}
+.exchange-grid .batch-stepper {
+  margin: 14px auto 12px;
+  display: grid;
+  grid-template-columns: minmax(32px, 44px) minmax(32px, 1fr) minmax(32px, 44px);
+  gap: 0;
+  max-width: 158px;
+  padding: 3px;
+  border: 1px solid #685132;
+  border-radius: 8px;
+  background: linear-gradient(#28231d, #40362a);
+  box-shadow:
+    0 2px 3px #4b301b30,
+    inset 0 1px 2px #17120b;
+}
+.exchange-grid .batch-stepper output {
+  color: #fff1cf;
+  font:
+    700 21px/1 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.exchange-grid .batch-stepper button {
+  position: relative;
+  width: 100%;
+  height: 38px;
+  min-height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: linear-gradient(#5e5242, #443a2e);
+  box-shadow:
+    inset 0 1px #fff3,
+    0 1px 2px #0004;
+  color: #ffedc8;
+  font-size: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.exchange-grid .batch-stepper button:last-child {
+  background: var(--brass-key);
+  color: #412c14;
+}
+.exchange-grid .batch-stepper button::before,
+.exchange-grid .batch-stepper button:last-child::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 14px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.exchange-grid .batch-stepper button:last-child::after {
+  transform: rotate(90deg);
+}
+.exchange-grid .batch-stepper button:disabled {
+  background: #40392f;
+  box-shadow: none;
+  color: #958977;
+  opacity: 1;
+  cursor: default;
+}
+.exchange-grid .batch-stepper button:enabled:hover {
+  filter: brightness(1.15);
+}
+.exchange-grid .batch-stepper button:enabled:active {
+  box-shadow: inset 0 2px 4px #0005;
+  transform: translateY(1px);
+}
+.exchange-grid .batch-stepper button:focus-visible {
+  outline: 2px solid #fff4ce;
+  outline-offset: 1px;
+}
+@media (pointer: coarse) {
+  .exchange-grid .batch-stepper button {
+    min-height: 44px;
+  }
+}
+.exchange-alternatives {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.exchange-alternatives button {
+  background: #f6ebd2;
+  border: 1px solid #ac9367;
+  padding: 9px 12px;
+  color: #493a26;
+}
+.exchange-alternatives button[aria-pressed="true"] {
+  color: #ffedc2;
+  background: #493a26;
+}
+@media (max-width: 740px) {
+  .batch-resource-grid.exchange-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .batch-resource-grid article {
   text-align: center;
   padding: 18px 12px;

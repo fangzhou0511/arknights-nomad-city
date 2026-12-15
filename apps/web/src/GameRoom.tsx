@@ -607,7 +607,9 @@ export default function GameRoom({
     const batch = game?.decision?.batch;
     if (
       !batch ||
-      batchSelected.length !== batch.count ||
+      (batch.exchange
+        ? !batchSelected.length || batchSelected.length > batch.count
+        : batchSelected.length !== batch.count) ||
       net.busy ||
       net.status !== "online"
     )
@@ -1732,9 +1734,13 @@ export default function GameRoom({
                         onCommit={commit}
                       />
                     ) : decision?.batch &&
-                      decision.batch.count > 1 &&
+                      (decision.batch.exchange || decision.batch.count > 1) &&
                       decision.kind !== "trim" ? (
                       <BatchChoices
+                        key={game.revision}
+                        onAlternative={(id) =>
+                          submit(game.actions.find((a) => a.id === id) ?? null)
+                        }
                         game={game}
                         selected={batchSelected}
                         disabled={net.busy || net.status !== "online"}

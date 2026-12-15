@@ -247,6 +247,7 @@ export function RoleHand({
       >
         {cards.map((id, i) => {
           const card = ROLE_BY_ID[id];
+          const handLabel = attachedExpert(id)?.presentation?.handLabel;
           const choice = picking
             ? game.actions.find(
                 (a) => a.command.type === "choose" && a.command.optionId === id,
@@ -369,10 +370,10 @@ export function RoleHand({
                   }}
                 >
                   <CardFace src={card.image} title={card.name} />
-                  <span>
+                  <span className={handLabel ? "expert-hand-label" : undefined}>
                     {card.name}
                     <small>
-                      {card.operative ? "罗德岛合作" : "角色牌"}
+                      {handLabel ?? (card.operative ? "罗德岛合作" : "角色牌")}
                       {isPicked ? " · 已选" : ""}
                     </small>
                   </span>

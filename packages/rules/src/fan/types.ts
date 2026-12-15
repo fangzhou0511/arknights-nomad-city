@@ -101,6 +101,8 @@ export type PatternNote = {
 
 type VisiblePlayer = PlayerView["players"][number];
 type ExpertPresentation = {
+  /** 本人手牌扇面中，附属角色的来源标签。 */
+  handLabel?: string;
   counter?: { label: string; note: string };
   markers?: (
     player: VisiblePlayer,
@@ -164,6 +166,8 @@ export type FanModule = {
     score?: (p: Player) => Record<string, number>;
     frozenScore?: (p: Player, n: number, stock: number) => number;
     attached?: FanRole[];
+    /** 附属牌单独循环，回合开始时不阻止普通角色回收。 */
+    separateAttachedRecall?: boolean;
     back?: {
       id: Exclude<CardBack, "role" | "rhodes" | "flow">;
       label: string;

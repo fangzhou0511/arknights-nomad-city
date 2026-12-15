@@ -91,6 +91,63 @@ describe("开斯特公爵代理人", () => {
     s = choose(s, "1");
     expect(s.players[2].oripathy!.markers).toBe(n + 1);
   });
+  function predict(kind: string) {
+    const setup = table();
+    expect(ids(setup)).toHaveLength(7);
+    const s = choose(choose(setup, kind), "skip");
+    const p = s.players[0];
+    p.claims = [{ patternId: "military", cooldown: 0, uses: -1 }];
+    p.oripathy!.entrepreneur = "agnes";
+    p.oripathy!.markers = 3;
+    p.oripathy!.dilemmas = [{ round: 1, side: "A", marker: true, used: false }];
+    return s;
+  }
+  it.each([
+    ["special", "使用城市样式", "special:military", "military"],
+    [
+      "expert",
+      "企业家主要行动",
+      "expert:tactical:1:main",
+      "expert:tactical:1:main",
+    ],
+  ])(
+    "预言%s：直接和额外执行都命中一次，首次命中后公开",
+    (kind, label, direct, extra) => {
+      for (const bonus of [false, true]) {
+        let s = predict(kind);
+        const before = s.players[2].oripathy!.markers;
+        expect(projectView(s, "a").players[2].prediction).toBeUndefined();
+        s = bonus
+          ? choose(run(s, "o:extra-action", { special: true }, "a"), extra)
+          : action(s, "a", direct);
+        expect(s.decision?.kind).toBe("fan-intel");
+        expect(projectView(s, "a").players[2].prediction).toMatchObject({
+          public: true,
+          label,
+        });
+        s = choose(s, "1");
+        expect(s.players[2].oripathy!.markers).toBe(before + 1);
+        expect(s.log.filter((l) => l.text.includes("预言命中"))).toHaveLength(
+          1,
+        );
+        expect(s.decision?.playerId).toBe("a");
+      }
+    },
+  );
+  it("企业家快速行动、借用样式和另一类主要行动不命中", () => {
+    const quick = action(predict("expert"), "a", "expert:tactical:1:quick");
+    const borrow = run(
+      predict("special"),
+      "special",
+      { pattern: "military", borrowed: true },
+      "a",
+    );
+    const other = action(predict("expert"), "a", "special:military");
+    for (const s of [quick, borrow, other]) {
+      expect(s.players[2].prediction?.public).toBe(false);
+      expect(s.decision?.kind).not.toBe("fan-intel");
+    }
+  });
   it("独立盖牌仅收发方知道牌面，单用后复制，不能被对手收回", () => {
     let s = choose(choose(choose(table(), "build"), "a"), h1);
     expect(projectView(s, "a").players[0].coveredFlows).toEqual([h1]);
@@ -132,6 +189,39 @@ describe("开斯特公爵代理人", () => {
     expect(ids(s)).not.toContain(h2);
     expect(s.players[2].wallet.cash).toBe(33);
   });
+  it("灰礼帽全部回手后，下回合仍回收已用完的普通角色", () => {
+    let s = start();
+    const p = s.players[2];
+    p.selected = null;
+    p.hand = [];
+    p.discard = ["texas", "mountain", h1];
+    s.players[0].discard.push(h2, h3);
+    s.round = 6;
+    s = run(s, "next-round");
+    expect(s.round).toBe(7);
+    expect(s.players[2].hand).toEqual([h1, h2, h3, "texas", "mountain"]);
+    expect(s.players[2].discard).toEqual([]);
+  });
+  it("仅剩部分灰礼帽时不提前回收其他帽子，有普通手牌时不回收", () => {
+    for (const extra of [[], ["mountain"]]) {
+      const s = start();
+      const p = s.players[2];
+      p.selected = null;
+      p.hand = [h1, ...extra];
+      p.discard = [h2, "texas"];
+      s.players[0].discard.push(h3);
+      s.round = 6;
+      const next = run(s, "next-round");
+      expect(next.players[2].hand).toEqual([
+        h1,
+        ...(extra.length ? extra : ["texas"]),
+      ]);
+      expect(next.players[2].discard).toEqual(
+        extra.length ? [h2, "texas"] : [h2],
+      );
+      expect(next.players[0].discard).toContain(h3);
+    }
+  });
   it("自己双用，所有未退役灰礼帽弃置后立即收回", () => {
     let s = start();
     s.active = s.first = 2;
@@ -172,6 +262,44 @@ describe("开斯特公爵代理人", () => {
       expect(s.players[2].oripathy!.markers).toBe(0);
     },
   );
+  it("情报混合兑换按份计费，允许保留，拒绝越界和伪造资源", () => {
+    let s = start();
+    s.active = 2;
+    s.players[2].oripathy!.markers = 6;
+    s = action(s, "c", "expert:exchange");
+    const before = s.players[2].wallet;
+    const exchange = (optionIds: string[]) =>
+      applyCommand(s, "c", { type: "choose-many", optionIds });
+    for (const bad of [[], ["prime"], ["basic"], Array(7).fill("cash")])
+      expect(() => exchange(bad)).toThrow();
+    expect(projectView(s, "a").decision?.batch).toBeUndefined();
+    const next = exchange(["cash", "cash", "rock", "iron", "ore"]);
+    expect(next.players[2].wallet).toEqual({
+      ...before,
+      cash: before.cash + 6,
+      rock: before.rock + 1,
+      iron: before.iron + 1,
+      ore: before.ore + 1,
+    });
+    expect(next.players[2].oripathy!.markers).toBe(1);
+    expect(next.decision).toBeNull();
+    expect(next.revision).toBe(s.revision + 1);
+  });
+  it("收尾批量兑换后按剩余情报刷新选项，仍能发动士兵", () => {
+    let s = start();
+    add(s, 3, "A");
+    s.players[2].oripathy!.markers = 7;
+    const prime = s.players[2].wallet.prime;
+    s = run(s, "o:entrepreneur-cleanup");
+    s = applyCommand(s, "c", {
+      type: "choose-many",
+      optionIds: ["ore", "iron"],
+    });
+    expect(projectView(s, "c").decision?.batch?.count).toBe(5);
+    s = choose(s, "convert");
+    expect(s.players[2].wallet.prime).toBe(prime + 1);
+    expect(s.players[2].oripathy!.markers).toBe(0);
+  });
   it("情报库存限制、行动兑换及跨两次行动的使用次数", () => {
     let s = start();
     s.active = 2;
