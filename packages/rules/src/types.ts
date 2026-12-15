@@ -148,6 +148,8 @@ export type Player = {
    */
   played?: { role: string; mode: string; hits?: RoleHit[] }[];
   coveredFlows?: string[];
+  fanDual?: { round: number; source: string };
+  fanCityRemovals?: number;
   oripathy?: {
     entrepreneur: string | null;
     dilemmas: {
@@ -215,6 +217,7 @@ export type ScoreLine = {
 export type GameState = {
   rulesVersion: string;
   expansion: boolean;
+  trackFanCityRemovals?: boolean;
   oripathy?: {
     expert: boolean;
     entrepreneurs: string[];

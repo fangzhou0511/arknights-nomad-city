@@ -4,6 +4,8 @@ import { fixture } from "./fixtures/table.ts";
 
 const HEIDI = "fan-heidi";
 const HOOLHEYAK = "fan-hoolheyak";
+const FIAMMETTA = "fan-fiammetta";
+const ARCHETTO = "fan-archetto";
 test.use({ actionTimeout: 10000 });
 
 async function openPrompt(page: Page) {
@@ -18,6 +20,141 @@ async function openPrompt(page: Page) {
   }).toPass({ timeout: 15000 });
   return title;
 }
+
+test("同人角色菲亚梅塔：持续上场与收尾移除航道影响力", async ({
+  page,
+}, info) => {
+  const { id } = await fixture(page, "actions", 2);
+  const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  let roadId: string;
+  try {
+    const room = store.get(id)!;
+    const g = room.game!;
+    const [me, opponent] = g.players;
+    const road = g.board.roads[0];
+    roadId = road.id;
+    room.expansion = g.expansion = true;
+    room.fanCards = ["role-335"];
+    g.active = g.first = 0;
+    me.city = road.nodes[0];
+    me.selected = FIAMMETTA;
+    me.revealed = false;
+    me.roleUsedThisTurn = false;
+    for (const site of Object.values(g.sites)) site.slots.fill(null);
+    g.sites[roadId].slots[0] = opponent.id;
+    g.decision = null;
+    room.revision++;
+    store.save(room);
+
+    await page.reload();
+    await expect(page.locator(".connection")).toContainText("已连接");
+    await page.getByRole("button", { name: "进行行动" }).click();
+    await page.getByRole("button", { name: /角色计谋/ }).click();
+    await page.getByRole("button", { name: "执行行动 →" }).click();
+    await expect(page.locator(".role-skill-layer")).toContainText("你需偿还");
+    const dashboard = page.getByRole("button", {
+      name: "查看资源、玩家与城市",
+    });
+    const compact = await dashboard.isVisible();
+    if (compact) await dashboard.click();
+    await expect(
+      page.getByRole("button", { name: /查看.*持续角色菲亚梅塔/ }),
+    ).toBeVisible();
+    if (compact) await page.getByRole("button", { name: "关闭配件盘" }).click();
+
+    const after = store.get(id)!;
+    const game = after.game!;
+    game.phase = "cleanup";
+    game.queue = [];
+    game.decision = {
+      playerId: me.id,
+      title: "进入收尾",
+      kind: "test",
+      options: [
+        {
+          id: "cleanup",
+          label: "结算收尾",
+          steps: [{ kind: "cleanup", actor: me.id }],
+        },
+      ],
+    };
+    after.revision++;
+    store.save(after);
+  } finally {
+    store.close();
+  }
+
+  await page.reload();
+  await openPrompt(page);
+  const confirm = page.getByRole("button", { name: /^确认选择/ });
+  await page.getByRole("button", { name: /结算收尾/ }).click();
+  await confirm.click();
+  await expect(await openPrompt(page)).toContainText(
+    "菲亚梅塔 · 计谋 · 移除影响力",
+  );
+  await page.screenshot({
+    path: info.outputPath("fiammetta-cleanup.png"),
+    animations: "disabled",
+  });
+  await page
+    .locator(".action-window")
+    .getByRole("button", { name: new RegExp(`影响力 · ${roadId} ·`) })
+    .click();
+  await confirm.click();
+  const check = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  try {
+    await expect
+      .poll(() => check.get(id)?.game?.sites[roadId].slots[0])
+      .toBeNull();
+  } finally {
+    check.close();
+  }
+});
+
+test("同人角色空弦：同一次指令结算的两颗骰子都显示", async ({ page }, info) => {
+  const { id } = await fixture(page, "actions", 2);
+  const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  try {
+    const room = store.get(id)!;
+    const game = room.game!;
+    const me = game.players[0];
+    room.expansion = game.expansion = true;
+    room.fanCards = ["role-193"];
+    game.active = game.first = 0;
+    game.randomState = 1;
+    game.decision = null;
+    me.selected = ARCHETTO;
+    me.revealed = false;
+    me.roleUsedThisTurn = false;
+    const cash = me.wallet.cash;
+    room.revision++;
+    store.save(room);
+
+    await page.reload();
+    await expect(page.locator(".connection")).toContainText("已连接");
+    await page.getByRole("button", { name: "进行行动" }).click();
+    await page.getByRole("button", { name: /角色策略/ }).click();
+    await page.getByRole("button", { name: "执行行动 →" }).click();
+
+    const notice = page.locator(".dice-notice");
+    for (const index of [1, 2]) {
+      await expect(notice).toContainText("空弦 · 策略掷骰");
+      await expect(notice.locator("h3")).toContainText("掷出 1 点");
+      await expect(notice.locator(".dice-band.is-rolled")).toContainText(
+        "获得 9 金券",
+      );
+      if (index === 1)
+        await page.screenshot({ path: info.outputPath("archetto-die.png") });
+      await notice.getByRole("button", { name: "知道了" }).click();
+    }
+    await expect(notice).toBeHidden();
+    await expect
+      .poll(() => store.get(id)?.game?.players[0].wallet.cash)
+      .toBe(cash + 18);
+  } finally {
+    store.close();
+  }
+});
 
 test("同人角色海蒂：牌面、技能横幅、地图目标、收尾顺序与三家不同企业提升", async ({
   page,

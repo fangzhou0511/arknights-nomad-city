@@ -16,6 +16,7 @@ import type { Command, GameState } from "../packages/rules/src/types.ts";
 
 const HEIDI = "fan-heidi";
 const HOOLHEYAK = "fan-hoolheyak";
+const FIAMMETTA = "fan-fiammetta";
 const BATCH_ONE = ["role-221", "role-236"];
 
 function choose(s: GameState, id: string) {
@@ -117,6 +118,111 @@ describe("同人角色的牌面与入口", () => {
       for (const id of mixed.operativeDeck.filter(isFanId)) seen.add(id);
     }
     expect(seen).toEqual(new Set([HEIDI, HOOLHEYAK]));
+  });
+});
+
+describe("菲亚梅塔（role-335）", () => {
+  function cleanup(s: GameState) {
+    s.decision = {
+      playerId: "p0",
+      title: "进入收尾",
+      kind: "test",
+      options: [
+        {
+          id: "go",
+          label: "进入收尾",
+          steps: [{ kind: "cleanup", actor: "p0" }],
+        },
+      ],
+    };
+    return choose(s, "go");
+  }
+
+  it.each([false, true])(
+    "策略依次放置、收回一张并提升（感染者=%s）",
+    (oripathy) => {
+      let s = table(oripathy);
+      const p = s.players[0];
+      const [chosen, left] = p.hand.splice(0, 2);
+      p.discard = [chosen, left];
+      p.selected = FIAMMETTA;
+      const company = s.activeEnterprises[0];
+      p.enterprise[company] = 0;
+      s = applyCommand(s, p.id, { type: "role", mode: "strategy" });
+      expect(s.decision?.kind).toBe("place");
+      s = choose(s, ids(s)[0]);
+      expect(ids(s)).toEqual([chosen, left]);
+      const saved = JSON.parse(JSON.stringify(s)) as GameState;
+      s = choose(s, chosen);
+      expect(s).toEqual(choose(saved, chosen));
+      expect(s.decision?.kind).toBe("upgrade");
+      s = choose(s, company);
+      expect(s.players[0].hand).toContain(chosen);
+      expect(s.players[0].discard).toEqual([left, FIAMMETTA]);
+      expect(s.players[0].enterprise[company]).toBe(1);
+    },
+  );
+
+  it.each([false, true])(
+    "当回合必须移除一个相邻航道标记（感染者=%s）",
+    (oripathy) => {
+      let s = table(oripathy);
+      clearBoard(s);
+      const [cityRoad, influenceRoad, unrelatedRoad] = s.board.roads;
+      const city = cityRoad.nodes.find(
+        (node) =>
+          !influenceRoad.nodes.includes(node) &&
+          !unrelatedRoad.nodes.includes(node),
+      )!;
+      const resource = influenceRoad.nodes.find(
+        (node) =>
+          !cityRoad.nodes.includes(node) && !unrelatedRoad.nodes.includes(node),
+      )!;
+      s.players[0].city = city;
+      s.players[0].selected = FIAMMETTA;
+      s.sites[resource].slots[0] = "p0";
+      if (!oripathy) s.sites[cityRoad.id].slots[0] = "p0";
+      s.sites[influenceRoad.id].slots[0] = "p1";
+      s.sites[unrelatedRoad.id].slots[0] = "p2";
+      const security = `${cityRoad.id}:0`;
+      if (s.oripathy) s.oripathy.security.push(security);
+
+      s = applyCommand(s, "p0", { type: "role", mode: "tactic" });
+      expect(s.players[0].persistent.map((effect) => effect.roleId)).toContain(
+        FIAMMETTA,
+      );
+      s = cleanup(s);
+      expect(s.decision?.title).toBe("菲亚梅塔 · 计谋 · 移除影响力 · 剩 1 次");
+      expect(ids(s).sort()).toEqual(
+        [`${cityRoad.id}:0`, `${influenceRoad.id}:0`].sort(),
+      );
+      s = choose(s, oripathy ? security : `${cityRoad.id}:0`);
+      expect(s.decision?.kind).not.toBe("remove");
+      if (oripathy) expect(s.oripathy?.security).not.toContain(security);
+      else expect(s.sites[cityRoad.id].slots[0]).toBeNull();
+      expect(s.sites[influenceRoad.id].slots[0]).toBe("p1");
+      expect(s.sites[unrelatedRoad.id].slots[0]).toBe("p2");
+    },
+  );
+
+  it("收尾顺序选项有来源，空场结算不询问移除", () => {
+    let s = table();
+    clearBoard(s);
+    s.players[0].selected = FIAMMETTA;
+    s = applyCommand(s, "p0", { type: "role", mode: "tactic" });
+    s.scheduled.push({
+      at: "cleanup",
+      step: { kind: "gain", actor: "p0", data: { reward: { cash: 1 } } },
+    });
+    s = cleanup(s);
+    expect(s.decision?.kind).toBe("cleanup-order");
+    const option = s.decision!.options.find((choice) =>
+      choice.label.includes("菲亚梅塔 · 计谋 · 移除相邻航道的影响力"),
+    );
+    expect(option).toBeDefined();
+    s = choose(s, option!.id);
+    expect(s.decision?.kind).not.toBe("remove");
+    expect(s.round).toBe(2);
   });
 });
 

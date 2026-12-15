@@ -173,8 +173,8 @@ export function RolePopover({
                       {side === "strategy" ? "策略" : "计谋"}
                       {used.includes(side) ? " · 已发动" : ""}
                     </b>
-                    {side === "tactic" && rolled ? (
-                      <DiceTactic text={role.tactic} die={rolled.die} />
+                    {rolled?.side === side ? (
+                      <DiceTactic text={role[side]} die={rolled.die} />
                     ) : (
                       role[side]
                     )}

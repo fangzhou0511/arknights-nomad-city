@@ -721,6 +721,18 @@
 .dice-notice .primary-button {
   margin-top: 4px;
 }
+@media (max-width: 520px) {
+  .dice-notice {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px 16px;
+  }
+  .dice-notice img {
+    display: none;
+  }
+  .dice-notice h3 {
+    font-size: 22px;
+  }
+}
 /* Ceobe's die: yellow plastic with black pips. */
 .die-face {
   display: inline-grid;

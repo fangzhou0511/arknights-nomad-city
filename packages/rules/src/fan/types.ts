@@ -15,6 +15,10 @@ export type FanApi = OripathyRuntime & {
   enterpriseName: (company: string) => string;
   enterpriseImage: (s: GameState, company: string) => string | undefined;
   ownedSlotText: (s: GameState, slot: string) => string;
+  slotText: (slot: string) => string;
+  canMoveInfluence: (state: GameState, id: string) => boolean;
+  roleCard: (id: string) => Pick<Role, "name" | "image"> | undefined;
+  startingRole: (id: string) => boolean;
 };
 
 export type FanContext = {
@@ -28,6 +32,11 @@ export type FanContext = {
   /** Queues one of this card's own `steps`, for effects that ask something. */
   step: (name: string, data?: Record<string, unknown>) => Step;
 };
+
+export type FanEvent =
+  | { kind: "built" | "triggered" | "removed" | "quick-used" }
+  | { kind: "upgraded"; count: number }
+  | { kind: "role-used"; role: string };
 
 export type FanPattern = {
   card: Pattern;
@@ -66,6 +75,10 @@ export type FanRole = {
   lasting?: {
     cap?: number;
     status: (effect: Persistent) => string;
+    cleanup?: (ctx: FanContext) => Step;
+    cleanupText?: string;
+    react?: (ctx: FanContext, event: FanEvent) => Step[];
+    cityMove?: { oreDiscount: number; placeRoad: boolean };
   };
 };
 

@@ -6,8 +6,11 @@ import {
 } from "../../../../packages/rules/src/data.ts";
 import { assetUrl } from "../resource-media.ts";
 
-/** A role whose tactic rolls a die, and how its roll reads in the journal. */
-const DICE_ROLES: Record<string, RegExp> = { "o-ceobe": /^刻俄柏掷出 (\d)$/ };
+/** Journals for role effects that display a die. */
+const DICE_ROLES = {
+  "o-ceobe": { pattern: /^刻俄柏掷出 (\d)$/, side: "tactic" },
+  "fan-archetto": { pattern: /^空弦掷出 (\d)$/, side: "strategy" },
+} as const;
 
 export type DiceRoll = {
   seq: number;
@@ -15,12 +18,13 @@ export type DiceRoll = {
   player: string;
   role: string;
   die: number;
+  side: "strategy" | "tactic";
 };
 
 /** Every die rolled for a role, read from the public journal. */
 export function diceRolls(game: PlayerView): DiceRoll[] {
   return game.log.flatMap((e) =>
-    Object.entries(DICE_ROLES).flatMap(([role, pattern]) => {
+    Object.entries(DICE_ROLES).flatMap(([role, { pattern, side }]) => {
       const m = e.actor ? pattern.exec(e.text) : null;
       return m
         ? [
@@ -30,6 +34,7 @@ export function diceRolls(game: PlayerView): DiceRoll[] {
               player: e.actor!,
               role,
               die: Number(m[1]),
+              side,
             },
           ]
         : [];
@@ -55,11 +60,11 @@ export function rollThisRound(
  * 「掷骰：1–2 …；3–4 …；5–6 …」, so the rolled range can stand out.
  */
 function bands(text: string) {
-  const body = text.replace(/^掷骰：/, "").replace(/。$/, "");
+  const body = text.replace(/^(掷骰：|依次掷骰两次。)/, "").replace(/。$/, "");
   return body.split("；").map((part) => {
-    const m = /^(\d)–(\d)\s*(.*)$/.exec(part);
+    const m = /^(\d)(?:–(\d))?\s*(.*)$/.exec(part);
     return m
-      ? { from: Number(m[1]), to: Number(m[2]), text: m[3] }
+      ? { from: Number(m[1]), to: Number(m[2] ?? m[1]), text: m[3] }
       : { from: 0, to: 0, text: part };
   });
 }
@@ -81,7 +86,7 @@ export function DiceTactic({ text, die }: { text: string; die: number }) {
             die >= b.from && die <= b.to ? "dice-band is-rolled" : "dice-band"
           }
         >
-          {b.from ? `${b.from}–${b.to} ` : ""}
+          {b.from ? `${b.from === b.to ? b.from : `${b.from}–${b.to}`} ` : ""}
           {b.text}
         </span>
       ))}
@@ -208,7 +213,7 @@ export function EntrepreneurDie({
  */
 export function useDiceNotice(game?: PlayerView | null, quiet = false) {
   const seen = useRef<number | null>(null);
-  const [roll, setRoll] = useState<DiceRoll | null>(null);
+  const [pending, setPending] = useState<DiceRoll[]>([]);
   useEffect(() => {
     if (!game) return;
     const rolls = diceRolls(game);
@@ -219,9 +224,12 @@ export function useDiceNotice(game?: PlayerView | null, quiet = false) {
     }
     const fresh = rolls.filter((r) => r.seq > seen.current!);
     seen.current = Math.max(seen.current, last);
-    if (fresh.length) setRoll(fresh.at(-1)!);
+    if (fresh.length) setPending((rolls) => [...rolls, ...fresh]);
   }, [game?.revision, quiet]);
-  return { roll, closeRoll: () => setRoll(null) };
+  return {
+    roll: quiet ? null : (pending[0] ?? null),
+    closeRoll: () => setPending((rolls) => rolls.slice(1)),
+  };
 }
 
 export function DiceNotice({
@@ -249,12 +257,12 @@ export function DiceNotice({
               {mine ? "你" : p.name}
             </b>
           )}
-          的{role.name} · 计谋掷骰
+          的{role.name} · {roll.side === "strategy" ? "策略" : "计谋"}掷骰
         </small>
         <h3>
           <DieFace die={roll.die} large /> 掷出 {roll.die} 点
         </h3>
-        <DiceTactic text={role.tactic} die={roll.die} />
+        <DiceTactic text={role[roll.side]} die={roll.die} />
         <button className="primary-button" onClick={onClose}>
           知道了
         </button>

@@ -4,17 +4,26 @@
  * marks it 未实装 and choosing it changes nothing.
  */
 import { artificialBeach } from "./cards/artificial-beach.ts";
+import { archetto } from "./cards/archetto.ts";
+import { amiyaCaster } from "./cards/amiya-caster.ts";
+import { amiyaMedic } from "./cards/amiya-medic.ts";
 import { blackMarket } from "./cards/black-market.ts";
 import { cityCannon } from "./cards/city-cannon.ts";
 import { cityExpansion } from "./cards/city-expansion.ts";
 import { commandAnnex } from "./cards/command-annex.ts";
+import { executorAlter } from "./cards/executor-alter.ts";
+import { fiammetta } from "./cards/fiammetta.ts";
 import { heidi } from "./cards/heidi.ts";
 import { hoolheyak } from "./cards/hoolheyak.ts";
 import { largePlatform } from "./cards/large-platform.ts";
 import { officeTower } from "./cards/office-tower.ts";
+import { proviso } from "./cards/proviso.ts";
 import { smallPlatform } from "./cards/small-platform.ts";
+import { theresa } from "./cards/theresa.ts";
+import { vigil } from "./cards/vigil.ts";
+import { warmie } from "./cards/warmie.ts";
 import type { Facility, GameState, Reward, Role, Step } from "../types.ts";
-import type { FanApi, FanContext, FanModule } from "./types.ts";
+import type { FanApi, FanContext, FanEvent, FanModule } from "./types.ts";
 
 export const FAN_MODULES: FanModule[] = [
   largePlatform,
@@ -27,6 +36,15 @@ export const FAN_MODULES: FanModule[] = [
   artificialBeach,
   heidi,
   hoolheyak,
+  fiammetta,
+  amiyaCaster,
+  vigil,
+  archetto,
+  executorAlter,
+  proviso,
+  warmie,
+  amiyaMedic,
+  theresa,
 ];
 
 const patterns = FAN_MODULES.flatMap((m) =>
@@ -164,4 +182,62 @@ export function fanRoleSteps(
   if (!found) return null;
   const ctx = context(found.module, state, id, api);
   return strategy ? found.role.strategy(ctx) : found.role.tactic(ctx);
+}
+
+/** Queues the cleanup choice so its targets are found after earlier effects. */
+export function fanRoleCleanup(
+  state: GameState,
+  id: string,
+  roleId: string,
+  api: FanApi,
+): Step | undefined {
+  const found = roleOf(roleId);
+  const lasting = found?.role.lasting;
+  if (!found || !lasting?.cleanup) return;
+  const effect = lasting.cleanup(context(found.module, state, id, api));
+  return {
+    ...effect,
+    data: { ...effect.data, cleanupText: lasting.cleanupText },
+  };
+}
+
+export function fanRoleReactions(
+  state: GameState,
+  id: string,
+  event: FanEvent,
+  api: FanApi,
+): Step[] {
+  return api.player(state, id).persistent.flatMap(({ roleId }) => {
+    if (!isFanId(roleId)) return [];
+    const found = roleOf(roleId);
+    return (
+      found?.role.lasting?.react?.(
+        context(found.module, state, id, api),
+        event,
+      ) ?? []
+    );
+  });
+}
+
+export function fanHasReactions(player: ReturnType<FanApi["player"]>): boolean {
+  return player.persistent.some(
+    (effect) =>
+      isFanId(effect.roleId) && !!fanRoleLasting(effect.roleId)?.react,
+  );
+}
+
+export function fanMainCityMove(player: ReturnType<FanApi["player"]>) {
+  return player.persistent.reduce(
+    (move, { roleId }) => {
+      const effect = isFanId(roleId)
+        ? fanRoleLasting(roleId)?.cityMove
+        : undefined;
+      if (!effect) return move;
+      return {
+        oreCost: Math.max(0, move.oreCost - effect.oreDiscount),
+        placeRoad: move.placeRoad || effect.placeRoad,
+      };
+    },
+    { oreCost: 3, placeRoad: false },
+  );
 }
