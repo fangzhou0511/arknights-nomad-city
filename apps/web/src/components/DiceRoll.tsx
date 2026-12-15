@@ -1,3 +1,4 @@
+import { FAN_DICE_ROLES } from "../../../../packages/rules/src/fan/index.ts";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { PlayerView } from "../../../../packages/rules/src/types.ts";
 import {
@@ -9,7 +10,7 @@ import { assetUrl } from "../resource-media.ts";
 /** Journals for role effects that display a die. */
 const DICE_ROLES = {
   "o-ceobe": { pattern: /^刻俄柏掷出 (\d)$/, side: "tactic" },
-  "fan-archetto": { pattern: /^空弦掷出 (\d)$/, side: "strategy" },
+  ...FAN_DICE_ROLES,
 } as const;
 
 export type DiceRoll = {
@@ -60,7 +61,7 @@ export function rollThisRound(
  * 「掷骰：1–2 …；3–4 …；5–6 …」, so the rolled range can stand out.
  */
 function bands(text: string) {
-  const body = text.replace(/^(掷骰：|依次掷骰两次。)/, "").replace(/。$/, "");
+  const body = text.replace(/^[^0-9]*?(?=\d)/, "").replace(/。$/, "");
   return body.split("；").map((part) => {
     const m = /^(\d)(?:–(\d))?\s*(.*)$/.exec(part);
     return m

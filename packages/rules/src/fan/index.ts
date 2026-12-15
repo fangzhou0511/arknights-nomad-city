@@ -1,55 +1,16 @@
-/**
- * Fan cards as plug-ins (local branch only): one file per card in fan/cards,
- * listed here. A card enters the game once it is listed; until then the lobby
- * marks it 未实装 and choosing it changes nothing.
- */
-import { artificialBeach } from "./cards/artificial-beach.ts";
-import { archetto } from "./cards/archetto.ts";
-import { amiyaCaster } from "./cards/amiya-caster.ts";
-import { amiyaMedic } from "./cards/amiya-medic.ts";
-import { blackMarket } from "./cards/black-market.ts";
-import { casterAgent } from "./cards/caster-agent.ts";
-import { cityCannon } from "./cards/city-cannon.ts";
-import { cityExpansion } from "./cards/city-expansion.ts";
-import { commandAnnex } from "./cards/command-annex.ts";
-import { executorAlter } from "./cards/executor-alter.ts";
-import { fiammetta } from "./cards/fiammetta.ts";
-import { heidi } from "./cards/heidi.ts";
-import { hoolheyak } from "./cards/hoolheyak.ts";
-import { largePlatform } from "./cards/large-platform.ts";
-import { mizuki } from "./cards/mizuki.ts";
-import { officeTower } from "./cards/office-tower.ts";
-import { proviso } from "./cards/proviso.ts";
-import { smallPlatform } from "./cards/small-platform.ts";
-import { theresa } from "./cards/theresa.ts";
-import { vigil } from "./cards/vigil.ts";
-import { warmie } from "./cards/warmie.ts";
-import type { Facility, GameState, Reward, Role, Step } from "../types.ts";
+/** Shared hooks for modules in registry.ts. Only selected modules join a game. */
+import { FAN_MODULES } from "./registry.ts";
+import type {
+  Facility,
+  GameState,
+  PlayerView,
+  Reward,
+  Role,
+  Step,
+} from "../types.ts";
 import type { FanApi, FanContext, FanEvent, FanModule } from "./types.ts";
 
-export const FAN_MODULES: FanModule[] = [
-  largePlatform,
-  smallPlatform,
-  cityExpansion,
-  officeTower,
-  blackMarket,
-  cityCannon,
-  commandAnnex,
-  artificialBeach,
-  heidi,
-  hoolheyak,
-  fiammetta,
-  amiyaCaster,
-  vigil,
-  archetto,
-  executorAlter,
-  proviso,
-  warmie,
-  amiyaMedic,
-  theresa,
-  casterAgent,
-  mizuki,
-];
+export { FAN_MODULES };
 
 const patterns = FAN_MODULES.flatMap((m) =>
   (m.patterns ?? []).map((pattern) => ({ module: m, pattern })),
@@ -75,8 +36,20 @@ const roleOf = (id: string) => rolesOf().find((v) => v.role.card.id === id);
 export const FAN_EXPERTS = FAN_MODULES.flatMap((m) =>
   m.expert ? [m.expert] : [],
 );
+export type { PatternNote } from "./types.ts";
 export const fanExpert = (id?: string | null) =>
   id?.startsWith("fan-") ? FAN_EXPERTS.find((e) => e.id === id) : undefined;
+export function fanPatternNotes(
+  players: PlayerView["players"],
+  patternId: string,
+) {
+  return players.flatMap((p) => {
+    const note = fanExpert(
+      p.oripathy?.entrepreneur,
+    )?.presentation?.patternNote?.(p, patternId);
+    return note ? [{ playerId: p.id, note }] : [];
+  });
+}
 export function blocksCity(s: GameState, node: string) {
   return s.players.some((p) =>
     fanExpert(p.oripathy?.entrepreneur)?.blocksCity?.(s, p, node),
@@ -111,6 +84,11 @@ export const FAN_ROLES: Role[] = rolesOf().map(({ role }) => ({
   ...role.card,
   operative: true,
 }));
+export const FAN_DICE_ROLES = Object.fromEntries(
+  rolesOf().flatMap(({ role }) =>
+    role.dice ? [[role.card.id, role.dice] as const] : [],
+  ),
+);
 export const FAN_ROLE_SKILLS: Record<string, [string, string]> =
   Object.fromEntries(rolesOf().map(({ role }) => [role.card.id, role.skills]));
 export const fanRoleLasting = (id: string) => roleOf(id)?.role.lasting;

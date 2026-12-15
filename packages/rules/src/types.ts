@@ -401,7 +401,7 @@ export type RegionStanding = {
   points: number;
 };
 /** The back of a face-down role card: which of the three decks it came from. */
-export type CardBack = "role" | "rhodes" | "flow" | "hat";
+export type CardBack = "role" | "rhodes" | "flow" | "hat" | `fan-${string}`;
 export type PlayerView = Omit<
   GameState,
   | "queue"

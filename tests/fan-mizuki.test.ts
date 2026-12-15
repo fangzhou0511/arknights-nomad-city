@@ -9,7 +9,11 @@ import {
 } from "../packages/rules/src/engine.ts";
 import { chooseBotCommand } from "../packages/rules/src/bot.ts";
 import { PATTERN_BY_ID } from "../packages/rules/src/data.ts";
-import { blocksCity } from "../packages/rules/src/fan/index.ts";
+import {
+  blocksCity,
+  fanExpert,
+  fanPatternNotes,
+} from "../packages/rules/src/fan/index.ts";
 import type {
   GameState,
   Command,
@@ -302,4 +306,23 @@ describe("水月", () => {
     },
     90000,
   );
+});
+
+it("展示只跟随已选身份，空指令不进食，其他身份不显示样式提示", () => {
+  const g = table();
+  const key = g.patterns[0];
+  const actor = g.players[2];
+  const view = projectView(g, actor.id);
+  const p = view.players[2];
+  const dossier = fanExpert(p.oripathy!.entrepreneur)!.presentation!.dossier!;
+  expect(dossier.slot(p, 5, view.round)?.status).toBe("未进食");
+  p.instructions![5].pattern = key;
+  expect(dossier.slot(p, 5, view.round)?.status).toBe("进食");
+  expect(fanPatternNotes(view.players, key).map((v) => v.note.label)).toEqual([
+    "进食样式",
+  ]);
+  expect(fanPatternNotes(view.players, g.patterns[1])).toEqual([]);
+  p.oripathy!.entrepreneur = "martin";
+  expect(fanPatternNotes(view.players, key)).toEqual([]);
+  expect(fanExpert("martin")).toBeUndefined();
 });

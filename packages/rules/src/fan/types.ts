@@ -1,8 +1,11 @@
 import type { Pattern } from "../data.ts";
 import type { OripathyRuntime } from "../oripathy-effects.ts";
 import type {
+  CardBack,
   Facility,
   GameState,
+  Instruction,
+  PlayerView,
   Persistent,
   Player,
   Reward,
@@ -75,6 +78,8 @@ export type FanRole = {
   card: Omit<Role, "operative" | "expansion" | "oripathy">;
   /** Strategy and tactic titles, for the public skill banner. */
   skills: [string, string];
+  /** The first capture in a public journal entry is the die value. */
+  dice?: { pattern: RegExp; side: "strategy" | "tactic" };
   strategy: (ctx: FanContext) => Step[];
   tactic: (ctx: FanContext) => Step[];
   /** Present when the tactic stays in play. */
@@ -85,6 +90,41 @@ export type FanRole = {
     cleanupText?: string;
     react?: (ctx: FanContext, event: FanEvent) => Step[];
     cityMove?: { oreDiscount: number; placeRoad: boolean };
+  };
+};
+
+export type PatternNote = {
+  label: string;
+  source: string;
+  lines: readonly string[];
+};
+
+type VisiblePlayer = PlayerView["players"][number];
+type ExpertPresentation = {
+  counter?: { label: string; note: string };
+  markers?: (
+    player: VisiblePlayer,
+  ) => { label: string; value: string; note: string }[];
+  patternNote?: (
+    player: VisiblePlayer,
+    patternId: string,
+  ) => PatternNote | undefined;
+  buildSite?: { label: string; hint: string };
+  dossier?: {
+    title: string;
+    slot: (
+      player: VisiblePlayer,
+      round: number,
+      currentRound: number,
+    ) =>
+      | {
+          stock: Instruction;
+          active: boolean;
+          status: string;
+          note?: string;
+          disabledTactics?: string[];
+        }
+      | undefined;
   };
 };
 
@@ -105,6 +145,7 @@ export type FanModule = {
     id: string;
     name: string;
     face: string;
+    presentation?: ExpertPresentation;
     portraits?: Partial<Record<"avatar" | "bust", string>>;
     dilemmas: string[];
     describe: (round: number, side: string) => string;
@@ -123,7 +164,11 @@ export type FanModule = {
     score?: (p: Player) => Record<string, number>;
     frozenScore?: (p: Player, n: number, stock: number) => number;
     attached?: FanRole[];
-    back?: "hat";
+    back?: {
+      id: Exclude<CardBack, "role" | "rhodes" | "flow">;
+      label: string;
+      short: (name: string) => string;
+    };
     reconcile?: (s: GameState, p: Player, log: FanApi["log"]) => void;
   };
   /**

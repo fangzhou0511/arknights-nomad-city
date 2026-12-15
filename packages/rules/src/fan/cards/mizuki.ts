@@ -36,7 +36,7 @@ const descriptions: Record<number, string[]> = {
     "如星空般湛蓝 · 城市离图并放置三次。移除同区两个己方影响力后停靠，再移动或移除两次",
   ],
 };
-export function fed(d: Instruction) {
+function fed(d: Instruction) {
   return !!(
     d.owners.length ||
     d.roles.length ||
@@ -235,6 +235,41 @@ export const mizuki: FanModule = {
   id: "entrepreneur-mizuki",
   expert: {
     id: "fan-mizuki",
+    presentation: {
+      patternNote(p, id) {
+        if (p.instructions?.[5]?.pattern !== id) return;
+        return {
+          label: "进食样式",
+          source: "水月 · 深蓝之树",
+          lines: [
+            "水月选中的样式，直接宣告时照常得分。",
+            "对手宣告其他同级样式时，可在此放 1 个标记，额外宣告本样式。效果照常触发，改得 8 金券，不得分。",
+            "水月宣告后，可在此增减最多 2 个标记。",
+          ],
+        };
+      },
+      buildSite: {
+        label: "深蓝之心 · 建在指令卡上",
+        hint: "正常得分和入场，不参与城市样式",
+      },
+      dossier: {
+        title: "指令卡",
+        slot(p, round, currentRound) {
+          const stock = p.instructions?.[round];
+          if (!stock) return;
+          const active = fed(stock);
+          const frozen = round === 7 && p.freezeRound === currentRound;
+          return {
+            stock,
+            active,
+            status:
+              (active ? "进食" : "未进食") + (frozen ? " · 分数冻结" : ""),
+            note: stock.city ? "移动城市离图" : undefined,
+            disabledTactics: round === 3 ? p.disabledTactics : undefined,
+          };
+        },
+      },
+    },
     portraits: {
       avatar: "/assets/fan/entrepreneur-mizuki-avatar.webp",
       bust: "/assets/fan/entrepreneur-mizuki-bust.webp",

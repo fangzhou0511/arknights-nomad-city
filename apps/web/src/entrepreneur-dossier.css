@@ -658,7 +658,7 @@
 .instruction-stock strong {
   color: #86442b;
 }
-.instruction-stock[data-fed="true"] strong {
+.instruction-stock[data-active="true"] strong {
   color: #245850;
 }
 .instruction-stock button,

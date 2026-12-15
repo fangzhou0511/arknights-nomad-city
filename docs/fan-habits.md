@@ -18,7 +18,7 @@
 2. 打开牌图，逐字核对文档里抄的牌面文字。不一致时以牌图为准，并改正文档。
 3. 看制作方案里这张卡的「要问」，一次性发给用户，每条带上你的倾向。等答复，不要边等边写。
 4. 找最像的官方卡，读它的实现。先用现成步骤拼，拼不出来再写自己的步骤，最后才给引擎加入口。
-5. 写插件、规则测试，需要界面时写浏览器测试。
+5. 按[新卡开发手册](fan-branch.md#新卡开发手册)登记目录、插件和注册表，再按[验收路线](#验收路线)补测。
 6. 按[交付前自查](#交付前自查)过一遍，自己看截图。
 7. 更新文档：裁定、进度、接口表、测试表。
 8. 用中文告诉用户做了什么、测了什么、什么没测，问要不要提交。用户同意后只提交到本地。
@@ -153,6 +153,37 @@ npx playwright test --config zz-mobile.config.ts
 | 一次性牌用完还在弃牌区             | 计谋最后要加 `retire-role`                                                            |
 | 收尾顺序窗口里写着「结算收尾效果」 | 没有给收尾步骤写名称                                                                  |
 
+## 验收路线
+
+每次先跑登记检查，再按受影响的类型补测。从仓库根目录运行。专属浏览器用例需要本地素材，先按[打包与导入](fan-branch.md#打包与导入)准备。
+
+| 改动                 | 规则测试（`tests/`）                                                                   | 浏览器测试（`tests/browser/`）                                                    |
+| -------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 新增条目、注册和开关 | `fan-registry.test.ts`、`fan-disabled.test.ts`、`fan-cards.test.ts`                    | `fan-cards.spec.ts`                                                               |
+| 角色                 | `fan-roles.test.ts`、`fan-roles-remaining.test.ts`、`role-skills.test.ts`              | `fan-roles.spec.ts`，有骰子时加 `dice-roll.spec.ts`                               |
+| 设施                 | `fan-facilities.test.ts`                                                               | `fan-facilities.spec.ts`                                                          |
+| 城市样式             | `fan-patterns.test.ts`                                                                 | `fan-patterns.spec.ts`                                                            |
+| 企业家               | `fan-entrepreneurs.test.ts`、`fan-mizuki.test.ts`、`entrepreneur-presentation.test.ts` | `fan-entrepreneurs.spec.ts`、`fan-mizuki.spec.ts`、`entrepreneur-markers.spec.ts` |
+
+```sh
+pnpm check
+npx vitest run tests/fan-registry.test.ts tests/fan-disabled.test.ts tests/fan-cards.test.ts
+npx vitest run tests/fan- tests/entrepreneur-presentation.test.ts tests/role-skills.test.ts --maxWorkers=3
+pnpm build
+npx playwright test "fan-.*\.spec\.ts" dice-roll.spec.ts entrepreneur-markers.spec.ts --project=edge-1366
+```
+
+### 常见问题
+
+| 现象               | 依次检查                                                                                            |
+| ------------------ | --------------------------------------------------------------------------------------------------- |
+| 选卡窗口找不到     | 目录是否有该条目，分类是否正确，是否刷新了当前构建                                                  |
+| 显示「未实装」     | `registry.ts` 是否导入并追加对象，模块编号是否与目录完全相同                                        |
+| 已勾选但本局没抽到 | 查看房间保存的编号、扩展开关和 `fanContent` 返回的候选池。角色、设施和样式仍要随机抽取              |
+| 能用牌但没有展示   | 先核对规则编号、公开日志或玩家视图，再查插件展示字段。不要在组件中补写具体卡名                      |
+| 图片缺失或出现旧图 | 查[资源包版本排查](#资源包版本排查)。登记测试只比对路径，不验证本机是否有图片                       |
+| 重放停在未知效果   | 查插件是否仍在、步骤名称和数据是否兼容、随机数是否来自 `api.random`。保留旧版本重放，不静默跳过步骤 |
+
 ### 资源包版本排查
 
 如果图片地址能打开，游戏里却仍显示整张能力牌，先确认这个位置是否已有专用图。只检查座位头像和行动区半身像。感染者档案直接显示能力牌属于正常行为。
@@ -161,6 +192,16 @@ npx playwright test --config zz-mobile.config.ts
 2. 在**实际游戏页面的同一域名和端口**打开 `/resource-packs/current.json`，核对 `version` 与新 ZIP 文件名里的完整版本号。静态图片返回 200 只能说明服务器有文件，浏览器仍可能使用先前导入的包。
 3. 本次排查中，开发服务 `5173` 返回旧清单，构建服务 `3000` 已是新版。Windows 上 Vite 的公共目录和文件事件可能使用不同的斜杠。`tools/resource-pack.ts` 用 `relative(publicDir, path)` 取相对路径，再统一为正斜杠交给 `resourceType`，命中时清除清单缓存。改动监听逻辑后，验证新增和替换图片都能刷新版本。开发服务仍未更新时重启 Vite，构建服务则检查是否重新构建。
 4. 清单一致后刷新游戏，在当前站点导入匹配的 ZIP。确认侧栏和行动区实际显示人像，再打开感染者档案，确认无需点击放大就能看到能力牌。无需清空浏览器数据。
+
+### 插件移除验证
+
+改动[企业家展示接口](fan-branch.md#企业家展示接口)时，分别验证启用、未选和移除插件三种情况。
+
+1. 启用插件后检查标签、悬停与键盘聚焦、档案状态和特殊建设按钮。切换成其他身份，确认没有遗留标签。
+2. 检查 `apps/web/src` 没有直接导入 `fan/cards/`，也没有按某张同人卡的名字或回合号判断显示条件。
+3. 先跑 `tests/fan-registry.test.ts` 检查直接导入和登记关系。再跑 `tests/fan-disabled.test.ts`，它在模块加载前替换注册表，检查相同模式和种子下是否仍得到相同的开局。
+4. 在隔离副本中移除插件文件和 `fan/registry.ts` 的注册引用，保留本体 `assets/` 数据。要验证全部停用，移走整个 `fan/cards/`，注册表仅保留 `FanModule` 类型导入和 `export const FAN_MODULES: FanModule[] = [];`。运行 `pnpm check`、`pnpm build` 和 `npx vitest run tests/game-invariants.test.ts tests/oripathy-invariants.test.ts`，再检查建房、开局和设施供应窗口。专门要求该插件存在的测试留在完整版本运行。
+5. 分开报告新对局的验证结果与旧存档的兼容范围。不要在正在游戏的工作区移除插件做试验。
 
 ## 交付前自查
 
@@ -188,7 +229,7 @@ npx playwright test --config zz-mobile.config.ts
 pnpm check
 npx vitest run
 npx vite build --config apps/web/vite.config.ts
-npx playwright test tests/browser/fan-cards.spec.ts tests/browser/fan-patterns.spec.ts tests/browser/fan-facilities.spec.ts tests/browser/fan-roles.spec.ts --project=edge-1366
+npx playwright test "fan-.*\.spec\.ts" --project=edge-1366
 npx prettier --check --end-of-line crlf <改过的文件>
 ```
 

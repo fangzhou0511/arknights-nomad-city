@@ -1,3 +1,4 @@
+import { fanExpert } from "../../../../packages/rules/src/fan/index.ts";
 import { assetUrl } from "../resource-media.ts";
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -156,6 +157,8 @@ function BuildPicker({
   });
   const cards = [...new Set(options.map((o) => o.instance))];
   const player = game.players.find((p) => p.id === game.me)!;
+  const buildSite = fanExpert(player.oripathy?.entrepreneur)?.presentation
+    ?.buildSite;
   const stacked = Object.entries(player.built).filter(
     ([, b]) => b.layers?.length,
   );
@@ -243,8 +246,8 @@ function BuildPicker({
                     onSelect(null);
                   }}
                 >
-                  深蓝之心 · 建在指令卡上
-                  <small>正常得分和入场，不参与城市样式</small>
+                  {buildSite?.label ?? "建在指令卡上"}
+                  {buildSite?.hint && <small>{buildSite.hint}</small>}
                 </button>
               )}
               <div className="build-city-grid" aria-label="选择建设城市格">

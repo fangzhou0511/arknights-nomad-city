@@ -25,7 +25,11 @@ import { useHoverTip } from "./HoverTip.tsx";
 import { HubsLeft, buildsHub, facilityDetail } from "./HubsLeft.tsx";
 import { OwnWallet } from "./ResourceStock.tsx";
 import { uniqueConflict } from "../../../../packages/rules/src/unique.ts";
-import { fanDeclaredText } from "../../../../packages/rules/src/fan/index.ts";
+import {
+  fanDeclaredText,
+  fanPatternNotes,
+  type PatternNote,
+} from "../../../../packages/rules/src/fan/index.ts";
 
 export function SupplyWindow({
   game,
@@ -214,9 +218,11 @@ export function SupplyWindow({
               <div>
                 <strong>{card.name}</strong>
                 <span>
-                  {game.players.some((p) => p.instructions?.[5]?.pattern === id)
-                    ? "进食样式 · "
-                    : ""}
+                  {fanPatternNotes(game.players, id).map(
+                    ({ playerId, note }) => (
+                      <PatternLabel key={playerId} note={note} />
+                    ),
+                  )}
                   等级 {card.level} · {card.score} 分
                 </span>
                 <PatternDeclarers game={game} patternId={id} />
@@ -241,6 +247,42 @@ export function SupplyWindow({
         })}
       </div>
     </section>
+  );
+}
+
+function PatternLabel({ note }: { note: PatternNote }) {
+  const { show, hide, tip } = useHoverTip("facility-tip");
+  const explain = (target: HTMLElement) =>
+    show(
+      target,
+      <>
+        <header>
+          <b>{note.label}</b>
+          <span>{note.source}</span>
+        </header>
+        {note.lines.map((line, i) => (
+          <p key={i}>{line}</p>
+        ))}
+      </>,
+    );
+  return (
+    <>
+      <span
+        className="pattern-note-label"
+        tabIndex={0}
+        aria-description={note.lines.join("")}
+        onMouseEnter={(event) => explain(event.currentTarget)}
+        onMouseLeave={hide}
+        onFocus={(event) => explain(event.currentTarget)}
+        onBlur={hide}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") hide();
+        }}
+      >
+        {note.label}
+      </span>{" "}
+      · {tip}
+    </>
   );
 }
 

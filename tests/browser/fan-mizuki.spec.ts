@@ -1,7 +1,26 @@
 import { test, expect } from "./fixtures/test.ts";
 import { fixture } from "./fixtures/table.ts";
-import { RoomStore } from "../../apps/server/src/store.ts";
+import { RoomStore, type Room } from "../../apps/server/src/store.ts";
 import { applyCommand, createGame } from "../../packages/rules/src/engine.ts";
+
+function mizukiGame(room: Room) {
+  room.fanCards = ["entrepreneur-mizuki"];
+  room.expansion = room.oripathy = room.expert = true;
+  let g = createGame(room.seats, {
+    seed: 42,
+    oripathy: true,
+    expert: true,
+    fanCards: room.fanCards,
+  });
+  while (g.decision)
+    g = applyCommand(g, g.decision.playerId, {
+      type: "choose",
+      optionId: g.decision.options[0].id,
+    });
+  const me = g.players[0];
+  me.oripathy!.entrepreneur = "fan-mizuki";
+  return g;
+}
 
 test.use({ actionTimeout: 10000 });
 test("水月 · 离图时在指令卡建设，感染者档案可查设施", async ({
@@ -11,21 +30,8 @@ test("水月 · 离图时在指令卡建设，感染者档案可查设施", asyn
   const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
   try {
     const room = store.get(id)!;
-    room.fanCards = ["entrepreneur-mizuki"];
-    room.expansion = room.oripathy = room.expert = true;
-    let g = createGame(room.seats, {
-      seed: 42,
-      oripathy: true,
-      expert: true,
-      fanCards: room.fanCards,
-    });
-    while (g.decision)
-      g = applyCommand(g, g.decision.playerId, {
-        type: "choose",
-        optionId: g.decision.options[0].id,
-      });
+    const g = mizukiGame(room);
     const me = g.players[0];
-    me.oripathy!.entrepreneur = "fan-mizuki";
     me.oripathy!.dilemmas = [
       { round: 3, side: "B", used: false, marker: false },
       { round: 7, side: "B", used: false, marker: true },
@@ -77,6 +83,10 @@ test("水月 · 离图时在指令卡建设，感染者档案可查设施", asyn
     await item.scrollIntoViewIfNeeded();
     await expect(item).toBeVisible();
     await expect(dossier).toContainText("移动城市离图");
+    await expect(dossier.locator(".instruction-stock strong")).toHaveText([
+      "进食",
+      "进食",
+    ]);
     await page.screenshot({
       path: info.outputPath("dossier.png"),
       animations: "disabled",
@@ -84,4 +94,52 @@ test("水月 · 离图时在指令卡建设，感染者档案可查设施", asyn
   } finally {
     store.close();
   }
+});
+
+test("进食样式悬停说明直接宣告与额外宣告", async ({ page }, info) => {
+  const { id } = await fixture(page, "actions", 3);
+  const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  try {
+    const room = store.get(id)!;
+    const g = mizukiGame(room);
+    g.round = 5;
+    g.players[0].instructions = {
+      5: {
+        roles: [],
+        resources: [],
+        owners: [],
+        spent: [],
+        facilities: [],
+        pattern: g.patterns[0],
+      },
+    };
+    room.game = g;
+    room.revision++;
+    store.save(room);
+  } finally {
+    store.close();
+  }
+  await page.reload();
+  await page
+    .getByRole("button", { name: "设施供应与城市样式", exact: true })
+    .click();
+  const label = page
+    .locator(".supply-patterns")
+    .getByText("进食样式", { exact: true });
+  await expect(label).toHaveCSS("text-decoration-line", "underline");
+  await label.hover();
+  const tip = page.getByRole("tooltip").filter({ hasText: "深蓝之树" });
+  await expect(tip).toContainText("直接宣告时照常得分");
+  await expect(tip).toContainText("8 金券");
+  await expect(tip).toBeInViewport({ ratio: 1 });
+  await tip.screenshot({
+    path: info.outputPath("fed.png"),
+    animations: "disabled",
+  });
+  await page.mouse.move(0, 0);
+  await expect(tip).toHaveCount(0);
+  await label.focus();
+  await expect(tip).toBeVisible();
+  await label.blur();
+  await expect(tip).toHaveCount(0);
 });

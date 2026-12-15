@@ -16,6 +16,7 @@ export const archetto: FanModule = {
         tactic:
           "持续。每次建设获得 2 金券，每提升一级合作等级或触发一次企业特效获得 1 金券。",
       },
+      dice: { pattern: /^空弦掷出 (\d)$/, side: "strategy" },
       skills: ["创新求变", "虔诚筹款"],
       strategy: ({ step }) => [step("roll", { count: 2 })],
       tactic: ({ api, id }) => [

@@ -1,3 +1,4 @@
+import { fanExpert } from "../../../packages/rules/src/fan/index.ts";
 import { FACILITY_BY_ID } from "../../../packages/rules/src/data.ts";
 import type {
   LegalAction,
@@ -7,8 +8,7 @@ import type {
 type Seat = PlayerView["players"][number];
 
 /** What each 感染者 entrepreneur's own counter stands for. */
-export const ENTREPRENEUR_MARKER_NAMES: Record<string, string> = {
-  "fan-caster-agent": "情报",
+const ENTREPRENEUR_MARKER_NAMES: Record<string, string> = {
   thiago: "声望",
   agnes: "指令",
   pioneer: "收集标记",
@@ -18,8 +18,6 @@ export const GANG_MARKERS = 4;
 
 /** What a counter is for, in a sentence, as the engine applies it. */
 export const MARKER_NOTES: Record<string, string> = {
-  "fan-caster-agent":
-    "每点情报占用一个玩家标记。自己行动或收尾时，1 情报可换 3 金券或 1 个基础资源。",
   thiago:
     "蒂亚戈的声望：基金投资时可选择获得；支付 2 声望可再发动一颗点数不同的骰子，收尾时可支付声望换 1 分，第 7 回合抉择也要支付声望。每点声望占用你一个玩家标记。",
   agnes:
@@ -41,6 +39,13 @@ export type SpecialMarker = {
   /** Opens a card of its own in place of the plain tooltip. */
   pop?: "blueprint";
 };
+export function entrepreneurCounter(id: string | null) {
+  if (!id) return;
+  const label = ENTREPRENEUR_MARKER_NAMES[id];
+  return label
+    ? { label, note: MARKER_NOTES[id] }
+    : fanExpert(id)?.presentation?.counter;
+}
 export const BLUEPRINT_COLORS = [
   ["red", "红"],
   ["blue", "蓝"],
@@ -67,21 +72,9 @@ export function specialMarkers(p: Seat): SpecialMarker[] {
   const e = p.oripathy;
   if (!e?.entrepreneur) return [];
   const out: SpecialMarker[] = [];
-  const name = ENTREPRENEUR_MARKER_NAMES[e.entrepreneur];
-  if (name)
-    out.push({
-      label: name,
-      value: String(e.markers),
-      note: MARKER_NOTES[e.entrepreneur],
-    });
-  if (p.prediction)
-    out.push({
-      label: "预言",
-      value: p.prediction.label,
-      note: p.prediction.public
-        ? "已公开，每次命中可获得 1 情报"
-        : "仅自己可见，首次命中后公开",
-    });
+  const counter = entrepreneurCounter(e.entrepreneur);
+  if (counter) out.push({ ...counter, value: String(e.markers) });
+  out.push(...(fanExpert(e.entrepreneur)?.presentation?.markers?.(p) ?? []));
   if (e.entrepreneur === "paul")
     out.push({
       label: "帮派影响力",

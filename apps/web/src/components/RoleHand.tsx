@@ -1,3 +1,4 @@
+import { attachedExpert } from "../../../../packages/rules/src/fan/index.ts";
 import { assetUrl } from "../resource-media.ts";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ROLE_BY_ID } from "../../../../packages/rules/src/data.ts";
@@ -465,28 +466,30 @@ export function RoleHand({
               </span>
             </button>
           )}
-          {me.coveredFlows?.map((id) => (
-            <button
-              key={id}
-              className="selected-role covered-flow"
-              data-short={
-                id.startsWith("o-flow-")
-                  ? ROLE_BY_ID[id].name.slice(-1)
-                  : "帽" + ROLE_BY_ID[id].name.slice(-1)
-              }
-              onClick={() => detail(id)}
-              aria-label={`查看额外盖放的${id.startsWith("o-flow-") ? "流形" : "灰礼帽"}：${ROLE_BY_ID[id].name}`}
-            >
-              {/* Only you see it, so it shows its face, not the shared back. */}
-              <img src={assetUrl(ROLE_BY_ID[id].image)} alt="" />
-              <span>
-                <small>
-                  额外盖放 · {id.startsWith("o-flow-") ? "流形" : "灰礼帽"}
-                </small>
-                <strong>{ROLE_BY_ID[id].name}</strong>
-              </span>
-            </button>
-          ))}
+          {me.coveredFlows?.map((id) => {
+            const back = attachedExpert(id)?.back;
+            const label =
+              back?.label ?? (id.startsWith("o-flow-") ? "流形" : "附属牌");
+            return (
+              <button
+                key={id}
+                className="selected-role covered-flow"
+                data-short={
+                  back?.short(ROLE_BY_ID[id].name) ??
+                  ROLE_BY_ID[id].name.slice(-1)
+                }
+                onClick={() => detail(id)}
+                aria-label={`查看额外盖放的${label}：${ROLE_BY_ID[id].name}`}
+              >
+                {/* Only you see it, so it shows its face, not the shared back. */}
+                <img src={assetUrl(ROLE_BY_ID[id].image)} alt="" />
+                <span>
+                  <small>额外盖放 · {label}</small>
+                  <strong>{ROLE_BY_ID[id].name}</strong>
+                </span>
+              </button>
+            );
+          })}
           {(roleLink || flowLink) && (
             // Stacked, so a second covered Flow does not push the row into
             // the hand.

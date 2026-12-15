@@ -5002,7 +5002,7 @@ export function resourceScoring(
  */
 export function coveredBacks(p: Player): CardBack[] {
   const back = (role: string): CardBack =>
-    attachedExpert(role)?.back ??
+    attachedExpert(role)?.back?.id ??
     (role.startsWith("o-flow-")
       ? "flow"
       : ROLE_BY_ID[role]?.operative

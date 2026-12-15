@@ -1,9 +1,9 @@
-import { fed } from "../../../../packages/rules/src/fan/cards/mizuki.ts";
+import { fanExpert } from "../../../../packages/rules/src/fan/index.ts";
 import { assetUrl } from "../resource-media.ts";
 import {
   DILEMMA_MARKER_NOTE,
   DILEMMA_STATE_TEXT,
-  ENTREPRENEUR_MARKER_NAMES,
+  entrepreneurCounter,
   MARKER_NOTES,
   dilemmaActions,
   dilemmaState,
@@ -44,7 +44,8 @@ export function EntrepreneurDossier({
   const p = game.players.find((p) => p.id === playerId) ?? game.players[0];
   const e = p.oripathy!;
   const identity = ALL_ENTREPRENEURS.find((who) => who.id === e.entrepreneur);
-  const markerName = ENTREPRENEUR_MARKER_NAMES[e.entrepreneur ?? ""];
+  const dossier = fanExpert(e.entrepreneur)?.presentation?.dossier;
+  const counter = entrepreneurCounter(e.entrepreneur);
   const hasContract = game.oripathy!.contracts.includes(p.id);
   const cardButton = (
     id: string,
@@ -116,13 +117,11 @@ export function EntrepreneurDossier({
               </div>
             )}
             <div className="dossier-counter-rack" aria-label="个人特殊标记">
-              {markerName && (
+              {counter && (
                 <div className="dossier-counter">
-                  <span>{markerName}</span>
+                  <span>{counter.label}</span>
                   <b>{e.markers}</b>
-                  <p className="dossier-counter-note">
-                    {MARKER_NOTES[e.entrepreneur!]}
-                  </p>
+                  <p className="dossier-counter-note">{counter.note}</p>
                 </div>
               )}
               {e.entrepreneur === "paul" && (
@@ -156,7 +155,7 @@ export function EntrepreneurDossier({
             <div className="dossier-section-heading">
               <div>
                 <span className="dossier-section-label">
-                  02 / {p.instructions ? "指令卡" : "抉择记录"}
+                  02 / {dossier?.title ?? "抉择记录"}
                 </span>
                 <h4 id="dossier-decisions-title">在荒野留下你的选择</h4>
               </div>
@@ -177,7 +176,7 @@ export function EntrepreneurDossier({
                           (d.side === "B" ? "-back" : ""),
                       )
                     : null;
-                const food = p.instructions?.[round];
+                const slot = dossier?.slot(p, round, game.round);
                 const state = d ? dilemmaState(d) : null;
                 const uses =
                   d && p.id === game.me
@@ -230,29 +229,24 @@ export function EntrepreneurDossier({
                         </small>
                       </div>
                     )}
-                    {food && (
+                    {slot && (
                       <section
                         className="instruction-stock"
-                        data-fed={fed(food)}
+                        data-active={slot.active}
                       >
-                        <strong>
-                          {fed(food) ? "进食" : "未进食"}
-                          {round === 7 && p.freezeRound === game.round
-                            ? " · 分数冻结"
-                            : ""}
-                        </strong>
-                        {food.city && <span>移动城市离图</span>}
-                        {food.company && (
-                          <span>{ENTERPRISE_NAMES[food.company]}</span>
+                        <strong>{slot.status}</strong>
+                        {slot.note && <span>{slot.note}</span>}
+                        {slot.stock.company && (
+                          <span>{ENTERPRISE_NAMES[slot.stock.company]}</span>
                         )}
-                        {food.pattern && (
+                        {slot.stock.pattern && (
                           <span>
-                            {PATTERN_BY_ID[food.pattern].name} ·{" "}
+                            {PATTERN_BY_ID[slot.stock.pattern].name} ·{" "}
                             {game.players.reduce(
                               (n, v) =>
                                 n +
                                 v.claims.filter(
-                                  (c) => c.patternId === food.pattern,
+                                  (c) => c.patternId === slot.stock.pattern,
                                 ).length,
                               0,
                             )}{" "}
@@ -260,7 +254,7 @@ export function EntrepreneurDossier({
                           </span>
                         )}
                         {game.players.map((v) => {
-                          const count = food.owners.filter(
+                          const count = slot.stock.owners.filter(
                             (o) => o === v.id,
                           ).length;
                           return count ? (
@@ -269,14 +263,14 @@ export function EntrepreneurDossier({
                             </span>
                           ) : null;
                         })}
-                        {food.resources.length > 0 && (
+                        {slot.stock.resources.length > 0 && (
                           <span>
-                            {food.resources
+                            {slot.stock.resources
                               .map((r) => RESOURCE_NAMES[r])
                               .join("、")}
                           </span>
                         )}
-                        {food.roles.map((r, i) =>
+                        {slot.stock.roles.map((r, i) =>
                           ROLE_BY_ID[r] ? (
                             <button
                               key={i}
@@ -293,11 +287,10 @@ export function EntrepreneurDossier({
                             <span key={i}>秘密盖牌</span>
                           ),
                         )}
-                        {round === 3 &&
-                          p.disabledTactics?.map((r) => (
-                            <span key={r}>{ROLE_BY_ID[r].name} · 计谋已用</span>
-                          ))}
-                        {food.facilities.map((f, i) => {
+                        {slot.disabledTactics?.map((r) => (
+                          <span key={r}>{ROLE_BY_ID[r].name} · 计谋已用</span>
+                        ))}
+                        {slot.stock.facilities.map((f, i) => {
                           const c = FACILITY_BY_ID[f.cardId];
                           return (
                             <button
@@ -320,10 +313,10 @@ export function EntrepreneurDossier({
                             </button>
                           );
                         })}
-                        {food.spent.length > 0 && (
+                        {slot.stock.spent.length > 0 && (
                           <span>
                             已用颜色 ·{" "}
-                            {food.spent
+                            {slot.stock.spent
                               .map(
                                 (c) =>
                                   ({

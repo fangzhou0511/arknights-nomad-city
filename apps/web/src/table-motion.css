@@ -855,6 +855,12 @@
   font-size: 12px;
   color: #d7c493;
 }
+.pattern-note-label {
+  cursor: help;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: none;
+}
 /* Who declared the pattern: a seat-coloured dot, the name and the count. */
 .pattern-declarers {
   display: grid;

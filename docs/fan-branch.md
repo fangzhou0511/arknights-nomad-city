@@ -8,6 +8,8 @@
 - 制作角色和企业家时，接着读 [fan-roles-entrepreneurs.md](fan-roles-entrepreneurs.md)：牌面文字、做法、要加的接口、要问用户的问题和测试
 - 本文更新于 2026-12-16。代码和本文不一致时，以代码为准，并顺手改正本文
 
+快速入口：[新卡开发手册](#新卡开发手册) · [加一张卡](#加一张卡) · [图片](#图片) · [验收路线](fan-habits.md#验收路线)
+
 ## 不能做的事
 
 **这个分支不会向主库提交 PR，平时只在本地使用。** 主库是 `origin`（`ignorantichliebedich/arknights-nomad-city`）。
@@ -26,7 +28,7 @@
 | 位置                                                                    | 能不能改                                                   |
 | ----------------------------------------------------------------------- | ---------------------------------------------------------- |
 | `packages/rules/src/fan/cards/`                                         | 可以。一张卡一个文件，平时只需要改这里                     |
-| `packages/rules/src/fan/index.ts`、`types.ts`                           | 可以。登记新卡，或增加新的入口                             |
+| `packages/rules/src/fan/index.ts`、`registry.ts`、`types.ts`            | 可以。登记新卡，或增加新的入口                             |
 | `packages/shared/fan-cards.ts`                                          | 可以。选卡窗口的目录：名称、分类、图片                     |
 | `apps/web/src/components/FanCardWindow.tsx`、`fan-cards.css`            | 可以。选卡窗口                                             |
 | `tools/prepare-fan-cards.ts`、`tests/` 里的 `fan-*`                     | 可以                                                       |
@@ -37,6 +39,35 @@
 | `apps/server/src/replay/`                                               | 不改。这是冻结的旧引擎，用来回放旧对局                     |
 
 发现官方规则有错时，告诉用户，在别的分支处理，不在这里顺手改。
+
+## 新卡开发手册
+
+四类卡共用一套编译时插件接口。当前有 21 个选卡条目，含 11 张角色、5 种设施、3 张城市样式和 2 位企业家。一个条目可以带多种颜色或附属牌。新增普通卡时，通常只需改选卡目录、插件文件、注册表和对应测试，图片单独准备。
+
+| 你要做什么         | 从哪里开始                                                                               | 完成后检查什么                                      |
+| ------------------ | ---------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| 配置选卡和扩展     | [选卡目录](../packages/shared/fan-cards.ts) 的 `FAN_CARDS`                               | 分类、名称、封面顺序、扩展要求                      |
+| 写一张卡           | [类型定义](../packages/rules/src/fan/types.ts) 和下表的同类实例                          | 牌面、规则、展示数据在同一插件，依赖通过 `api` 传入 |
+| 启用插件           | [注册表](../packages/rules/src/fan/registry.ts) 的 `FAN_MODULES`                         | 目录编号与模块编号一致，新模块追加到末尾            |
+| 接入此前没有的能力 | [统一接口](#统一接口) 和 [角色与企业家制作方案](fan-roles-entrepreneurs.md#新卡接入路线) | 只增加实际用到的通用入口，无插件时沿用原流程        |
+| 准备图片           | [图片](#图片)                                                                            | 目录图号与插件路径匹配，浏览器导入同一版本          |
+| 测试和交付         | [验收路线](fan-habits.md#验收路线)                                                       | 启用、未选、停用三种情况都检查                      |
+
+### 按类型找实例
+
+| 类型     | 最接近的现有插件                                                  | 最少需要填写                                   | 常见变化                                                                                                                                       |
+| -------- | ----------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 角色     | [海蒂](../packages/rules/src/fan/cards/heidi.ts)                  | `roles[].card`、`skills`、`strategy`、`tactic` | [空弦](../packages/rules/src/fan/cards/archetto.ts) 的骰子与持续事件、[温米](../packages/rules/src/fan/cards/warmie.ts) 的移动修正             |
+| 设施     | [高档写字楼](../packages/rules/src/fan/cards/office-tower.ts)     | `facilities[].card`，含颜色、价格、分数、份数  | [黑市](../packages/rules/src/fan/cards/black-market.ts) 的多步选择、[人工海滩](../packages/rules/src/fan/cards/artificial-beach.ts) 的费用调整 |
+| 城市样式 | [小型采集平台](../packages/rules/src/fan/cards/small-platform.ts) | `patterns[].card`、`special`、`specialText`    | [城建开拓区](../packages/rules/src/fan/cards/city-expansion.ts) 根据宣告标记数改变效果和提示                                                   |
+| 企业家   | [代理人](../packages/rules/src/fan/cards/caster-agent.ts)         | `expert`、能力牌、四组双面抉择、行动与结算     | [水月](../packages/rules/src/fan/cards/mizuki.ts) 的指令卡、样式说明和特殊建设位置                                                             |
+
+### 目录、注册和本局选择
+
+- **目录**决定选卡窗口列出什么。只有目录项时显示「未实装」。扩展开关根据目录计算，即使未实装，勾选也可能打开相应扩展。
+- **注册**决定哪些规则可查。只有 `fan/registry.ts` 直接导入各卡文件。`fan/index.ts` 汇总注册数据，向引擎和界面提供查询接口。登记顺序可能影响相同种子的洗牌结果，别为排序改动旧条目的先后。
+- **本局选择**决定哪些卡参与开局。`fanContent(room.fanCards)` 忽略未注册项。抽入牌池、玩家选到身份、实际触发能力是不同阶段。公共界面要按当前身份或实际牌号查插件，不能因为已经注册就对所有人展示。
+- **停用**可在建房时取消勾选。要彻底移除源码，按[插件移除验证](fan-habits.md#插件移除验证)操作。引擎仍保留通用入口和存档字段，不支持运行中卸载。
 
 ## 整体结构
 
@@ -51,6 +82,9 @@
    │
    ▼
 fan/index.ts          引擎与插件之间唯一的接口
+   │
+   ▼
+fan/registry.ts       各插件的导入和登记顺序
    │
    ▼
 fan/cards/*.ts        每张卡的数据和效果，通过 api 调用引擎函数
@@ -76,11 +110,19 @@ fan/cards/*.ts        每张卡的数据和效果，通过 api 调用引擎函�
 - 「灰礼帽」3 张只跟随开斯特公爵代理人，不进罗德岛牌堆。
 - 选了需要扩展的卡，会自动打开对应扩展。
 - 不公布哪些牌没被抽进本局。
-- 效果没写好的卡标「未实装」，选了也不影响对局。
+- 效果没写好的卡标「未实装」，不进入牌池。
 
 ## 统一接口
 
 引擎不认识任何具体的同人卡，只通过 [fan/index.ts](../packages/rules/src/fan/index.ts) 的函数找到插件；插件也不导入引擎，只用传进来的 `api`。
+
+### 企业家展示接口
+
+公共界面只从 `fan/index.ts` 查找插件，不直接导入 `fan/cards/` 下的文件。企业家通过可选的 `expert.presentation` 提供样式标签、档案状态和特殊建设位置说明。插件决定何时显示、显示什么；界面负责排版、下划线、悬停提示和键盘焦点。具体字段见[企业家展示配置](fan-roles-entrepreneurs.md#企业家展示配置)。
+
+选卡目录和插件注册分开。只想让新对局不使用某位企业家时，建房时不勾选即可。要从源码移除插件，先在隔离副本中同时移除插件文件、`fan/registry.ts` 的导入和 `FAN_MODULES` 注册项。保留目录项时，选卡窗口会标为「未实装」。若还要隐藏选项，再移除 `packages/shared/fan-cards.ts` 的对应条目。检查方法见[插件移除验证](fan-habits.md#插件移除验证)。
+
+插件在构建时注册。已选择该企业家的旧对局、存档和回放可能仍引用专属步骤，应保留带原插件的版本供它们使用。
 
 ### 引擎调用插件
 
@@ -172,13 +214,12 @@ fan/cards/*.ts        每张卡的数据和效果，通过 api 调用引擎函�
 
 ## 加一张卡
 
-城市样式和设施步骤相同，以样式为例：
-
-1. 看牌面图，把效果和不清楚的地方列给用户，确认后再写。
-2. 在 `fan/cards/` 新建文件，导出一个 `FanModule`。`id` 用目录编号，牌面的 `id` 以 `fan-` 开头。
-3. 在 `fan/index.ts` 导入，并加进 `FAN_MODULES`。
-4. 在 `tests/` 加规则测试，有新界面时再加浏览器测试。
-5. 更新下面的进度表。
+1. 核对牌图、触发时点、支付顺序、可否跳过和隐藏信息，查[已确认的裁定](#已确认的裁定)。
+2. 在 `packages/shared/fan-cards.ts` 添加目录项。角色可用 `role("221", "海蒂")`，样式可用 `pattern("325", "小型采集平台")`。设施或企业家按相邻对象写，图片只填图号，封面排第一。需要企业扩展的设施加 `needs: "expansion"`。
+3. 在 `packages/rules/src/fan/cards/` 新建文件，导出一个 `FanModule`。模块 `id` 与目录一致。每张实际牌使用唯一的 `fan-` 规则编号。同种设施的不同颜色各有编号，相同副本用 `copies`。
+4. 先用现成步骤拼出效果，需要再次选择时通过 `step("名称", 数据)` 排入本插件的 `steps`。步骤名称和数据会进入存档，不能随意改名。不要从另一张卡导入实现。
+5. 在 `fan/registry.ts` 增加具名导入，将导出对象追加到 `FAN_MODULES`。例如海蒂的导入是 `import { heidi } from "./cards/heidi.ts";`。已有插件不要重复注册。
+6. 添加正向、拒绝、边界和未选时的测试。按[验收路线](fan-habits.md#验收路线)验证图片和交互，再更新进度表与裁定记录。
 
 最短的完整例子，[small-platform.ts](../packages/rules/src/fan/cards/small-platform.ts)：
 
@@ -231,7 +272,7 @@ export const smallPlatform: FanModule = {
 | `note`  | 不属于入场效果的说明，如费用减免                                                                            |
 | `cost`  | 修改建造费用，见 [artificial-beach.ts](../packages/rules/src/fan/cards/artificial-beach.ts)                 |
 
-### 角色剩余入口与企业家入口
+### 角色与企业家入口
 
 角色的基础入口、持续收尾、事件、移动减费、建设减费和双用权已接通。代理人的选人、抉择、额外盖牌、行动和收尾已接通。完整的接口清单和逐张说明见 [fan-roles-entrepreneurs.md](fan-roles-entrepreneurs.md)：
 
@@ -342,18 +383,20 @@ npx playwright test tests/browser/fan-cards.spec.ts tests/browser/fan-patterns.s
 - 工作区文件是 CRLF 换行，用脚本改文件时要保留，否则整份文件都会显示为改动。
 - 只格式化改过的文件：`npx prettier --write --end-of-line crlf <文件>`。不要运行 `pnpm format`，它会重写整个仓库。
 
-| 测试                                      | 覆盖内容                                         |
-| ----------------------------------------- | ------------------------------------------------ |
-| `tests/fan-cards.test.ts`                 | 选卡目录、牌池张数、没选时与原来一致             |
-| `tests/fan-patterns.test.ts`              | 三张样式的规则和人机整局                         |
-| `tests/fan-facilities.test.ts`            | 五种设施的规则和人机整局                         |
-| `tests/fan-roles.test.ts`                 | 同人角色的规则、人机整局、随机与回放             |
-| `tests/fan-roles-remaining.test.ts`       | 持续收尾、事件、移动与建设减费、角色复制和双用权 |
-| `tests/browser/fan-cards.spec.ts`         | 选卡窗口                                         |
-| `tests/browser/fan-patterns.spec.ts`      | 三张样式在对局界面里的流程                       |
-| `tests/browser/fan-facilities.spec.ts`    | 设施在对局界面里的流程                           |
-| `tests/fan-mizuki.test.ts`                | 水月八面、进食、离图与双同人企业家整局回放       |
-| `tests/browser/fan-mizuki.spec.ts`        | 离图建设及档案中的指令卡设施                     |
-| `tests/fan-entrepreneurs.test.ts`         | 预言、情报、抉择、附属牌归属、整局和回放         |
-| `tests/browser/fan-entrepreneurs.spec.ts` | 六人名册、抉择、领取情报和额外灰礼帽的使用       |
-| `tests/browser/fan-roles.spec.ts`         | 角色在桌面与手机界面里的流程                     |
+| 测试                                      | 覆盖内容                                             |
+| ----------------------------------------- | ---------------------------------------------------- |
+| `tests/fan-registry.test.ts`              | 依赖边界、目录与规则编号、分类、图片路径和附属牌归属 |
+| `tests/fan-disabled.test.ts`              | 空注册表下的本体开局和展示                           |
+| `tests/fan-cards.test.ts`                 | 选卡目录、牌池张数、没选时与原来一致                 |
+| `tests/fan-patterns.test.ts`              | 三张样式的规则和人机整局                             |
+| `tests/fan-facilities.test.ts`            | 五种设施的规则和人机整局                             |
+| `tests/fan-roles.test.ts`                 | 同人角色的规则、人机整局、随机与回放                 |
+| `tests/fan-roles-remaining.test.ts`       | 持续收尾、事件、移动与建设减费、角色复制和双用权     |
+| `tests/browser/fan-cards.spec.ts`         | 选卡窗口                                             |
+| `tests/browser/fan-patterns.spec.ts`      | 三张样式在对局界面里的流程                           |
+| `tests/browser/fan-facilities.spec.ts`    | 设施在对局界面里的流程                               |
+| `tests/fan-mizuki.test.ts`                | 水月八面、进食、离图与双同人企业家整局回放           |
+| `tests/browser/fan-mizuki.spec.ts`        | 离图建设及档案中的指令卡设施                         |
+| `tests/fan-entrepreneurs.test.ts`         | 预言、情报、抉择、附属牌归属、整局和回放             |
+| `tests/browser/fan-entrepreneurs.spec.ts` | 六人名册、抉择、领取情报和额外灰礼帽的使用           |
+| `tests/browser/fan-roles.spec.ts`         | 角色在桌面与手机界面里的流程                         |

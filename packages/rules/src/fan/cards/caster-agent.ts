@@ -107,7 +107,29 @@ export const casterAgent: FanModule = {
     describe: (round, s) => descriptions[round][s === "A" ? 0 : 1],
     marked: (round) => round === 1 || round === 3,
     attached: hats,
-    back: "hat",
+    back: {
+      id: "hat",
+      label: "灰礼帽",
+      short: (name) => "帽" + name.slice(-1),
+    },
+    presentation: {
+      counter: {
+        label: "情报",
+        note: "每点情报占用一个玩家标记。自己行动或收尾时，1 情报可换 3 金券或 1 个基础资源。",
+      },
+      markers: ({ prediction }) =>
+        prediction
+          ? [
+              {
+                label: "预言",
+                value: prediction.label,
+                note: prediction.public
+                  ? "已公开，每次命中可获得 1 情报"
+                  : "仅自己可见，首次命中后公开",
+              },
+            ]
+          : [],
+    },
     actions(p, add) {
       const e = p.oripathy!;
       if (e.markers)

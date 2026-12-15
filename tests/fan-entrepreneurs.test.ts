@@ -1,3 +1,5 @@
+import { specialMarkers } from "../apps/web/src/entrepreneur-markers.ts";
+import { coveredText } from "../apps/web/src/components/CoveredBacks.tsx";
 import { describe, it, expect } from "vitest";
 import {
   createGame,
@@ -73,6 +75,12 @@ describe("开斯特公爵代理人", () => {
     let s = start();
     expect(projectView(s, "a").players[2].prediction).toBeUndefined();
     expect(projectView(s, "c").players[2].prediction?.label).toBe("部署");
+    expect(
+      specialMarkers(projectView(s, "a").players[2]).map((m) => m.label),
+    ).toEqual(["情报"]);
+    expect(specialMarkers(projectView(s, "c").players[2])).toContainEqual(
+      expect.objectContaining({ label: "预言", value: "部署" }),
+    );
     const n = s.players[2].oripathy!.markers;
     s = action(s, "a", "deploy");
     expect(projectView(s, "b").players[2].prediction?.public).toBe(true);
@@ -88,6 +96,7 @@ describe("开斯特公爵代理人", () => {
     expect(projectView(s, "a").players[0].coveredFlows).toEqual([h1]);
     const view = projectView(s, "b");
     expect(view.players[0].coveredBacks).toContain("hat");
+    expect(coveredText(view.players[0])).toContain("1 张灰礼帽");
     expect(JSON.stringify(view)).not.toContain(h1);
     expect(
       getLegalActions(s, "a").filter((a) => a.id.includes(h1)),

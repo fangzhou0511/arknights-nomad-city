@@ -15,7 +15,8 @@ import { Modal } from "./Modal.tsx";
 const HINTS: Record<FanCategory, string> = {
   entrepreneur: "加入可选企业家。选入会自动打开感染者专家规则。",
   role: "与罗德岛干员混洗，抽回原来的数量。选入会自动打开企业扩展。",
-  facility: "与设施牌混洗，抽回原来的数量。高档写字楼需要企业扩展。",
+  facility:
+    "与设施牌混洗，抽回原来的数量。标有「需要企业扩展」的设施会自动开启该扩展。",
   pattern: "放进样式池，按规则随机抽取。选入会自动打开企业扩展。",
 };
 
@@ -116,6 +117,7 @@ export function FanCardWindow({
                 <div>
                   <strong>{card.name}</strong>
                   {card.note && <small>{card.note}</small>}
+                  {card.needs === "expansion" && <small>需要企业扩展</small>}
                   {!ready && <small className="fan-waiting">未实装</small>}
                 </div>
                 <button
