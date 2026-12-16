@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import {
   applyCommand,
   createGame,
+  getLegalActions,
   projectView,
 } from "../packages/rules/src/engine.ts";
 import { chooseBotAction } from "../packages/rules/src/bot.ts";
@@ -9,6 +10,12 @@ import { labelCost } from "../packages/rules/src/bot-choices.ts";
 import type { LegalAction, PlayerView } from "../packages/rules/src/types.ts";
 
 const VALUE = { rock: 1.1, ore: 1.5, iron: 1.7, cash: 0.4, prime: 6, score: 7 };
+
+// 保留并行选择时的座位顺序，只为第一个能行动的玩家构造完整视图。
+function nextBotView(game: ReturnType<typeof createGame>) {
+  const seat = game.players.find((p) => getLegalActions(game, p.id).length);
+  return seat && projectView(game, seat.id);
+}
 
 /** Every choice a bot seat makes in an all-bot Oripathy game with entrepreneurs. */
 function oripathyChoices(count: number, seed: number) {
@@ -21,9 +28,7 @@ function oripathyChoices(count: number, seed: number) {
     { expansion: true, oripathy: true, expert: true, seed },
   );
   for (let n = 0; game.phase !== "finished" && n < 4000; n++) {
-    const view = game.players
-      .map((p) => projectView(game, p.id))
-      .find((v) => v.actions.length)!;
+    const view = nextBotView(game)!;
     const action = chooseBotAction(view)!;
     seen.push({ view, action });
     game = applyCommand(game, view.me, action.command);
@@ -54,8 +59,7 @@ describe("人机使用正常玩家视图做出合法选择", () => {
       );
       for (let n = 0; game.phase !== "finished"; n++) {
         expect(n, `${game.phase}: ${game.decision?.title}`).toBeLessThan(2000);
-        const views = game.players.map((p) => projectView(game, p.id));
-        const view = views.find((v) => v.actions.length)!;
+        const view = nextBotView(game)!;
         expect(view).toBeDefined();
         const before = JSON.stringify(view);
         const action = chooseBotAction(view)!;
