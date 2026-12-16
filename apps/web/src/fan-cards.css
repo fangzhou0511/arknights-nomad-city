@@ -1,3 +1,9 @@
+.fan-hand .hand-card.operative > span.company-hand-label{background:#43424a;color:#f4f2ed}
+.related-facilities summary{cursor:pointer;padding:.6em;border-bottom:1px solid #94816b}
+.related-facilities img{max-width:min(100%,330px);display:block;margin:auto}
+.region-warning{pointer-events:none}
+@media(prefers-reduced-motion:no-preference){.region-warning rect{animation:warning-outline 4s linear infinite}}
+@keyframes warning-outline{to{stroke-dashoffset:-48}}
 .fan-hand .hand-card.operative > span.expert-hand-label {
   background: #205b46;
 }
@@ -55,7 +61,7 @@
 .fan-tabs {
   flex: none;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   background: #d8c9a6;
   border-bottom: 1px solid var(--fan-line);
 }

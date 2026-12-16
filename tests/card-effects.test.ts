@@ -217,6 +217,13 @@ describe("角色的策略、计谋与持续状态", () => {
     ({ role, mode }) => {
       let s = fixture();
       s.players[0].selected = role;
+      if (role === "fan-babel-theresa" && mode === "strategy") {
+        const city = s.players[0].city!;
+        const region = s.board.nodes.find((n) => n.id === city)!.region;
+        const road = s.board.roads.find((r) => r.region !== region)!;
+        s.sites[road.id].slots[0] = "p0";
+        s.sites[city].slots[0] = null;
+      }
       s.players[0].discard = ["liskarm", "texas"];
       s = settle(applyCommand(s, "p0", { type: "role", mode }));
       expect(s.players[0].selected).toBeNull();

@@ -274,11 +274,25 @@ export function TableDashboard({
                       <span
                         key={m.label}
                         aria-label={`${m.label} ${m.value}：${m.note}`}
+                        tabIndex={0}
+                        onFocus={(e) =>
+                          markerTip.show(e.currentTarget, markerNote(m))
+                        }
+                        onBlur={markerTip.hide}
                         onMouseEnter={(e) =>
                           markerTip.show(e.currentTarget, markerNote(m))
                         }
                         onMouseLeave={markerTip.hide}
                       >
+                        {m.image && (
+                          <img
+                            width={21}
+                            height={21}
+                            style={{ verticalAlign: "middle", marginRight: 4 }}
+                            src={assetUrl(m.image)}
+                            alt=""
+                          />
+                        )}
                         {m.label} <b>{m.value}</b>
                       </span>
                     ),

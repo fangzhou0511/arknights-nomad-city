@@ -1,4 +1,7 @@
-import { fanExpert } from "../../../packages/rules/src/fan/index.ts";
+import {
+  FAN_EXPERTS,
+  fanExpert,
+} from "../../../packages/rules/src/fan/index.ts";
 import { FACILITY_BY_ID } from "../../../packages/rules/src/data.ts";
 import type {
   LegalAction,
@@ -37,6 +40,7 @@ export type SpecialMarker = {
   value: string;
   note: string;
   /** Opens a card of its own in place of the plain tooltip. */
+  image?: string;
   pop?: "blueprint";
 };
 export function entrepreneurCounter(id: string | null) {
@@ -68,10 +72,12 @@ export function blueprintsByColor(blueprint: string[]) {
  * the blueprints Martin has left (public: the opening pile and every swap
  * are seen by all).
  */
+export const tableMarkers = (p: Seat): SpecialMarker[] =>
+  FAN_EXPERTS.flatMap((v) => v.presentation?.tableMarkers?.(p) ?? []);
 export function specialMarkers(p: Seat): SpecialMarker[] {
   const e = p.oripathy;
   if (!e?.entrepreneur) return [];
-  const out: SpecialMarker[] = [];
+  const out: SpecialMarker[] = tableMarkers(p);
   const counter = entrepreneurCounter(e.entrepreneur);
   if (counter) out.push({ ...counter, value: String(e.markers) });
   out.push(...(fanExpert(e.entrepreneur)?.presentation?.markers?.(p) ?? []));

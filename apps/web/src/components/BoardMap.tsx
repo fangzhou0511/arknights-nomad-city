@@ -8,7 +8,10 @@ import {
   type PointerEvent,
   type CSSProperties,
 } from "react";
-import { RESOURCE_NAMES } from "../../../../packages/rules/src/data.ts";
+import {
+  ROLE_BY_ID,
+  RESOURCE_NAMES,
+} from "../../../../packages/rules/src/data.ts";
 import { gameAudio } from "../audio.ts";
 import { useQuickActivate } from "../useQuickActivate.ts";
 import { displayBoard, siteLayout } from "../board-layout.ts";
@@ -508,6 +511,49 @@ export function BoardMap({
             </g>
           );
         })}
+        {game.regionWarnings?.flatMap((w) =>
+          game.board.nodes
+            .filter((n) => n.region === w.region)
+            .map((n) => {
+              const f = siteLayout(game, n.id).frame;
+              const label =
+                ROLE_BY_ID[w.role].name +
+                " · 收尾清除 " +
+                w.region +
+                " 区对手影响力";
+              return (
+                <g
+                  key={w.owner + n.id}
+                  aria-label={label}
+                  className="region-warning"
+                >
+                  <title>{label}</title>
+                  <rect
+                    x={f.x - 3}
+                    y={f.y - 3}
+                    width={f.w + 6}
+                    height={f.h + 6}
+                    fill="none"
+                    stroke="#f66b48"
+                    strokeWidth="3"
+                    strokeDasharray="8 4"
+                  />
+                  <text
+                    x={f.x + f.w / 2}
+                    y={f.y - 7}
+                    textAnchor="middle"
+                    stroke="#44201f"
+                    strokeWidth="3"
+                    paintOrder="stroke"
+                    fill="#ffdeac"
+                    fontSize="12"
+                  >
+                    收尾清除
+                  </text>
+                </g>
+              );
+            }),
+        )}
         <OripathyMapMarkers game={game} tip={markerTip} onTip={setMarkerTip} />
         {game.players
           .filter((p) => p.city)

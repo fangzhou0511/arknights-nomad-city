@@ -15,6 +15,14 @@ import type {
 
 /** Engine functions a fan card may call. */
 export type FanApi = OripathyRuntime & {
+  regions: (s: GameState) => import("../types.ts").RegionStanding[];
+  destinations: (s: GameState, id: string, from: string) => string[];
+  canRetire: (r: string) => boolean;
+  canPlayRole: (id: string, role: string, mode: string) => boolean;
+  companyLimit: (c: string) => number;
+  markerCap: (role: string) => number;
+  discardWhenEmpty: (role: string) => boolean;
+  companies: readonly string[];
   pattern: (id: string) => Pattern;
   facility: (id: string) => Facility;
   canDeclare: (p: Player, id: string) => boolean;
@@ -43,7 +51,8 @@ export type FanContext = {
 };
 
 export type FanEvent =
-  | { kind: "built" | "triggered" | "removed" | "quick-used" }
+  | { kind: "other-built"; actor: string; cell: string; cardId: string }
+  | { kind: "placed" | "built" | "triggered" | "removed" | "quick-used" }
   | { kind: "upgraded"; count: number }
   | { kind: "role-used"; role: string };
 
@@ -87,6 +96,9 @@ export type FanFacility = {
 };
 
 export type FanRole = {
+  details?: string[];
+  canStrategy?: (ctx: FanContext) => boolean;
+  canTactic?: (ctx: FanContext) => boolean;
   /** The printed card; rules ids start with "fan-". */
   card: Omit<Role, "operative" | "expansion" | "oripathy">;
   /** Strategy and tactic titles, for the public skill banner. */
@@ -98,6 +110,7 @@ export type FanRole = {
   /** Present when the tactic stays in play. */
   lasting?: {
     cap?: number;
+    discardAtZero?: boolean;
     status: (effect: Persistent) => string;
     cleanup?: (ctx: FanContext) => Step;
     cleanupText?: string;
@@ -117,6 +130,9 @@ type ExpertPresentation = {
   /** 本人手牌扇面中，附属角色的来源标签。 */
   handLabel?: string;
   counter?: { label: string; note: string };
+  tableMarkers?: (
+    player: VisiblePlayer,
+  ) => { label: string; value: string; note: string; image?: string }[];
   markers?: (
     player: VisiblePlayer,
   ) => { label: string; value: string; note: string }[];
@@ -148,7 +164,17 @@ type ExpertPresentation = {
  * fan/cards; the engine only knows the hooks in fan/index.ts.
  * Rules ids start with "fan-", which keeps them off tables without the card.
  */
+export type FanCompany = {
+  id: string;
+  name: string;
+  image: string;
+  text: string;
+  limit: (round: number) => number;
+  decks: Record<number, { label: string; roles: FanRole[] }>;
+  effects: Record<number, (ctx: FanContext) => Step[]>;
+};
 export type FanModule = {
+  company?: FanCompany;
   /** Id in the catalogue, packages/shared/fan-cards.ts. */
   id: string;
   patterns?: FanPattern[];
@@ -167,12 +193,32 @@ export type FanModule = {
     marked: (round: number, side: string) => boolean;
     actions: (
       p: Player,
-      add: (action: string, label: string, timing?: "free") => void,
+      add: (action: string, label: string, timing?: "free" | true) => void,
       state: GameState,
       available: number,
       canPay: FanApi["canPay"],
       canDock: FanApi["canDock"],
+      initial: FanApi["startingRole"],
     ) => void;
+    /** Public pieces of this module carried by other seats too. Never expose hidden roles. */
+    tableState?: (
+      p: Player,
+    ) => Partial<Pick<VisiblePlayer, "partnership" | "revelation">>;
+    guestAction?: (
+      s: GameState,
+      owner: Player,
+      actor: Player,
+      initial: FanApi["startingRole"],
+    ) => string | undefined;
+    convertSpecial?: (
+      p: Player,
+    ) => { label: string; required: number; forced?: boolean } | undefined;
+    sharedLevel?: (
+      s: GameState,
+      owner: Player,
+      actor: Player,
+      company: string,
+    ) => number;
     onMainAction?: (
       ctx: FanContext,
       event: { actor: string; action: string; steps: readonly Step[] },
@@ -189,6 +235,7 @@ export type FanModule = {
         | "freezeRound"
         | "harvestTrack"
         | "prediction"
+        | "exclusiveCompany"
       >
     >;
     tracksHarvest?: (p: Player) => boolean;
@@ -200,7 +247,8 @@ export type FanModule = {
     ) => ((id: string, color: Facility["color"]) => void) | undefined;
     keepOnce?: (p: Player) => boolean;
     blocksCity?: (s: GameState, p: Player, node: string) => boolean;
-    score?: (p: Player) => Record<string, number>;
+    scoreOther?: (owner: Player, actor: Player) => Record<string, number>;
+    score?: (p: Player, s: GameState, api: FanApi) => Record<string, number>;
     scoreOverride?: (
       p: Player,
       round: number,

@@ -31,6 +31,7 @@ export const vigil: FanModule = {
       ],
       lasting: {
         cap: 3,
+        discardAtZero: true,
         status: (effect) =>
           `剩 ${effect.markers} 个标记。每收尾阶段至多三次，支付 1 异铁和 1 个标记以移除 1 个影响力。`,
         cleanup: ({ step }) => step("cleanup", { count: 3 }),

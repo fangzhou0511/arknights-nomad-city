@@ -211,7 +211,7 @@ function CityContents({
               return (
                 <button
                   key={index}
-                  className={`city-cell ${data ? `built facility-${data.color}` : "empty"} ${facility?.used ? "pattern-used" : ""} ${buried.length ? "is-stacked" : ""} ${inspected === index ? "is-inspected" : ""} ${claimCells.has(index) ? "claim-member" : ""}`}
+                  className={`city-cell ${data ? `built facility-${data.special ? "special" : data.color}` : "empty"} ${facility?.used ? "pattern-used" : ""} ${buried.length ? "is-stacked" : ""} ${inspected === index ? "is-inspected" : ""} ${claimCells.has(index) ? "claim-member" : ""}`}
                   data-cell={index}
                   aria-label={`城市 ${index + 1} · ${data?.name ?? "空闲格位"}${buried.length ? ` · 下层 ${buried.join("、")}` : ""}${facility?.used ? " · 已用于样式" : ""}`}
                   title={
@@ -279,7 +279,13 @@ function CityContents({
             <span>
               第 {row} 行 · 第 {column} 列
             </span>
-            <span>{card ? COLOR_NAMES[card.color] : "待建设"}</span>
+            <span>
+              {card
+                ? card.special
+                  ? "专属设施"
+                  : COLOR_NAMES[card.color]
+                : "待建设"}
+            </span>
           </div>
           {card ? (
             <div
@@ -299,7 +305,9 @@ function CityContents({
                 <span>查看原始牌面 ↗</span>
               </button>
               <div className="building-preview-copy">
-                <div className={`building-color-rule facility-${card.color}`} />
+                <div
+                  className={`building-color-rule facility-${card.special ? "special" : card.color}`}
+                />
                 <h3 aria-live="polite">{card.name}</h3>
                 <div className="building-tags">
                   <span>{card.points} 设施分</span>

@@ -4,7 +4,11 @@ import {
 } from "./oripathy-data.ts";
 import {
   executeFan,
+  fanCanPlay,
   fanContent,
+  fanCompany,
+  companyLimit,
+  companyEffect,
   mainActionSteps,
   attachedExpert,
   blocksCity,
@@ -235,6 +239,10 @@ function removeInfluence(
   }
   const owner = s.sites[siteId].slots[index];
   if (!owner) return [];
+  if (s.companyDecks && actor && owner !== actor) {
+    const history = (player(s, owner).removedBy ??= []);
+    if (!history.includes(actor)) history.push(actor);
+  }
   s.sites[siteId].slots[index] = null;
   const p = player(s, owner),
     steps: Step[] = [];
@@ -1021,7 +1029,10 @@ export function patternMatches(p: Player, id: string): string[][] {
             break;
           }
           const card = FACILITY_BY_ID[p.built[found].cardId];
-          if (card.color !== "wild" && !color.split("|").includes(card.color)) {
+          if (
+            card.special ||
+            (card.color !== "wild" && !color.split("|").includes(card.color))
+          ) {
             valid = false;
             break;
           }
@@ -1209,7 +1220,23 @@ export function createGame(
       ]
     : PATTERNS.filter((p) => !p.expansion && !isFanId(p.id)).map((p) => p.id);
   if (s.expansion) {
+    if (fan.companies.length)
+      s.companyDecks = Object.fromEntries(
+        fan.companies.map((c) => [
+          c,
+          Object.fromEntries(
+            Object.entries(fanCompany(c)!.decks).map(([l, d]) => [
+              l,
+              shuffle(
+                s,
+                d.roles.map((r) => r.card.id),
+              ),
+            ]),
+          ),
+        ]),
+      );
     s.enterpriseDeck = shuffle(s, [
+      ...fan.companies,
       ...VERIFIED_ENTERPRISES,
       ...(s.oripathy ? ["stonehoove", "maylander"] : []),
     ]);
@@ -1491,6 +1518,21 @@ function roleSteps(
     }
   }
 }
+function sharedLevel(s: GameState, p: Player, c: string) {
+  return s.players.reduce(
+    (level, owner) =>
+      Math.max(
+        level,
+        fanExpert(owner.oripathy?.entrepreneur)?.sharedLevel?.(
+          s,
+          owner,
+          p,
+          c,
+        ) ?? 0,
+      ),
+    p.enterprise[c] ?? 0,
+  );
+}
 function enterpriseSteps(
   s: GameState,
   id: string,
@@ -1499,6 +1541,9 @@ function enterpriseSteps(
 ): Step[] {
   return [
     ...enterpriseEffectSteps(s, id, company, level),
+    ...s.players.flatMap((v) =>
+      expertStep(v, "triggered", { actor: id, company, level }),
+    ),
     ...(fanHasReactions(player(s, id))
       ? [task("fan-role-event", id, { event: { kind: "triggered" } })]
       : []),
@@ -1511,6 +1556,8 @@ function enterpriseEffectSteps(
   level: number,
 ): Step[] {
   const p = player(s, id);
+  if (fanCompany(company))
+    return companyEffect(s, id, company, level, fanRuntime(s));
   if (s.oripathy) {
     if (company === "rhodes" && level === 3) return [task("rhodes-recall", id)];
     if (company === "rhodes" && level === 4) return [];
@@ -1647,6 +1694,7 @@ function enterpriseEffectSteps(
   return [];
 }
 function unlocked(company: string, level: number, oripathy = false): boolean {
+  if (fanCompany(company)) return !!fanCompany(company)?.effects[level];
   if (oripathy && company === "rhodes") return [1, 2, 3].includes(level);
   if (oripathy && company === "stonehoove") return [1, 2, 4].includes(level);
   if (oripathy && company === "maylander") return [1, 2, 3].includes(level);
@@ -1699,6 +1747,8 @@ function upgradeReward(
   company: string,
   level: number,
 ): Step[] {
+  if (fanCompany(company)?.decks[level])
+    return [task("company-draw", id, { company, level })];
   if (s.oripathy && company === "rhodes")
     return level === 4
       ? [task("operative-draw", id, { select: true })]
@@ -1765,12 +1815,14 @@ function buildOptions(
   data: Record<string, any>,
 ): Option[] {
   const p = player(s, id);
-  const cards =
-    data.source === "deck"
-      ? s.facilityDeck
-      : data.source === "blueprint"
-        ? (p.oripathy?.blueprint ?? [])
-        : s.market;
+  const cards: string[] =
+    data.source === "special"
+      ? data.cards
+      : data.source === "deck"
+        ? s.facilityDeck
+        : data.source === "blueprint"
+          ? (p.oripathy?.blueprint ?? [])
+          : s.market;
   const stash = data.marketOnly ? [] : p.persistent.flatMap((v) => v.stash);
   const pool = [
     ...cards,
@@ -1814,7 +1866,7 @@ function buildOptions(
     for (const cell of [
       ...freeCells(p),
       ...stackable,
-      ...(slot ? ["instruction"] : []),
+      ...(slot && !card.special ? ["instruction"] : []),
     ])
       for (const mode of data.free ? ["free"] : ["resources", "cash"]) {
         const cost: Reward =
@@ -2211,6 +2263,7 @@ const runtime = (s: GameState, actor?: string): OripathyRuntime => ({
   stock,
   emptySlots,
   occupied,
+  triggerLevel: (p, company) => sharedLevel(s, p, company),
   unlocked: (company, level) => unlocked(company, level, !!s.oripathy),
   enterpriseSteps,
   mainOptions,
@@ -2230,6 +2283,25 @@ const canDock: FanApi["canDock"] = (state, id, node) =>
   !paulBlocksCityMove(state, node);
 const fanRuntime = (s: GameState): FanApi => ({
   ...runtime(s),
+  regions: regionStandings,
+  destinations: emptySlotsForMoving,
+  canRetire,
+  canPlayRole: (id, r, mode) => fanCanPlay(s, id, r, mode, fanRuntime(s)),
+  companyLimit: (c) => companyLimit(c, s.round),
+  markerCap: (role) =>
+    (({ passenger: 5, dorothy: 4, "o-lin": 2 }) as Record<string, number>)[
+      role
+    ] ??
+    fanRoleLasting(role)?.cap ??
+    0,
+  discardWhenEmpty: (role) =>
+    ["passenger", "o-lin"].includes(role) ||
+    !!fanRoleLasting(role)?.discardAtZero,
+  companies: [
+    ...Object.keys(s.companyDecks ?? {}),
+    ...VERIFIED_ENTERPRISES,
+    ...(s.oripathy ? ["stonehoove", "maylander"] : []),
+  ],
   pattern: (key) => PATTERN_BY_ID[key],
   facility: (key) => FACILITY_BY_ID[key],
   canDeclare: (p, key) => patternMatches(p, key).length > 0,
@@ -2372,6 +2444,7 @@ function execute(s: GameState, step: Step) {
       s.cause = { actor: id, text: data.text };
       return;
     case "role-side":
+      prepend(s, expertStep(p, "skill"));
       if (s.cause) s.cause.side = data.side;
       return;
     case "draft-company": {
@@ -2416,6 +2489,10 @@ function execute(s: GameState, step: Step) {
         s.activeEnterprises.push(s.enterpriseDeck.shift()!);
       for (const v of s.players)
         for (const company of s.activeEnterprises) v.enterprise[company] ??= 0;
+      prepend(
+        s,
+        s.players.flatMap((v) => expertStep(v, "companies")),
+      );
       if (s.activeEnterprises.includes("rhine")) {
         ensure(COMPLETE_RHINE_RULES, "莱茵生命三张原版科室须核验后接入规则包");
         if (!s.players.some((v) => v.enterprise.rhine > 0))
@@ -2661,6 +2738,7 @@ function execute(s: GameState, step: Step) {
       } else ensure(stock(s, id) > 0, "普通玩家标记不足");
       s.sites[site].slots[index] = id;
       log(s, id, `在 ${site} 放置影响力`);
+      prepend(s, fanReactions(s, id, { kind: "placed" }));
       return;
     }
     case "remove": {
@@ -3003,12 +3081,14 @@ function execute(s: GameState, step: Step) {
             card.points > FACILITY_BY_ID[previous.cardId].points,
           "马丁叠建需要分数严格更高的新设施",
         );
-      let pool =
-        data.source === "deck"
-          ? s.facilityDeck
-          : data.source === "blueprint"
-            ? p.oripathy!.blueprint
-            : s.market;
+      let pool: string[] =
+        data.source === "special"
+          ? [data.instance]
+          : data.source === "deck"
+            ? s.facilityDeck
+            : data.source === "blueprint"
+              ? p.oripathy!.blueprint
+              : s.market;
       let pos = pool.indexOf(data.instance);
       if (pos < 0) {
         const persistent = p.persistent.find((v) =>
@@ -3027,7 +3107,7 @@ function execute(s: GameState, step: Step) {
         p.persistent = p.persistent.filter((v) => v !== completedStash);
         p.discard.push("closure");
       }
-      if (slot) slot(cardId, card.color);
+      if (slot && !card.special) slot(cardId, card.color);
       else
         p.built[data.cell] = {
           cardId,
@@ -3042,6 +3122,7 @@ function execute(s: GameState, step: Step) {
             : {}),
         };
       if (data.mortgage) {
+        p.persistent = p.persistent.filter((v) => v.roleId !== "o-jessica");
         p.persistent.push({
           roleId: "o-jessica",
           markers: 0,
@@ -3066,6 +3147,16 @@ function execute(s: GameState, step: Step) {
       prepend(s, [
         ...fanReactions(s, id, { kind: "built" }),
         ...entrySteps(s, id, cardId, data.cell),
+        ...s.players.flatMap((v) =>
+          v.id !== id
+            ? fanReactions(s, v.id, {
+                kind: "other-built",
+                actor: id,
+                cell: data.cell,
+                cardId,
+              })
+            : [],
+        ),
         ...(p.oripathy?.entrepreneur === "martin" &&
         card.name.includes("城市化区域")
           ? [task("o:share-urban", id, { cardId, cell: data.cell })]
@@ -3119,7 +3210,8 @@ function execute(s: GameState, step: Step) {
         const [a, b] = cellCoords(k);
         return (
           Math.abs(a - r) + Math.abs(b - c) === 1 &&
-          FACILITY_BY_ID[p.built[k].cardId].color !== "wild"
+          (FACILITY_BY_ID[p.built[k].cardId].special ||
+            FACILITY_BY_ID[p.built[k].cardId].color !== "wild")
         );
       });
       decide(
@@ -3466,7 +3558,28 @@ function execute(s: GameState, step: Step) {
       return;
     }
     case "persistent": {
-      if (data.markers > 0) {
+      const existing = p.persistent.find((v) => v.roleId === data.role);
+      if (existing) {
+        if (data.markers > existing.markers)
+          decide(
+            s,
+            id,
+            "持续角色再次入场 · 追加标记",
+            Array.from(
+              {
+                length:
+                  Math.min(data.markers - existing.markers, stock(s, id)) + 1,
+              },
+              (_, n) =>
+                option(String(n), n + " 个标记", [
+                  task("increase-lasting", id, { role: data.role, n }),
+                ]),
+            ),
+            "persistent-markers",
+          );
+        return;
+      }
+      if (data.markers > 0 && !data.fixed) {
         decide(
           s,
           id,
@@ -3491,6 +3604,9 @@ function execute(s: GameState, step: Step) {
       prepend(s, [task("persistent-at", id, data)]);
       return;
     }
+    case "increase-lasting":
+      p.persistent.find((v) => v.roleId === data.role)!.markers += data.n;
+      return;
     case "persistent-at":
       if (
         (data.discardAtZero || ["passenger", "o-lin"].includes(data.role)) &&
@@ -3518,9 +3634,19 @@ function execute(s: GameState, step: Step) {
       }
       log(s, id, `${ROLE_BY_ID[data.role]?.name ?? data.role} 移出游戏`);
       p.removed.push(data.role);
+      p.persistent = p.persistent.filter((e) => e.roleId !== data.role);
       p.discard = p.discard.filter((r) => r !== data.role);
       if (p.selected === data.role) p.selected = null;
       if (data.role.startsWith("o-flow-")) endSpentMuelsyse(s, p);
+      return;
+    case "finish-extra-role":
+      if (
+        !p.hand.includes(data.role) &&
+        !p.removed.includes(data.role) &&
+        !p.discard.includes(data.role) &&
+        !p.persistent.some((v) => v.roleId === data.role)
+      )
+        p.discard.push(data.role);
       return;
     case "finish-role": {
       if (p.selected && (!data.role || p.selected === data.role)) {
@@ -3532,10 +3658,13 @@ function execute(s: GameState, step: Step) {
     case "upgrade": {
       const companies = s.activeEnterprises.filter(
         (c) =>
+          c in p.enterprise &&
           c !== data.exclude &&
           (data.all
-            ? s.players.some((other) => other.enterprise[c] < 5)
-            : p.enterprise[c] < 5),
+            ? s.players.some(
+                (other) => other.enterprise[c] < companyLimit(c, s.round),
+              )
+            : p.enterprise[c] < companyLimit(c, s.round)),
       );
       decide(
         s,
@@ -3544,7 +3673,7 @@ function execute(s: GameState, step: Step) {
         companies.map((c) =>
           option(
             c,
-            `${ENTERPRISE_NAMES[c]} · ${p.enterprise[c]} → ${Math.min(5, p.enterprise[c] + count)}`,
+            `${ENTERPRISE_NAMES[c]} · ${p.enterprise[c]} → ${Math.min(companyLimit(c, s.round), p.enterprise[c] + count)}`,
             [task("upgrade-at", id, { company: c, count, all: !!data.all })],
             undefined,
             s.oripathy
@@ -3566,9 +3695,10 @@ function execute(s: GameState, step: Step) {
         : [p];
       const steps: Step[] = [];
       for (const v of targets) {
+        if (!(company in v.enterprise)) continue;
         const previousLevel = v.enterprise[company];
         for (let i = 0; i < count; i++) {
-          if (v.enterprise[company] >= 5) break;
+          if (v.enterprise[company] >= companyLimit(company, s.round)) break;
           v.enterprise[company]++;
           if (!unlocked(company, v.enterprise[company], !!s.oripathy))
             steps.push(
@@ -3583,6 +3713,13 @@ function execute(s: GameState, step: Step) {
           );
         if (v.enterprise[company] > previousLevel)
           steps.push(
+            ...s.players.flatMap((owner) =>
+              expertStep(owner, "upgraded", {
+                actor: v.id,
+                company,
+                count: v.enterprise[company] - previousLevel,
+              }),
+            ),
             ...fanReactions(s, v.id, {
               kind: "upgraded",
               count: v.enterprise[company] - previousLevel,
@@ -3597,33 +3734,42 @@ function execute(s: GameState, step: Step) {
         s,
         id,
         `${data.source ? `${data.source} · ` : ""}选择提升并触发的同一家企业`,
-        s.activeEnterprises.map((c) =>
-          option(
-            c,
-            ENTERPRISE_NAMES[c],
-            [
-              task("upgrade-at", id, { company: c, count: 1 }),
-              task(
-                "trigger",
-                id,
-                data.source
-                  ? { company: c, source: data.source }
-                  : { company: c },
-              ),
-            ],
-            undefined,
-            s.oripathy
-              ? (oripathyEnterpriseImage(c) ?? ENTERPRISE_IMAGES[c])
-              : ENTERPRISE_IMAGES[c],
+        s.activeEnterprises
+          .filter((c) => c in p.enterprise)
+          .map((c) =>
+            option(
+              c,
+              ENTERPRISE_NAMES[c],
+              [
+                task("upgrade-at", id, { company: c, count: 1 }),
+                task(
+                  "trigger",
+                  id,
+                  data.source
+                    ? { company: c, source: data.source }
+                    : { company: c },
+                ),
+              ],
+              undefined,
+              s.oripathy
+                ? (oripathyEnterpriseImage(c) ?? ENTERPRISE_IMAGES[c])
+                : ENTERPRISE_IMAGES[c],
+            ),
           ),
-        ),
         "upgrade-trigger",
       );
       return;
     case "trigger": {
       const pool = data.company ? [data.company] : s.activeEnterprises;
       const options = pool.flatMap((c: string) =>
-        Array.from({ length: p.enterprise[c] }, (_, i) => i + 1)
+        Array.from(
+          {
+            length: data.borrowFrom
+              ? (player(s, data.borrowFrom).enterprise[c] ?? 0)
+              : sharedLevel(s, p, c),
+          },
+          (_, i) => i + 1,
+        )
           .filter((l) => unlocked(c, l, !!s.oripathy))
           .map((l) =>
             option(
@@ -3659,7 +3805,7 @@ function execute(s: GameState, step: Step) {
         id,
         "凯尔希：选择企业，触发所有已解锁特效",
         s.activeEnterprises
-          .filter((c) => p.enterprise[c] > 0)
+          .filter((c) => sharedLevel(s, p, c) > 0)
           .map((c) =>
             option(
               c,
@@ -3668,7 +3814,7 @@ function execute(s: GameState, step: Step) {
                 task("trigger-order", id, {
                   company: c,
                   levels: Array.from(
-                    { length: p.enterprise[c] },
+                    { length: sharedLevel(s, p, c) },
                     (_, i) => i + 1,
                   ).filter((l) => unlocked(c, l, !!s.oripathy)),
                 }),
@@ -3771,7 +3917,7 @@ function execute(s: GameState, step: Step) {
       );
       s.activeLab = data.lab;
       log(s, id, `莱茵生命激活 ${RHINE_DEPARTMENTS[data.lab].name}`);
-      if (!data.initial)
+      if (!data.initial && p.enterprise.rhine > 0)
         prepend(s, upgradeReward(s, id, "rhine", p.enterprise.rhine));
       return;
     case "rhine-reward": {
@@ -3821,6 +3967,48 @@ function execute(s: GameState, step: Step) {
         "rhine-defense",
       );
       return;
+    case "company-draw": {
+      const { company, level } = data,
+        deck = s.companyDecks![company][level];
+      const label = fanCompany(company)!.decks[level].label;
+      if (!deck.length) {
+        prepend(s, [gain(id, { score: 1 })]);
+        return;
+      }
+      const pool = deck.slice(0, 2);
+      decide(
+        s,
+        id,
+        label + " · 选择干员或获得 1 分",
+        [
+          option("score", "获得 1 分", [
+            task("company-return", id, { company, level }),
+            gain(id, { score: 1 }),
+          ]),
+          ...([...p.hand, ...p.discard].some(canRetire) ? pool : []).map(
+            (role) =>
+              option(
+                role,
+                ROLE_BY_ID[role].name,
+                [task("operative-recruit", id, { company, level, role })],
+                undefined,
+                ROLE_BY_ID[role].image,
+              ),
+          ),
+        ],
+        "operative-draw",
+        true,
+      );
+      return;
+    }
+    case "company-return": {
+      const { company, level, role } = data;
+      s.companyDecks![company][level] = shuffle(
+        s,
+        s.companyDecks![company][level].filter((r) => r !== role),
+      );
+      return;
+    }
     case "operative-draw": {
       const pool = s.operativeDeck.splice(
         0,
@@ -3885,6 +4073,12 @@ function execute(s: GameState, step: Step) {
     case "operative-recruit-at":
       p.discard = p.discard.filter((r) => r !== data.retire);
       p.hand.push(data.role);
+      if (data.company) {
+        prepend(s, [task("company-return", id, data)]);
+        log(s, id, "招募 " + ROLE_BY_ID[data.role].name, [id]);
+        if (data.retire.startsWith("o-flow-")) endSpentMuelsyse(s, p);
+        return;
+      }
       s.operativeDeck = shuffle(s, [
         ...s.operativeDeck,
         ...data.pool.filter((r: string) => r !== data.role),
@@ -4292,7 +4486,10 @@ function execute(s: GameState, step: Step) {
     case "parallel-harvest":
       if (s.oripathy)
         for (const v of s.players) {
-          v.hand.push(...(v.coveredFlows ?? []));
+          for (const role of v.coveredFlows ?? []) {
+            if (role.startsWith("o-flow-")) v.hand.push(role);
+            else v.discard.push(role);
+          }
           v.coveredFlows = [];
           if (v.selected?.startsWith("o-flow-")) {
             v.hand.push(v.selected);
@@ -4427,7 +4624,9 @@ function execute(s: GameState, step: Step) {
         }
         v.revealed = false;
         fanExpert(v.oripathy?.entrepreneur)?.endRound?.(v);
+        delete v.singleCovered;
         v.played = [];
+        if (v.removedBy) delete v.removedBy;
         if (v.fanCityRemovals !== undefined) delete v.fanCityRemovals;
         if (v.fanDual && v.fanDual.round <= s.round) delete v.fanDual;
       }
@@ -4531,6 +4730,44 @@ function mainOptions(s: GameState, id: string): Option[] {
     options.push(option("build", "建设 · 购买并放置设施", [task("build", id)]));
   return options;
 }
+function convertible(s: GameState, p: Player) {
+  const spec = fanExpert(p.oripathy?.entrepreneur)?.convertSpecial?.(p);
+  if (!spec || p.wallet.prime < spec.required) return [];
+  const actor = {
+    ...p,
+    wallet: { ...p.wallet, prime: p.wallet.prime - spec.required },
+  };
+  const table = { ...s, mainDone: false, extraOnly: false };
+  const before = expertStep(p, "convert");
+  const options = expertActions(table, actor, stock(s, p.id), canPay, canDock)
+    .filter((a) => a.group === "main")
+    .map((a) =>
+      option(a.id, a.label, [
+        ...before,
+        task("o:ability", p.id, { action: a.command.action }),
+      ]),
+    );
+  for (const claim of actor.claims) {
+    const pattern = PATTERN_BY_ID[claim.patternId];
+    if (
+      claim.cooldown ||
+      claim.uses === 0 ||
+      !specialReady(pattern, (cost) => canPay(actor, cost)) ||
+      (pattern.level === 2 &&
+        pattern.effect !== "command-center" &&
+        p.roleUsedThisTurn) ||
+      options.some((o) => o.id === pattern.id)
+    )
+      continue;
+    options.push(
+      option(pattern.id, specialLabel(actor, pattern.id, s.mobilizePlaces), [
+        ...before,
+        task("special", p.id, { pattern: pattern.id }),
+      ]),
+    );
+  }
+  return options;
+}
 export function getLegalActions(s: GameState, id: string): LegalAction[] {
   s = withParallelPhase(s);
   const p = player(s, id);
@@ -4582,6 +4819,24 @@ export function getLegalActions(s: GameState, id: string): LegalAction[] {
           command: { type: "special", patternId: pattern.id },
         });
     }
+  }
+  const conversion = fanExpert(p.oripathy?.entrepreneur)?.convertSpecial?.(p);
+  if (conversion && convertible(s, p).length) {
+    if (conversion.forced)
+      for (let i = actions.length - 1; i >= 0; i--) {
+        const a = actions[i];
+        if (
+          a.group === "main" &&
+          (a.command.type === "special" || a.command.type === "ability")
+        )
+          actions.splice(i, 1);
+      }
+    actions.push({
+      id: "expert:convert-special",
+      label: conversion.label,
+      group: "quick",
+      command: { type: "ability", action: "convert-special" },
+    });
   }
   // Strategy and tactic in a row may come from more than one source; when
   // they overlap, say which, and which of them is spent by using it.
@@ -4657,20 +4912,24 @@ export function getLegalActions(s: GameState, id: string): LegalAction[] {
     )
       ? ["strategy"]
       : modes)
-      actions.push({
-        id: `role:${mode}`,
-        label:
-          mode === "strategy"
-            ? "角色策略"
-            : mode === "tactic"
-              ? "角色计谋"
-              : mode === "strategy-tactic"
-                ? "先策略后计谋"
-                : "先计谋后策略",
-        group: "quick",
-        command: { type: "role", mode },
-        ...modeNote(mode, fanDual),
-      });
+      if (
+        !isFanId(p.selected) ||
+        fanCanPlay(s, id, p.selected, mode, fanRuntime(s))
+      )
+        actions.push({
+          id: `role:${mode}`,
+          label:
+            mode === "strategy"
+              ? "角色策略"
+              : mode === "tactic"
+                ? "角色计谋"
+                : mode === "strategy-tactic"
+                  ? "先策略后计谋"
+                  : "先计谋后策略",
+          group: "quick",
+          command: { type: "role", mode },
+          ...modeNote(mode, fanDual),
+        });
   }
   if (p.oripathy?.awards.includes("1184"))
     actions.push({
@@ -4686,16 +4945,17 @@ export function getLegalActions(s: GameState, id: string): LegalAction[] {
         role,
       )
         ? ["strategy"]
-        : attachedExpert(role)
+        : attachedExpert(role) || p.singleCovered?.includes(role)
           ? ["strategy", "tactic"]
           : roleModes)
-        actions.push({
-          id: `role:flow:${role}:${mode}`,
-          label: `${ROLE_BY_ID[role].name} · ${mode.includes("-") ? "策略与计谋" : mode === "strategy" ? "策略" : "计谋"}`,
-          group: "quick",
-          command: { type: "role", mode: `flow|${role}|${mode}` },
-          ...modeNote(mode),
-        });
+        if (!isFanId(role) || fanCanPlay(s, id, role, mode, fanRuntime(s)))
+          actions.push({
+            id: `role:flow:${role}:${mode}`,
+            label: `${ROLE_BY_ID[role].name} · ${mode.includes("-") ? "策略与计谋" : mode === "strategy" ? "策略" : "计谋"}`,
+            group: "quick",
+            command: { type: "role", mode: `flow|${role}|${mode}` },
+            ...modeNote(mode),
+          });
   if (stock(s, id) > 0)
     for (const patternId of s.patterns)
       if (patternMatches(p, patternId).length)
@@ -4797,7 +5057,7 @@ export function applyCommand(
   const s = structuredClone(original);
   const p = player(s, id);
   const quickReactions =
-    legalAction.group === "quick"
+    legalAction.group === "quick" && !command.action?.startsWith("guest:")
       ? fanReactions(s, id, { kind: "quick-used" })
       : [];
   if (s.parallel) {
@@ -4856,9 +5116,10 @@ export function applyCommand(
       (!p.persistent.some((effect) => effect.roleId === "o-amiya") ||
         pendingRulings(s));
     if (usesFanDual) delete p.fanDual;
+    const extraRole = flow && !attached && !role.startsWith("o-flow-");
     if (flow) {
       p.coveredFlows = p.coveredFlows!.filter((v) => v !== role);
-      p.discard.push(role);
+      if (!extraRole) p.discard.push(role);
     }
     p.revealed = flow ? p.revealed : true;
     p.roleUsedThisTurn = true;
@@ -4901,7 +5162,11 @@ export function applyCommand(
           task("role-side", id, { side }),
           ...roleSteps(s, id, role, side),
         ]),
-      ...(flow ? [] : [task("finish-role", id, { role })]),
+      ...(extraRole
+        ? [task("finish-extra-role", id, { role })]
+        : flow
+          ? []
+          : [task("finish-role", id, { role })]),
       ...(owner && owner.id !== id
         ? expertStep(owner, "copy", { role, mode })
         : []),
@@ -4910,7 +5175,19 @@ export function applyCommand(
         : []),
     ]);
   } else if (command.type === "ability") {
-    if (command.action === "award:1184") {
+    if (command.action?.startsWith("guest:")) {
+      const owner = s.players[Number(command.action.split(":")[1])];
+      prepend(s, expertStep(owner, "guest", { actor: id }));
+    } else if (command.action === "convert-special") {
+      const options = convertible(s, p);
+      decide(
+        s,
+        id,
+        "选择作为快速行动执行的特殊行动",
+        options,
+        "convert-special",
+      );
+    } else if (command.action === "award:1184") {
       s.cause = { actor: id, text: "授勋 · 触发企业特效" };
       prepend(s, [task("o:award-use", id)]);
     } else {
@@ -5217,7 +5494,15 @@ export function scoreGame(s: GameState): ScoreLine[] {
       if (hasDilemma(p, 7, "A"))
         expert["区块治理"] = Object.keys(regions).length;
     }
-    Object.assign(expert, fanExpert(p.oripathy?.entrepreneur)?.score?.(p));
+    Object.assign(
+      expert,
+      fanExpert(p.oripathy?.entrepreneur)?.score?.(p, s, fanRuntime(s)),
+    );
+    for (const v of s.players)
+      Object.assign(
+        expert,
+        fanExpert(v.oripathy?.entrepreneur)?.scoreOther?.(v, p),
+      );
     if (paul && hasDilemma(p, 7, "B")) expert["帮派秩序"] = gangRegions(p).size;
     if (p.oripathy?.entrepreneur === "pioneer" && hasDilemma(p, 7))
       expert[hasDilemma(p, 7, "A") ? "至纯源石储备" : "荒野管辖"] = hasDilemma(
@@ -5255,6 +5540,7 @@ export function projectView(
     facilityDeck,
     eventDecks,
     enterpriseDeck,
+    companyDecks,
     operativeDeck,
     decision: representativeDecision,
     parallel,
@@ -5277,6 +5563,20 @@ export function projectView(
   }
   return {
     ...publicState,
+    ...(companyDecks
+      ? {
+          companyStocks: Object.fromEntries(
+            Object.entries(companyDecks)
+              .filter(([c]) => s.activeEnterprises.includes(c))
+              .map(([c, d]) => [
+                c,
+                Object.fromEntries(
+                  Object.entries(d).map(([l, pile]) => [l, pile.length]),
+                ),
+              ]),
+          ),
+        }
+      : {}),
     sites: Object.fromEntries(
       Object.entries(publicState.sites).map(([siteId, site]) => [
         siteId,
@@ -5315,6 +5615,13 @@ export function projectView(
       built: p.built,
       claims: p.claims,
       enterprise: p.enterprise,
+      ...s.players.reduce(
+        (fields, owner) => ({
+          ...fields,
+          ...fanExpert(owner.oripathy?.entrepreneur)?.tableState?.(p),
+        }),
+        {},
+      ),
       persistent: p.persistent,
       removed: p.removed.filter((role) => !p.privateRemoved.includes(role)),
       tokenLimit: p.tokenLimit,

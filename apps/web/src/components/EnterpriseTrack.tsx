@@ -1,3 +1,4 @@
+import { companyLimit } from "../../../../packages/rules/src/fan/index.ts";
 import { assetUrl } from "../resource-media.ts";
 import {
   AWARD_DETAIL,
@@ -34,7 +35,8 @@ export function EnterpriseTrack({
   /** Opens a card's face large (the 授勋 cards). */
   onDetail?: (detail: CardDetail) => void;
 }) {
-  const current = viewer.enterprise[company] ?? 0;
+  const limit = companyLimit(company, game.round);
+  const current = viewer.enterprise[company];
   return (
     <ol
       className="enterprise-track"
@@ -44,9 +46,18 @@ export function EnterpriseTrack({
         ({ level, kind, text }) => (
           <li
             key={level}
+            style={
+              level > limit
+                ? {
+                    background:
+                      "repeating-linear-gradient(135deg,#665b4620 0 6px,transparent 6px 12px)",
+                    color: "#726854",
+                  }
+                : undefined
+            }
             data-level={level}
             data-kind={kind}
-            className={`enterprise-step ${level <= current ? "is-reached" : ""} ${level === current ? "is-current" : ""} ${level === current + 1 ? "is-next" : ""}`}
+            className={`enterprise-step ${current !== undefined && level <= current ? "is-reached" : ""} ${level === current ? "is-current" : ""} ${level <= limit && current !== undefined && level === current + 1 ? "is-next" : ""}`}
           >
             <span className="enterprise-level-flag" aria-label={`${level} 级`}>
               <b>{level}</b>
@@ -64,11 +75,22 @@ export function EnterpriseTrack({
                           ? "合作起点"
                           : "合作等级"}
                 </strong>
-                {level === current + 1 ? (
+                {game.companyStocks?.[company]?.[level] != null && (
+                  <span className="award-pile-left">
+                    剩余 {game.companyStocks[company][level]} 张
+                  </span>
+                )}
+                {level > limit ? (
+                  <span className="next-level-label">
+                    🔒 第 {level} 回合开放
+                  </span>
+                ) : current !== undefined && level === current + 1 ? (
                   <span className="next-level-label">下一等级</span>
                 ) : level === current ? (
                   <span className="current-level-label">当前等级</span>
-                ) : kind === "effect" && level <= current ? (
+                ) : kind === "effect" &&
+                  current !== undefined &&
+                  level <= current ? (
                   <span>已解锁</span>
                 ) : null}
                 {game.oripathy && company === "maylander" && level === 4 && (
@@ -90,7 +112,7 @@ export function EnterpriseTrack({
               aria-label={`${level} 级玩家`}
             >
               {game.players
-                .filter((p) => (p.enterprise[company] ?? 0) === level)
+                .filter((p) => p.enterprise[company] === level)
                 .map((p) => (
                   <span
                     key={p.id}
@@ -245,9 +267,9 @@ export function EnterpriseComparison({
                 className={p.id === game.me ? "own-enterprise-level" : ""}
               >
                 <span
-                  aria-label={`${p.name}，${ENTERPRISE_NAMES[company]}，合作等级 ${p.enterprise[company] ?? 0}`}
+                  aria-label={`${p.name}，${ENTERPRISE_NAMES[company]}，合作等级 ${p.enterprise[company] ?? "—"}`}
                 >
-                  {p.enterprise[company] ?? 0}
+                  {p.enterprise[company] ?? "—"}
                   <small>级</small>
                 </span>
               </td>

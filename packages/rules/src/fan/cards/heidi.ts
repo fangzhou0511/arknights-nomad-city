@@ -34,7 +34,8 @@ export const heidi: FanModule = {
       if (count <= 0) return;
       const excluded: string[] = data.excluded ?? [];
       const companies = state.activeEnterprises.filter(
-        (c) => player.enterprise[c] < 5 && !excluded.includes(c),
+        (c) =>
+          player.enterprise[c] < api.companyLimit(c) && !excluded.includes(c),
       );
       api.decide(
         state,

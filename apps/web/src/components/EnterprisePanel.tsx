@@ -1,3 +1,4 @@
+import { companyLimit } from "../../../../packages/rules/src/fan/index.ts";
 import { assetUrl } from "../resource-media.ts";
 import {
   oripathyEnterpriseImage,
@@ -78,7 +79,16 @@ export function EnterprisePanel({
             <span className="enterprise-brand-name">
               <strong>{ENTERPRISE_NAMES[id]}</strong>
               <small>
-                合作 <b>{viewer.enterprise[id] ?? 0}</b> 级
+                {game.players.some((v) => v.exclusiveCompany === id) && (
+                  <b>专属 · </b>
+                )}
+                {id in viewer.enterprise ? (
+                  <>
+                    合作 <b>{viewer.enterprise[id]}</b> 级
+                  </>
+                ) : (
+                  "未开放"
+                )}
               </small>
             </span>
           </button>
@@ -112,10 +122,22 @@ export function EnterprisePanel({
         </div>
         <span
           className="enterprise-current-level"
-          aria-label={`${viewer.name}，${ENTERPRISE_NAMES[company]}，当前 ${level} 级`}
+          aria-label={`${viewer.name}，${ENTERPRISE_NAMES[company]}，${company in viewer.enterprise ? `当前 ${level} 级` : "未开放"}`}
         >
-          <b>{level}</b> 级{" "}
-          <small>{level === 5 ? "当前满级" : `下一等级 ${level + 1}`}</small>
+          {company in viewer.enterprise ? (
+            <>
+              <b>{level}</b> 级{" "}
+              <small>
+                {level === 5
+                  ? "当前满级"
+                  : level >= companyLimit(company, game.round)
+                    ? `第 ${level + 1} 回合解锁下一级`
+                    : `下一等级 ${level + 1}`}
+              </small>
+            </>
+          ) : (
+            "未开放"
+          )}
         </span>
       </div>
       <EnterpriseBoard

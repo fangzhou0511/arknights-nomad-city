@@ -24,6 +24,7 @@ export const theresa: FanModule = {
         api.task("persistent", id, { role: ROLE_ID, markers: 0 }),
       ],
       lasting: {
+        cap: Number.MAX_SAFE_INTEGER,
         status: (effect) =>
           `已存 ${effect.markers} 个标记。收尾可花 3 个标记获得下一回合的角色牌双用机会。`,
         cleanup: ({ step }) => step("cleanup"),

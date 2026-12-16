@@ -17,7 +17,9 @@ export const artificialBeach: FanModule = {
       // Kinds go by name; the core tower is one of them.
       cost: ({ cash = 0, ...rest }, city) => {
         const kinds = new Set(
-          city.filter((v) => v.color === "wild").map((v) => v.name),
+          city
+            .filter((v) => v.color === "wild" && !v.special)
+            .map((v) => v.name),
         ).size;
         const left = Math.max(0, cash - 2 * kinds);
         return left ? { ...rest, cash: left } : rest;

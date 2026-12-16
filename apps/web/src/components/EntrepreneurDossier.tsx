@@ -3,6 +3,7 @@ import { assetUrl } from "../resource-media.ts";
 import {
   DILEMMA_MARKER_NOTE,
   DILEMMA_STATE_TEXT,
+  tableMarkers,
   entrepreneurCounter,
   MARKER_NOTES,
   dilemmaActions,
@@ -190,6 +191,20 @@ export function EntrepreneurDossier({
               </div>
             )}
             <div className="dossier-counter-rack" aria-label="个人特殊标记">
+              {tableMarkers(p).map((m) => (
+                <div key={m.label} className="dossier-counter">
+                  <span>{m.label}</span>
+                  {m.image && (
+                    <img
+                      style={{ width: 42, height: 42 }}
+                      src={assetUrl(m.image)}
+                      alt={m.label}
+                    />
+                  )}
+                  <b>{m.value}</b>
+                  <p className="dossier-counter-note">{m.note}</p>
+                </div>
+              ))}
               {counter && (
                 <div className="dossier-counter">
                   <span>{counter.label}</span>

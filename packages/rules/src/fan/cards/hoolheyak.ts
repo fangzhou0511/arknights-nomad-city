@@ -58,9 +58,10 @@ export const hoolheyak: FanModule = {
     },
     company: ({ state, id, player, api }) => {
       const companies = state.activeEnterprises.filter((c) =>
-        Array.from({ length: player.enterprise[c] }, (_, i) => i + 1).some(
-          (l) => api.unlocked(c, l),
-        ),
+        Array.from(
+          { length: api.triggerLevel(player, c) },
+          (_, i) => i + 1,
+        ).some((l) => api.unlocked(c, l)),
       );
       if (!companies.length) {
         api.log(state, id, "没有已解锁的企业特效");

@@ -14,6 +14,8 @@ import { Modal } from "./Modal.tsx";
 
 const HINTS: Record<FanCategory, string> = {
   entrepreneur: "加入可选企业家。选入会自动打开感染者专家规则。",
+  company:
+    "加入合作企业候选池，自动启用企业扩展。专属干员和设施只跟随所属企业。",
   role: "与罗德岛干员混洗，抽回原来的数量。选入会自动打开企业扩展。",
   facility:
     "与设施牌混洗，抽回原来的数量。标有「需要企业扩展」的设施会自动开启该扩展。",

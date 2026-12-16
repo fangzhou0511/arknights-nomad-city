@@ -26,6 +26,9 @@ import { theresa } from "./cards/theresa.ts";
 import { vigil } from "./cards/vigil.ts";
 import { warmie } from "./cards/warmie.ts";
 
+import { emma } from "./cards/emma.ts";
+import { ivan } from "./cards/ivan.ts";
+import { babel } from "./cards/babel.ts";
 export const FAN_MODULES: FanModule[] = [
   largePlatform,
   smallPlatform,
@@ -52,4 +55,7 @@ export const FAN_MODULES: FanModule[] = [
   pioneerInsurance,
   improvedBurner,
   tradeStreet,
+  emma,
+  ivan,
+  babel,
 ];

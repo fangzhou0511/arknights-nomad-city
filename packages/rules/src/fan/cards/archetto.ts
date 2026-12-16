@@ -82,7 +82,7 @@ export const archetto: FanModule = {
         player.wallet.cash >= 2 &&
         state.activeEnterprises.some((company) =>
           Array.from(
-            { length: player.enterprise[company] },
+            { length: api.triggerLevel(player, company) },
             (_, i) => i + 1,
           ).some((level) => api.unlocked(company, level)),
         )

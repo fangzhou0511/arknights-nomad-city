@@ -23,6 +23,7 @@ export const proviso: FanModule = {
         api.task("persistent", id, { role: ROLE_ID, markers: 0 }),
       ],
       lasting: {
+        cap: Number.MAX_SAFE_INTEGER,
         status: (effect) =>
           `已存 ${effect.markers} 个标记。执行其他快速行动后可花 1 个标记提升并触发同一家企业。`,
         cleanup: ({ step }) => step("cleanup"),

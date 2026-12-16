@@ -1929,6 +1929,16 @@ export default function GameRoom({
                 {detail.text?.split("\n").map((line, i) => (
                   <p key={i}>{line}</p>
                 ))}
+                {detail.related && (
+                  <div className="related-facilities">
+                    {detail.related.map((v) => (
+                      <details key={v.image}>
+                        <summary>{v.title}</summary>
+                        <img src={assetUrl(v.image)} alt={v.title} />
+                      </details>
+                    ))}
+                  </div>
+                )}
                 {detail.ladder ? (
                   <LabLadder rows={detail.ladder} />
                 ) : (

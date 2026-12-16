@@ -158,13 +158,13 @@ npx playwright test --config zz-mobile.config.ts
 
 每次先跑登记检查，再按受影响的类型补测。从仓库根目录运行。专属浏览器用例需要本地素材，先按[打包与导入](fan-branch.md#打包与导入)准备。
 
-| 改动                 | 规则测试（`tests/`）                                                                   | 浏览器测试（`tests/browser/`）                                                    |
-| -------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| 新增条目、注册和开关 | `fan-registry.test.ts`、`fan-disabled.test.ts`、`fan-cards.test.ts`                    | `fan-cards.spec.ts`                                                               |
-| 角色                 | `fan-roles.test.ts`、`fan-roles-remaining.test.ts`、`role-skills.test.ts`              | `fan-roles.spec.ts`，有骰子时加 `dice-roll.spec.ts`                               |
-| 设施                 | `fan-facilities.test.ts`                                                               | `fan-facilities.spec.ts`                                                          |
-| 城市样式             | `fan-patterns.test.ts`                                                                 | `fan-patterns.spec.ts`                                                            |
-| 企业家               | `fan-entrepreneurs.test.ts`、`fan-mizuki.test.ts`、`entrepreneur-presentation.test.ts` | `fan-entrepreneurs.spec.ts`、`fan-mizuki.spec.ts`、`entrepreneur-markers.spec.ts` |
+| 改动                 | 规则测试（`tests/`）                                                                                              | 浏览器测试（`tests/browser/`）                                                    |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 新增条目、注册和开关 | `fan-registry.test.ts`、`fan-disabled.test.ts`、`fan-cards.test.ts`                                               | `fan-cards.spec.ts`                                                               |
+| 角色                 | `fan-roles.test.ts`、`fan-roles-remaining.test.ts`、`role-skills.test.ts`                                         | `fan-roles.spec.ts`，有骰子时加 `dice-roll.spec.ts`                               |
+| 设施                 | `fan-facilities.test.ts`                                                                                          | `fan-facilities.spec.ts`                                                          |
+| 城市样式             | `fan-patterns.test.ts`                                                                                            | `fan-patterns.spec.ts`                                                            |
+| 企业家               | `fan-entrepreneurs.test.ts`、`fan-mizuki.test.ts`、`fan-new-experts.test.ts`、`entrepreneur-presentation.test.ts` | `fan-entrepreneurs.spec.ts`、`fan-mizuki.spec.ts`、`entrepreneur-markers.spec.ts` |
 
 ```sh
 pnpm check
@@ -275,6 +275,25 @@ npx playwright test tests/browser/fan-entrepreneurs.spec.ts tests/browser/resour
 - **事件入口最容易影响官方卡。** 空弦和圣约会改到建设、提升、触发、移除这些所有卡都用的步骤。加完后要跑全部规则测试，并确认没有同人牌时不多排任何步骤。
 - **企业家不要赶。** 它们牵涉秘密信息、对手的盖牌和得分改写，一面抉择当一张卡来做。水月 7B 会让城市离开地图，动手前单独和用户商量。
 - **效果已实装后，再改会影响旧对局的回顾。** 所以宁可先问清楚。
+
+## 跨玩家企业家自查
+
+以[伊万与艾玛](fan-roles-entrepreneurs.md#伊万杰利斯塔十一世与艾玛霍普金斯)为例，双插件同局时逐项检查。
+
+- 换座查看公开标记，确认本人、目标和旁观者分别能看到什么。展示手牌后检查第三人日志和回放。拒绝请求不扣费，强制发动不占主动次数。
+- 统计全桌启示加供应堆恒为 13，单独验普通玩家标记。测供应只剩 1 个时分配 2 个、多人各自封顶，以及持续角色重复入场的标记上限。
+- 专属企业未开放时不高亮等级，开放后从 0 开始。借用特效后复核双方等级、配件和奖励。转换特殊行动要测费用刚好、差 1、使用后和跨回合。
+- 用原图目录重建两张能力牌、十六面指令和合作标记，另核对四张人像。放大看伊万 1A、1B 的追加特派和 3A、3B 的失分，检查 3A 强制发动提示。导出后用独立浏览器导入 ZIP 并刷新。
+
+## 合作企业验收
+
+参考[合作企业开发路线](fan-roles-entrepreneurs.md#合作企业开发路线)，规则用 `tests/fan-babel.test.ts`，界面用 `tests/browser/fan-babel.spec.ts` 和 `tests/browser/fan-cards.spec.ts`。
+
+- 检查启用、入选、未入选、艾玛独占和开放五种情况。验证选局图鉴可看全套素材，企业板只看库存，持有者从手牌详情查看专属设施。
+- 同时比较招募者和旁观者的视图，候选牌、牌堆顺序和招募归属不可泄露。恶灵的退役结果按用户裁定公开。用固定种子重放 2、3、4 人局。
+- 逐级验证上限和奖励。第 1 回合多级提升只能到 1，4、5 级应分别从对应牌堆抽取。另查等级锁提示和地图收尾提醒。
+- 专属设施既不能混入普通供应，也不得参与彩色设施效果和样式匹配。核验直接建设、十字相邻复制、重复收尾及赫德雷排除专属设施。
+- 停用同人并移除全部插件再跑原版对照。官方素材校验按规则编号筛选，同人素材单独核对本地来源、生成文件、ZIP 条目及浏览器加载。
 
 ## 审查记录
 

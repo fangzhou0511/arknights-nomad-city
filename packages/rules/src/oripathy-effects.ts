@@ -1,4 +1,4 @@
-import { blocksCity, recallable } from "./fan/index.ts";
+import { companyLimit, blocksCity, recallable } from "./fan/index.ts";
 import {
   executeExpert,
   expertActions,
@@ -26,6 +26,7 @@ import { ownedSlotText, slotText } from "./slot-label.ts";
 import type { GameState, Option, Player, Reward, Step } from "./types.ts";
 
 export type OripathyRuntime = {
+  triggerLevel: (p: Player, company: string) => number;
   unlocked: (company: string, level: number) => boolean;
   canPay: (p: Player, cost: Reward) => boolean;
   entrySteps: (
@@ -263,7 +264,12 @@ export function executeOripathy(
       choose("额外执行一次主要行动", [
         ...c.mainOptions(s, id),
         ...(data.special
-          ? expertActions({ ...s, mainDone: false, extraOnly: false }, p)
+          ? expertActions(
+              { ...s, mainDone: false, extraOnly: false },
+              p,
+              c.stock(s, id),
+              c.canPay,
+            )
               .filter((a) => a.group === "main")
               .map((a) =>
                 o(a.id, a.label, [
@@ -332,7 +338,7 @@ export function executeOripathy(
     case "o:low-trigger": {
       const choices = s.activeEnterprises.flatMap((company) =>
         Array.from(
-          { length: Math.min(2, p.enterprise[company]) },
+          { length: Math.min(2, c.triggerLevel(p, company)) },
           (_, i) => i + 1,
         )
           .filter(
@@ -391,6 +397,7 @@ export function executeOripathy(
       return;
     }
     case "o:swire-install":
+      p.persistent = p.persistent.filter((v) => v.roleId !== "o-swire");
       p.persistent.push({
         roleId: "o-swire",
         markers: 0,
@@ -419,12 +426,18 @@ export function executeOripathy(
       prepend(s, [g(id, { cash: 6 })]);
       choose(
         "诗怀雅：两位玩家提升同一家企业",
-        s.activeEnterprises.map((company) =>
-          o(company, ENTERPRISE_NAMES[company], [
-            t("upgrade-at", id, { company, count: 1 }),
-            t("upgrade-at", data.owner, { company, count: 1 }),
-          ]),
-        ),
+        s.activeEnterprises
+          .filter(
+            (company) =>
+              company in p.enterprise &&
+              company in player(s, data.owner).enterprise,
+          )
+          .map((company) =>
+            o(company, ENTERPRISE_NAMES[company], [
+              t("upgrade-at", id, { company, count: 1 }),
+              t("upgrade-at", data.owner, { company, count: 1 }),
+            ]),
+          ),
       );
       return;
     }
@@ -540,7 +553,8 @@ export function executeOripathy(
       return;
     case "o:gavial-set":
       s.oripathy.gavial = { owner: id, node: data.node };
-      p.persistent.push({ roleId: "o-gavial", markers: 0, stash: [] });
+      if (!p.persistent.some((v) => v.roleId === "o-gavial"))
+        p.persistent.push({ roleId: "o-gavial", markers: 0, stash: [] });
       if (p.selected === "o-gavial") p.selected = null;
       return;
     case "o:gavial-cleanup": {
@@ -827,7 +841,8 @@ export function executeOripathy(
         s.activeEnterprises
           .filter(
             (company) =>
-              p.enterprise[company] < 5 && !data.excluded?.includes(company),
+              p.enterprise[company] < companyLimit(company, s.round) &&
+              !data.excluded?.includes(company),
           )
           .map((company) =>
             o(company, ENTERPRISE_NAMES[company], [
@@ -861,12 +876,14 @@ export function executeOripathy(
     case "o:company-double-trigger":
       choose(
         "综合企业办公区：同一家企业提升两次后触发",
-        s.activeEnterprises.map((company) =>
-          o(company, ENTERPRISE_NAMES[company], [
-            t("upgrade-at", id, { company, count: 2 }),
-            t("trigger", id, { company }),
-          ]),
-        ),
+        s.activeEnterprises
+          .filter((company) => company in p.enterprise)
+          .map((company) =>
+            o(company, ENTERPRISE_NAMES[company], [
+              t("upgrade-at", id, { company, count: 2 }),
+              t("trigger", id, { company }),
+            ]),
+          ),
       );
       return;
     case "o:security-place":

@@ -5,10 +5,12 @@
  */
 import { fanReady } from "../rules/src/fan/index.ts";
 
-export type FanCategory = "entrepreneur" | "role" | "facility" | "pattern";
+export type FanCategory =
+  "company" | "entrepreneur" | "role" | "facility" | "pattern";
 export const FAN_CATEGORIES: { id: FanCategory; name: string; unit: string }[] =
   [
     { id: "entrepreneur", name: "企业家", unit: "位" },
+    { id: "company", name: "合作企业", unit: "家" },
     { id: "role", name: "角色", unit: "张" },
     { id: "facility", name: "设施", unit: "种" },
     { id: "pattern", name: "城市样式", unit: "张" },
@@ -75,6 +77,27 @@ export const FAN_CARDS: FanCard[] = [
       { file: "537", caption: "第七回合 B · 如星空般湛蓝" },
     ],
   },
+  {
+    id: "company-babel",
+    category: "company",
+    name: "巴别塔",
+    needs: "expansion",
+    note: "附带两组专属干员和阿米娅的三张「未来」。",
+    images: [
+      { file: "103", caption: "巴别塔" },
+      { file: "155", caption: "逻各斯" },
+      { file: "154-2", caption: "阿米娅" },
+      { file: "152", caption: "特蕾西娅" },
+      { file: "153", caption: "维什戴尔" },
+      { file: "156", caption: "伊内丝" },
+      { file: "157", caption: "阿斯卡纶" },
+      { file: "154-7", caption: "恶灵" },
+      { file: "158", caption: "赫德雷" },
+      { file: "137", caption: "未来·建设" },
+      { file: "138", caption: "未来·影响力" },
+      { file: "139", caption: "未来·企业合作" },
+    ],
+  },
   role("191", "温米"),
   role("193", "空弦"),
   role("217", "魔王"),
@@ -139,6 +162,41 @@ export const FAN_CARDS: FanCard[] = [
   pattern("085-5", "产业投资区划"),
   pattern("085-6", "拓荒保障机构"),
   pattern("085-2", "改良动力燃烧室", "没有特殊行动"),
+  {
+    id: "entrepreneur-emma",
+    category: "entrepreneur",
+    name: "艾玛·霍普金斯",
+    note: "抉择牌 4 张 · 企业合作标记",
+    images: [
+      { file: "330", caption: "艾玛·霍普金斯" },
+      { file: "329", caption: "第一回合 A · 深化合作" },
+      { file: "508", caption: "第一回合 B · 互利共赢" },
+      { file: "328", caption: "第三回合 A · 源岩电铲" },
+      { file: "507", caption: "第三回合 B · 异铁制备" },
+      { file: "327", caption: "第五回合 A · 源石科技" },
+      { file: "506", caption: "第五回合 B · 联盟革新" },
+      { file: "326", caption: "第七回合 A · 珠璧联合" },
+      { file: "505", caption: "第七回合 B · 产业集群" },
+      { file: "321", caption: "企业合作标记" },
+    ],
+  },
+  {
+    id: "entrepreneur-ivan",
+    category: "entrepreneur",
+    name: "伊万杰利斯塔十一世",
+    note: "抉择牌 4 张 · 13 个启示",
+    images: [
+      { file: "499", caption: "伊万杰利斯塔十一世" },
+      { file: "498", caption: "第一回合 A · 真实" },
+      { file: "536", caption: "第一回合 B · 历法" },
+      { file: "497", caption: "第三回合 A · 言语" },
+      { file: "535", caption: "第三回合 B · 价值" },
+      { file: "496", caption: "第五回合 A · 规则" },
+      { file: "534", caption: "第五回合 B · 意义" },
+      { file: "495", caption: "第七回合 A · 尊严" },
+      { file: "533", caption: "第七回合 B · 在光明中行" },
+    ],
+  },
 ];
 export const fanImage = (file: string) => `/assets/fan/${file}.webp`;
 

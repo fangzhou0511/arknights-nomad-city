@@ -24,9 +24,33 @@ const facilities = FAN_MODULES.flatMap((m) =>
 const facilityOf = (id: string) =>
   facilities.find((v) => v.facility.card.id === id);
 
+export const FAN_COMPANIES = FAN_MODULES.flatMap((m) =>
+  m.company ? [m.company] : [],
+);
+export const fanCompany = (c: string) => FAN_COMPANIES.find((v) => v.id === c);
+export const companyLimit = (c: string, round: number) =>
+  fanCompany(c)?.limit(round) ?? 5;
+export const companyRole = (role: string) =>
+  FAN_COMPANIES.find((c) =>
+    Object.values(c.decks).some((d) => d.roles.some((v) => v.card.id === role)),
+  );
+export function companyEffect(
+  state: GameState,
+  id: string,
+  c: string,
+  l: number,
+  api: FanApi,
+) {
+  const m = FAN_MODULES.find((v) => v.company?.id === c);
+  return m?.company?.effects[l]?.(context(m, state, id, api)) ?? [];
+}
 const rolesOf = () =>
   FAN_MODULES.flatMap((m) =>
-    [...(m.roles ?? []), ...(m.expert?.attached ?? [])].map((role) => ({
+    [
+      ...(m.roles ?? []),
+      ...Object.values(m.company?.decks ?? {}).flatMap((d) => d.roles),
+      ...(m.expert?.attached ?? []),
+    ].map((role) => ({
       module: m,
       role,
     })),
@@ -112,6 +136,22 @@ export const FAN_DICE_ROLES = Object.fromEntries(
 );
 export const FAN_ROLE_SKILLS: Record<string, [string, string]> =
   Object.fromEntries(rolesOf().map(({ role }) => [role.card.id, role.skills]));
+export const fanRoleDetails = (role: string) => roleOf(role)?.role.details;
+export function fanCanPlay(
+  s: GameState,
+  id: string,
+  r: string,
+  mode: string,
+  api: FanApi,
+) {
+  const f = roleOf(r);
+  if (!f) return true;
+  const ctx = context(f.module, s, id, api);
+  return !(
+    (mode.startsWith("strategy") && f.role.canStrategy?.(ctx) === false) ||
+    (mode.startsWith("tactic") && f.role.canTactic?.(ctx) === false)
+  );
+}
 export const fanRoleLasting = (id: string) => roleOf(id)?.role.lasting;
 export const FAN_FACILITIES: Facility[] = facilities.map(({ facility }) => ({
   ...facility.card,
@@ -134,6 +174,7 @@ export const fanReady = (id: string) => FAN_MODULES.some((m) => m.id === id);
 export function fanContent(chosen: readonly string[] = []) {
   const content = FAN_MODULES.filter((m) => chosen.includes(m.id));
   return {
+    companies: content.flatMap((m) => (m.company ? [m.company.id] : [])),
     roles: content.flatMap((m) => (m.roles ?? []).map((v) => v.card.id)),
     facilities: content.flatMap((m) =>
       (m.facilities ?? []).flatMap(({ card }) =>

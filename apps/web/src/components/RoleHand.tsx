@@ -1,7 +1,14 @@
-import { attachedExpert } from "../../../../packages/rules/src/fan/index.ts";
+import {
+  companyRole,
+  fanRoleDetails,
+  attachedExpert,
+} from "../../../../packages/rules/src/fan/index.ts";
 import { assetUrl } from "../resource-media.ts";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { ROLE_BY_ID } from "../../../../packages/rules/src/data.ts";
+import {
+  FACILITY_BY_ID,
+  ROLE_BY_ID,
+} from "../../../../packages/rules/src/data.ts";
 import type {
   LegalAction,
   PlayerView,
@@ -165,6 +172,10 @@ export function RoleHand({
   const detail = (id: string) => {
     const card = ROLE_BY_ID[id];
     onDetail({
+      related: fanRoleDetails(id)?.map((k) => ({
+        title: FACILITY_BY_ID[k].name,
+        image: FACILITY_BY_ID[k].image,
+      })),
       title: card.name,
       image: card.image,
       text: `策略：${card.strategy}\n计谋：${card.tactic}`,
@@ -247,6 +258,7 @@ export function RoleHand({
       >
         {cards.map((id, i) => {
           const card = ROLE_BY_ID[id];
+          const company = companyRole(id);
           const handLabel = attachedExpert(id)?.presentation?.handLabel;
           const choice = picking
             ? game.actions.find(
@@ -370,10 +382,23 @@ export function RoleHand({
                   }}
                 >
                   <CardFace src={card.image} title={card.name} />
-                  <span className={handLabel ? "expert-hand-label" : undefined}>
+                  <span
+                    className={
+                      handLabel
+                        ? "expert-hand-label"
+                        : company
+                          ? "company-hand-label"
+                          : undefined
+                    }
+                  >
                     {card.name}
                     <small>
-                      {handLabel ?? (card.operative ? "罗德岛合作" : "角色牌")}
+                      {handLabel ??
+                        (company
+                          ? company.name + "合作"
+                          : card.operative
+                            ? "罗德岛合作"
+                            : "角色牌")}
                       {isPicked ? " · 已选" : ""}
                     </small>
                   </span>
@@ -510,7 +535,7 @@ export function RoleHand({
           {me.coveredFlows?.map((id) => {
             const back = attachedExpert(id)?.back;
             const label =
-              back?.label ?? (id.startsWith("o-flow-") ? "流形" : "附属牌");
+              back?.label ?? (id.startsWith("o-flow-") ? "流形" : "角色牌");
             return (
               <button
                 key={id}

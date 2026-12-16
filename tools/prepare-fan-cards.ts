@@ -13,6 +13,7 @@ const source = resolve(process.argv[2] ?? "../二创资源");
 const out = resolve("apps/web/public/assets/fan");
 /** Sheets that hold several cards: columns and rows. */
 const sheets: Record<string, [number, number]> = {
+  "154": [4, 2],
   "085": [4, 2],
   "086": [2, 2],
   "107": [4, 2],
@@ -133,7 +134,7 @@ try {
     const recolor = recolors[file];
     const note = notes[file];
     const data = await page.evaluate(
-      async ({ card, repaint, recolor, note }) => {
+      async ({ card, repaint, recolor, note, file, dispatch }) => {
         type Piece = typeof card;
         /** Cuts a card off its sheet, at most 930 wide, or at a given size. */
         const cut = async (
@@ -165,6 +166,130 @@ try {
           return { canvas, context };
         };
         const { canvas, context } = await cut(card);
+        // Print the revised immediate text on the original paper. Keep the
+        // dispatch and score glyphs from the supplied sheet at native scale.
+        if (["498", "536", "497", "535"].includes(file)) {
+          const c = context,
+            w = canvas.width,
+            h = canvas.height;
+          const saved = document.createElement("canvas");
+          saved.width = w;
+          saved.height = h;
+          saved.getContext("2d")!.drawImage(canvas, 0, 0);
+          c.save();
+          c.scale(w / 1200, h / 1700);
+          const clear = (
+            x: number,
+            y: number,
+            width: number,
+            height: number,
+          ) => {
+            for (let j = 0; j < height; j += 32)
+              for (let i = 0; i < width; i += 40)
+                c.drawImage(
+                  saved,
+                  (1110 * w) / 1200,
+                  (1110 * h) / 1700,
+                  (40 * w) / 1200,
+                  (32 * h) / 1700,
+                  x + i,
+                  y + j,
+                  Math.min(width - i, 40),
+                  Math.min(height - j, 32),
+                );
+          };
+          await document.fonts.load('bold 34px "Microsoft YaHei"');
+          const line = (
+            x: number,
+            y: number,
+            msg: string,
+            width: number,
+            size = 34,
+          ) => {
+            c.font = "bold " + size + 'px "Microsoft YaHei",sans-serif';
+            c.fillStyle = "#221e19";
+            c.fillText(msg, x, y, width);
+          };
+          if (dispatch) {
+            const other = (await cut(dispatch)).canvas;
+            clear(228, 1140, 885, 135);
+            const a = file === "498";
+            line(
+              240,
+              1215,
+              a
+                ? "从手牌额外盖放1张角色牌，然后"
+                : "从手牌选择1张角色牌留场，然后",
+              585,
+            );
+            c.drawImage(
+              other,
+              (410 * other.width) / 1200,
+              (976 * other.height) / 1700,
+              (180 * other.width) / 1200,
+              (132 * other.height) / 1700,
+              836,
+              1139,
+              167,
+              123,
+            );
+            line(
+              240,
+              1262,
+              a
+                ? "（额外盖牌仅可发动1个技能）"
+                : "（不发动技能，保留持续效果）",
+              755,
+              29,
+            );
+          } else {
+            const a = file === "497";
+            clear(388, a ? 974 : 839, 283, 143);
+            line(402, a ? 1077 : 941, "。", 48);
+            if (a) {
+              clear(234, 1321, 885, 106);
+              line(243, 1376, "选择1名对手支付并触发1次启示箴言。", 838);
+              line(242, 1417, "（不占对手主动次数）", 690, 30);
+            } else {
+              clear(234, 1200, 890, 206);
+              line(
+                244,
+                1253,
+                "归还1启示，合计移动3个标记：启示在供应堆与",
+                860,
+                32,
+              );
+              line(
+                244,
+                1319,
+                "你的企业家间移动，玩家标记在供应堆与自己的",
+                860,
+                32,
+              );
+              line(244, 1385, "持续角色间移动。两类标记不可互换。", 860, 32);
+            }
+          }
+          c.restore();
+        }
+        if (file === "321") {
+          // Preserve the cyan rim and alpha; remove the dark triangle under the hands.
+          const pixels = context.getImageData(
+            0,
+            0,
+            canvas.width,
+            canvas.height,
+          );
+          const d = pixels.data;
+          const offset = (300 * canvas.width + 100) * 4;
+          const blue = [d[offset], d[offset + 1], d[offset + 2]];
+          for (let i = 0; i < d.length; i += 4)
+            if (d[i + 3] && d[i + 2] < blue[2]) {
+              const white = Math.max(0, (d[i] - 53) / 202);
+              for (let j = 0; j < 3; j++)
+                d[i + j] = blue[j] + (255 - blue[j]) * white;
+            }
+          context.putImageData(pixels, 0, 0);
+        }
         if (repaint) {
           const { size } = repaint;
           const rim = new Image();
@@ -334,6 +459,8 @@ try {
         return canvas.toDataURL("image/webp", 0.9).split(",")[1];
       },
       {
+        file,
+        dispatch: ["498", "536"].includes(file) ? piece("497") : undefined,
         card: piece(file),
         repaint: repaint && { ...repaint, rim: uri(repaint.rim) },
         recolor: recolor && {

@@ -1,6 +1,7 @@
 import { expertStep, fanExpert } from "./fan/index.ts";
 import {
   BASIC,
+  BASE_ROLES,
   FACILITY_BY_ID,
   PATTERN_BY_ID,
   RESOURCE_NAMES,
@@ -170,7 +171,25 @@ export function expertActions(
       command: { type: "ability", action },
     });
   };
-  fanExpert(e.entrepreneur)?.actions(p, add, s, available, canPay, canDock);
+  const initial = (r: string) => BASE_ROLES.some((v) => v.id === r);
+  for (const owner of s.players) {
+    const label = fanExpert(owner.oripathy?.entrepreneur)?.guestAction?.(
+      s,
+      owner,
+      p,
+      initial,
+    );
+    if (label) add("guest:" + owner.seat, label);
+  }
+  fanExpert(e.entrepreneur)?.actions(
+    p,
+    add,
+    s,
+    available,
+    canPay,
+    canDock,
+    initial,
+  );
   for (const d of e.dilemmas.filter((v) => v.marker && !v.used)) {
     const key = `dilemma:${d.round}`;
     if (

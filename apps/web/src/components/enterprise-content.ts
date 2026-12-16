@@ -1,3 +1,4 @@
+import { FAN_COMPANIES } from "../../../../packages/rules/src/fan/index.ts";
 import { ORIPATHY_ENTERPRISE_TEXT } from "../../../../packages/rules/src/oripathy-data.ts";
 import {
   ENTERPRISE_TEXT,
@@ -20,6 +21,7 @@ export type LadderRow = {
   players: { name: string; color: string; me: boolean }[];
 };
 export type CardDetail = {
+  related?: { title: string; image: string }[];
   title: string;
   image?: string;
   text?: string;
@@ -29,6 +31,7 @@ export type CardDetail = {
 };
 
 export const ENTERPRISE_COLORS: Record<string, string> = {
+  ...Object.fromEntries(FAN_COMPANIES.map((c) => [c.id, "#595966"])),
   rhodes: "#006b96",
   heide: "#907c47",
   rhine: "#7a952f",
@@ -83,7 +86,12 @@ export function enterpriseLevels(
     const text = match[3].replace(/^(?:各\s*)?(?=\d+ 分。$)/, "获得 ");
     for (const number of numbers) {
       const entry = levels.find((row) => row.level === Number(number))!;
-      entry.kind = match[2] ? "reward" : "effect";
+      const fan = FAN_COMPANIES.find((c) => c.id === company);
+      entry.kind = match[2]
+        ? "reward"
+        : fan && !fan.effects[entry.level]
+          ? "empty"
+          : "effect";
       entry.text = text;
     }
   }

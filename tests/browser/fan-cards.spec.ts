@@ -23,19 +23,22 @@ test("空注册表下只能查看同人牌面，不能选卡或开启扩展", as
   expect(await toggle.isChecked()).toBe(before);
 });
 
-test("应用同人：四类分开挑选，选择显示在许可上并随房间保存", async ({
+test("应用同人：五类分开挑选，选择显示在许可上并随房间保存", async ({
   page,
 }, info) => {
   test.setTimeout(90000);
   await page.goto("/");
   await openHomeLobby(page);
   const entry = page.getByRole("button", { name: /应用同人/ });
-  await expect(entry).toContainText("挑选同人企业家、角色、设施与城市样式");
+  await expect(entry).toContainText(
+    "挑选同人企业家、合作企业、角色、设施与城市样式",
+  );
   await entry.click();
   const dialog = page.getByRole("dialog", { name: "应用同人" });
   const tabs = dialog.getByRole("group", { name: "同人卡分类" });
   await expect(tabs.getByRole("button")).toHaveText([
-    /企业家\s*0 \/ 2/,
+    /企业家\s*0 \/ 4/,
+    /合作企业\s*0 \/ 1/,
     /角色\s*0 \/ 11/,
     /设施\s*0 \/ 6/,
     /城市样式\s*0 \/ 6/,
@@ -49,6 +52,21 @@ test("应用同人：四类分开挑选，选择显示在许可上并随房间�
   await expect(dialog.locator(".fan-toolbar")).toContainText("感染者专家规则");
   await dialog.getByRole("button", { name: /^开斯特公爵代理人/ }).click();
   await shot("entrepreneurs");
+  for (const [who, total] of [
+    ["艾玛·霍普金斯", 10],
+    ["伊万杰利斯塔十一世", 9],
+  ] as const) {
+    await dialog.getByRole("button", { name: "查看" + who + "大图" }).click();
+    const view = page.getByRole("dialog", { name: who });
+    await expect(view.locator("figure")).toHaveCount(total);
+    for (const img of await view.locator("figure img").all()) {
+      await img.scrollIntoViewIfNeeded();
+      await expect
+        .poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth))
+        .toBeGreaterThan(0);
+    }
+    await view.getByRole("button", { name: "关闭弹窗" }).click();
+  }
   await dialog
     .getByRole("button", { name: "查看开斯特公爵代理人大图" })
     .click();
@@ -59,6 +77,21 @@ test("应用同人：四类分开挑选，选择显示在许可上并随房间�
   await expect(viewer).toHaveCount(0);
   await expect(dialog).toBeVisible();
 
+  await tabs.getByRole("button", { name: /合作企业/ }).click();
+  await expect(dialog.locator(".fan-card")).toHaveAccessibleName(/^巴别塔/);
+  await dialog.getByRole("button", { name: "查看巴别塔大图" }).click();
+  const sheet = page.getByRole("dialog", { name: "巴别塔" });
+  await expect(sheet.locator("figure")).toHaveCount(12);
+  for (const image of await sheet.locator("figure img").all()) {
+    await image.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth))
+      .toBeGreaterThan(0);
+  }
+  await sheet.getByRole("button", { name: "关闭弹窗" }).click();
+  await dialog.getByRole("button", { name: "全选合作企业" }).click();
+  await expect(dialog.locator(".fan-footer")).toContainText("合作企业 1 家");
+  await dialog.locator(".fan-card").first().click();
   await tabs.getByRole("button", { name: /角色/ }).click();
   await dialog.getByRole("button", { name: "全选角色" }).click();
   const role = dialog.getByRole("button", { name: /^温米/ });

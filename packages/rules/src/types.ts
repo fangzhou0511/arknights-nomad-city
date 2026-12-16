@@ -57,6 +57,7 @@ export type ChoicePreview = {
 export type Facility = {
   id: string;
   name: string;
+  special?: boolean;
   color: Color;
   cost: Reward;
   cashCost: number;
@@ -114,6 +115,7 @@ export type PatternClaim = {
   cells?: (string | number)[];
 };
 export type Persistent = {
+  usedRound?: number;
   roleId: string;
   markers: number;
   stash: string[];
@@ -156,6 +158,7 @@ export type Player = {
   revealed: boolean;
   built: Record<string, Built>;
   claims: PatternClaim[];
+  removedBy?: string[];
   enterprise: Record<string, number>;
   /** Legacy preview field; original departments are shared through GameState.activeLab. */
   lab: number;
@@ -172,6 +175,16 @@ export type Player = {
   coveredFlows?: string[];
   prediction?: { action: string; label: string; public: boolean };
   fanDual?: { round: number; source: string };
+  exclusiveCompany?: string;
+  partnership?: boolean;
+  convertedSpecial?: boolean;
+  singleCovered?: string[];
+  revelation?: {
+    count: number;
+    used?: boolean;
+    supply?: number;
+    quick?: boolean;
+  };
   fanCityRemovals?: number;
   oripathy?: {
     entrepreneur: string | null;
@@ -238,6 +251,7 @@ export type ScoreLine = {
   total: number;
 };
 export type GameState = {
+  regionWarnings?: { region: string; owner: string; role: string }[];
   rulesVersion: string;
   expansion: boolean;
   trackFanCityRemovals?: boolean;
@@ -308,6 +322,7 @@ export type GameState = {
   activeLab?: number | null;
   enterpriseDeck: string[];
   operativeDeck: string[];
+  companyDecks?: Record<string, Record<number, string[]>>;
   patterns: string[];
   randomState: number;
   queue: Step[];
@@ -413,10 +428,12 @@ export type PlayerView = Omit<
   | "facilityDeck"
   | "eventDecks"
   | "enterpriseDeck"
+  | "companyDecks"
   | "operativeDeck"
   | "players"
   | "parallel"
 > & {
+  companyStocks?: Record<string, Record<number, number>>;
   parallel?: {
     id: string;
     kind: ParallelPhase["kind"];

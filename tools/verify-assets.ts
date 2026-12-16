@@ -21,7 +21,8 @@ const images = new Set(
     .filter((x) => !isFanId(x.id))
     .map((x) => x.image),
 );
-for (const image of Object.values(ENTERPRISE_IMAGES)) {
+for (const [id, image] of Object.entries(ENTERPRISE_IMAGES)) {
+  if (isFanId(id)) continue;
   images.add(image);
   images.add(image.replace(".webp", "-hd.webp"));
 }

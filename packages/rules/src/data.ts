@@ -8,6 +8,7 @@ import {
 import type { Facility, Reward, Role, BoardDef, Resource } from "./types.ts";
 import { COMPLETE_RHINE_RULES } from "./original-labs.ts";
 import {
+  FAN_COMPANIES,
   FAN_FACILITIES,
   FAN_FACILITY_TEXT,
   FAN_PASSIVE_PATTERNS,
@@ -343,10 +344,13 @@ export const FACILITIES: Facility[] = [
     true,
   ),
   // Last, so the official cards keep their places.
-  ...FAN_FACILITIES,
+  ...FAN_FACILITIES.filter((f) => !f.special),
 ];
 export const FACILITY_BY_ID = Object.fromEntries(
-  FACILITIES.map((f) => [f.id, f]),
+  [...FACILITIES, ...FAN_FACILITIES.filter((f) => f.special)].map((f) => [
+    f.id,
+    f,
+  ]),
 );
 export const FACILITY_EFFECT_TEXT: Record<string, string> = {
   "o-rhodes-office":
@@ -391,6 +395,7 @@ export function facilityText(id: string): string {
     .join("\n");
 }
 export const ENTERPRISE_TEXT: Record<string, string> = {
+  ...Object.fromEntries(FAN_COMPANIES.map((c) => [c.id, c.text])),
   rhine:
     "1 级解锁特效：切换为另一科室，获得与自己当前合作等级对应的科室奖励。\n2–5 级升级奖励：按全体玩家当前共用的激活科室，结算到达等级的奖励。\n切换科室只给操作者奖励，其他玩家后续升级按新科室结算。",
   stonehoove:
@@ -557,6 +562,7 @@ export const ENTERPRISES = [
   "rim",
 ] as const;
 export const ENTERPRISE_NAMES: Record<string, string> = {
+  ...Object.fromEntries(FAN_COMPANIES.map((c) => [c.id, c.name])),
   rhodes: "罗德岛",
   heide: "海德兄弟",
   rhine: "莱茵生命",
@@ -569,6 +575,7 @@ export const ENTERPRISE_NAMES: Record<string, string> = {
   maylander: "梅兰德基金会",
 };
 export const ENTERPRISE_IMAGES: Record<string, string> = {
+  ...Object.fromEntries(FAN_COMPANIES.map((c) => [c.id, c.image])),
   ...Object.fromEntries(
     ENTERPRISES.map((id, i) => [id, `/assets/cards-625/${i}.webp`]),
   ),

@@ -220,7 +220,7 @@ export function ExpeditionPermit({
               <small>
                 {fanCards.length
                   ? fanCounts(fanCards).join(" · ")
-                  : "挑选同人企业家、角色、设施与城市样式"}
+                  : "挑选同人企业家、合作企业、角色、设施与城市样式"}
               </small>
             </span>
             <b aria-hidden="true">

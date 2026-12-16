@@ -41,7 +41,7 @@ export const amiyaCaster: FanModule = {
         return;
       if (
         !state.activeEnterprises.some(
-          (company) => player.enterprise[company] < 5,
+          (company) => player.enterprise[company] < api.companyLimit(company),
         )
       )
         return;

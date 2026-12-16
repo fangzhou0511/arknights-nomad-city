@@ -21,7 +21,8 @@ describe("同人插件登记", () => {
         if (!fileName.startsWith(".")) continue;
         const target = resolve(dirname(file), fileName);
         if (
-          target.startsWith(resolve(root, "cards") + sep) ||
+          (target.startsWith(resolve(root, "cards") + sep) &&
+            resolve(file) !== dirname(target) + ".ts") ||
           (target === resolve(root, "registry.ts") &&
             resolve(file) !== resolve(root, "index.ts"))
         )
@@ -35,6 +36,14 @@ describe("同人插件登记", () => {
     const ids = FAN_MODULES.flatMap((m) => [
       ...(m.patterns ?? []).map((v) => v.card.id),
       ...(m.facilities ?? []).map((v) => v.card.id),
+      ...(m.company
+        ? [
+            m.company.id,
+            ...Object.values(m.company.decks).flatMap((d) =>
+              d.roles.map((r) => r.card.id),
+            ),
+          ]
+        : []),
       ...(m.roles ?? []).map((v) => v.card.id),
       ...(m.expert
         ? [m.expert.id, ...(m.expert.attached ?? []).map((v) => v.card.id)]
@@ -56,6 +65,7 @@ describe("同人插件登记", () => {
       const images = new Set(entry.images.map((i) => fanImage(i.file)));
       const content = fanContent([m.id]);
       const byCategory = {
+        company: content.companies,
         role: content.roles,
         facility: content.facilities,
         pattern: content.patterns,
@@ -63,6 +73,7 @@ describe("同人插件登记", () => {
       };
       expect(byCategory[entry.category].length).toBeGreaterThan(0);
       for (const v of [
+        ...Object.values(m.company?.decks ?? {}).flatMap((d) => d.roles),
         ...(m.roles ?? []),
         ...(m.patterns ?? []),
         ...(m.facilities ?? []),

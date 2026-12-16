@@ -5,6 +5,61 @@ import { fixture } from "./fixtures/table.ts";
 import { RoomStore } from "../../apps/server/src/store.ts";
 import { createGame, applyCommand } from "../../packages/rules/src/engine.ts";
 
+test("同人企业家 · 合作标记、启示库存和第五家企业", async ({ page }, info) => {
+  const { id } = await fixture(page, "actions", 3);
+  const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  try {
+    const room = store.get(id)!;
+    room.fanCards = ["entrepreneur-emma", "entrepreneur-ivan"];
+    room.expansion = room.oripathy = room.expert = true;
+    let g = createGame(room.seats, {
+      oripathy: true,
+      expert: true,
+      fanCards: room.fanCards,
+      seed: 42,
+    });
+    const order = ["fan-ivan", "fan-emma"];
+    while (g.decision)
+      g = applyCommand(g, g.decision.playerId, {
+        type: "choose",
+        optionId: order.shift() ?? g.decision.options[0].id,
+      });
+    g.players[0].partnership = true;
+    g.players[0].revelation!.count = 4;
+    g.players[2].revelation!.supply = 9;
+    g.active = g.first = 0;
+    room.game = g;
+    room.revision++;
+    store.save(room);
+    await page.reload();
+    const row = page.locator(".player-row").first();
+    await expect(row).toContainText("启示 4");
+    const token = row.locator('img[src*="321.webp"]');
+    await expect(token).toBeVisible();
+    await token.hover();
+    await expect(
+      page.getByText(/持有艾玛的企业合作标记/).first(),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "合作企业", exact: true }).click();
+    const tabs = page.locator(".enterprise-brand-tab");
+    await expect(tabs).toHaveCount(5);
+    await expect(tabs.last()).toContainText("专属");
+    await tabs.last().click();
+    await expect(page.locator(".enterprise-current-level")).toHaveText(
+      "未开放",
+    );
+    await expect(
+      page.locator(
+        ".enterprise-panel .enterprise-step:is(.is-current, .is-next, .is-reached)",
+      ),
+    ).toHaveCount(0);
+    await page
+      .locator(".enterprise-panel")
+      .screenshot({ path: info.outputPath("exclusive.png") });
+  } finally {
+    store.close();
+  }
+});
 test("代理人一次兑换四项资源，增减只预览，确认后统一扣除", async ({
   page,
 }, info) => {
@@ -292,7 +347,12 @@ test("同人企业家在侧栏显示头像，行动区显示半身像，档案�
   const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
   try {
     const room = store.get(id)!;
-    room.fanCards = ["entrepreneur-mizuki", "entrepreneur-caster-agent"];
+    room.fanCards = [
+      "entrepreneur-mizuki",
+      "entrepreneur-caster-agent",
+      "entrepreneur-emma",
+      "entrepreneur-ivan",
+    ];
     room.expansion = room.oripathy = room.expert = true;
     let g = createGame(room.seats, {
       seed: 42,
@@ -306,7 +366,12 @@ test("同人企业家在侧栏显示头像，行动区显示半身像，档案�
         optionId: g.decision.options[0].id,
       });
     room.game = g;
-    const identities = ["fan-caster-agent", "fan-mizuki"];
+    const identities = [
+      "fan-caster-agent",
+      "fan-mizuki",
+      "fan-emma",
+      "fan-ivan",
+    ];
     for (const who of identities) {
       g.players[0].oripathy!.entrepreneur = who;
       g.players[2].oripathy!.entrepreneur = identities.find((v) => v !== who)!;
