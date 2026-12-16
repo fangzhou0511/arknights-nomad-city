@@ -37,7 +37,7 @@ test("应用同人：四类分开挑选，选择显示在许可上并随房间�
   await expect(tabs.getByRole("button")).toHaveText([
     /企业家\s*0 \/ 2/,
     /角色\s*0 \/ 11/,
-    /设施\s*0 \/ 5/,
+    /设施\s*0 \/ 6/,
     /城市样式\s*0 \/ 6/,
   ]);
   const shot = (name: string) =>

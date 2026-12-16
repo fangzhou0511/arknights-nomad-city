@@ -7,7 +7,7 @@ export const artificialBeach: FanModule = {
       card: {
         id: "fan-artificial-beach",
         name: "人工海滩",
-        color: "red",
+        color: "blue",
         cost: { prime: 1, cash: 8 },
         cashCost: 24,
         points: 2,

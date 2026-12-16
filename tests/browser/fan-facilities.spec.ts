@@ -2,7 +2,7 @@ import { test, expect } from "./fixtures/test.ts";
 import { RoomStore } from "../../apps/server/src/store.ts";
 import { fixture } from "./fixtures/table.ts";
 
-test("同人设施：人工海滩减价、黑市购买、写字楼提升企业、城防炮移除", async ({
+test("同人设施：人工海滩减价、黑市购买、写字楼提升企业、城防炮移除、商贸大街买卖", async ({
   page,
 }, info) => {
   test.setTimeout(90000);
@@ -19,8 +19,9 @@ test("同人设施：人工海滩减价、黑市购买、写字楼提升企业�
       "fan-city-cannon@t",
       "fan-command-annex@t",
       "fan-artificial-beach@t",
+      "fan-trade-street@t",
     ];
-    g.mainRemaining = 4;
+    g.mainRemaining = 5;
     g.expansion = true;
     room.expansion = true;
     g.activeEnterprises = ["rhine", "bank", "rhodes", "heide"];
@@ -120,4 +121,20 @@ test("同人设施：人工海滩减价、黑市购买、写字楼提升企业�
     await confirm.click();
   }
   await expect(page.locator(".map-decision-title")).not.toContainText("城防炮");
+
+  await build("商贸大街");
+  await expect(title).toContainText("商贸大街");
+  await shot("street");
+  await page.getByRole("button", { name: /^卖出 2 源岩，获得 6 金券/ }).click();
+  await confirm.click();
+  await expect(title).toContainText("商贸大街");
+  // What was just sold cannot be bought back on this visit.
+  await expect(page.getByRole("button", { name: /^买入 1 源岩/ })).toHaveCount(
+    0,
+  );
+  await page.getByRole("button", { name: /^买入 1 异铁，支付 4 金券/ }).click();
+  await confirm.click();
+  await page.getByRole("button", { name: /^完成交易/ }).click();
+  await confirm.click();
+  await expect(title.filter({ hasText: "商贸大街" })).toHaveCount(0);
 });

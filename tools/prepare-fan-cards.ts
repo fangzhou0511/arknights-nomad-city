@@ -32,9 +32,40 @@ const repaints: Record<
   "085-5": { rim: "015", at: [203, 228], specks: [129, 228], size: 64 },
   "085-6": { rim: "015", at: [203, 228], specks: [129, 228], size: 64 },
 };
+/**
+ * Fan facilities that play in another colour than they were printed in. The
+ * same card printed in both colours (高档写字楼 comes in all three) shows how
+ * the frame changes: the title band and score hexagon follow the colours seen
+ * on that pair, and the paper takes the target card's paper wherever it lies
+ * under the printed one. Text keeps its place; coloured icons keep their colour.
+ */
+const recolors: Record<string, { from: string; to: string }> = {
+  "316": { from: "107-3", to: "107-1" },
+  "318": { from: "107-2", to: "107-1" },
+};
+/**
+ * Rulings added to a fan card's printed text, in its own type: `at` is where
+ * the line starts, on its baseline, and `size` the type's size, on the cut card.
+ */
+const notes: Record<
+  string,
+  { text: string; at: [number, number]; size: number }
+> = {
+  "318": {
+    text: "每次入场时，同一种资源只能买或者只能卖。",
+    at: [140, 752],
+    size: 17,
+  },
+};
 const uri = (id: string) => {
   const { path, type } = original(id);
   return `data:image/${type === "jpg" ? "jpeg" : type};base64,${readFileSync(path, "base64")}`;
+};
+/** Where a card sits on its sheet, for cutting it in the page. */
+const piece = (file: string) => {
+  const [id, n] = file.split("-");
+  const [columns, rows] = n ? sheets[id] : [1, 1];
+  return { src: uri(id), columns, rows, index: n ? Number(n) - 1 : 0 };
 };
 function original(id: string) {
   for (const type of ["png", "jpg", "webp"]) {
@@ -98,33 +129,42 @@ try {
     ...new Set(FAN_CARDS.flatMap((card) => card.images.map((i) => i.file))),
   ];
   for (const file of files) {
-    const [id, piece] = file.split("-");
     const repaint = repaints[file];
-    const [columns, rows] = piece ? sheets[id] : [1, 1];
+    const recolor = recolors[file];
+    const note = notes[file];
     const data = await page.evaluate(
-      async ({ src, columns, rows, index, repaint }) => {
-        const image = new Image();
-        image.src = src;
-        await image.decode();
-        const width = image.naturalWidth / columns;
-        const height = image.naturalHeight / rows;
-        const scale = Math.min(1, 930 / Math.max(width, height / 1.25));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(width * scale);
-        canvas.height = Math.round(height * scale);
-        const context = canvas.getContext("2d")!;
-        context.imageSmoothingQuality = "high";
-        context.drawImage(
-          image,
-          (index % columns) * width,
-          Math.floor(index / columns) * height,
-          width,
-          height,
-          0,
-          0,
-          canvas.width,
-          canvas.height,
-        );
+      async ({ card, repaint, recolor, note }) => {
+        type Piece = typeof card;
+        /** Cuts a card off its sheet, at most 930 wide, or at a given size. */
+        const cut = async (
+          { src, columns, rows, index }: Piece,
+          size?: [number, number],
+        ) => {
+          const image = new Image();
+          image.src = src;
+          await image.decode();
+          const width = image.naturalWidth / columns;
+          const height = image.naturalHeight / rows;
+          const scale = Math.min(1, 930 / Math.max(width, height / 1.25));
+          const canvas = document.createElement("canvas");
+          canvas.width = size?.[0] ?? Math.round(width * scale);
+          canvas.height = size?.[1] ?? Math.round(height * scale);
+          const context = canvas.getContext("2d")!;
+          context.imageSmoothingQuality = "high";
+          context.drawImage(
+            image,
+            (index % columns) * width,
+            Math.floor(index / columns) * height,
+            width,
+            height,
+            0,
+            0,
+            canvas.width,
+            canvas.height,
+          );
+          return { canvas, context };
+        };
+        const { canvas, context } = await cut(card);
         if (repaint) {
           const { size } = repaint;
           const rim = new Image();
@@ -166,14 +206,141 @@ try {
           }
           context.putImageData(pixels, ...repaint.at);
         }
+        if (recolor) {
+          const W = canvas.width;
+          const H = canvas.height;
+          const read = (c: CanvasRenderingContext2D) =>
+            c.getImageData(0, 0, W, H).data;
+          const card = context.getImageData(0, 0, W, H);
+          const T = card.data;
+          const F = read((await cut(recolor.from, [W, H])).context);
+          const B = read((await cut(recolor.to, [W, H])).context);
+          // Places on the 600×850 facility frame, scaled to this card.
+          const X = (x: number) => Math.round((x * W) / 600);
+          const Y = (y: number) => Math.round((y * H) / 850);
+          const light = (d: Uint8ClampedArray, i: number) =>
+            0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+          /** The paper: below the burnt edge of the torn picture. */
+          const paper = (d: Uint8ClampedArray) => {
+            const edge = Array.from({ length: W }, (_, x) => {
+              let y = Y(612);
+              while (y > Y(480) && light(d, (y * W + x) * 4) > 110) y--;
+              return y;
+            });
+            const inside = new Uint8Array(W * H);
+            for (let x = 0; x < W; x++) {
+              // A dark speck on the paper stops a column early; not its neighbours.
+              const top = Math.min(
+                ...edge.slice(Math.max(0, x - X(6)), x + X(6) + 1),
+              );
+              for (let y = top; y < Y(782); y++) inside[y * W + x] = 1;
+            }
+            return inside;
+          };
+          // The title band, and the score hexagon where the two prints differ,
+          // grown over the digit and the title.
+          const seed = new Uint8Array(W * H);
+          for (let y = 0; y < Y(135); y++)
+            for (let x = 0; x < W; x++) {
+              const i = (y * W + x) * 4;
+              const apart =
+                Math.abs(F[i] - B[i]) +
+                Math.abs(F[i + 1] - B[i + 1]) +
+                Math.abs(F[i + 2] - B[i + 2]);
+              if (apart > 30 || (y >= Y(20) && y < Y(97) && x < X(455)))
+                seed[y * W + x] = 1;
+            }
+          const band = new Uint8Array(seed);
+          const reach = X(6);
+          for (let y = 0; y < Y(135); y++)
+            for (let x = 0; x < W; x++)
+              if (seed[y * W + x])
+                for (let dy = -reach; dy <= reach; dy++)
+                  for (let dx = -reach; dx <= reach; dx++) {
+                    const yy = y + dy;
+                    const xx = x + dx;
+                    if (yy >= 0 && yy < H && xx >= 0 && xx < W)
+                      band[yy * W + xx] = 1;
+                  }
+          // How each colour on the frame changes: the mean shift per colour bin,
+          // kept only for colours seen often enough.
+          const N = 16;
+          const step = 256 / N;
+          const bins = N * N * N;
+          const sum = new Float64Array(bins * 3);
+          const seen = new Float64Array(bins);
+          const bin = (r: number, g: number, b: number) =>
+            (Math.floor(r / step) * N + Math.floor(g / step)) * N +
+            Math.floor(b / step);
+          const learnt = paper(F);
+          for (let p = 0; p < W * H; p++)
+            if (band[p] || learnt[p]) {
+              const i = p * 4;
+              const k = bin(F[i], F[i + 1], F[i + 2]);
+              seen[k]++;
+              for (let c = 0; c < 3; c++) sum[k * 3 + c] += B[i + c] - F[i + c];
+            }
+          const known = seen.map((n) => (n >= 12 ? 1 : 0));
+          const shift = sum.map((v, j) =>
+            known[Math.floor(j / 3)] ? v / seen[Math.floor(j / 3)] : 0,
+          );
+          /** Blends the eight nearest known bins; null where none is known. */
+          const change = (r: number, g: number, b: number) => {
+            const at = (v: number) =>
+              Math.min(N - 1.001, Math.max(0, v / step - 0.5));
+            const f = [at(r), at(g), at(b)];
+            const o = f.map(Math.floor);
+            let weight = 0;
+            const out = [0, 0, 0];
+            for (let corner = 0; corner < 8; corner++) {
+              const d = [corner & 1, (corner >> 1) & 1, (corner >> 2) & 1];
+              const w = d.reduce(
+                (all, on, c) => all * (on ? f[c] - o[c] : 1 - f[c] + o[c]),
+                1,
+              );
+              const k = ((o[0] + d[0]) * N + o[1] + d[1]) * N + o[2] + d[2];
+              if (!known[k]) continue;
+              weight += w;
+              for (let c = 0; c < 3; c++) out[c] += w * shift[k * 3 + c];
+            }
+            return weight > 0.01 ? out.map((v) => v / weight) : null;
+          };
+          const below = paper(T);
+          for (let p = 0; p < W * H; p++) {
+            const onPaper = below[p] && !band[p];
+            if (!onPaper && !band[p]) continue;
+            const i = p * 4;
+            const [r, g, b] = [T[i], T[i + 1], T[i + 2]];
+            const same =
+              Math.abs(r - F[i]) +
+              Math.abs(g - F[i + 1]) +
+              Math.abs(b - F[i + 2]);
+            if (onPaper && same < 24) {
+              for (let c = 0; c < 3; c++) T[i + c] += B[i + c] - F[i + c];
+              continue;
+            }
+            if (onPaper && Math.max(r, g, b) - Math.min(r, g, b) > 50) continue;
+            const by = change(r, g, b);
+            if (by) for (let c = 0; c < 3; c++) T[i + c] += by[c];
+          }
+          context.putImageData(card, 0, 0);
+        }
+        if (note) {
+          await document.fonts.load(`bold ${note.size}px "Microsoft YaHei"`);
+          context.font = `bold ${note.size}px "Microsoft YaHei", sans-serif`;
+          context.fillStyle = "#1c1c1c";
+          context.fillText(note.text, ...note.at);
+        }
         return canvas.toDataURL("image/webp", 0.9).split(",")[1];
       },
       {
-        src: uri(id),
-        columns,
-        rows,
-        index: piece ? Number(piece) - 1 : 0,
+        card: piece(file),
         repaint: repaint && { ...repaint, rim: uri(repaint.rim) },
+        recolor: recolor && {
+          from: piece(recolor.from),
+          to: piece(recolor.to),
+        },
+        note,
       },
     );
     writeFileSync(resolve(out, `${file}.webp`), Buffer.from(data, "base64"));

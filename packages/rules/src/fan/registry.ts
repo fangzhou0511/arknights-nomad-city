@@ -12,6 +12,7 @@ import { commandAnnex } from "./cards/command-annex.ts";
 import { executorAlter } from "./cards/executor-alter.ts";
 import { fiammetta } from "./cards/fiammetta.ts";
 import { improvedBurner } from "./cards/improved-burner.ts";
+import { tradeStreet } from "./cards/trade-street.ts";
 import { heidi } from "./cards/heidi.ts";
 import { hoolheyak } from "./cards/hoolheyak.ts";
 import { investmentZoning } from "./cards/investment-zoning.ts";
@@ -50,4 +51,5 @@ export const FAN_MODULES: FanModule[] = [
   investmentZoning,
   pioneerInsurance,
   improvedBurner,
+  tradeStreet,
 ];

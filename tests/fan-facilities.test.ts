@@ -18,6 +18,7 @@ const MARKET = "fan-black-market";
 const CANNON = "fan-city-cannon";
 const ANNEX = "fan-command-annex";
 const BEACH = "fan-artificial-beach";
+const STREET = "fan-trade-street";
 const OFFICES = ["blue", "yellow", "red"].map((c) => `fan-office-tower-${c}`);
 const chosen = FAN_CARDS.filter((c) => c.category === "facility").map(
   (c) => c.id,
@@ -58,7 +59,7 @@ const build = (s: GameState, id: string, mode = "cash") =>
   choose(offers(s), `${id}@t:0:${mode}`);
 
 describe("同人设施的牌面", () => {
-  it("五种设施都已实装，张数与选卡窗口写的一致", () => {
+  it("六种设施都已实装，张数与选卡窗口写的一致", () => {
     expect(chosen.every(fanReady)).toBe(true);
     const copies = Object.fromEntries(
       FACILITIES.filter((f) => isFanId(f.id)).map((f) => [f.id, f.copies]),
@@ -69,6 +70,7 @@ describe("同人设施的牌面", () => {
       [CANNON]: 2,
       [ANNEX]: 1,
       [BEACH]: 1,
+      [STREET]: 1,
     });
   });
   it("没选时不进牌堆；选了之后牌堆总数不变", () => {
@@ -87,10 +89,19 @@ describe("同人设施的牌面", () => {
       expect(mixed).toHaveLength(plain.length);
       for (const id of mixed.filter(isFanId)) seen.add(id);
     }
-    expect(seen.size).toBe(9);
+    expect(seen.size).toBe(10);
+  });
+  it("人工海滩和商贸大街按蓝色牌面算", () => {
+    expect(FACILITY_BY_ID[BEACH].color).toBe("blue");
+    expect(FACILITY_BY_ID[STREET]).toMatchObject({
+      color: "blue",
+      cost: { rock: 1, ore: 2, iron: 1 },
+      cashCost: 12,
+      points: 1,
+    });
   });
   it("两种付款方式都按牌面收费，建成得到牌面分数", () => {
-    for (const id of [...OFFICES, MARKET, CANNON, ANNEX])
+    for (const id of [...OFFICES, MARKET, CANNON, ANNEX, STREET])
       for (const mode of ["cash", "resources"]) {
         const card = FACILITY_BY_ID[id];
         const s = build(table([id]), id, mode);
@@ -151,6 +162,69 @@ describe("“非法”黑市", () => {
     expect(broke.log.some((l) => l.text.includes("金券不足，没有在黑市"))).toBe(
       true,
     );
+  });
+});
+
+describe("商贸大街", () => {
+  const settle = (s: GameState) => {
+    while (s.decision?.kind === "fan:trade") s = choose(s, "done");
+    return s;
+  };
+  it("按单价买入或卖出，买卖可以穿插，随时停手", () => {
+    let s = build(
+      table([STREET], { rock: 2, ore: 0, iron: 1, cash: 22 }),
+      STREET,
+    );
+    expect(wallet(s)).toMatchObject({ rock: 2, ore: 0, iron: 1, cash: 10 });
+    expect(s.decision!.kind).toBe("fan:trade");
+    expect(s.decision!.title).toContain("商贸大街");
+    expect(ids(s)).toEqual([
+      "done",
+      ...["1", "2", "3"].map((n) => `buy:rock:${n}`),
+      ...["1", "2"].map((n) => `sell:rock:${n}`),
+      ...["1", "2", "3"].map((n) => `buy:ore:${n}`),
+      ...["1", "2"].map((n) => `buy:iron:${n}`),
+      "sell:iron:1",
+    ]);
+    s = choose(s, "sell:iron:1");
+    expect(wallet(s)).toMatchObject({ iron: 0, cash: 14 });
+    s = choose(s, "buy:ore:4");
+    expect(wallet(s)).toMatchObject({ ore: 4, cash: 2 });
+    s = choose(s, "sell:rock:2");
+    expect(wallet(s)).toMatchObject({ rock: 0, cash: 8 });
+    // Each resource goes one way per visit: no buying back what was sold.
+    expect(ids(s).filter((id) => id !== "done")).toEqual([
+      "buy:ore:1",
+      "buy:ore:2",
+    ]);
+    s = choose(s, "done");
+    expect(s.decision?.kind).not.toBe("fan:trade");
+    expect(wallet(s)).toMatchObject({ rock: 0, ore: 4, iron: 0, cash: 8 });
+  });
+  it("卖出也列出最多的数量；至纯源石不能买卖", () => {
+    const s = build(table([STREET], { rock: 9, cash: 12 }), STREET);
+    expect(ids(s)).toContain("sell:rock:9");
+    expect(ids(s).some((id) => id.includes("prime"))).toBe(false);
+    expect(wallet(settle(s)).prime).toBe(3);
+  });
+  it("人机买卖后一定会停下", () => {
+    let s = build(
+      table([STREET], { rock: 4, ore: 4, iron: 4, cash: 42 }),
+      STREET,
+    );
+    for (let n = 0; s.decision?.kind === "fan:trade"; n++) {
+      expect(n).toBeLessThan(20);
+      s = applyCommand(s, "p0", chooseBotCommand(projectView(s, "p0"))!);
+    }
+  });
+  it("没有金券和基础资源时直接结束", () => {
+    const s = build(
+      table([STREET], { rock: 1, ore: 2, iron: 1, cash: 0 }),
+      STREET,
+      "resources",
+    );
+    expect(s.decision?.kind).not.toBe("fan:trade");
+    expect(s.log.some((l) => l.text.includes("没有在商贸大街交易"))).toBe(true);
   });
 });
 
