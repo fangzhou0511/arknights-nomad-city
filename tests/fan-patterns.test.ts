@@ -6,13 +6,21 @@ import {
   patternMatches,
   projectView,
 } from "../packages/rules/src/engine.ts";
-import { FACILITIES, FACILITY_BY_ID } from "../packages/rules/src/data.ts";
+import {
+  FACILITIES,
+  FACILITY_BY_ID,
+  PATTERN_BY_ID,
+  specialReady,
+} from "../packages/rules/src/data.ts";
 import { chooseBotCommand } from "../packages/rules/src/bot.ts";
 import type { GameState } from "../packages/rules/src/types.ts";
 
 const SMALL = "fan-small-platform";
 const LARGE = "fan-large-platform";
 const EXPANSION = "fan-city-expansion";
+const ZONING = "fan-investment-zoning";
+const INSURANCE = "fan-pioneer-insurance";
+const BURNER = "fan-improved-burner";
 
 function choose(s: GameState, id: string) {
   const o = s.decision?.options.find((v) => v.id === id);
@@ -201,6 +209,125 @@ describe("城建开拓区（同人）", () => {
   });
 });
 
+/** Answers every question with its first option, but stops at these kinds. */
+function settle(s: GameState, stop: string[] = []) {
+  while (s.decision && !stop.includes(s.decision.kind))
+    s = choose(s, s.decision.options[0].id);
+  return s;
+}
+const wildRow = (id: string, left: string) => {
+  const s = table([]);
+  return (middle: string) => {
+    s.players[0].built = city({ "0": left, "1": middle, "2": BLUE });
+    return patternMatches(s.players[0], id).length;
+  };
+};
+
+describe("产业投资区划与拓荒保障机构", () => {
+  it("中间的彩虹格只认彩色设施", () => {
+    for (const [id, left] of [
+      [ZONING, RED],
+      [INSURANCE, YELLOW],
+    ]) {
+      const forms = wildRow(id, left);
+      expect(forms("core"), id).toBe(1);
+      expect(forms(YELLOW), id).toBe(0);
+    }
+  });
+  it("金券不够时不能使用，够了才列出", () => {
+    for (const [id, price] of [
+      [ZONING, 6],
+      [INSURANCE, 13],
+    ] as const) {
+      const s = table([{ id }]);
+      s.players[0].wallet.cash = price - 1;
+      expect(canUse(s, id), id).toBe(false);
+      expect(specialReady(PATTERN_BY_ID[id], () => false)).toBe(false);
+      s.players[0].wallet.cash = price;
+      expect(canUse(s, id), id).toBe(true);
+    }
+  });
+  it("产业投资区划：付 6 金券，提升一家企业，再执行一次非特殊主要行动", () => {
+    let s = special(table([{ id: ZONING }, { id: SMALL }]), ZONING);
+    expect(wallet(s).cash).toBe(94);
+    expect(s.decision!.title).toContain("产业投资区划");
+    const company = s.decision!.options[0].id;
+    const level = s.players[0].enterprise[company];
+    s = settle(choose(s, company));
+    expect(s.players[0].enterprise[company]).toBe(level + 1);
+    expect(s.mainRemaining).toBe(1);
+    expect(canUse(s, SMALL)).toBe(false);
+    expect(getLegalActions(s, "p0").some((a) => a.id === "build")).toBe(true);
+    expect(s.players[0].claims[0].cooldown).toBe(1);
+  });
+  it("拓荒保障机构：付 13 金券得 1 分，再执行一次非特殊主要行动", () => {
+    const s = special(table([{ id: INSURANCE }, { id: SMALL }]), INSURANCE);
+    expect(wallet(s)).toMatchObject({ cash: 87, score: 11 });
+    expect(s.mainRemaining).toBe(1);
+    expect(canUse(s, SMALL)).toBe(false);
+    expect(canUse(s, INSURANCE)).toBe(false);
+  });
+});
+
+describe("改良动力燃烧室", () => {
+  const moved = (s: GameState) =>
+    s.log
+      .filter((l) => l.text.startsWith("改良动力燃烧室：城市移动后"))
+      .map((l) => l.text);
+  /** Moves p0's city by the main action and counts the resource questions. */
+  function move(s: GameState) {
+    s = applyCommand(s, "p0", { type: "main", action: "city" });
+    let asked = 0;
+    for (;;) {
+      s = settle(s, ["fan:resource"]);
+      if (!s.decision) return { s, asked };
+      expect(s.decision.options.map((o) => o.id)).toEqual([
+        "rock",
+        "ore",
+        "iron",
+      ]);
+      asked++;
+      s = choose(s, "iron");
+    }
+  }
+  it("没有特殊行动，也不能被借用", () => {
+    expect(canUse(table([{ id: BURNER }]), BURNER)).toBe(false);
+    expect(specialReady(PATTERN_BY_ID[BURNER], () => true)).toBe(false);
+  });
+  it("城市移动后，自己每个标记得 2 金券和任选 1 个基础资源", () => {
+    for (const markers of [1, 2]) {
+      const s = table(Array.from({ length: markers }, () => ({ id: BURNER })));
+      // Other seats' markers on the card do not count.
+      s.players[1].claims = [{ patternId: BURNER, cooldown: 0, uses: -1 }];
+      const after = move(s);
+      expect(after.asked).toBe(markers);
+      const answers = after.s.log.filter((l) =>
+        l.text.startsWith("改良动力燃烧室：选择 1 个基础资源"),
+      );
+      expect(answers).toHaveLength(markers);
+      expect(moved(after.s)).toEqual([
+        `改良动力燃烧室：城市移动后，按 ${markers} 个标记获得奖励`,
+      ]);
+      const at = after.s.log.findIndex((l) =>
+        l.text.startsWith("改良动力燃烧室"),
+      );
+      expect(after.s.log[at + 1].text).toBe(`获得 ${2 * markers} 金券`);
+    }
+  });
+  it("牌效果带来的免费城市移动也算，没宣告就没有", () => {
+    let s = table([{ id: "efficient", uses: 2 }, { id: BURNER }]);
+    s = settle(special(s, "efficient"), ["fan:resource"]);
+    let asked = 0;
+    while (s.decision) {
+      asked++;
+      s = settle(choose(s, "rock"), ["fan:resource"]);
+    }
+    expect(asked).toBe(2);
+    expect(moved(s)).toHaveLength(2);
+    expect(move(table([])).asked).toBe(0);
+  });
+});
+
 describe("同人样式的完整对局", () => {
   it("人机会宣告并使用，能打到终局；中途存盘读回不受影响", () => {
     const used = new Set<string>();
@@ -226,5 +353,38 @@ describe("同人样式的完整对局", () => {
       expect(s.queue).toEqual([]);
     }
     expect([...used].sort()).toEqual([EXPANSION, LARGE, SMALL]);
+  }, 120000);
+  it("085 的三张样式也能由人机宣告、使用并打到终局", () => {
+    const used = new Set<string>();
+    let incomes = 0;
+    for (const oripathy of [false, true]) {
+      let s = createGame(
+        ["a", "b", "c"].map((id) => ({ id, name: id })),
+        { expansion: true, oripathy, seed: 331 },
+      );
+      s.patterns = [ZONING, INSURANCE, BURNER];
+      for (const p of s.players)
+        p.claims = [ZONING, INSURANCE, BURNER].map((patternId) => ({
+          patternId,
+          cooldown: 0,
+          uses: -1,
+        }));
+      for (let n = 0; s.phase !== "finished"; n++) {
+        expect(n).toBeLessThan(6000);
+        s = JSON.parse(JSON.stringify(s)) as GameState;
+        const id = s.players.find(
+          (p) => projectView(s, p.id).actions.length > 0,
+        )!.id;
+        const command = chooseBotCommand(projectView(s, id))!;
+        if (command.type === "special") used.add(command.patternId!);
+        s = applyCommand(s, id, command);
+      }
+      expect(s.queue).toEqual([]);
+      incomes += s.log.filter((l) => l.text.includes("城市移动后")).length;
+    }
+    // The bots weigh fan specials by their generic rules (bot tuning is on
+    // hold); they reach for 产业投资区划 but pass on the dearer 拓荒保障机构.
+    expect(used.has(ZONING)).toBe(true);
+    expect(incomes).toBeGreaterThan(0);
   }, 120000);
 });

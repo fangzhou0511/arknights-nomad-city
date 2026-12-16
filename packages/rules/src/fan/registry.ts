@@ -11,11 +11,14 @@ import { cityExpansion } from "./cards/city-expansion.ts";
 import { commandAnnex } from "./cards/command-annex.ts";
 import { executorAlter } from "./cards/executor-alter.ts";
 import { fiammetta } from "./cards/fiammetta.ts";
+import { improvedBurner } from "./cards/improved-burner.ts";
 import { heidi } from "./cards/heidi.ts";
 import { hoolheyak } from "./cards/hoolheyak.ts";
+import { investmentZoning } from "./cards/investment-zoning.ts";
 import { largePlatform } from "./cards/large-platform.ts";
 import { mizuki } from "./cards/mizuki.ts";
 import { officeTower } from "./cards/office-tower.ts";
+import { pioneerInsurance } from "./cards/pioneer-insurance.ts";
 import { proviso } from "./cards/proviso.ts";
 import { smallPlatform } from "./cards/small-platform.ts";
 import { theresa } from "./cards/theresa.ts";
@@ -44,4 +47,7 @@ export const FAN_MODULES: FanModule[] = [
   theresa,
   casterAgent,
   mizuki,
+  investmentZoning,
+  pioneerInsurance,
+  improvedBurner,
 ];

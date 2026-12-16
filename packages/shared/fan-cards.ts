@@ -129,6 +129,9 @@ export const FAN_CARDS: FanCard[] = [
   pattern("086-1", "大型采集平台"),
   pattern("325", "小型采集平台"),
   pattern("086-4", "城建开拓区（同人）", "与官方版并存"),
+  pattern("085-5", "产业投资区划"),
+  pattern("085-6", "拓荒保障机构"),
+  pattern("085-2", "改良动力燃烧室", "没有特殊行动"),
 ];
 export const fanImage = (file: string) => `/assets/fan/${file}.webp`;
 

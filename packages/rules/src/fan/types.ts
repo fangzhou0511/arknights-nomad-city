@@ -49,10 +49,23 @@ export type FanEvent =
 
 export type FanPattern = {
   card: Pattern;
-  /** The special action, as engine steps in order. */
-  special: (ctx: FanContext & { markers: number }) => Step[];
+  /**
+   * Paid first when the special action starts. A player who cannot pay it is
+   * not offered the action.
+   */
+  cost?: Reward;
+  /**
+   * The special action, as engine steps in order. Left out when the card has
+   * none and only works once declared.
+   */
+  special?: (ctx: FanContext & { markers: number }) => Step[];
   /** What the special action does this time, for buttons and the journal. */
-  specialText: (markers: number) => string;
+  specialText?: (markers: number) => string;
+  /**
+   * After every city move of a player who declared the card, re-docking
+   * excepted. `markers` counts that player's own markers on it.
+   */
+  afterCityMove?: (ctx: FanContext & { markers: number }) => Step[];
   /** Shown beside each declarer when more markers make the action stronger. */
   declaredText?: (markers: number) => string;
 };

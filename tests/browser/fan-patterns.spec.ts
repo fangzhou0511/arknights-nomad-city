@@ -101,3 +101,64 @@ test("同人城市样式：供应窗口、付费采集、额外主要行动与�
   await expect(patterns).toContainText("宣告 2 次 · 执行建造 2 张");
   await shot("supply");
 });
+
+test("085 的同人样式：付费特殊行动只在付得起时列出，燃烧室只显示宣告效果", async ({
+  page,
+}, info) => {
+  test.setTimeout(90000);
+  const { id } = await fixture(page, "actions", 2);
+  const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  try {
+    const room = store.get(id)!;
+    const g = room.game!;
+    g.patterns = [
+      "fan-investment-zoning",
+      "fan-pioneer-insurance",
+      "fan-improved-burner",
+    ];
+    g.players[0].claims = [
+      { patternId: "fan-investment-zoning", cooldown: 0, uses: -1 },
+      { patternId: "fan-pioneer-insurance", cooldown: 0, uses: -1 },
+      { patternId: "fan-improved-burner", cooldown: 0, uses: -1 },
+      { patternId: "fan-improved-burner", cooldown: 0, uses: -1 },
+    ];
+    // Enough for 产业投资区划 (6) but not 拓荒保障机构 (13).
+    g.players[0].wallet = {
+      rock: 5,
+      ore: 5,
+      iron: 5,
+      prime: 0,
+      cash: 10,
+      score: 10,
+    };
+    g.decision = null;
+    room.revision++;
+    store.save(room);
+  } finally {
+    store.close();
+  }
+  await page.reload();
+  const shot = (name: string) =>
+    page.screenshot({
+      path: `test-results/${info.project.name}-fan-pattern-085-${name}.png`,
+      animations: "disabled",
+    });
+
+  await page.getByRole("button", { name: "进行行动" }).click();
+  const specials = page.locator(".special-action-label");
+  await expect(specials).toHaveCount(1);
+  await expect(specials).toContainText("产业投资区划");
+  await expect(specials).toContainText("付 6 金券");
+  await shot("actions");
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("button", { name: "设施供应与城市样式", exact: true })
+    .click();
+  const patterns = page.locator(".supply-patterns");
+  await patterns.scrollIntoViewIfNeeded();
+  await expect(patterns).toContainText("改良动力燃烧室");
+  await expect(patterns).toContainText(
+    "宣告 2 次 · 城市移动后得 4 金券和 2 个基础资源",
+  );
+  await shot("supply");
+});

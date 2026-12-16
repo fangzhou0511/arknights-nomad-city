@@ -10,9 +10,11 @@ import { COMPLETE_RHINE_RULES } from "./original-labs.ts";
 import {
   FAN_FACILITIES,
   FAN_FACILITY_TEXT,
+  FAN_PASSIVE_PATTERNS,
   FAN_PATTERNS,
   FAN_ROLES,
   fanFacilityNote,
+  fanSpecialCost,
 } from "./fan/index.ts";
 export const RULES_VERSION = "founders-2023.1";
 /** Printed maps: four players open at 4, three at 5; two-player appendix p.23 overrides to 6. */
@@ -585,6 +587,25 @@ export type Pattern = {
   effect: string;
   description: string;
 };
+/** Patterns that only work once declared, without a special action. */
+const NO_SPECIAL = new Set([
+  "relay",
+  "o-emerging",
+  "o-management",
+  ...FAN_PASSIVE_PATTERNS,
+]);
+/**
+ * Whether a player may start this pattern's special action: the card has one,
+ * and the player can pay what a fan card asks before it starts.
+ */
+export function specialReady(
+  pattern: Pattern,
+  canPay: (cost: Reward) => boolean,
+) {
+  if (NO_SPECIAL.has(pattern.effect)) return false;
+  const cost = fanSpecialCost(pattern.id);
+  return !cost || canPay(cost);
+}
 export const PATTERNS: Pattern[] = [
   ...ORIPATHY_PATTERNS,
   ...FAN_PATTERNS,

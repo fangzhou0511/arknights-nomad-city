@@ -43,7 +43,7 @@
 
 ## 新卡开发手册
 
-四类卡共用一套编译时插件接口。当前有 21 个选卡条目，含 11 张角色、5 种设施、3 张城市样式和 2 位企业家。一个条目可以带多种颜色或附属牌。新增普通卡时，通常只需改选卡目录、插件文件、注册表和对应测试，图片单独准备。
+四类卡共用一套编译时插件接口。当前有 24 个选卡条目，含 11 张角色、5 种设施、6 张城市样式和 2 位企业家。一个条目可以带多种颜色或附属牌。新增普通卡时，通常只需改选卡目录、插件文件、注册表和对应测试，图片单独准备。
 
 | 你要做什么         | 从哪里开始                                                                               | 完成后检查什么                                      |
 | ------------------ | ---------------------------------------------------------------------------------------- | --------------------------------------------------- |
@@ -62,12 +62,12 @@
 
 ### 按类型找实例
 
-| 类型     | 最接近的现有插件                                                  | 最少需要填写                                   | 常见变化                                                                                                                                       |
-| -------- | ----------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| 角色     | [海蒂](../packages/rules/src/fan/cards/heidi.ts)                  | `roles[].card`、`skills`、`strategy`、`tactic` | [空弦](../packages/rules/src/fan/cards/archetto.ts) 的骰子与持续事件、[温米](../packages/rules/src/fan/cards/warmie.ts) 的移动修正             |
-| 设施     | [高档写字楼](../packages/rules/src/fan/cards/office-tower.ts)     | `facilities[].card`，含颜色、价格、分数、份数  | [黑市](../packages/rules/src/fan/cards/black-market.ts) 的多步选择、[人工海滩](../packages/rules/src/fan/cards/artificial-beach.ts) 的费用调整 |
-| 城市样式 | [小型采集平台](../packages/rules/src/fan/cards/small-platform.ts) | `patterns[].card`、`special`、`specialText`    | [城建开拓区](../packages/rules/src/fan/cards/city-expansion.ts) 根据宣告标记数改变效果和提示                                                   |
-| 企业家   | [代理人](../packages/rules/src/fan/cards/caster-agent.ts)         | `expert`、能力牌、四组双面抉择、行动与结算     | [水月](../packages/rules/src/fan/cards/mizuki.ts) 的指令卡、样式说明和特殊建设位置                                                             |
+| 类型     | 最接近的现有插件                                                  | 最少需要填写                                   | 常见变化                                                                                                                                                                                                                                                                                                    |
+| -------- | ----------------------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 角色     | [海蒂](../packages/rules/src/fan/cards/heidi.ts)                  | `roles[].card`、`skills`、`strategy`、`tactic` | [空弦](../packages/rules/src/fan/cards/archetto.ts) 的骰子与持续事件、[温米](../packages/rules/src/fan/cards/warmie.ts) 的移动修正                                                                                                                                                                          |
+| 设施     | [高档写字楼](../packages/rules/src/fan/cards/office-tower.ts)     | `facilities[].card`，含颜色、价格、分数、份数  | [黑市](../packages/rules/src/fan/cards/black-market.ts) 的多步选择、[人工海滩](../packages/rules/src/fan/cards/artificial-beach.ts) 的费用调整                                                                                                                                                              |
+| 城市样式 | [小型采集平台](../packages/rules/src/fan/cards/small-platform.ts) | `patterns[].card`、`special`、`specialText`    | [城建开拓区](../packages/rules/src/fan/cards/city-expansion.ts) 根据宣告标记数改变效果和提示；[产业投资区划](../packages/rules/src/fan/cards/investment-zoning.ts) 用 `cost` 写必付费用；[改良动力燃烧室](../packages/rules/src/fan/cards/improved-burner.ts) 没有 `special`，用 `afterCityMove` 写被动收益 |
+| 企业家   | [代理人](../packages/rules/src/fan/cards/caster-agent.ts)         | `expert`、能力牌、四组双面抉择、行动与结算     | [水月](../packages/rules/src/fan/cards/mizuki.ts) 的指令卡、样式说明和特殊建设位置                                                                                                                                                                                                                          |
 
 ### 目录、注册和本局选择
 
@@ -133,38 +133,40 @@ fan/cards/*.ts        每张卡的数据和效果，通过 api 调用引擎函�
 
 ### 引擎调用插件
 
-| 函数                                          | 谁在用                             | 作用                                     |
-| --------------------------------------------- | ---------------------------------- | ---------------------------------------- |
-| `FAN_PATTERNS`、`FAN_FACILITIES`、`FAN_ROLES` | `data.ts`                          | 把同人样式、设施、角色并入官方牌表       |
-| `FAN_FACILITY_TEXT`、`fanFacilityNote(id)`    | `data.ts`                          | 设施的入场说明和补充说明                 |
-| `FAN_ROLE_SKILLS`、`fanRoleLasting(id)`       | `role-skills.ts`、`role-status.ts` | 角色的技能名与持续状态说明               |
-| `fanContent(chosen)`                          | `createGame`                       | 选中的卡各往牌池加什么                   |
-| `fanSpecial(…)`                               | `engine.ts` 的 `special` 步骤      | 取得样式的特殊行动                       |
-| `fanEntry(…)`                                 | `engine.ts` 的 `entrySteps`        | 取得设施的入场效果                       |
-| `fanRoleSteps(…)`                             | `engine.ts` 的 `roleSteps`         | 取得角色的策略或计谋效果                 |
-| `fanRoleCleanup(…)`                           | `engine.ts` 的 `cleanup`           | 将持续角色效果排入收尾顺序               |
-| `fanRoleReactions(…)`                         | 引擎执行实际行动时                 | 让当前持续角色响应行动                   |
-| `fanMainCityMove(…)`                          | 主要行动列表和地图落点             | 取得主要行动的移动费用和航道放置规则     |
-| `fanCost(…)`                                  | `engine.ts` 的 `buildOptions`      | 修改建造费用，资源和金券两种付款都会经过 |
-| `executeFan(…)`                               | `engine.ts` 的 `execute`           | 执行以 `fan:` 开头的步骤                 |
-| `fanSpecialText(…)`                           | `special-label.ts`                 | 行动按钮和日志的说明                     |
-| `fanDeclaredText(…)`                          | `SupplyWindow.tsx`                 | 供应窗口里，宣告次数旁的说明             |
-| `fanReady(id)`                                | `fan-cards.ts`                     | 这张卡是否已实装                         |
-| `isFanId(id)`                                 | 引擎、工具和测试                   | 是否为同人卡的规则编号                   |
+| 函数                                          | 谁在用                             | 作用                                                     |
+| --------------------------------------------- | ---------------------------------- | -------------------------------------------------------- |
+| `FAN_PATTERNS`、`FAN_FACILITIES`、`FAN_ROLES` | `data.ts`                          | 把同人样式、设施、角色并入官方牌表                       |
+| `FAN_FACILITY_TEXT`、`fanFacilityNote(id)`    | `data.ts`                          | 设施的入场说明和补充说明                                 |
+| `FAN_ROLE_SKILLS`、`fanRoleLasting(id)`       | `role-skills.ts`、`role-status.ts` | 角色的技能名与持续状态说明                               |
+| `fanContent(chosen)`                          | `createGame`                       | 选中的卡各往牌池加什么                                   |
+| `fanSpecial(…)`                               | `engine.ts` 的 `special` 步骤      | 取得样式的特殊行动，有 `cost` 时先付费                   |
+| `fanSpecialCost(id)`、`FAN_PASSIVE_PATTERNS`  | `data.ts` 的 `specialReady`        | 付不起或没有特殊行动的样式不列出，也不能被借用或额外使用 |
+| `fanAfterCityMove(…)`                         | `engine.ts` 的 `relocate` 步骤     | 城市实际移动后结算样式的被动收益，重新停靠不算           |
+| `fanEntry(…)`                                 | `engine.ts` 的 `entrySteps`        | 取得设施的入场效果                                       |
+| `fanRoleSteps(…)`                             | `engine.ts` 的 `roleSteps`         | 取得角色的策略或计谋效果                                 |
+| `fanRoleCleanup(…)`                           | `engine.ts` 的 `cleanup`           | 将持续角色效果排入收尾顺序                               |
+| `fanRoleReactions(…)`                         | 引擎执行实际行动时                 | 让当前持续角色响应行动                                   |
+| `fanMainCityMove(…)`                          | 主要行动列表和地图落点             | 取得主要行动的移动费用和航道放置规则                     |
+| `fanCost(…)`                                  | `engine.ts` 的 `buildOptions`      | 修改建造费用，资源和金券两种付款都会经过                 |
+| `executeFan(…)`                               | `engine.ts` 的 `execute`           | 执行以 `fan:` 开头的步骤                                 |
+| `fanSpecialText(…)`                           | `special-label.ts`                 | 行动按钮和日志的说明                                     |
+| `fanDeclaredText(…)`                          | `SupplyWindow.tsx`                 | 供应窗口里，宣告次数旁的说明                             |
+| `fanReady(id)`                                | `fan-cards.ts`                     | 这张卡是否已实装                                         |
+| `isFanId(id)`                                 | 引擎、工具和测试                   | 是否为同人卡的规则编号                                   |
 
 ### 插件调用引擎
 
 效果函数收到一个 `ctx`（类型 `FanContext`）：
 
-| 字段                | 内容                                            |
-| ------------------- | ----------------------------------------------- |
-| `state`             | 当前对局                                        |
-| `id`、`player`      | 执行效果的玩家                                  |
-| `data`              | 排入这个步骤时带的数据                          |
-| `api`               | 引擎函数，见下表                                |
-| `step(name, data?)` | 生成一个本卡自己的步骤                          |
-| `markers`           | 仅样式的 `special` 有：玩家在这张样式上的标记数 |
-| `cell`              | 仅设施的 `entry` 有：设施建在哪一格             |
+| 字段                | 内容                                                                   |
+| ------------------- | ---------------------------------------------------------------------- |
+| `state`             | 当前对局                                                               |
+| `id`、`player`      | 执行效果的玩家                                                         |
+| `data`              | 排入这个步骤时带的数据                                                 |
+| `api`               | 引擎函数，见下表                                                       |
+| `step(name, data?)` | 生成一个本卡自己的步骤                                                 |
+| `markers`           | 仅样式的 `special` 和 `afterCityMove` 有：玩家自己在这张样式上的标记数 |
+| `cell`              | 仅设施的 `entry` 有：设施建在哪一格                                    |
 
 常用的 `api` 函数如下，完整清单是 [oripathy-effects.ts](../packages/rules/src/oripathy-effects.ts) 里的 `OripathyRuntime`，官方感染者扩展用的是同一套。
 
@@ -288,13 +290,13 @@ export const smallPlatform: FanModule = {
 | 角色   | 已接 `ROLES`、`roleSteps`、收尾及事件；城市移动、建设和双用权分别接入对应的合法行动与结算步骤                                                                             |
 | 企业家 | `oripathy-experts.ts` 里挑选、抉择、行动和收尾的步骤；`engine.ts` 的计分。官方名单 `ENTREPRENEURS` 不动，同人的另列一份。水月的指令卡配件单独存放，进食和人之光辉分别计分 |
 
-用户已同意为代理人在 `oripathy-*.ts` 里加入通用入口。企业家由 `FanModule.expert` 提供，附属角色只进入角色查询表，由选中该企业家的玩家领取。
+用户已同意为代理人在 `oripathy-*.ts` 里加入通用入口，也同意把 `oripathy-effects.ts` 里借用样式和额外行动的两处判断改用 `data.ts` 的 `specialReady`。企业家由 `FanModule.expert` 提供，附属角色只进入角色查询表，由选中该企业家的玩家领取。
 
 ## 进度
 
 | 类别     | 卡                                                                                           | 状态   |
 | -------- | -------------------------------------------------------------------------------------------- | ------ |
-| 城市样式 | 小型采集平台、大型采集平台、城建开拓区（同人）                                               | 已完成 |
+| 城市样式 | 小型采集平台、大型采集平台、城建开拓区（同人）、产业投资区划、拓荒保障机构、改良动力燃烧室   | 已完成 |
 | 设施     | 高档写字楼、“非法”黑市、城防炮、附属指挥塔、人工海滩                                         | 已完成 |
 | 角色     | 海蒂、霍尔海雅、菲亚梅塔、阿米娅·术士、伺夜、空弦、圣约送葬人、但书、温米、阿米娅·医疗、魔王 | 已实装 |
 | 企业家   | 开斯特公爵代理人（8 面抉择、3 张灰礼帽）                                                     | 已实装 |
@@ -305,6 +307,9 @@ export const smallPlatform: FanModule = {
 - 小型采集平台：彩虹格可用任意彩色设施，核心指挥塔也算。
 - 大型采集平台：付 16 金券或失去 1 分；额外的主要行动可以是特殊行动；本轮不能用角色。
 - 城建开拓区（同人）：失去 1 分，按标记数建 1 或 2 张，照常付费；付不起第二张时只建 1 张；最后洗牌。
+- 产业投资区划：彩虹格可用任意彩色设施。付得起 6 金券才能使用，使用就付费；选一家企业提升 1 级，再执行一次非特殊主要行动。
+- 拓荒保障机构：彩虹格可用任意彩色设施。付得起 13 金券才能使用，使用就付费；获得 1 分，再执行一次非特殊主要行动。
+- 改良动力燃烧室：没有特殊行动，也不能被借用。城市每次实际移动后，按自己在这张样式上的标记数，每个标记得 2 金券和任选 1 个基础资源；主要行动和牌效果带来的免费移动都算，重新停靠不算，对手的标记不算。
 
 - 高档写字楼：选一家企业提升 1 级。需要企业扩展。
 - “非法”黑市：入场时用金券购买任意数量的资源，源岩 3、源石 3、异铁 4。
@@ -373,6 +378,7 @@ node tools/export-resource-pack.ts
 ```
 
 1. 准备脚本按 `fan-cards.ts` 生成卡图，再把可选人像写到 `apps/web/public/assets/fan/`。同名 WebP 优先并原样复制，PNG 只转格式。缺图跳过，尺寸不符会报出文件名和尺寸，不自动裁切或缩放。脚本保留已有输出，撤销某张图时要同时移走源文件和对应输出。
+   原图是拼版时，在脚本的 `sheets` 写行列数，按 `<编号>-<序号>` 取单张。样式牌上彩虹格中间的黑块写进 `repaints`：`at` 是彩虹格位置，`specks` 取同一张牌上红色或黄色彩色格的位置（蓝格不行），`size` 是格子边长。
 2. 导出脚本从本地素材生成 `.data/releases/resource-packs/nomad-city-<版本>.zip` 和校验文件。图片不进 Git，ZIP 不放入 `apps/web/public/`。新拉的仓库要从仓库外的素材重建。
 3. 使用构建版时重新运行 `pnpm build`，让构建产物包含最新清单。刷新实际游戏页面，在「导入 ZIP」中选择本次导出的文件。浏览器按站点保存资源包，在测试浏览器或其他端口导入不会更新当前站点。若仍显示整张牌，按[资源包版本排查](fan-habits.md#资源包版本排查)核对。
 
@@ -400,12 +406,12 @@ npx playwright test tests/browser/fan-cards.spec.ts tests/browser/fan-patterns.s
 | `tests/fan-registry.test.ts`              | 依赖边界、目录与规则编号、分类、图片路径和附属牌归属 |
 | `tests/fan-disabled.test.ts`              | 空注册表下的本体开局和展示                           |
 | `tests/fan-cards.test.ts`                 | 选卡目录、牌池张数、没选时与原来一致                 |
-| `tests/fan-patterns.test.ts`              | 三张样式的规则和人机整局                             |
+| `tests/fan-patterns.test.ts`              | 六张样式的规则和人机整局                             |
 | `tests/fan-facilities.test.ts`            | 五种设施的规则和人机整局                             |
 | `tests/fan-roles.test.ts`                 | 同人角色的规则、人机整局、随机与回放                 |
 | `tests/fan-roles-remaining.test.ts`       | 持续收尾、事件、移动与建设减费、角色复制和双用权     |
 | `tests/browser/fan-cards.spec.ts`         | 选卡窗口                                             |
-| `tests/browser/fan-patterns.spec.ts`      | 三张样式在对局界面里的流程                           |
+| `tests/browser/fan-patterns.spec.ts`      | 六张样式在对局界面里的流程                           |
 | `tests/browser/fan-facilities.spec.ts`    | 设施在对局界面里的流程                               |
 | `tests/fan-mizuki.test.ts`                | 水月八面、进食、离图与双同人企业家整局回放           |
 | `tests/browser/fan-mizuki.spec.ts`        | 离图建设及档案中的指令卡设施                         |

@@ -12,6 +12,7 @@ import {
   PATTERN_BY_ID,
   RESOURCE_NAMES,
   ROLE_BY_ID,
+  specialReady,
 } from "./data.ts";
 import { specialLabel } from "./special-label.ts";
 import {
@@ -232,9 +233,7 @@ export function executeOripathy(
           .filter(
             (k) =>
               PATTERN_BY_ID[k].level === 1 &&
-              !["relay", "o-emerging", "o-management"].includes(
-                PATTERN_BY_ID[k].effect,
-              ),
+              specialReady(PATTERN_BY_ID[k], (cost) => c.canPay(p, cost)),
           )
           .map((pattern) =>
             o(
@@ -279,9 +278,7 @@ export function executeOripathy(
                 return (
                   !claim.cooldown &&
                   claim.uses !== 0 &&
-                  !["relay", "o-emerging", "o-management"].includes(
-                    pattern.effect,
-                  ) &&
+                  specialReady(pattern, (cost) => c.canPay(p, cost)) &&
                   (pattern.level === 1 ||
                     pattern.effect === "command-center" ||
                     !p.roleUsedThisTurn)

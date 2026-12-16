@@ -16,6 +16,7 @@ import {
   fanEntry,
   fanHasReactions,
   fanMainCityMove,
+  fanAfterCityMove,
   fanRoleCleanup,
   fanRoleLasting,
   fanRoleReactions,
@@ -72,6 +73,7 @@ import {
   VERIFIED_ENTERPRISES,
   boardFor,
   redZoneOpensAt,
+  specialReady,
 } from "./data.ts";
 import { COMPLETE_RHINE_RULES, RHINE_DEPARTMENTS } from "./original-labs.ts";
 import type { OriginalLabReward } from "./original-labs.ts";
@@ -2953,6 +2955,7 @@ function execute(s: GameState, step: Step) {
         next.push(gain(id, { ore: 2 }), task("shift", id));
       if (removed && (s.trackFanCityRemovals || fanMainCityMove(p).placeRoad))
         p.fanCityRemovals = (p.fanCityRemovals ?? 0) + removed;
+      if (!data.dock) next.push(...fanAfterCityMove(s, id, fanRuntime(s)));
       prepend(s, next);
       return;
     }
@@ -4565,7 +4568,7 @@ export function getLegalActions(s: GameState, id: string): LegalAction[] {
         s.extraOnly ||
         claim.cooldown ||
         claim.uses === 0 ||
-        ["relay", "o-emerging", "o-management"].includes(pattern.effect) ||
+        !specialReady(pattern, (cost) => canPay(p, cost)) ||
         (pattern.level === 2 &&
           pattern.effect !== "command-center" &&
           p.roleUsedThisTurn)

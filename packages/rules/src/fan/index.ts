@@ -163,7 +163,7 @@ function context(
     step: (name, with_) => api.task(`fan:${module.id}:${name}`, id, with_),
   };
 }
-/** A fan pattern's special action, or null for any other pattern. */
+/** A fan pattern's special action, its cost first, or null when there is none. */
 export function fanSpecial(
   state: GameState,
   id: string,
@@ -172,12 +172,39 @@ export function fanSpecial(
   api: FanApi,
 ): Step[] | null {
   const found = patternOf(patternId);
-  return found
-    ? found.pattern.special({
+  const special = found?.pattern.special;
+  if (!found || !special) return null;
+  const { cost } = found.pattern;
+  return [
+    ...(cost ? [api.pay(id, cost)] : []),
+    ...special({ ...context(found.module, state, id, api), markers }),
+  ];
+}
+/** Effects of fan patterns that have no special action. */
+export const FAN_PASSIVE_PATTERNS = patterns
+  .filter((v) => !v.pattern.special)
+  .map((v) => v.pattern.card.effect);
+/** What a fan pattern's special action costs before it starts. */
+export const fanSpecialCost = (patternId: string) =>
+  patternOf(patternId)?.pattern.cost;
+/** What the mover's own declared fan patterns do after a city move. */
+export function fanAfterCityMove(
+  state: GameState,
+  id: string,
+  api: FanApi,
+): Step[] {
+  const markers = new Map<string, number>();
+  for (const { patternId } of api.player(state, id).claims)
+    markers.set(patternId, (markers.get(patternId) ?? 0) + 1);
+  return [...markers].flatMap(([patternId, count]) => {
+    const found = patternOf(patternId);
+    return (
+      found?.pattern.afterCityMove?.({
         ...context(found.module, state, id, api),
-        markers,
-      })
-    : null;
+        markers: count,
+      }) ?? []
+    );
+  });
 }
 /** A fan facility's entry effect, or null for any other facility. */
 export function fanEntry(
@@ -207,7 +234,7 @@ export function executeFan(state: GameState, step: Step, api: FanApi) {
   run(context(module, state, step.actor, api, step.data));
 }
 export const fanSpecialText = (patternId: string, markers: number) =>
-  patternOf(patternId)?.pattern.specialText(markers);
+  patternOf(patternId)?.pattern.specialText?.(markers);
 export const fanDeclaredText = (patternId: string, markers: number) =>
   patternOf(patternId)?.pattern.declaredText?.(markers);
 

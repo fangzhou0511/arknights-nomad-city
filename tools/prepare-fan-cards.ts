@@ -13,19 +13,24 @@ const source = resolve(process.argv[2] ?? "../二创资源");
 const out = resolve("apps/web/public/assets/fan");
 /** Sheets that hold several cards: columns and rows. */
 const sheets: Record<string, [number, number]> = {
+  "085": [4, 2],
   "086": [2, 2],
   "107": [4, 2],
 };
 /**
- * 小型采集平台 prints "any wild facility" as a rainbow square with a black
+ * Some fan patterns print "any wild facility" as a rainbow square with a black
  * middle. Repaint it as a full rainbow square: the colours come from the rim
- * of the loose square (015), the worn specks from the yellow square above it.
+ * of the loose square (015), the worn specks from a yellow or red square
+ * beside it (a blue one would read as all specks). `at` and `specks` are the
+ * top left corners on the cut card, `size` the square's side.
  */
 const repaints: Record<
   string,
-  { rim: string; at: [number, number]; specks: [number, number] }
+  { rim: string; at: [number, number]; specks: [number, number]; size: number }
 > = {
-  "325": { rim: "015", at: [218, 236], specks: [218, 176] },
+  "325": { rim: "015", at: [218, 236], specks: [218, 176], size: 50 },
+  "085-5": { rim: "015", at: [203, 228], specks: [129, 228], size: 64 },
+  "085-6": { rim: "015", at: [203, 228], specks: [129, 228], size: 64 },
 };
 const uri = (id: string) => {
   const { path, type } = original(id);
@@ -121,7 +126,7 @@ try {
           canvas.height,
         );
         if (repaint) {
-          const size = 50;
+          const { size } = repaint;
           const rim = new Image();
           rim.src = repaint.rim;
           await rim.decode();
