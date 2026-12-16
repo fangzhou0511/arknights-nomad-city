@@ -6,18 +6,18 @@
 - 用途：建房时挑选同人卡，和官方卡一起玩
 - 动手前再读 [fan-habits.md](fan-habits.md)：做事流程、哪些要问用户、代码和文字习惯、交付前自查、审查记录
 - 制作角色和企业家时，接着读 [fan-roles-entrepreneurs.md](fan-roles-entrepreneurs.md)：牌面文字、做法、要加的接口、要问用户的问题和测试
-- 本文更新于 2026-12-16。代码和本文不一致时，以代码为准，并顺手改正本文
+- 本文更新于 2026-12-17。代码和本文不一致时，以代码为准，并顺手改正本文
 
 快速入口：[新卡开发手册](#新卡开发手册) · [加一张卡](#加一张卡) · [图片](#图片) · [验收路线](fan-habits.md#验收路线)
 
 ## 不能做的事
 
-**这个分支不会向主库提交 PR，平时只在本地使用。** 主库是 `origin`（`ignorantichliebedich/arknights-nomad-city`）。
+**这个分支只通过一个 PR 提交给主库：[PR #18](https://github.com/ignorantichliebedich/arknights-nomad-city/pull/18)。** 主库是 `origin`（`ignorantichliebedich/arknights-nomad-city`），用户的 fork 是 `fork`（`fangzhou0511/arknights-nomad-city`）。PR #18 由用户在 2026-12-16 与维护者沟通后开出：从 fork 的 `fan-cards-preview` 分支提交到主库的 `Gerd1en/frontend-0291`。
 
-1. 不从这个分支向主库开 PR，也不把这里的提交合并或摘取到要提给主库的分支（`dev`、`feat/*`、`fix/*`）。
-2. 不推送到任何远端，包括自己的 `fork`。推到 fork 等于公开，每次都要先得到用户同意。此前经用户同意推到 fork 的 `fan-cards-preview` 分支，只供库主参考，不用来开 PR。
+1. 不另开 PR，也不把这里的提交合并或摘取到要提给主库的其他分支（`dev`、`feat/*`、`fix/*`）。PR 的目标分支、标题和描述由用户决定。
+2. 推送到 `fan-cards-preview` 会直接更新 PR #18，每次都要先得到用户同意。本地分支不设上游，推送时写明来源和目标：`git push fork local/fan-cards-v0.30.1:refs/heads/fan-cards-preview`。不推送到其他远端分支。PR 的评审和合并遵循主库的协作要求。
 3. 不把同人图片加进 git。图片在 `apps/web/public/assets/fan/`，已被忽略，不要用 `git add -f`。版权归鹰角网络和各模组作者，公开前要先征得作者同意。
-4. 没有用户同意，不提交、不改版本号、不写 `CHANGELOG.md`。`CONTRIBUTING.md` 里「递增版本」「推送 GitHub」两步在这个分支不适用。
+4. 没有用户同意，不提交、不改版本号、不写 `CHANGELOG.md`。`CONTRIBUTING.md` 里「递增版本」「推送 GitHub」两步在这个分支也要先问用户。
 5. 不用 `git checkout .`、`git restore .`、`git reset --hard`、`git clean`、`git stash` 清理工作区。这里常有没提交的成果，删掉就找不回来。
 6. 牌面有歧义时先问用户，不自己编规则。官方规则以规则书和牌面原文为准，不加房规。
 
