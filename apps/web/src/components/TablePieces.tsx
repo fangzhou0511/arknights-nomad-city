@@ -81,6 +81,11 @@ export const SECURITY_PIECE_COLOR = "#33383d";
 const SHIELD =
   "M0 -18.6 L4.6 -16.7 V-13.3 C4.6 -10.8 2.5 -9.2 0 -8.2 C-2.5 -9.2 -4.6 -10.8 -4.6 -13.3 V-16.7 Z";
 export type PieceVariant = "gang" | "security";
+// Separate the two cool seat colours on small, overlapping map pieces.
+const influenceColors: Partial<Record<number, string>> = {
+  1: "#47bb60",
+  2: "#3464df",
+};
 /** How an influence piece in a map slot looks: its seat colour, a gang or security. */
 export function influenceLook(
   players: PlayerView["players"],
@@ -112,12 +117,13 @@ export function TablePiece({
 }) {
   const city = kind === "city";
   const security = variant === "security";
+  const coolSeat = !city && !variant ? influenceColors[seat] : undefined;
   const color =
     variant === "gang"
       ? "#9663b8"
       : security
         ? SECURITY_PIECE_COLOR
-        : PLAYER_COLORS[seat];
+        : (coolSeat ?? PLAYER_COLORS[seat]);
   return (
     <g
       transform={`translate(${x} ${y})`}
@@ -193,6 +199,20 @@ export function TablePiece({
             strokeWidth="1.1"
             strokeLinejoin="round"
           />
+        ) : coolSeat ? (
+          <g
+            className="piece-symbol"
+            fill="#fffdf0"
+            stroke="#15232b"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          >
+            {seat === 1 ? (
+              <circle cy="-14" r="3.5" />
+            ) : (
+              <path d="M0 -18.5 4.6 -10.5 H-4.6 Z" />
+            )}
+          </g>
         ) : (
           <text
             x="0"

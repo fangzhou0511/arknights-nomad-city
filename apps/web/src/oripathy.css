@@ -99,6 +99,14 @@
     0 0 0 2px #b9c792,
     0 12px 25px #0005;
 }
+.dilemma-choices article.is-picked {
+  border-color: #64834a;
+  box-shadow:
+    0 0 5px 2px #64834a,
+    0 0 0 6px #b9c792,
+    0 0 8px 7px #b9c79299,
+    0 12px 25px #0005;
+}
 .oripathy-choice-art {
   padding: 0;
   border: 0;

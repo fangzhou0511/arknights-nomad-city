@@ -15,6 +15,8 @@
     "test:e2e": "playwright test",
     "test:mobile": "playwright test --config playwright.mobile.config.ts",
     "audit:fan": "node tools/audit-fan.ts",
+    "font:check": "python -X utf8 tools/table-font.py",
+    "font:build": "python -X utf8 tools/table-font.py --build",
     "audit:oripathy": "node tools/audit-oripathy.ts",
     "check": "tsc --noEmit",
     "load:test": "node tools/load-test.ts run",

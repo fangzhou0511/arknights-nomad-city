@@ -431,6 +431,16 @@ node tools/export-resource-pack.ts
 2. 导出脚本从本地素材生成 `.data/releases/resource-packs/nomad-city-<版本>.zip` 和校验文件。图片不进 Git，ZIP 不放入 `apps/web/public/`。新拉的仓库要从仓库外的素材重建。
 3. 使用构建版时重新运行 `pnpm build`，让构建产物包含最新清单。刷新实际游戏页面，在「导入 ZIP」中选择本次导出的文件。浏览器按站点保存资源包，在测试浏览器或其他端口导入不会更新当前站点。若仍显示整张牌，按[资源包版本排查](fan-habits.md#资源包版本排查)核对。
 
+## 棋桌手写字库
+
+新增同人文案后运行 `pnpm font:check`。结算明细、棋桌小签等位置共用 `apps/web/src/art/resource-labels.woff2`。缺字时浏览器会单独换用系统字体，容易出现同一行字迹不一致。
+
+1. 在仓库根目录使用已装项目依赖的 Node 环境和 Python 3.10+。建议先激活 Python 虚拟环境，首次运行 `python -m pip install fonttools==4.58.5 Brotli==1.1.0`。只有字库工具需要这些 Python 依赖。
+2. `pnpm font:check` 离线检查字库。缺字时列出字、编码和一处来源，返回非零状态。`tools/table-font-text.mjs` 扫描 `apps/*/src` 和 `packages/*/src` 的 TS、TSX 字符串、模板、JSX 文本、JSON 和 CSS，跳过测试、声明文件和注释。玩家自定义名称、聊天和图片内的文字不在扫描范围内。
+3. 缺字时运行 `pnpm font:build`，再运行 `pnpm font:check`。`tools/table-font.py` 从[字体来源与许可](../THIRD_PARTY_NOTICES.md)指定的 Google Fonts 版本下载马善政原字体，核对 SHA-256，合并旧字库和扫描结果，验证后写入 WOFF2。已有原文件可离线运行 `pnpm font:build --source "../MaShanZheng-Regular.ttf"`。原字体和 Python 环境留在仓库外。
+4. 原字体没有所需字形时生成会停止。语言菜单的「日本語 · 日语」使用系统字体，扫描器只豁免这条选项中的「語」。新增例外前先核对实际字体和使用位置。
+5. 刷新开发页或重新构建前端，按[交付前自查](fan-habits.md#交付前自查)核对。WOFF2 由前端直接加载，无需重新导出图片资源包。交付时把更新后的 WOFF2 与文案一起纳入改动。
+
 ## 检查
 
 新增企业家先读[企业家事件与批量兑换](fan-roles-entrepreneurs.md#企业家事件与批量兑换)。引擎负责通知、校验与排队，命中条件、奖励、特殊库存和私密信息由身份插件处理。选卡界面只看注册状态，对局界面按实际身份读取可见数据。

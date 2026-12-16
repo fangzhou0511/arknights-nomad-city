@@ -215,6 +215,9 @@ npx playwright test "fan-.*\.spec\.ts" dice-roll.spec.ts entrepreneur-markers.sp
 
 ## 交付前自查
 
+- [ ] 新增或修改文案后运行 `pnpm font:check`。缺字时按[棋桌手写字库](fan-branch.md#棋桌手写字库)运行 `pnpm font:build` 并复查，确认已有字形仍在。
+- [ ] 查看实际棋桌小签和终局分项，检查同一行汉字的笔形。可在浏览器开发者工具的「计算样式 → 渲染的字体」核对 Ma Shan Zheng。数字和西文沿用系统字体。
+
 ### 看代码
 
 - [ ] `git diff` 里没有 `bot*.ts`、`apps/server/src/replay/`、图片；`oripathy-*.ts` 没改，或用户已同意
