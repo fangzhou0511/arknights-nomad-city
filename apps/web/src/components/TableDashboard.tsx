@@ -371,7 +371,7 @@ export function TableDashboard({
                   aria-label={`${p.name}的持续角色：${p.persistent
                     .map(
                       (v) =>
-                        `${roleName(v.roleId)}（${lastingStatus(v, !!game.oripathy?.pendingRulings)}）`,
+                        `${roleName(v.roleId)}（${lastingStatus(v, !!game.oripathy?.pendingRulings, { owner: p.id, gavial: game.oripathy?.gavial })}）`,
                     )
                     .join("，")}`}
                 >
@@ -381,6 +381,7 @@ export function TableDashboard({
                     const status = lastingStatus(
                       v,
                       !!game.oripathy?.pendingRulings,
+                      { owner: p.id, gavial: game.oripathy?.gavial },
                     );
                     const explain = (target: HTMLElement) => {
                       if (seatPop || dilemma) return;

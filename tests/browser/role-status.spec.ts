@@ -161,6 +161,61 @@ test("头像左侧的角色牌位可点：翻开后显示用过的牌和策略�
   await expect(theirs).toBeHidden();
 });
 
+test("未抵押的留场角色在悬停、详情和城市列表都不虚构位置", async ({
+  page,
+}, info) => {
+  const { id } = await fixture(page, "actions", 2);
+  await seed(page, id, (g) => {
+    g.players[0].persistent = [
+      {
+        roleId: "o-jessica",
+        markers: 0,
+        stash: [],
+        sourceLabel: "历法角色",
+        sourceShort: "历法",
+      },
+      {
+        roleId: "mountain",
+        markers: 0,
+        stash: [],
+        sourceLabel: "在光明中行",
+        sourceShort: "光明",
+      },
+      {
+        roleId: "o-gavial",
+        markers: 0,
+        stash: [],
+        sourceLabel: "历法角色",
+        sourceShort: "历法",
+      },
+    ];
+    return g;
+  });
+  const chip = page.locator(".game-sidebar .lasting-chip[data-role=o-jessica]");
+  await chip.hover();
+  await expect(page.locator(".lasting-tip-status")).toHaveText("尚未抵押设施");
+  await chip.click();
+  const pop = page.locator(".lasting-popover");
+  await expect(pop.locator(".lasting-popover-state")).toContainText(
+    "尚未抵押设施",
+  );
+  await pop.screenshot({
+    path: info.outputPath("mortgage.png"),
+    animations: "disabled",
+  });
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "我的城市", exact: true }).click();
+  const list = page.locator(".persistent-effects");
+  await expect(list).toContainText("尚未抵押设施");
+  await expect(list).toContainText("留场时未发动技能");
+  await expect(list).toContainText("尚未放置指示物");
+  await expect(list).not.toContainText("NaN");
+  await list.screenshot({
+    path: info.outputPath("stays.png"),
+    animations: "disabled",
+  });
+});
+
 test("历法角色在侧栏区分来源，悬停和详情展示来源", async ({ page }, info) => {
   const { id } = await fixture(page, "actions", 2);
   await seed(page, id, (g) => {

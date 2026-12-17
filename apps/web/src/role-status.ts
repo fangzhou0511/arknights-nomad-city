@@ -29,8 +29,14 @@ export const LASTING_MARKER_CAP: Record<string, number> = {
  * What a lasting role is holding or doing now, in one line: its markers,
  * its stashed facilities, its partners, or how it works. `pending` is the
  * game's trial-rulings switch, under which 阿米娅 waits for a chosen turn.
+ * `table` names the role's owner and the public 嘉维尔 token, so a role
+ * kept in play without its skill does not claim a token it never placed.
  */
-export function lastingStatus(effect: Persistent, pending = false): string {
+export function lastingStatus(
+  effect: Persistent,
+  pending = false,
+  table?: { owner: string; gavial?: { owner: string } | null },
+): string {
   const fan = fanRoleLasting(effect.roleId);
   if (fan) return fan.status(effect);
   const cap = LASTING_MARKER_CAP[effect.roleId];
@@ -46,10 +52,20 @@ export function lastingStatus(effect: Persistent, pending = false): string {
         : "下次角色生效时履行合作协议";
     case "o-muelsyse":
       return "每回合可额外盖放一张流形";
-    case "o-jessica":
-      return `抵押于城市 ${Number(effect.cell) + 1}`;
-    case "mudrock":
+    case "o-jessica": {
+      // A role can stay in play without ever starting a mortgage.
+      const { cell } = effect;
+      if (!cell) return "尚未抵押设施";
+      if (cell === "instruction") return "抵押于指令卡上的设施";
+      return /^(?:[0-9]|1[01])$/.test(cell)
+        ? `抵押于城市 ${Number(cell) + 1}`
+        : "抵押位置未知";
+    }
     case "o-gavial":
+      return table && table.gavial?.owner !== table.owner
+        ? "尚未放置指示物"
+        : "每次收尾可发动一次";
+    case "mudrock":
       return "每次收尾可发动一次";
     default:
       return effect.sourceLabel ? "留场时未发动技能" : "每次收尾可发动一次";

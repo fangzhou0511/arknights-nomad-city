@@ -226,6 +226,34 @@ test("手机调度可逐次放弃移动，刷新后保留剩余次数与原棋�
   ]);
 });
 
+test("手机配件盘查看未抵押的留场角色", async ({ page }, info) => {
+  await skipWelcome(page);
+  await fixture(page, "actions", 2, (game) => {
+    game.players[0].persistent = [
+      {
+        roleId: "o-jessica",
+        markers: 0,
+        stash: [],
+        sourceLabel: "历法角色",
+        sourceShort: "历法",
+      },
+    ];
+    return game;
+  });
+  await page.getByRole("button", { name: "查看资源、玩家与城市" }).tap();
+  await page.locator(".game-sidebar .lasting-chip[data-role=o-jessica]").tap();
+  const pop = page.locator(".lasting-popover");
+  await expect(pop.locator(".lasting-popover-state")).toContainText(
+    "尚未抵押设施",
+  );
+  await expect(pop.locator(".lasting-source")).toHaveText("历法角色");
+  await fits(page, pop);
+  await page.screenshot({
+    path: info.outputPath("phone.png"),
+    animations: "disabled",
+  });
+});
+
 test("手机配件盘点开角色牌，策略与计谋分别展示对手的损益", async ({ page }) => {
   await skipWelcome(page);
   const { id } = await fixture(page, "actions", 4, (game) => {

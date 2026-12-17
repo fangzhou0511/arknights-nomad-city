@@ -411,7 +411,12 @@ function CityContents({
           </div>
         </section>
       )}
-      <PersistentEffects player={p} pending={pending} onDetail={onDetail} />
+      <PersistentEffects
+        player={p}
+        pending={pending}
+        gavial={game.oripathy?.gavial}
+        onDetail={onDetail}
+      />
       <div className="city-role-zones">
         {[
           { title: "角色弃牌区", cards: p.discard },
@@ -449,10 +454,13 @@ function CityContents({
 function PersistentEffects({
   player,
   pending,
+  gavial,
   onDetail,
 }: {
   player: PlayerView["players"][number];
   pending: boolean;
+  /** The public 嘉维尔 token, to tell a placed one from a role kept without it. */
+  gavial?: { owner: string } | null;
   onDetail: ShowDetail;
 }) {
   if (!player.persistent.length) return null;
@@ -463,7 +471,11 @@ function PersistentEffects({
     >
       <div className="section-label">
         <h2>持续角色</h2>
-        <span>留在场上持续生效</span>
+        <span>
+          {player.persistent.some((effect) => effect.sourceLabel)
+            ? "留场时未发动的技能不自动生效"
+            : "留在场上持续生效"}
+        </span>
       </div>
       <div className="persistent-list">
         {player.persistent.map((effect) => {
@@ -495,10 +507,18 @@ function PersistentEffects({
                       </span>
                     )}
                   </strong>
-                  <small>{lastingStatus(effect, pending)}</small>
+                  <small>
+                    {lastingStatus(effect, pending, {
+                      owner: player.id,
+                      gavial,
+                    })}
+                  </small>
                 </span>
               </button>
-              <p>{role.tactic}</p>
+              <p>
+                {effect.sourceLabel && "牌面计谋："}
+                {role.tactic}
+              </p>
               {effect.stash.length > 0 && (
                 <div
                   className="stashed-facilities"

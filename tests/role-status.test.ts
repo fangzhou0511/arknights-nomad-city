@@ -9,7 +9,58 @@ import {
   VERIFIED_ENTERPRISES,
 } from "../packages/rules/src/data.ts";
 import { hitText } from "../apps/web/src/components/RoleHits.tsx";
+import { lastingStatus } from "../apps/web/src/role-status.ts";
 import type { GameState, Step } from "../packages/rules/src/types.ts";
+
+describe("留场状态按实际配件显示", () => {
+  const role = { roleId: "o-jessica", markers: 0, stash: [] };
+  it.each(["历法角色", "在光明中行", undefined])(
+    "未抵押及旧存档 %s",
+    (sourceLabel) => {
+      expect(lastingStatus({ ...role, sourceLabel })).toBe("尚未抵押设施");
+    },
+  );
+  it.each([
+    ["0", "抵押于城市 1"],
+    ["11", "抵押于城市 12"],
+    ["instruction", "抵押于指令卡上的设施"],
+    ["unknown", "抵押位置未知"],
+  ])("抵押位置 %s", (cell, expected) => {
+    expect(lastingStatus({ ...role, cell })).toBe(expected);
+  });
+  it("嘉维尔只有放下指示物后才显示收尾技能", () => {
+    const stay = { ...role, roleId: "o-gavial", sourceLabel: "历法角色" };
+    expect(lastingStatus(stay, false, { owner: "p1", gavial: null })).toBe(
+      "尚未放置指示物",
+    );
+    expect(
+      lastingStatus(stay, false, {
+        owner: "p1",
+        gavial: { owner: "p2" },
+      }),
+    ).toBe("尚未放置指示物");
+    expect(
+      lastingStatus(stay, false, {
+        owner: "p1",
+        gavial: { owner: "p1" },
+      }),
+    ).toBe("每次收尾可发动一次");
+    // Without the table, as before, it reads its normal lasting effect.
+    expect(lastingStatus(stay)).toBe("每次收尾可发动一次");
+  });
+  it("无持续技能的角色不显示收尾技能，保留持续角色的真实状态", () => {
+    const stay = { ...role, sourceLabel: "历法角色" };
+    expect(lastingStatus({ ...stay, roleId: "mountain" })).toBe(
+      "留场时未发动技能",
+    );
+    expect(lastingStatus({ ...stay, roleId: "dorothy" })).toBe("标记 0 / 4");
+    expect(lastingStatus({ ...stay, roleId: "closure" })).toBe("待建设施 0 张");
+    expect(lastingStatus({ ...stay, roleId: "o-swire" })).toBe("合作标记 0");
+    expect(lastingStatus({ ...stay, roleId: "fan-archetto" })).toContain(
+      "建设得 2 金券",
+    );
+  });
+});
 
 function choose(s: GameState, id?: string) {
   const d = s.decision!;

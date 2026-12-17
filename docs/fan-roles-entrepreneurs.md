@@ -111,6 +111,8 @@ strategy: ({ id, api }) => [
 
 实现中的类型见 [fan/types.ts](../packages/rules/src/fan/types.ts)。牌表补上 `operative: true`。持续牌在 `lasting` 中登记状态说明，以及实际用到的收尾、事件或主要行动修改。
 
+角色也可能被企业家直接放上场，不发动技能。这时持续条目带 `sourceLabel` 和 `sourceShort`，见[留场来源与快速行动标识](fan-branch.md#留场来源与快速行动标识)。`lasting.status` 只描述实际存在的标记和配件，技能才会写入的字段缺失时要给出对应说明，不能显示 `NaN` 或虚构位置。
+
 ### 角色入口清单
 
 | 编号 | 入口                            | 状态   | 接在哪里                                           | 谁需要                                              |
@@ -150,7 +152,7 @@ strategy: ({ id, api }) => [
 | --------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | `apps/web/src/role-skills.ts` 的 `ROLE_SKILL_NAMES` | 已接入 `FAN_ROLE_SKILLS`                                                           |
 | `apps/web/src/voice-catalog.ts` 的 `VOICED_ROLES`   | 已排除 `isFanId`                                                                   |
-| `apps/web/src/role-status.ts`                       | 已先查 `fanRoleLasting`                                                            |
+| `apps/web/src/role-status.ts`                       | 已先查 `fanRoleLasting`。留场角色按实际配件显示状态，嘉维尔另读公开指示物          |
 | `apps/web/src/components/DiceRoll.tsx`              | 读取官方配置和插件汇总的 `FAN_DICE_ROLES`，按公开日志顺序显示                      |
 | `apps/web/src/components/guide-content.ts`          | 已在规则手册列出，标题加「（同人）」（与同人设施一致）                             |
 | 选择窗口                                            | `ActionComposer.tsx` 按选项通用显示，一般不用改。目标在地图上时，给选项填 `target` |
@@ -396,7 +398,7 @@ portraits: {
 2. 自身公开字段走 `visibleState`。要在其他座位展示状态，由在场企业家的 `tableState` 逐座返回最少的公开字段，`presentation.tableMarkers` 输出文字、图标与解释。切勿传出整份玩家状态或私下展示的手牌。
 3. 跨玩家行动参考伊万的 `guestAction`。先筛选可发动的角色和费用，再处理许可、支付与单技能结算。角色的每个实际技能通过 `role-side` 通知 `skill`，额外盖牌、留场和普通手牌分别管理。跨座计分使用 `scoreOther`。
 4. 企业等级与借用特效分开判断。艾玛的专属企业未开放时，对手没有对应等级字段，不能按 0 级处理。借用时由 `triggerLevel` 查询可触发等级，升级和结算仍读本人等级。新增企业要检查选择、批量提升、升级奖励及专属配件。
-5. 特殊行动转快速行动接 `convertSpecial`。分别校验原费用和转换费用，保留原效果和主要行动次数。伊万 7B 强制转换下一次，艾玛 5A 可选转换。分别检查使用后、收尾未使用和下回合重置。
+5. 特殊行动转快速行动接 `convertSpecial`。分别校验原费用和转换费用，保留原效果和主要行动次数。伊万 7B 强制转换下一次，返回 `forced: true` 和 `badge: "光明"`，可用的特殊行动直接列在快速行动里。艾玛 5A 可选转换，保留单一入口。分别检查使用后、收尾未使用和下回合重置，并保留不带 `optionId` 的旧命令。字段和兼容方式见[留场来源与快速行动标识](fan-branch.md#留场来源与快速行动标识)。
 6. 用 `tests/fan-new-experts.test.ts` 验证跨人决策、资源守恒、计分和回放，再按[验收路线](fan-habits.md#验收路线)检查界面和移除插件后的本体。
 
 ## 合作企业开发路线
