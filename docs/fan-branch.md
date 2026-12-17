@@ -12,10 +12,10 @@
 
 ## 不能做的事
 
-**同人插件框架已并入主库。** 主库是 `origin`（`ignorantichliebedich/arknights-nomad-city`），用户的 fork 是 `fork`（`fangzhou0511/arknights-nomad-city`）。用户与维护者沟通后开出 [PR #18](https://github.com/ignorantichliebedich/arknights-nomad-city/pull/18)，从 fork 的 `fan-cards-preview` 提交到主库的 `Gerd1en/frontend-0291`，维护者于 2026-12-17 合并。此后的同人改动都是新的一轮提交。
+**同人插件框架已并入主库。** 主库是 `origin`（`ignorantichliebedich/arknights-nomad-city`），用户的 fork 是 `fork`（`fangzhou0511/arknights-nomad-city`）。用户与维护者沟通后开出 [PR #18](https://github.com/ignorantichliebedich/arknights-nomad-city/pull/18)，从 fork 的 `fan-cards-preview` 提交到主库的 `Gerd1en/frontend-0291`，维护者于 2026-12-17 合并。此后的同人改动都是新的一轮提交。2026-12-18 用户让开出修正 [PR #19](https://github.com/ignorantichliebedich/arknights-nomad-city/pull/19)，仍从 `fan-cards-preview` 提交到 `Gerd1en/frontend-0291`，内容是伊万特派顺序、留场角色状态、光明快速行动和新版资源包链接。
 
-1. 不自己开 PR，也不把这里的提交合并或摘取到要提给主库的其他分支（`dev`、`feat/*`、`fix/*`）。下一轮怎么提交给主库，用哪个分支、开不开新 PR、目标分支和描述，都由用户与维护者商量后决定。
-2. PR #18 已关闭，推送 `fan-cards-preview` 不再更新任何 PR。每次推送都要先得到用户同意。本地分支不设上游，推送时写明来源和目标，例如 `git push fork local/fan-cards-v0.30.1:refs/heads/fan-cards-preview`。不推送到用户没指定的远端分支。评审和合并遵循主库的协作要求。
+1. 用户没说要开 PR 时，不自己开 PR，也不把这里的提交合并或摘取到要提给主库的其他分支（`dev`、`feat/*`、`fix/*`）。下一轮怎么提交给主库，用哪个分支、开不开新 PR、目标分支和描述，都由用户与维护者商量后决定。
+2. PR #19 开着的时候，推送 `fan-cards-preview` 会直接加进 PR #19，维护者能马上看到，所以只推送打算交给它的提交。PR #19 合并或关闭后，推送就不再更新任何 PR。每次推送都要先得到用户同意。本地分支不设上游，推送时写明来源和目标，例如 `git push fork local/fan-cards-v0.30.1:refs/heads/fan-cards-preview`。不推送到用户没指定的远端分支。评审和合并遵循主库的协作要求。
 3. 不把同人图片加进 git。图片在 `apps/web/public/assets/fan/`，已被忽略，不要用 `git add -f`。版权归鹰角网络和各模组作者，公开前要先征得作者同意。
 4. 没有用户同意，不提交、不改版本号、不写 `CHANGELOG.md`。`CONTRIBUTING.md` 里「递增版本」「推送 GitHub」两步在这个分支也要先问用户。
 5. 不用 `git checkout .`、`git restore .`、`git reset --hard`、`git clean`、`git stash` 清理工作区。这里常有没提交的成果，删掉就找不回来。
@@ -444,7 +444,7 @@ node tools/export-resource-pack.ts
    要在牌面补印裁定时，在 `notes` 写文字、起点（基线）和字号，用微软雅黑粗体，接在原有效果文字下面。
 2. 导出脚本从本地素材生成 `.data/releases/resource-packs/nomad-city-<版本>.zip` 和校验文件。图片不进 Git，ZIP 不放入 `apps/web/public/`。新拉的仓库要从仓库外的素材重建。
 3. 使用构建版时重新运行 `pnpm build`，让构建产物包含最新清单。刷新实际游戏页面，在「导入 ZIP」中选择本次导出的文件。浏览器按站点保存资源包，在测试浏览器或其他端口导入不会更新当前站点。若仍显示整张牌，按[资源包版本排查](fan-habits.md#资源包版本排查)核对。
-4. 公开的完整资源包放在用户 fork 的预发布版 [resource-pack-a0e33add9a7d](https://github.com/fangzhou0511/arknights-nomad-city/releases/tag/resource-pack-a0e33add9a7d)，本版更新伊万 1A、1B 的特派顺序。已合并的 PR #18 保留旧版下载链接。素材有变化时，经用户同意后重新导出，另发一个预发布版：标签用 `resource-pack-<校验值前 12 位>`，不设为最新版本，上传 ZIP 和 `.sha256` 两个文件，从公开链接下载回来核对校验值，再把各处链接换成新的。游戏里的「下载资源包」按钮仍指向维护者的资源包（`tools/resource-pack.ts` 的 `publishedResourcePack`），改它也要先问用户。
+4. 公开的完整资源包放在用户 fork 的预发布版 [resource-pack-a0e33add9a7d](https://github.com/fangzhou0511/arknights-nomad-city/releases/tag/resource-pack-a0e33add9a7d)，本版更新伊万 1A、1B 的特派顺序。PR #19 的描述用的就是这一版的链接。已合并的 PR #18 保留旧版下载链接，对应它合并时的代码。素材有变化时，经用户同意后重新导出，另发一个预发布版：标签用 `resource-pack-<校验值前 12 位>`，不设为最新版本，上传 ZIP 和 `.sha256` 两个文件，从公开链接下载回来核对校验值，再把各处链接换成新的，包括这一步、还开着的 PR 描述和新 PR 的「资源包更新」一节。游戏里的「下载资源包」按钮仍指向维护者的资源包（`tools/resource-pack.ts` 的 `publishedResourcePack`），改它也要先问用户。
 
 ## 棋桌手写字库
 
