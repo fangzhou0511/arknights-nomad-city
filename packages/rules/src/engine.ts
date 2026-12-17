@@ -4769,6 +4769,13 @@ function convertible(s: GameState, p: Player) {
   return options;
 }
 export function getLegalActions(s: GameState, id: string): LegalAction[] {
+  return legalActions(s, id, false);
+}
+function legalActions(
+  s: GameState,
+  id: string,
+  legacyConversion: boolean,
+): LegalAction[] {
   s = withParallelPhase(s);
   const p = player(s, id);
   const decision = currentDecision(
@@ -4821,7 +4828,8 @@ export function getLegalActions(s: GameState, id: string): LegalAction[] {
     }
   }
   const conversion = fanExpert(p.oripathy?.entrepreneur)?.convertSpecial?.(p);
-  if (conversion && convertible(s, p).length) {
+  const conversions = conversion ? convertible(s, p) : [];
+  if (conversion && conversions.length) {
     if (conversion.forced)
       for (let i = actions.length - 1; i >= 0; i--) {
         const a = actions[i];
@@ -4831,12 +4839,26 @@ export function getLegalActions(s: GameState, id: string): LegalAction[] {
         )
           actions.splice(i, 1);
       }
-    actions.push({
-      id: "expert:convert-special",
-      label: conversion.label,
-      group: "quick",
-      command: { type: "ability", action: "convert-special" },
-    });
+    if (conversion.forced && !legacyConversion) {
+      for (const o of conversions)
+        actions.push({
+          id: `quick-special:${o.id}`,
+          label: o.label,
+          quickBadge: conversion.badge,
+          group: "quick",
+          command: {
+            type: "ability",
+            action: "convert-special",
+            optionId: o.id,
+          },
+        });
+    } else
+      actions.push({
+        id: "expert:convert-special",
+        label: conversion.label,
+        group: "quick",
+        command: { type: "ability", action: "convert-special" },
+      });
   }
   // Strategy and tactic in a row may come from more than one source; when
   // they overlap, say which, and which of them is spent by using it.
@@ -5041,7 +5063,14 @@ export function applyCommand(
     next.revision = original.revision + 1;
     return next;
   }
-  const legal = getLegalActions(original, id);
+  // Old replays open a separate choice before selecting a forced conversion.
+  const legal = legalActions(
+    original,
+    id,
+    command.type === "ability" &&
+      command.action === "convert-special" &&
+      command.optionId === undefined,
+  );
   const legalAction = legal.find(({ command: expected }) => {
     const keys = Object.keys(expected) as (keyof Command)[];
     return (
@@ -5180,13 +5209,22 @@ export function applyCommand(
       prepend(s, expertStep(owner, "guest", { actor: id }));
     } else if (command.action === "convert-special") {
       const options = convertible(s, p);
-      decide(
-        s,
-        id,
-        "选择作为快速行动执行的特殊行动",
-        options,
-        "convert-special",
-      );
+      if (command.optionId !== undefined) {
+        const selected = options.find((o) => o.id === command.optionId)!;
+        log(
+          s,
+          id,
+          `${legalAction.quickBadge ?? "快速行动"} · ${selected.label}`,
+        );
+        prepend(s, selected.steps);
+      } else
+        decide(
+          s,
+          id,
+          "选择作为快速行动执行的特殊行动",
+          options,
+          "convert-special",
+        );
     } else if (command.action === "award:1184") {
       s.cause = { actor: id, text: "授勋 · 触发企业特效" };
       prepend(s, [task("o:award-use", id)]);

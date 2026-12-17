@@ -44,7 +44,7 @@ function SeatPopover({
   anchor: DOMRect;
   label: string;
   kicker: string;
-  title: string;
+  title: ReactNode;
   className: string;
   onClose: () => void;
   children: ReactNode;
@@ -319,7 +319,14 @@ export function LastingPopover({
       anchor={anchor}
       label={`${p.name}的持续角色：${role.name}`}
       kicker={`${p.name} · 持续角色`}
-      title={role.name}
+      title={
+        <>
+          {role.name}
+          {effect.sourceLabel && (
+            <span className="lasting-source">{effect.sourceLabel}</span>
+          )}
+        </>
+      }
       className="lasting-popover"
       onClose={onClose}
     >
@@ -377,11 +384,13 @@ export function LastingPopover({
         </div>
       )}
       <p className="dilemma-popover-summary">
-        <b>计谋（持续）：</b>
+        <b>{effect.sourceLabel ? "牌面计谋：" : "计谋（持续）："}</b>
         {role.tactic}
       </p>
       <small className="dossier-use-hint">
-        留在场上持续生效，无需再发动；效果结束、角色牌离场时会记入日志和回合小结。
+        {effect.sourceLabel
+          ? "留场时未发动策略或计谋，已有的持续效果保留。"
+          : "留在场上持续生效，无需再发动；效果结束、角色牌离场时会记入日志和回合小结。"}
       </small>
     </SeatPopover>
   );

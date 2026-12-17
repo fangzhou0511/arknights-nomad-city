@@ -48,8 +48,11 @@ export function lastingStatus(effect: Persistent, pending = false): string {
       return "每回合可额外盖放一张流形";
     case "o-jessica":
       return `抵押于城市 ${Number(effect.cell) + 1}`;
-    default:
+    case "mudrock":
+    case "o-gavial":
       return "每次收尾可发动一次";
+    default:
+      return effect.sourceLabel ? "留场时未发动技能" : "每次收尾可发动一次";
   }
 }
 

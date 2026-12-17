@@ -996,13 +996,22 @@ export function ActionComposer({
                             decision ? undefined : actionKind(a)
                           }
                           disabled={disabled}
-                          aria-label={label(a.label)}
+                          aria-label={
+                            a.quickBadge
+                              ? `${a.quickBadge} · ${label(a.label)}`
+                              : label(a.label)
+                          }
                           aria-pressed={selected?.id === a.id}
                           onClick={() => onSelect(a)}
                         >
                           {o?.image && <img src={assetUrl(o.image)} alt="" />}
                           {a.command.type === "main" && (
                             <ActionEmblem action={a.id} />
+                          )}
+                          {a.quickBadge && (
+                            <strong className="quick-origin">
+                              {a.quickBadge}
+                            </strong>
                           )}
                           {decision?.kind === "o:build-payment" ? (
                             <SubsidyPayment label={a.label} />
@@ -1019,7 +1028,11 @@ export function ActionComposer({
                               }
                             />
                           ) : (
-                            <SpecialLabel game={game} text={label(a.label)} />
+                            <SpecialLabel
+                              game={game}
+                              text={label(a.label)}
+                              quick={!!a.quickBadge}
+                            />
                           )}
                           {decision?.kind === "lab" && o && (
                             <LabSwitchGain game={game} lab={Number(o.id)} />
@@ -1127,7 +1140,8 @@ export function ActionComposer({
               ? "正在结算…"
               : selected?.command.type === "main" ||
                   selected?.command.type === "role" ||
-                  selected?.command.type === "special"
+                  selected?.command.type === "special" ||
+                  selected?.quickBadge
                 ? "执行行动 →"
                 : "确认选择 →"}
           </button>
@@ -1199,7 +1213,15 @@ function SkillLabel({
   );
 }
 
-function SpecialLabel({ game, text }: { game: PlayerView; text: string }) {
+function SpecialLabel({
+  game,
+  text,
+  quick,
+}: {
+  game: PlayerView;
+  text: string;
+  quick?: boolean;
+}) {
   const [kind, name, ...effect] = text.split(" · ");
   if (kind !== "特殊行动" || !effect.length)
     return (
@@ -1209,7 +1231,10 @@ function SpecialLabel({ game, text }: { game: PlayerView; text: string }) {
     );
   return (
     <span className="special-action-label">
-      <NamedText game={game} text={`${kind} · ${name}`} />
+      <NamedText
+        game={game}
+        text={quick ? `使用${name}` : `${kind} · ${name}`}
+      />
       <small className="special-effect">{effect.join(" · ")}</small>
     </span>
   );

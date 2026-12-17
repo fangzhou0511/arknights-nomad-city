@@ -8,8 +8,8 @@ const supply = (s: GameState) =>
   13 - s.players.reduce((a, p) => a + count(p), 0);
 const name = "伊万杰利斯塔十一世";
 const text: Record<string, string> = {
-  "1A": "真实 · 额外盖放一张手牌（只能用一个技能），干员特派。每发动一个角色技能，给对手1启示，再在企业家之间移动1启示。",
-  "1B": "历法 · 将一张手牌留场，不发动技能，保留持续效果。干员特派。每发动一个角色技能，分配2启示给对手，不足2个不发。",
+  "1A": "真实 · 先干员特派，再额外盖放一张手牌（只能用一个技能）。每发动一个角色技能，给对手1启示，再在企业家之间移动1启示。",
+  "1B": "历法 · 先干员特派，再将一张手牌留场，不发动技能，保留持续效果。每发动一个角色技能，分配2启示给对手，不足2个不发。",
   "3A": "言语 · 失去1分。触发箴言时发动者得3金券，你得4金券。可强制对手支付并发动，不占主动次数。",
   "3B": "价值 · 失去1分。收尾每人按自己的启示得金券，最多5。快速行动归还1启示，再分别调动启示或持续牌上的玩家标记，合计3个。",
   "5A": "规则 · 失去1分并从整堆挑选干员。箴言可用自己的弃牌。特殊行动归还自己企业家上的启示以发动箴言。",
@@ -71,7 +71,7 @@ function chooseCard(
   roles: string[],
   title: string,
   action: string,
-  privateInfo = true,
+  source?: { sourceLabel: string; sourceShort: string },
 ) {
   const { api, state, step } = ctx;
   api.decide(
@@ -82,13 +82,19 @@ function chooseCard(
       api.option(
         role,
         api.roleCard(role)!.name,
-        [step(action, { actor: actor.id, role })],
+        [
+          step(action, {
+            actor: actor.id,
+            role,
+            ...source,
+          }),
+        ],
         undefined,
         api.roleCard(role)!.image,
       ),
     ),
     "fan-role-pick",
-    privateInfo,
+    true,
   );
 }
 function take(list: string[], role: string) {
@@ -100,9 +106,19 @@ function cover(p: Player, r: string, single = false) {
   (p.coveredFlows ??= []).push(r);
   if (single) (p.singleCovered ??= []).push(r);
 }
-function install(p: Player, r: string) {
+function install(
+  p: Player,
+  r: string,
+  sourceLabel?: string,
+  sourceShort?: string,
+) {
   take(p.hand, r);
-  p.persistent.push({ roleId: r, markers: 0, stash: [] });
+  p.persistent.push({
+    roleId: r,
+    markers: 0,
+    stash: [],
+    ...(sourceLabel && { sourceLabel, sourceShort }),
+  });
 }
 function sources(s: GameState, p: Player, method: string) {
   if (method === "return") return [p];
@@ -212,7 +228,12 @@ export const ivan: FanModule = {
     },
     convertSpecial: (p) =>
       p.revelation?.quick
-        ? { label: "在光明中行 · 快速执行特殊行动", required: 0, forced: true }
+        ? {
+            label: "在光明中行 · 快速执行特殊行动",
+            required: 0,
+            forced: true,
+            badge: "光明",
+          }
         : undefined,
     actions(p, add, s, _available, _canPay, _canDock, initial) {
       for (const d of p.oripathy!.dilemmas) {
@@ -282,16 +303,10 @@ export const ivan: FanModule = {
       } = ctx;
       const a = b === "A";
       if (round === 1) {
-        api.prepend(s, [api.task("operative-draw", id)]);
-        chooseCard(
-          ctx,
-          p,
-          p.hand,
-          a
-            ? "真实 · 额外盖放，只能发动一个技能"
-            : "历法 · 留场不发动技能，持续效果保留",
-          a ? "cover" : "install",
-        );
+        api.prepend(s, [
+          api.task("operative-draw", id),
+          step("after-dispatch", { side: b }),
+        ]);
       }
       if (round === 3 || round === 5)
         api.prepend(s, [
@@ -309,6 +324,20 @@ export const ivan: FanModule = {
           );
       }
     },
+    "after-dispatch"(ctx) {
+      const { player, data } = ctx;
+      const a = data.side === "A";
+      chooseCard(
+        ctx,
+        player,
+        player.hand,
+        a
+          ? "真实 · 额外盖放，只能发动一个技能"
+          : "历法 · 留场不发动技能，持续效果保留",
+        a ? "cover" : "install",
+        a ? undefined : { sourceLabel: "历法角色", sourceShort: "历法" },
+      );
+    },
     cover({ player: p, data }) {
       if (!data.role) return;
       take(data.discard ? p.discard : p.hand, data.role);
@@ -316,7 +345,7 @@ export const ivan: FanModule = {
     },
     install({ state: s, data, api }) {
       const p = api.player(s, data.actor);
-      install(p, data.role);
+      install(p, data.role, data.sourceLabel, data.sourceShort);
       api.log(
         s,
         p.id,
@@ -337,7 +366,11 @@ export const ivan: FanModule = {
         "在光明中行 · " + r.name,
         [
           api.option("keep", "留场，不发动技能，保留持续效果", [
-            step("install", data),
+            step("install", {
+              ...data,
+              sourceLabel: "在光明中行",
+              sourceShort: "光明",
+            }),
           ]),
           api.option("point", "保留手牌，获得1分", [
             api.gain(p.id, { score: 1 }),

@@ -115,6 +115,9 @@ export type PatternClaim = {
   cells?: (string | number)[];
 };
 export type Persistent = {
+  /** Public source of this stay, cleared when the role leaves play. */
+  sourceLabel?: string;
+  sourceShort?: string;
   usedRound?: number;
   roleId: string;
   markers: number;
@@ -354,6 +357,7 @@ export type Command = {
   patternId?: string;
 };
 export type LegalAction = {
+  quickBadge?: string;
   id: string;
   label: string;
   group: string;

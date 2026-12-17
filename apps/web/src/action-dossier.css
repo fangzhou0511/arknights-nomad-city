@@ -857,6 +857,19 @@
   line-height: 1.5;
 }
 /* A special action's second line says what it does this time. */
+.action-button .quick-origin {
+  flex: none;
+  padding: 2px 7px;
+  color: #422b10;
+  background: linear-gradient(115deg, #ffe8a7, #efbb56);
+  border: 1px solid #ba8738;
+  border-radius: 3px;
+  font:
+    800 12px/1.4 system-ui,
+    sans-serif;
+  white-space: nowrap;
+  letter-spacing: 0.06em;
+}
 .special-action-label {
   display: flex;
   flex-direction: column;

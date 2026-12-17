@@ -1,9 +1,82 @@
 import { existsSync } from "node:fs";
+import { catalogue } from "../../apps/web/src/diy.ts";
 import { fanExpert } from "../../packages/rules/src/fan/index.ts";
 import { test, expect } from "./fixtures/test.ts";
 import { fixture } from "./fixtures/table.ts";
 import { RoomStore } from "../../apps/server/src/store.ts";
 import { createGame, applyCommand } from "../../packages/rules/src/engine.ts";
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(
+    (pack) => localStorage.setItem("nomad:diy:1", JSON.stringify([pack])),
+    catalogue,
+  );
+});
+
+test("光明把样式和企业家特殊行动直接列入快速行动", async ({ page }, info) => {
+  const { id } = await fixture(page, "actions", 2);
+  const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  try {
+    const room = store.get(id)!;
+    room.fanCards = ["entrepreneur-emma", "entrepreneur-ivan"];
+    room.expansion = room.oripathy = room.expert = true;
+    let g = createGame(room.seats, {
+      oripathy: true,
+      expert: true,
+      fanCards: room.fanCards,
+      seed: 42,
+    });
+    const order = ["fan-emma", "fan-ivan"];
+    while (g.decision)
+      g = applyCommand(g, g.decision.playerId, {
+        type: "choose",
+        optionId: order.shift() ?? g.decision.options[0].id,
+      });
+    g.round = 7;
+    g.active = 0;
+    g.first = 1;
+    const p = g.players[0];
+    p.oripathy!.dilemmas.push(
+      { round: 3, side: "B", marker: true, used: false },
+      { round: 5, side: "A", marker: true, used: false },
+      { round: 7, side: "B", marker: true, used: false },
+    );
+    p.claims = ["military", "mobilize"].map((patternId) => ({
+      patternId,
+      uses: -1,
+      cooldown: 0,
+    }));
+    p.revelation!.count = 9;
+    p.revelation!.supply = 4;
+    room.game = applyCommand(g, p.id, {
+      type: "ability",
+      action: "dilemma:7:quick",
+    });
+    room.revision++;
+    store.save(room);
+  } finally {
+    store.close();
+  }
+  await page.reload();
+  await expect(page.locator(".connection")).toContainText("已连接");
+  await page.getByRole("button", { name: "进行行动", exact: true }).click();
+  const modal = page.getByRole("dialog", { name: "行动安排", exact: true });
+  const quick = modal
+    .locator('.action-button[data-action-kind="quick"]')
+    .filter({ hasText: "光明" });
+  await expect(quick).toHaveCount(3);
+  await expect(modal.getByText(/快速执行特殊行动/)).toHaveCount(0);
+  const skill = quick.filter({ hasText: "归还启示发动箴言" });
+  await skill.scrollIntoViewIfNeeded();
+  await modal.screenshot({
+    path: info.outputPath("light.png"),
+    animations: "disabled",
+  });
+  await skill.click();
+  await modal.getByRole("button", { name: "执行行动 →" }).click();
+  await expect(modal).toContainText("选择费用");
+  await expect(modal).not.toContainText("选择作为快速行动执行");
+});
 
 test("同人企业家 · 合作标记、启示库存和第五家企业", async ({ page }, info) => {
   const { id } = await fixture(page, "actions", 3);

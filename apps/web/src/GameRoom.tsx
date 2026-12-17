@@ -1926,6 +1926,9 @@ export default function GameRoom({
                 />
               )}
               <div>
+                {detail.sourceLabel && (
+                  <span className="lasting-source">{detail.sourceLabel}</span>
+                )}
                 {detail.text?.split("\n").map((line, i) => (
                   <p key={i}>{line}</p>
                 ))}

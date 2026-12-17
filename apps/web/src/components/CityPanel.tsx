@@ -24,13 +24,10 @@ import { PresidentBadge } from "./TableMotion.tsx";
 import { lastingStatus } from "../role-status.ts";
 import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
 import { entrepreneurTitle } from "../entrepreneur.ts";
+import type { CardDetail } from "./enterprise-content.ts";
 
 type CityPlayer = PlayerView["players"][number];
-type ShowDetail = (value: {
-  title: string;
-  image?: string;
-  text?: string;
-}) => void;
+type ShowDetail = (value: CardDetail) => void;
 const COLOR_NAMES: Record<Color, string> = {
   red: "红色设施",
   blue: "蓝色设施",
@@ -456,7 +453,7 @@ function PersistentEffects({
 }: {
   player: PlayerView["players"][number];
   pending: boolean;
-  onDetail: (value: { title: string; image?: string; text?: string }) => void;
+  onDetail: ShowDetail;
 }) {
   if (!player.persistent.length) return null;
   return (
@@ -478,6 +475,7 @@ function PersistentEffects({
                 onClick={() =>
                   onDetail({
                     title: role.name,
+                    sourceLabel: effect.sourceLabel,
                     image: role.image,
                     text: `策略：${role.strategy}\n计谋：${role.tactic}`,
                   })
@@ -489,7 +487,14 @@ function PersistentEffects({
                   loading="lazy"
                 />
                 <span>
-                  <strong>{role.name}</strong>
+                  <strong>
+                    {role.name}
+                    {effect.sourceLabel && (
+                      <span className="lasting-source">
+                        {effect.sourceLabel}
+                      </span>
+                    )}
+                  </strong>
                   <small>{lastingStatus(effect, pending)}</small>
                 </span>
               </button>
