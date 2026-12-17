@@ -224,7 +224,7 @@ export function ExpeditionPermit({
               </small>
             </span>
             <b aria-hidden="true">
-              {fanCards.length ? `已选 ${fanCards.length}` : "挑选"}
+              {fanCards.length ? `MOD · 已选 ${fanCards.length}` : "挑选"}
             </b>
           </button>
         )}

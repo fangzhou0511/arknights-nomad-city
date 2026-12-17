@@ -1,3 +1,4 @@
+import { Workshop } from "./Workshop.tsx";
 import type { CSSProperties, ComponentProps } from "react";
 import { ExpeditionPermit } from "./ExpeditionPermit.tsx";
 import { PosterTitle } from "./PosterTitle.tsx";
@@ -23,6 +24,7 @@ export function ExpeditionAtmosphere() {
 }
 
 type Props = ComponentProps<typeof ExpeditionPermit> & {
+  onDefaults: (ids: string[]) => void;
   onGuide: () => void;
   onPractice: () => void;
   paused?: boolean;
@@ -31,6 +33,7 @@ type Props = ComponentProps<typeof ExpeditionPermit> & {
 
 /** Scene changes are presentation only. App owns room requests and form values. */
 export function ExpeditionEntry({
+  onDefaults,
   onGuide,
   onPractice,
   paused,
@@ -81,6 +84,7 @@ export function ExpeditionEntry({
           <ExpeditionShortcuts onPractice={onPractice} onGuide={onGuide} />
         </div>
         <FoundersDisplay />
+        <Workshop onSave={onDefaults} />
         <div className="hero-spec">
           <span>
             <b>02—04</b> 位企业家

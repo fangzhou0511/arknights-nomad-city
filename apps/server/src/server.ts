@@ -51,7 +51,11 @@ import { Matchmaker, lobbyFilters, playerCount } from "./matchmaking.ts";
 import { SeatClaims, type Claim, type ClaimStatus } from "./seat-claims.ts";
 import { TABLE_ACTIONS, activeVote, tableAction } from "./table-actions.ts";
 import { capacity, modeFor } from "../../../packages/shared/lobby.ts";
-import { fanMode, fanSelection } from "../../../packages/shared/fan-cards.ts";
+import {
+  FAN_CARDS,
+  fanMode,
+  fanSelection,
+} from "../../../packages/shared/fan-cards.ts";
 import {
   CHAT_HISTORY,
   CHAT_LIMIT,
@@ -279,6 +283,19 @@ export function createGameServer(options: ServerOptions = {}) {
     maxMatching: gate.limits.maxMatching,
     matchingPerIp: gate.limits.matchingPerIp,
   });
+  function requireMods(ids: string[] | undefined, value: unknown) {
+    if (!ids?.length) return;
+    const have = new Set(fanSelection(value));
+    const missing = ids.filter((id) => !have.has(id));
+    if (missing.length)
+      throw new RuleError(
+        "MOD 房间需先在首页「模组工坊」安装合集或对应清单，缺少：" +
+          missing
+            .slice(0, 3)
+            .map((id) => FAN_CARDS.find((c) => c.id === id)?.name ?? id)
+            .join("、"),
+      );
+  }
   const claims = new SeatClaims(store, {
     online,
     changed: (id) => broadcast(id),
@@ -878,6 +895,7 @@ export function createGameServer(options: ServerOptions = {}) {
             const id = claimed[1];
             const accepted = serial(id, () => {
               try {
+                requireMods(store.get(id)?.fanCards, input.installed);
                 const reply = claimReply(
                   claims.request(token, id, input.seatId, name),
                 );
@@ -959,6 +977,7 @@ export function createGameServer(options: ServerOptions = {}) {
                 json(res, 404, { error: "房间不存在" });
                 return;
               }
+              requireMods(room.fanCards, input.installed);
               const savedToken = /^Bearer (\S{16,256})$/.exec(
                 req.headers.authorization ?? "",
               )?.[1];
@@ -1267,6 +1286,7 @@ export function createGameServer(options: ServerOptions = {}) {
             (s) => !s.bot && validToken(message.token, s.tokenHash),
           );
           if (!seat) throw new RuleError("席位凭证无效");
+          requireMods(room.fanCards, message.installed);
           for (const [other, c] of clients)
             if (
               other !== ws &&

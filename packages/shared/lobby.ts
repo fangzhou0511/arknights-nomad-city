@@ -31,6 +31,7 @@ export function capacity(room: { targetPlayers?: PlayerCount }) {
   return room.targetPlayers ?? 4;
 }
 export type PublicRoom = {
+  modded?: boolean;
   id: string;
   hostName: string;
   seated: number;

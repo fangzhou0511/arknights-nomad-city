@@ -1,3 +1,4 @@
+import { defaults, installed, install } from "./diy.ts";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { readCredential, saveCredential, useRoom } from "./network.ts";
@@ -99,12 +100,26 @@ function App() {
     () => localStorage.getItem("nomad:nickname") ?? "",
   );
   const [entryCode, setEntryCode] = useState(currentCode);
-  const [expansion, setExpansion] = useState(false);
-  const [oripathy, setOripathy] = useState(false);
+  const [initial] = useState(() => {
+    const ids = defaults();
+    return {
+      ids,
+      ...fanMode(ids, { expansion: false, oripathy: false, expert: true }),
+    };
+  });
+  const [expansion, setExpansion] = useState(initial.expansion);
+  const [oripathy, setOripathy] = useState(initial.oripathy);
   const [expert, setExpert] = useState(true);
   // Stays false while the lobby's trial-rulings switch is hidden (see ExpeditionPermit).
   const [pendingRulings, setPendingRulings] = useState(false);
-  const [fanCards, setFanCards] = useState<string[]>([]);
+  const [fanCards, setFanCards] = useState<string[]>(initial.ids);
+  function restoreDefaults(ids = defaults()) {
+    setMode(fanMode(ids, { expansion: false, oripathy: false, expert: true }));
+    setFanCards(ids);
+  }
+  useEffect(() => {
+    if (!code) restoreDefaults();
+  }, [code]);
   const [fanWindow, setFanWindow] = useState(false);
   /** Switching an expansion off also drops the fan cards that need it. */
   function setMode(mode: {
@@ -163,7 +178,12 @@ function App() {
           "Content-Type": "application/json",
           ...(saved ? { Authorization: `Bearer ${saved}` } : {}),
         },
-        body: JSON.stringify({ name, publicJoin: true, ...filters }),
+        body: JSON.stringify({
+          name,
+          installed: installed(),
+          publicJoin: true,
+          ...filters,
+        }),
       },
     );
     takeSeat(result.room.id, result.token);
@@ -217,6 +237,14 @@ function App() {
         setToken(saved);
         return;
       }
+      const local = installed();
+      if (!join && fanCards.some((id) => !local.includes(id)))
+        install({
+          format: "nomad-diy/1",
+          name:
+            "自选 · " + new Date().toLocaleString("zh-CN", { hour12: false }),
+          cards: fanCards,
+        });
       const response = await fetch(
         join ? `/api/rooms/${id}/join` : "/api/rooms",
         {
@@ -228,6 +256,7 @@ function App() {
             oripathy,
             expert,
             pendingRulings,
+            installed: installed(),
             fanCards,
             isPublic,
             targetPlayers,
@@ -401,6 +430,7 @@ function App() {
         </ErrorBoundary>
       ) : !code || !token ? (
         <ExpeditionEntry
+          onDefaults={restoreDefaults}
           initialLobby={
             new URLSearchParams(location.search).get("view") === "lobby"
           }

@@ -20,6 +20,8 @@ export default defineConfig({
   use: { ...desktop.use, actionTimeout: 10000 },
   testIgnore: [],
   testMatch: [
+    "diy.spec.ts",
+    "fan-cards.spec.ts",
     "role-skill-reveal.spec.ts",
     "resource-pack.spec.ts",
     "feedback.spec.ts",

@@ -87,6 +87,29 @@ function matched(v: MatchStatus) {
   return v as Extract<MatchStatus, { state: "matched" }>;
 }
 describe("公开匹配分配与恢复", () => {
+  it("普通专家匹配不会自动加入启用了同人卡的公开房", () => {
+    const f = fixture();
+    const room = f.room();
+    f.store.save({
+      ...room,
+      expansion: true,
+      oripathy: true,
+      expert: true,
+      fanCards: ["entrepreneur-mizuki"],
+    });
+    f.register(1, null, "expert");
+    f.advance(1001);
+    expect(f.matcher.poll(token(1)).state).toBe("waiting");
+    expect(f.store.get(room.id)!.seats).toHaveLength(1);
+    f.store.save({
+      ...room,
+      expansion: true,
+      oripathy: true,
+      expert: true,
+      fanCards: [],
+    });
+    expect(matched(f.matcher.poll(token(1))).roomId).toBe(room.id);
+  });
   it("未登记取消记录有总量限制，已有请求仍可取消", () => {
     const f = fixture(":memory:", { maxMatching: 1 });
     f.register(3, 4);

@@ -81,6 +81,22 @@ it("建房时保存同人卡选择：只收目录里的编号，去重并按目�
   });
 });
 
+it("MOD 房间校验安装清单，缺牌不入座", async () => {
+  const { app, url } = await start();
+  const { body } = await post(url + "/api/rooms", {
+    name: "房主",
+    fanCards: ["role-191"],
+  });
+  const path = url + "/api/rooms/" + body.room.id + "/join";
+  expect(
+    (await post(path, { name: "访客", installed: ["pattern-325"] })).body.error,
+  ).toContain("模组工坊");
+  expect(app.store.get(body.room.id)?.seats).toHaveLength(1);
+  expect(
+    (await post(path, { name: "访客", installed: ["role-191"] })).body.room
+      .seats,
+  ).toHaveLength(2);
+});
 it("来信校验类别、正文、编号，拒绝覆盖已有来信", async () => {
   const { url } = await start();
   const endpoint = url + "/api/feedback";

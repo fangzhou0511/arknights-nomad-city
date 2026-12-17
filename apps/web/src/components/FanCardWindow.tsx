@@ -1,3 +1,4 @@
+import { library } from "../diy.ts";
 import { useState } from "react";
 import {
   FAN_CARDS,
@@ -140,11 +141,29 @@ export function FanCardWindow({
           })}
         </div>
         <div className="fan-footer">
+          <select
+            aria-label="本地模组"
+            value=""
+            onChange={(e) => {
+              const item = library().find((p) => p.name === e.target.value);
+              onChange(item?.cards ?? []);
+            }}
+          >
+            <option disabled value="">
+              本地模组
+            </option>
+            <option value=" ">清空选择</option>
+            {library().map((p) => (
+              <option key={p.name} value={p.name}>
+                {p.name}
+              </option>
+            ))}
+          </select>
           <p aria-live="polite">
             <strong>
               {selected.length
                 ? `已选：${fanCounts(selected).join(" · ")}`
-                : "还没有选同人卡"}
+                : "自选卡牌会在建房时安装到本机"}
             </strong>
             {waiting > 0 && (
               <small>本类有 {waiting} 项未实装，仅可查看牌面。</small>

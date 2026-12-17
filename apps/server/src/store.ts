@@ -139,6 +139,7 @@ export class RoomStore {
           ready: room.seats.filter((v) => v.ready).length,
           targetPlayers: room.targetPlayers ?? null,
           capacity: capacity(room),
+          ...(room.fanCards?.length ? { modded: true } : {}),
           mode: modeFor(room),
           createdAt: room.createdAt,
         };

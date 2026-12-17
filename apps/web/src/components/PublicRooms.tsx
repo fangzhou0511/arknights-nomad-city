@@ -95,7 +95,7 @@ export function PublicRooms({
             <article className="public-room-ticket" key={room.id}>
               <div className="public-room-serial">
                 <span>NO. {room.id}</span>
-                <span>公开招募</span>
+                <span>{room.modded ? "MOD · 需安装模组" : "公开招募"}</span>
               </div>
               <div className="public-room-title">
                 <img src={assetUrl(`/assets/city-model-${i % 4}.svg`)} alt="" />

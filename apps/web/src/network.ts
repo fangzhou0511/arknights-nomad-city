@@ -1,3 +1,4 @@
+import { installed } from "./diy.ts";
 import { useEffect, useRef, useState } from "react";
 import type { PlayerView } from "../../../packages/rules/src/types.ts";
 import type { PlayerCount } from "../../../packages/shared/lobby.ts";
@@ -198,6 +199,7 @@ export function useRoom(roomId: string, token: string) {
           ws.send(
             JSON.stringify({
               type: "hello",
+              installed: installed(),
               roomId,
               token,
               stateSync: STATE_SYNC_VERSION,

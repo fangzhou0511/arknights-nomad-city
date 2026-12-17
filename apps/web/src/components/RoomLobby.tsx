@@ -340,7 +340,7 @@ export function RoomLobby({
             </div>
             {!!room.fanCards?.length && (
               <div className="dossier-fan">
-                <dt>同人卡</dt>
+                <dt>MOD · 同人卡</dt>
                 <dd>
                   {fanCounts(room.fanCards).join(" · ")}
                   {[true, false].map((ready) => {

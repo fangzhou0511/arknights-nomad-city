@@ -1,3 +1,4 @@
+import { installed } from "../diy.ts";
 import { useEffect, useRef, useState } from "react";
 import type { RoomView, SeatClaimRequest } from "../network.ts";
 import { Modal } from "./Modal.tsx";
@@ -47,7 +48,9 @@ async function call(
       Authorization: `Bearer ${token}`,
       ...(body ? { "Content-Type": "application/json" } : {}),
     },
-    body: body ? JSON.stringify(body) : undefined,
+    body: body
+      ? JSON.stringify({ ...body, installed: installed() })
+      : undefined,
     signal: AbortSignal.timeout(10_000),
   });
   const reply = (await response.json()) as Reply;

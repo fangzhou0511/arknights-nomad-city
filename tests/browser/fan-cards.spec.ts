@@ -137,8 +137,7 @@ test("应用同人：五类分开挑选，选择显示在许可上并随房间�
   await clickRoomButton(page, "创建新房间");
   await expect(page.locator(".dossier-fan")).toContainText("霍尔海雅");
   const skip = page.getByRole("button", { name: /跳过动画/ });
-  if (await skip.isVisible()) await skip.click();
-  await expect(skip).toHaveCount(0);
+  await expect(skip).toHaveCount(0, { timeout: 12000 });
   const details = page.getByRole("button", { name: /拓荒档案/ });
   if (await details.isVisible()) await details.click();
   await page.locator(".dossier-fan").scrollIntoViewIfNeeded();

@@ -232,6 +232,7 @@ export class Matchmaker {
         if (
           room.game ||
           !room.isPublic ||
+          !!room.fanCards?.length ||
           room.seats.length >= capacity(room) ||
           room.seats.some((p) => p.name === t.name)
         )
