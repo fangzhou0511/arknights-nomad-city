@@ -444,7 +444,7 @@ node tools/export-resource-pack.ts
    要在牌面补印裁定时，在 `notes` 写文字、起点（基线）和字号，用微软雅黑粗体，接在原有效果文字下面。
 2. 导出脚本从本地素材生成 `.data/releases/resource-packs/nomad-city-<版本>.zip` 和校验文件。图片不进 Git，ZIP 不放入 `apps/web/public/`。新拉的仓库要从仓库外的素材重建。
 3. 使用构建版时重新运行 `pnpm build`，让构建产物包含最新清单。刷新实际游戏页面，在「导入 ZIP」中选择本次导出的文件。浏览器按站点保存资源包，在测试浏览器或其他端口导入不会更新当前站点。若仍显示整张牌，按[资源包版本排查](fan-habits.md#资源包版本排查)核对。
-4. 公开的完整资源包放在用户 fork 的预发布版 [resource-pack-a0e33add9a7d](https://github.com/fangzhou0511/arknights-nomad-city/releases/tag/resource-pack-a0e33add9a7d)，本版更新伊万 1A、1B 的特派顺序。PR #19 的描述用的就是这一版的链接。已合并的 PR #18 保留旧版下载链接，对应它合并时的代码。素材有变化时，经用户同意后重新导出，另发一个预发布版：标签用 `resource-pack-<校验值前 12 位>`，不设为最新版本，上传 ZIP 和 `.sha256` 两个文件，从公开链接下载回来核对校验值，再把各处链接换成新的，包括这一步、还开着的 PR 描述和新 PR 的「资源包更新」一节。游戏里的「下载资源包」按钮仍指向维护者的资源包（`tools/resource-pack.ts` 的 `publishedResourcePack`），改它也要先问用户。
+4. 公开的完整资源包放在用户 fork 的预发布版 [resource-pack-6bad701caec6](https://github.com/fangzhou0511/arknights-nomad-city/releases/tag/resource-pack-6bad701caec6)，本版更新水月 3B 的每回合倒置额度，保留伊万 1A、1B 的特派顺序修正。PR #19 的描述用的就是这一版的链接。已合并的 PR #18 保留旧版下载链接，对应它合并时的代码。素材有变化时，经用户同意后重新导出，另发一个预发布版：标签用 `resource-pack-<校验值前 12 位>`，不设为最新版本，上传 ZIP 和 `.sha256` 两个文件，从公开链接下载回来核对校验值，再把各处链接换成新的，包括这一步、还开着的 PR 描述和新 PR 的「资源包更新」一节。游戏里的「下载资源包」按钮仍指向维护者的资源包（`tools/resource-pack.ts` 的 `publishedResourcePack`），改它也要先问用户。
 
 ## 棋桌手写字库
 
