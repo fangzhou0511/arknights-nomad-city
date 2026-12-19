@@ -150,6 +150,70 @@ describe("困难人机的短程前瞻", () => {
     }
     expect(new Set(samples).size).toBeGreaterThan(1);
   });
+  it("灰礼帽和额外盖放的角色牌按牌背重抽，推演不再中断", () => {
+    const game = actionsPhase(15, {
+      oripathy: true,
+      expert: true,
+      fanCards: ["entrepreneur-caster-agent", "entrepreneur-ivan"],
+    });
+    const [me, agent, ivan] = game.players;
+    me.oripathy!.entrepreneur = "martin";
+    agent.oripathy!.entrepreneur = "fan-caster-agent";
+    ivan.oripathy!.entrepreneur = "fan-ivan";
+    game.decision = null;
+    game.active = 0;
+    agent.hand = ["fan-hat-1", "fan-hat-3", "texas"];
+    agent.coveredFlows = [];
+    Object.assign(ivan, {
+      hand: ["liskarm", "elysium"],
+      selected: "closure",
+      revealed: false,
+      coveredFlows: ["o-flow-a", "fan-hat-2", "texas"],
+      singleCovered: ["texas"],
+    });
+    const visible = projectView(game, "p0");
+    const hats = new Set<string>();
+    const singles = new Set<string>();
+    let x = 7;
+    const random = () => (x = (x * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 30; i++) {
+      const world = determinize(game, "p0", random);
+      expect(projectView(world, "p0")).toEqual(visible);
+      const [, owner, covered] = world.players;
+      expect(covered.coveredFlows![0]).toBe("o-flow-a");
+      hats.add(covered.coveredFlows![1]);
+      singles.add(covered.coveredFlows![2]);
+      expect(covered.singleCovered).toEqual([covered.coveredFlows![2]]);
+      expect(
+        [...owner.hand, ...covered.coveredFlows!]
+          .filter((role) => role.startsWith("fan-hat"))
+          .sort(),
+      ).toEqual(["fan-hat-1", "fan-hat-2", "fan-hat-3"]);
+      // The agent knows which hat they covered beside the opponent.
+      expect(determinize(game, "p1", random).players[2].coveredFlows![1]).toBe(
+        "fan-hat-2",
+      );
+    }
+    expect(hats.size).toBe(3);
+    expect(singles.size).toBeGreaterThan(1);
+    const report = vi.fn();
+    const style = { persona: "balanced" as const, insight: true };
+    lookahead(
+      game,
+      visible,
+      rankBotActions(visible, style),
+      style,
+      chooseBotAction,
+      7,
+      { width: 2, samples: 1, maxSteps: 3, budgetMs: 0 },
+      0,
+      Infinity,
+      report,
+    );
+    expect(report).toHaveBeenCalledWith(
+      expect.objectContaining({ samples: 1 }),
+    );
+  });
   it("预算耗尽就返回原评分首选，不强制运行首轮或比较半轮样本", () => {
     const game = actionsPhase(15);
     const view = projectView(game, "p0");

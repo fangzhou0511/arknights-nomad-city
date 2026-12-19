@@ -1,5 +1,6 @@
 import { applyCommand, projectView, scoreGame } from "./engine.ts";
 import { ROLE_BY_ID } from "./data.ts";
+import { attachedExpert } from "./fan/index.ts";
 import type { BotStyle } from "./bot.ts";
 import type { GameState, LegalAction, PlayerView } from "./types.ts";
 
@@ -76,18 +77,25 @@ export function determinize(
 ): GameState {
   const s = structuredClone(state);
   const others = s.players.filter((p) => p.id !== me);
+  const entrepreneur = state.players.find((p) => p.id === me)?.oripathy
+    ?.entrepreneur;
   const back = (role: string) =>
-    role.startsWith("o-flow-")
+    attachedExpert(role)?.back?.id ??
+    (role.startsWith("o-flow-")
       ? "flow"
       : ROLE_BY_ID[role]?.operative
         ? "rhodes"
-        : "role";
-  const hidden = (p: GameState["players"][number]) => [
-    ...p.hand,
-    ...(p.selected && !p.revealed ? [p.selected] : []),
-    ...(p.coveredFlows ?? []),
-    ...p.privateRemoved,
-  ];
+        : "role");
+  // An expert's own cards covered beside an opponent were put there by them.
+  const known = (role: string) =>
+    !!entrepreneur && attachedExpert(role)?.id === entrepreneur;
+  const hidden = (p: GameState["players"][number]) =>
+    [
+      ...p.hand,
+      ...(p.selected && !p.revealed ? [p.selected] : []),
+      ...(p.coveredFlows ?? []),
+      ...p.privateRemoved,
+    ].filter((role) => !known(role));
   // Canonical ordering makes a sample independent of the actual hidden deal.
   // Only Rhodes cards belong to the shared deck. Base roles and flows stay
   // with their owner; otherwise simulated recruits can contain ordinary roles
@@ -99,6 +107,16 @@ export function determinize(
     ].sort(),
     random,
   );
+  // An expert's attached cards can lie with any player: which one was covered
+  // beside whom is as secret as the ones still in that expert's hand.
+  const shared: Record<string, string[]> = { rhodes: pool };
+  for (const role of others.flatMap(hidden).sort()) {
+    const kind = back(role);
+    if (!["rhodes", "flow", "role"].includes(kind))
+      (shared[kind] ??= []).push(role);
+  }
+  for (const [kind, cards] of Object.entries(shared))
+    if (kind !== "rhodes") shuffle(cards, random);
   for (const p of others) {
     const unseen = hidden(p);
     const base = shuffle(
@@ -109,14 +127,25 @@ export function determinize(
       unseen.filter((role) => back(role) === "flow").sort(),
       random,
     );
-    const draw = (kind: string) =>
-      (kind === "rhodes" ? pool : kind === "flow" ? flows : base).shift()!;
+    const decks: Record<string, string[]> = {
+      ...shared,
+      flow: flows,
+      role: base,
+    };
+    const draw = (kind: string) => decks[kind].shift()!;
     const publicRemoved = p.removed.filter(
       (role) => !p.privateRemoved.includes(role),
     );
     // Covered card backs are public; preserve them while redrawing identities.
     if (p.selected && !p.revealed) p.selected = draw(back(p.selected));
-    p.coveredFlows = p.coveredFlows?.map(() => draw("flow"));
+    const covered = p.coveredFlows ?? [];
+    p.coveredFlows = p.coveredFlows?.map((role) =>
+      known(role) ? role : draw(back(role)),
+    );
+    // "One skill only" belongs to the covered card, whichever it is drawn as.
+    p.singleCovered = p.singleCovered?.map(
+      (role) => p.coveredFlows![covered.indexOf(role)] ?? role,
+    );
     p.privateRemoved = p.privateRemoved.map(back).sort().map(draw);
     p.hand = p.hand.map(back).sort().map(draw);
     p.removed = [...publicRemoved, ...p.privateRemoved];
