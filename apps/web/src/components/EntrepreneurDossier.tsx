@@ -393,7 +393,7 @@ export function EntrepreneurDossier({
                         })}
                         {slot.stock.spent.length > 0 && (
                           <span>
-                            已用颜色 ·{" "}
+                            本回合已用颜色 ·{" "}
                             {slot.stock.spent
                               .map(
                                 (c) =>

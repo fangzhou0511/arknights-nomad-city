@@ -25,7 +25,7 @@ const descriptions: Record<number, string[]> = {
   ],
   3: [
     "观望 · 一次性计谋用后禁用该面并留标记。可盖放手牌，快速行动发动一面",
-    "深蓝之心 · 失去 1 分并建设。指令卡可放设施，每色限一张倒置得分再移出重触发",
+    "深蓝之心 · 失去 1 分并建设。指令卡可放设施，每回合每色限倒置一张得 1 分，可跨回合移出倒置设施触发入场",
   ],
   5: [
     "决心 · 提升两级，选择五级企业进食。收尾帮助对手并触发企业特效",
@@ -70,7 +70,7 @@ const price = (inverted: boolean) => ({
   iron: inverted ? 2 : 1,
 });
 const colors = { yellow: "黄", blue: "蓝", red: "红", wild: "彩" };
-// The first operation spends a colour for the whole game. The second
+// The first operation spends a colour for both laps of this round. The second
 // operation is attached to that individual card, even across rounds.
 function targets(p: Player, canPay: FanApi["canPay"]) {
   const d = card(p, 3);
@@ -396,6 +396,7 @@ export const mizuki: FanModule = {
         );
     },
     round({ state, player, api, step }) {
+      if (side(player, 3) === "B") card(player, 3).spent = [];
       const last = player.harvestTrack;
       if (side(player, 1) === "A")
         player.harvestTrack = {
@@ -590,7 +591,7 @@ export const mizuki: FanModule = {
       api.decide(
         state,
         id,
-        "深蓝之心 · 每种颜色整局限倒置一张，可移出任意倒置设施",
+        "深蓝之心 · 每回合每种颜色限倒置一张，可移出任意倒置设施",
         targets(player, api.canPay).map((i) => {
           const f = d.facilities[i],
             c = api.facility(f.cardId);

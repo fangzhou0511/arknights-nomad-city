@@ -168,7 +168,7 @@ try {
         const { canvas, context } = await cut(card);
         // Print the revised immediate text on the original paper. Keep the
         // dispatch and score glyphs from the supplied sheet at native scale.
-        if (["498", "536", "497", "535"].includes(file)) {
+        if (["498", "536", "497", "535", "539"].includes(file)) {
           const c = context,
             w = canvas.width,
             h = canvas.height;
@@ -210,7 +210,11 @@ try {
             c.fillStyle = "#221e19";
             c.fillText(msg, x, y, width);
           };
-          if (dispatch) {
+          if (file === "539") {
+            // Only the inversion limit changes. Preserve the colour key and both costs.
+            clear(240, 1237, 425, 54);
+            line(244, 1278, "每回合每色限倒置一张", 416, 39);
+          } else if (dispatch) {
             const other = (await cut(dispatch)).canvas;
             clear(228, 1140, 885, 135);
             const a = file === "498";

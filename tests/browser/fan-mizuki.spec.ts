@@ -46,7 +46,14 @@ test("水月 · 离图时在指令卡建设，感染者档案可查设施", asyn
       { round: 7, side: "B", used: false, marker: true },
     ];
     me.instructions = {
-      3: { roles: [], resources: [], owners: [], spent: [], facilities: [] },
+      // A blue facility was inverted and removed earlier this round.
+      3: {
+        roles: [],
+        resources: [],
+        owners: [],
+        spent: ["blue"],
+        facilities: [],
+      },
       7: {
         roles: [],
         resources: [],
@@ -91,6 +98,9 @@ test("水月 · 离图时在指令卡建设，感染者档案可查设施", asyn
     await item.scrollIntoViewIfNeeded();
     await expect(item).toBeVisible();
     await expect(dossier).toContainText("移动城市离图");
+    const spent = dossier.getByText("本回合已用颜色 · 蓝");
+    await spent.scrollIntoViewIfNeeded();
+    await expect(spent).toBeInViewport({ ratio: 1 });
     await expect(dossier.locator(".instruction-stock strong")).toHaveText([
       "进食",
       "进食",
