@@ -263,8 +263,9 @@ function removeInfluence(
   if (p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 3, "A"))
     steps.push(task("o:commands", owner, { count: 1 }));
   if (actor) steps.push(...fanReactions(s, actor, { kind: "removed" }));
-  if (actor && !gang)
-    steps.push(...expertStep(player(s, actor), "removed", { owner }));
+  // Gang pieces still go home; the hook decides whether to take a normal one.
+  if (actor)
+    steps.push(...expertStep(player(s, actor), "removed", { owner, gang }));
   return steps;
 }
 function paymentOptions(

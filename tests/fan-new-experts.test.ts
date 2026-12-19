@@ -318,7 +318,14 @@ it("在光明中行 · 展示仅本人和教宗可读，下一次特殊行动不
   expect(
     pick(structuredClone(s), "keep").players[0].persistent[0],
   ).toMatchObject({ sourceLabel: "在光明中行", sourceShort: "光明" });
+  const scores = s.players.map((p) => p.wallet.score);
   s = pick(s, "point");
+  // The point goes to Ivan (the Pope), not to the player who showed the card.
+  expect(s.players.map((p) => p.wallet.score)).toEqual([
+    scores[0],
+    scores[1],
+    scores[2] + 1,
+  ]);
   s.players[2].revelation!.count = 9;
   s = act(s, "expert:dilemma:7:quick");
   expect(counts(s)[2]).toBe(4);

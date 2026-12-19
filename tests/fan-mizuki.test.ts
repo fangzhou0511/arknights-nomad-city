@@ -224,6 +224,34 @@ describe("水月", () => {
     expect(s.sites[road].publicRoad).toBe(true);
     expect(s.players[0].wallet.score).toBe(score);
   });
+  it("深蓝之籽移除保罗的帮派影响力：帮派归还，可另收普通标记", () => {
+    let s = table("BBBA");
+    s.players[0].oripathy!.entrepreneur = "paul";
+    const road = s.board.roads[0].id;
+    for (let i = 0; i < 3; i++) {
+      s.sites[road].slots[0] = "a";
+      s.players[0].oripathy!.gangSlots = [road + ":0"];
+      s = run(s, "remove-at", { slot: road + ":0" });
+      expect(s.players[0].oripathy!.gangSlots).toEqual([]);
+      if (i < 2) {
+        expect(s.decision?.title).toContain("帮派影响力归还");
+        s = pick(s, "keep");
+      } else expect(s.decision).toBeNull();
+    }
+    expect(card(s, 1).owners).toEqual(["a", "a"]);
+  });
+  it("深蓝之籽：对手普通标记用完时，移除帮派影响力不能收存", () => {
+    let s = table("BBBA");
+    const paul = s.players[0];
+    paul.oripathy!.entrepreneur = "paul";
+    const road = s.board.roads[0].id;
+    s.sites[road].slots[0] = "a";
+    paul.oripathy!.gangSlots = [road + ":0"];
+    paul.tokenLimit = 0;
+    s = run(s, "remove-at", { slot: road + ":0" });
+    expect(s.decision).toBeNull();
+    expect(card(s, 1).owners).toEqual([]);
+  });
   it("观望隐藏角色，只禁用用过的一次性计谋", () => {
     let s = table("AABA");
     s.players[2].hand = ["kaltsit"];

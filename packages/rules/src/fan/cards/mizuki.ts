@@ -457,10 +457,20 @@ export const mizuki: FanModule = {
       api.decide(
         state,
         id,
-        "深蓝之籽 · 收存" + api.player(state, owner).name + "被移除的标记？",
+        data.gang
+          ? "深蓝之籽 · 帮派影响力归还" +
+              api.player(state, owner).name +
+              "，收存其 1 个普通标记？"
+          : "深蓝之籽 · 收存" +
+              api.player(state, owner).name +
+              "被移除的标记？",
         [
-          api.option("keep", "放在指令卡上", [step("keep", { owner })]),
-          api.option("skip", "归还", []),
+          api.option(
+            "keep",
+            data.gang ? "从其供应堆收存 1 个普通标记" : "放在指令卡上",
+            [step("keep", { owner })],
+          ),
+          api.option("skip", data.gang ? "不收存" : "归还", []),
         ],
         "fan-keep",
       );
