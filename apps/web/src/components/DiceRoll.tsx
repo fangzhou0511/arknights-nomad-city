@@ -224,7 +224,8 @@ export function useDiceNotice(game?: PlayerView | null, quiet = false) {
       return;
     }
     const fresh = rolls.filter((r) => r.seq > seen.current!);
-    seen.current = Math.max(seen.current, last);
+    // An action taken back takes its entries along, so this may go down.
+    seen.current = last;
     if (fresh.length) setPending((rolls) => [...rolls, ...fresh]);
   }, [game?.revision, quiet]);
   return {

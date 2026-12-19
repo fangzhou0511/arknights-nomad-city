@@ -114,6 +114,9 @@ function applyAsThen(
   return after;
 }
 
+/** What the kept engines know: 「返回行动选择」 came after them. */
+type ReplayCommand = Command & { type: Exclude<Command["type"], "undo"> };
+
 const sameEvent = (a: GameEvent, b: GameEvent) =>
   JSON.stringify(a) === JSON.stringify(b);
 function agrees(log: GameEvent[], final: GameEvent[], from: number) {
@@ -146,6 +149,13 @@ export function rebuild(
     let state = JSON.parse(row.body) as GameState;
     if (!agrees(state.log, final.log, 0)) continue;
     if (state.log.length >= seq) return state;
+    // A player who steps back out of an action takes its entries back out of
+    // the journal. Between the action and that step the log does not agree
+    // with the final one, which is looked for again after the step.
+    const undone = rows.findLastIndex(
+      (row) => row.kind === "command" && row.body.includes('"type":"undo"'),
+    );
+    let agreed = state.log.length;
     for (let j = i + 1; j < rows.length; j++) {
       const next = rows[j];
       if (next.kind === "start" || next.kind === "load") break;
@@ -153,12 +163,11 @@ export function rebuild(
       const { playerId, command, engine, notes } = JSON.parse(
         next.body,
       ) as HistoryCommand;
-      const checked = state.log.length;
       try {
         if (engine === undefined)
-          state = applyV024Command(state, playerId, command);
+          state = applyV024Command(state, playerId, command as ReplayCommand);
         else if (engine === "v0.25")
-          state = applyV025Command(state, playerId, command);
+          state = applyV025Command(state, playerId, command as ReplayCommand);
         else if (
           engine === "v0.26" ||
           engine === "v0.28" ||
@@ -172,11 +181,13 @@ export function rebuild(
         break;
       }
       if (notes) state = { ...state, log: [...state.log, ...notes] };
-      if (
-        state.log.length !== next.logLength ||
-        !agrees(state.log, final.log, checked)
-      )
-        break;
+      if (state.log.length !== next.logLength) break;
+      agreed = Math.min(agreed, state.log.length);
+      if (!agrees(state.log, final.log, agreed)) {
+        if (j >= undone) break;
+        continue;
+      }
+      agreed = state.log.length;
       if (state.log.length >= seq) return state;
     }
   }

@@ -34,6 +34,7 @@ import { ownedSlotText, slotText } from "./slot-label.ts";
 import { uniqueConflict } from "./unique.ts";
 import { specialLabel } from "./special-label.ts";
 import { noteRoleHits, roleHitMarks } from "./role-hits.ts";
+import { rollbackAfter, rolledBack } from "./rollback.ts";
 import {
   allBuilt,
   dilemmaDescription,
@@ -4997,6 +4998,10 @@ function legalActions(
     });
   return actions;
 }
+/** The kept table is shared between states, never copied with them. */
+function withoutRollback({ rollback: _, ...state }: GameState): GameState {
+  return state;
+}
 export function applyCommand(
   original: GameState,
   id: string,
@@ -5008,6 +5013,19 @@ export function applyCommand(
     command !== null && typeof command === "object" && !Array.isArray(command),
     "行动指令格式无效",
   );
+  if (command.type === "undo") {
+    ensure(Object.keys(command).length === 1, "行动指令格式无效");
+    ensure(
+      original.rollback?.actor === id,
+      "这一步已经支付或结算，不能返回行动选择",
+    );
+    const s = rolledBack(original);
+    const text = `撤回「${original.rollback.label}」，重新选择行动`;
+    const last = s.log.at(-1);
+    if (last?.actor !== id || last.text !== text) log(s, id, text);
+    s.revision++;
+    return s;
+  }
   if (command.type === "choose-many") {
     const batch = batchChoice(original, id);
     ensure(batch, "此选择不能批量提交");
@@ -5032,7 +5050,7 @@ export function applyCommand(
         "所选项目或数量不可用",
       );
     if (batch.exchange) {
-      const s = structuredClone(original);
+      const s = structuredClone(withoutRollback(original));
       const { step } = s.decision!.exchange!;
       s.decision = null;
       prepend(s, [{ ...step, data: { ...step.data, ids: [...ids] } }]);
@@ -5084,7 +5102,7 @@ export function applyCommand(
     );
   });
   ensure(legalAction, "此操作在当前阶段不可执行");
-  const s = structuredClone(original);
+  const s = structuredClone(withoutRollback(original));
   const p = player(s, id);
   const quickReactions =
     legalAction.group === "quick" && !command.action?.startsWith("guest:")
@@ -5296,6 +5314,14 @@ export function applyCommand(
   advance(s);
   const result = withParallelPhase(s);
   result.revision++;
+  const back = rollbackAfter(
+    original,
+    result,
+    id,
+    command,
+    legalAction.label.split(" · ")[0],
+  );
+  if (back) result.rollback = back;
   return result;
 }
 /** How one resource turns into points at the end of the game. */
@@ -5585,7 +5611,7 @@ export function projectView(
     parallel,
     players,
     ...publicState
-  } = structuredClone(s);
+  } = structuredClone(withoutRollback(s));
   const decision = currentDecision(
     s,
     parallel ? parallel.players[id].decision : representativeDecision,
@@ -5602,6 +5628,10 @@ export function projectView(
   }
   return {
     ...publicState,
+    undo:
+      !historical && s.rollback?.actor === id
+        ? { label: s.rollback.label }
+        : null,
     ...(companyDecks
       ? {
           companyStocks: Object.fromEntries(

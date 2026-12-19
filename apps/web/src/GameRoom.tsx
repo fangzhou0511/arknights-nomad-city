@@ -238,6 +238,8 @@ export default function GameRoom({
   >(null);
   const previousCities = useRef<Record<string, string | null>>({});
   const autoWindow = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** The revision a step back leads to. */
+  const steppedBack = useRef<number | null>(null);
   const [tableFullscreen, setTableFullscreen] = useState(false);
   const table = useRef<HTMLElement>(null);
   const [zoom, setZoom] = useState(1);
@@ -317,7 +319,10 @@ export default function GameRoom({
       // A special action or card that grants another main action opens the
       // window on the actions still open, instead of leaving only the map's
       // placement prompt (拓荒指挥中枢 read as "place influence now").
-      (!!game && !decision && extraMains(game, room.me) > 0);
+      (!!game && !decision && extraMains(game, room.me) > 0) ||
+      // Having stepped back out of an action, choose again in the window.
+      steppedBack.current === game?.revision;
+    steppedBack.current = null;
     const nextWindow = decision?.kind === "event" ? "event" : "action";
     // Show the landing before the resulting event covers the map. This changes
     // presentation timing only; the server choice remains pending throughout.
@@ -533,6 +538,21 @@ export default function GameRoom({
       setInteraction(null);
     } else setInteraction(value);
   }
+  /** Back out of an action nothing was settled for, to choose again. */
+  function stepBack() {
+    if (!game || net.busy || net.status !== "online") return;
+    steppedBack.current = game.revision + 1;
+    queuedPlacement.current = null;
+    queuedInfluence.current = null;
+    queuedMove.current = null;
+    queuedComposite.current = null;
+    setConfirm(null);
+    setTarget("");
+    setPlannedCity(null);
+    setPlannedInfluence(null);
+    setPlannedPlacement(null);
+    net.send("command", { command: { type: "undo" } });
+  }
   function action(value: LegalAction) {
     if (net.busy || net.status !== "online") return;
     setConfirm(value);
@@ -644,6 +664,8 @@ export default function GameRoom({
     (reviewing ||
       (game.phase !== "finished" &&
         (game.parallel ? parallelReady : activeId !== room.me)));
+  /** While the rules still let this action go. */
+  const onStepBack = !waiting && game?.undo ? stepBack : undefined;
   const choosingHand =
     decision?.playerId === room.me &&
     ["select-role", "trim", "o:cover-flow"].includes(decision.kind);
@@ -1464,6 +1486,15 @@ export default function GameRoom({
                         {skipShift.label}
                       </button>
                     )}
+                    {onStepBack && (
+                      <button
+                        className="step-back"
+                        disabled={net.busy || net.status !== "online"}
+                        onClick={onStepBack}
+                      >
+                        ← 返回
+                      </button>
+                    )}
                   </div>
                 )}
             </ActiveEntrepreneur>
@@ -1485,6 +1516,7 @@ export default function GameRoom({
                 if (!net.busy && net.status === "online")
                   net.send("command", { command: a.command });
               }}
+              onBack={onStepBack}
               plannedCity={plannedCity}
             />
             {plannedInfluence && (
@@ -1690,6 +1722,8 @@ export default function GameRoom({
                       : "行动安排"
               }
               onClose={() => showInteraction(null)}
+              // A list over the map goes back to the map first.
+              onBack={boardChoice ? undefined : onStepBack}
             >
               {interaction === "event" &&
                 decision?.kind === "event" &&

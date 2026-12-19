@@ -92,6 +92,8 @@ try {
     url(base, "bot")
   );
   const engines = [upstream, current, stripped];
+  // 「返回行动选择」的存档点是原版没有的通用机制，不是插件带来的；只忽略这一个字段。
+  const plain = (game: object) => ({ ...game, rollback: undefined });
   for (const mode of [
     {},
     { expansion: true },
@@ -108,8 +110,8 @@ try {
       const g = games[0];
       for (const i of [1, 2])
         deepStrictEqual(
-          games[i],
-          g,
+          plain(games[i]),
+          plain(g),
           `${JSON.stringify(mode)} 第 ${n} 步，${i === 1 ? "未选" : "移除"}插件后状态与原版不同`,
         );
       if (g.phase === "finished") {
