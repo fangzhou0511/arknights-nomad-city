@@ -282,6 +282,11 @@ export type GameState = {
      * 建设 could also build straight from 马丁's blueprints. Never saved.
      */
     openBlueprints?: boolean;
+    /**
+     * Set only while replaying commands recorded before "v0.32.1", when
+     * 拓荒企业家's 1B placed two influence, not the one printed. Never saved.
+     */
+    firstPlacesTwo?: boolean;
     turn: number;
     marketUnder: Record<string, string[]>;
   };

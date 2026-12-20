@@ -31,7 +31,7 @@ export type HistoryCommand = {
   playerId: string;
   command: Command;
   /** Untagged commands were recorded by the v0.24.0 replay engine. */
-  engine?: "v0.25" | "v0.26" | "v0.28" | "v0.28.1" | "v0.29";
+  engine?: "v0.25" | "v0.26" | "v0.28" | "v0.28.1" | "v0.29" | "v0.32.1";
   /**
    * Journal entries the server added after the command itself, such as a
    * bot's remarks; replayed as they were written.
@@ -57,7 +57,7 @@ export function commandRow(
     body: JSON.stringify({
       playerId,
       command,
-      engine: "v0.29",
+      engine: "v0.32.1",
       ...(notes?.length ? { notes } : {}),
     } satisfies HistoryCommand),
   };
@@ -112,6 +112,27 @@ function applyAsThen(
     after.oripathy = oripathy;
   }
   return after;
+}
+
+/**
+ * Until "v0.32.1" 拓荒企业家's 1B placed two influence. Only the command that
+ * picks a dilemma side reads the flag, and the result does not keep it.
+ */
+function applyTwoPlaced(
+  state: GameState,
+  playerId: string,
+  command: Command,
+  apply: typeof applyCommand,
+): GameState {
+  if (!state.oripathy || state.decision?.kind !== "o:dilemma")
+    return apply(state, playerId, command);
+  const after = apply(
+    { ...state, oripathy: { ...state.oripathy, firstPlacesTwo: true } },
+    playerId,
+    command,
+  );
+  const { firstPlacesTwo: _, ...oripathy } = after.oripathy!;
+  return { ...after, oripathy };
 }
 
 /** What the kept engines know: 「返回行动选择」 came after them. */
@@ -173,8 +194,12 @@ export function rebuild(
           engine === "v0.28" ||
           engine === "v0.28.1"
         )
-          state = applyAsThen(state, playerId, command, engine);
+          state = applyTwoPlaced(state, playerId, command, (s, id, c) =>
+            applyAsThen(s, id, c, engine),
+          );
         else if (engine === "v0.29")
+          state = applyTwoPlaced(state, playerId, command, applyCommand);
+        else if (engine === "v0.32.1")
           state = applyCommand(state, playerId, command);
         else break;
       } catch {

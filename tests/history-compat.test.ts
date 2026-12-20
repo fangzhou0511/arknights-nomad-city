@@ -153,7 +153,7 @@ it("复盘 v0.25.1 的指挥中枢行动，并沿原时间线接续新版指令"
     body: JSON.stringify({ playerId: "a", engine: "v0.25", command }),
   });
   const currentRow = commandRow(current, "a", pick);
-  expect(JSON.parse(currentRow.body).engine).toBe("v0.29");
+  expect(JSON.parse(currentRow.body).engine).toBe("v0.32.1");
   const rows = numbered([
     snapshotRow("start", start),
     row25(old, special),
@@ -321,4 +321,65 @@ it("复盘动员配套体系还是放置影响力时的对局，之后的指令�
     expect(rebuild(rows(engine), asked, asked.log.length)).toEqual(asked);
   for (const engine of ["v0.28.1", "v0.29"])
     expect(rebuild(rows(engine), asked, asked.log.length)).toBeNull();
+});
+
+it("复盘拓荒企业家第一回合 B 还是放置两个影响力时的对局，新局只放置一个", () => {
+  const start = createGame(seats, { seed: 7, oripathy: true, expert: true });
+  start.players[0].oripathy!.entrepreneur = "pioneer";
+  start.round = 1;
+  start.phase = "select";
+  start.parallel = null;
+  start.queue = [];
+  start.decision = {
+    playerId: "a",
+    kind: "o:dilemma",
+    title: "企业家抉择",
+    options: [
+      {
+        id: "B",
+        label: "B 方案",
+        steps: [
+          { kind: "o:dilemma-at", actor: "a", data: { round: 1, side: "B" } },
+        ],
+      },
+    ],
+  };
+  const play = (two: boolean) => {
+    const commands: Command[] = [{ type: "choose", optionId: "B" }];
+    const first = structuredClone(start);
+    if (two) first.oripathy!.firstPlacesTwo = true;
+    const states = [applyCommand(first, "a", commands[0])];
+    delete states[0].oripathy!.firstPlacesTwo;
+    while (states.at(-1)!.decision?.kind === "place") {
+      const command: Command = {
+        type: "choose",
+        optionId: states.at(-1)!.decision!.options[0].id,
+      };
+      commands.push(command);
+      states.push(applyCommand(states.at(-1)!, "a", command));
+    }
+    return { commands, states };
+  };
+  const rows = (
+    engine: string,
+    { commands, states }: ReturnType<typeof play>,
+  ) =>
+    numbered([
+      snapshotRow("start", start),
+      ...commands.map((command, i) => ({
+        kind: "command" as const,
+        logLength: states[i].log.length,
+        body: JSON.stringify({ playerId: "a", engine, command }),
+      })),
+    ]);
+  const then = play(true);
+  const now = play(false);
+  expect(then.commands).toHaveLength(3);
+  expect(now.commands).toHaveLength(2);
+  const old = then.states.at(-1)!;
+  for (const engine of ["v0.26", "v0.28", "v0.28.1", "v0.29"])
+    expect(rebuild(rows(engine, then), old, old.log.length)).toEqual(old);
+  expect(rebuild(rows("v0.32.1", then), old, old.log.length)).toBeNull();
+  const fresh = now.states.at(-1)!;
+  expect(rebuild(rows("v0.32.1", now), fresh, fresh.log.length)).toEqual(fresh);
 });

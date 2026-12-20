@@ -293,7 +293,7 @@ export const dilemmaDescription = (
       "拆除换资源／至纯源石建设",
     ],
     pioneer: [
-      "取得至纯源石／部署两次",
+      "取得至纯源石／部署一次",
       "取得至纯源石，所有玩家提升企业／取得资金，所有玩家提升企业",
       "干员特派，移除换至纯源石／干员特派，部署两次",
       "按至纯源石／控制区块额外计分",
@@ -465,8 +465,10 @@ export function executeExpert(
           }
           break;
         case "pioneer":
-          if (round === 1 || round === 7)
-            steps.push(a ? g(id, { prime: 1 }) : t("place", id, { count: 2 }));
+          if (round === 1 || round === 7) {
+            const count = round === 7 || s.oripathy.firstPlacesTwo ? 2 : 1;
+            steps.push(a ? g(id, { prime: 1 }) : t("place", id, { count }));
+          }
           if (round === 3)
             steps.push(
               g(id, a ? { prime: 1 } : { cash: 18 }),

@@ -693,6 +693,28 @@ describe("企业家时机与计分", () => {
       "基金投资：掷出 5、5、2，选择要发动的点数效果（2 颗 5 点算一个选项；现有 1 声望）",
     );
   });
+  it.each([
+    [1, 1],
+    [5, 2],
+    [7, 2],
+  ])("拓荒企业家第 %i 回合 B 按牌面放置 %i 个影响力", (round, count) => {
+    let s = fixture();
+    s.players[0].oripathy!.entrepreneur = "pioneer";
+    const placed = (v: GameState) =>
+      Object.values(v.sites)
+        .flatMap((site) => site.slots)
+        .filter((owner) => owner === "p0").length;
+    const before = placed(s);
+    s = effect(s, [step("o:dilemma-at", { round, side: "B" })]);
+    for (let n = 0; s.decision; n++) {
+      expect(n).toBeLessThan(20);
+      s =
+        s.decision.kind === "place"
+          ? choose(s, s.decision.options.find((o) => o.id !== "skip")!.id)
+          : choose(s);
+    }
+    expect(placed(s) - before).toBe(count);
+  });
   it("拓荒企业家的标记转化为至纯源石，消耗后归还供应", () => {
     let s = fixture();
     s.players[0].oripathy!.entrepreneur = "pioneer";
