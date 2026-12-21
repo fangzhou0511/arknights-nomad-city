@@ -32,6 +32,56 @@ function legacyRow(game: GameState, playerId: string, command: Command) {
 const numbered = (rows: Omit<HistoryRow, "seq">[]): HistoryRow[] =>
   rows.map((row, index) => ({ ...row, seq: index + 1 }));
 
+it("v0.29 历史保留 5B 的旧扣费，当前记录按一指令回放", () => {
+  const start = createGame(seats, { seed: 7, oripathy: true, expert: true });
+  start.queue = [];
+  start.phase = "cleanup";
+  Object.assign(start.players[0].oripathy!, {
+    entrepreneur: "agnes",
+    markers: 2,
+    dilemmas: [{ round: 5, side: "B", marker: true, used: false }],
+  });
+  start.decision = {
+    kind: "o:entrepreneur-cleanup",
+    playerId: "a",
+    title: "收尾",
+    options: [
+      {
+        id: "tactical",
+        label: "收尾战术",
+        steps: [{ kind: "o:cleanup-tactical", actor: "a", data: {} }],
+      },
+    ],
+  };
+  for (const legacy of [true, false]) {
+    const cmd = { type: "choose", optionId: "tactical" } as const;
+    const { legacyCards032: _, ...after } = applyCommand(
+      { ...start, legacyCards032: legacy },
+      "a",
+      cmd,
+    );
+    const row = commandRow(after, "a", cmd);
+    if (legacy) row.body = row.body.replace('"v0.32.1"', '"v0.29"');
+    const result = rebuild(
+      numbered([snapshotRow("start", start), row]),
+      after,
+      after.log.length,
+    );
+    expect(result).toEqual(after);
+    expect(
+      applyCommand({ ...result!, legacyCards032: legacy }, "a", {
+        type: "choose",
+        optionId: "5",
+      }).players[0].oripathy!.markers,
+    ).toBe(legacy ? 0 : 1);
+    expect(
+      applyCommand(result!, "a", { type: "choose", optionId: "5" }).players[0]
+        .oripathy!.markers,
+    ).toBe(1);
+    expect(result).toEqual(after);
+  }
+});
+
 function oldDilemma(side: "A" | "B") {
   const s = v024.createGame(seats, { seed: 7, oripathy: true, expert: true });
   const agnes = s.players[0];
@@ -153,7 +203,7 @@ it("复盘 v0.25.1 的指挥中枢行动，并沿原时间线接续新版指令"
     body: JSON.stringify({ playerId: "a", engine: "v0.25", command }),
   });
   const currentRow = commandRow(current, "a", pick);
-  expect(JSON.parse(currentRow.body).engine).toBe("v0.29");
+  expect(JSON.parse(currentRow.body).engine).toBe("v0.32.1");
   const rows = numbered([
     snapshotRow("start", start),
     row25(old, special),

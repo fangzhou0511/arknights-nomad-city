@@ -264,6 +264,7 @@ export const dilemmaDescription = (
   who: string,
   round: number,
   side: string,
+  legacy = false,
 ) => {
   const fan = fanExpert(who);
   if (fan) return fan.describe(round, side);
@@ -277,7 +278,9 @@ export const dilemmaDescription = (
     agnes: [
       "取得指令，解锁部署战术",
       "干员特派，解锁新的战术与指令费用",
-      "影响力终局奖励与城市移动／收尾战术",
+      legacy
+        ? "影响力终局奖励与城市移动／收尾战术"
+        : "影响力终局奖励与城市移动／每次收尾限一次，支付 1 指令执行一项本回合未使用的战术行动",
       "区块平局优势／强化城市与连续移动",
     ],
     paul: [
@@ -293,7 +296,7 @@ export const dilemmaDescription = (
       "拆除换资源／至纯源石建设",
     ],
     pioneer: [
-      "取得至纯源石／部署两次",
+      legacy ? "取得至纯源石／部署两次" : "取得至纯源石／部署一次",
       "取得至纯源石，所有玩家提升企业／取得资金，所有玩家提升企业",
       "干员特派，移除换至纯源石／干员特派，部署两次",
       "按至纯源石／控制区块额外计分",
@@ -406,7 +409,7 @@ export function executeExpert(
         ["A", "B"].map((side) =>
           o(
             side,
-            dilemmaDescription(expert.id, s.round, side),
+            dilemmaDescription(expert.id, s.round, side, s.legacyCards032),
             [t("o:dilemma-at", id, { round: s.round, side })],
             undefined,
             oripathyArt(face + (side === "B" ? "-back" : "")),
@@ -466,7 +469,13 @@ export function executeExpert(
           break;
         case "pioneer":
           if (round === 1 || round === 7)
-            steps.push(a ? g(id, { prime: 1 }) : t("place", id, { count: 2 }));
+            steps.push(
+              a
+                ? g(id, { prime: 1 })
+                : t("place", id, {
+                    count: round === 1 && !s.legacyCards032 ? 1 : 2,
+                  }),
+            );
           if (round === 3)
             steps.push(
               g(id, a ? { prime: 1 } : { cash: 18 }),
@@ -694,13 +703,23 @@ export function executeExpert(
       if (
         e.entrepreneur === "agnes" &&
         h(5, "B") &&
-        e.markers >= 2 &&
+        e.markers >= (s.legacyCards032 ? 2 : 1) &&
+        (s.legacyCards032 ||
+          e.dilemmas.some(
+            (v) => agnesTactic(v.round, v.side) && v.marker && !v.used,
+          )) &&
         !data.used
       )
         out.push(
-          o("tactical", "支付 2 指令，执行一项未使用的战术行动", [
-            t("o:cleanup-tactical", id),
-          ]),
+          o(
+            "tactical",
+            `支付 ${s.legacyCards032 ? 2 : 1} 指令，执行一项未使用的战术行动`,
+            [
+              s.legacyCards032
+                ? t("o:cleanup-tactical", id)
+                : t("o:cleanup-tactical", id, { cost: 1 }),
+            ],
+          ),
         );
       choice("企业家收尾 · 可自行安排标记转化与能力", out);
       return true;
@@ -847,7 +866,7 @@ export function executeExpert(
           .filter((v) => agnesTactic(v.round, v.side) && v.marker && !v.used)
           .map((v) =>
             o(String(v.round), `第 ${v.round} 回合战术`, [
-              t("o:markers-spend", id, { count: 2 }),
+              t("o:markers-spend", id, { count: s.legacyCards032 ? 2 : 1 }),
               t("o:tactical", id, { round: v.round }),
             ]),
           ),
@@ -959,13 +978,15 @@ export function executeExpert(
             ? [t("place", id), g(id, { cash: 5 })]
             : [
                 t("place", id, { count: 2 }),
-                t("schedule", id, {
-                  at: "cleanup",
-                  step: t("remove", id, {
-                    who: "self",
-                    source: "第 1 回合战术",
-                  }),
-                }),
+                s.phase === "cleanup" && !s.legacyCards032
+                  ? t("remove", id, { who: "self", source: "第 1 回合战术" })
+                  : t("schedule", id, {
+                      at: "cleanup",
+                      step: t("remove", id, {
+                        who: "self",
+                        source: "第 1 回合战术",
+                      }),
+                    }),
               ],
         );
       if (d.round === 3)

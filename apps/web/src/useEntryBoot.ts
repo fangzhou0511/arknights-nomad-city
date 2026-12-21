@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { prepareTaskForce } from "./resource-media.ts";
 import { gameAudio } from "./audio.ts";
 import { readCredential } from "./network.ts";
 import {
@@ -59,6 +60,11 @@ export function useEntryBoot() {
   useEffect(() => {
     if (!packReady) return;
     const controller = new AbortController();
+    // Optional expansion artwork must not block the base game.
+    void prepareTaskForce(controller.signal).catch((err) => {
+      if (!controller.signal.aborted)
+        console.warn("特勤小组牌面校订加载失败", err);
+    });
     for (const src of assets) {
       if (loaded.current.has(src)) continue;
       void decodeArtwork(src, controller.signal).then((ok) => {

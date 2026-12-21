@@ -310,6 +310,8 @@ export type GameState = {
    */
   mobilizePlaces?: boolean;
   legacyShift?: boolean;
+  /** Replay commands recorded before the 0.32.1 card corrections. */
+  legacyCards032?: boolean;
   players: Player[];
   board: BoardDef;
   sites: Record<string, Site>;

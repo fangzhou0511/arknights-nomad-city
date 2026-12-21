@@ -31,7 +31,7 @@ export type HistoryCommand = {
   playerId: string;
   command: Command;
   /** Untagged commands were recorded by the v0.24.0 replay engine. */
-  engine?: "v0.25" | "v0.26" | "v0.28" | "v0.28.1" | "v0.29";
+  engine?: "v0.25" | "v0.26" | "v0.28" | "v0.28.1" | "v0.29" | "v0.32.1";
   /**
    * Journal entries the server added after the command itself, such as a
    * bot's remarks; replayed as they were written.
@@ -57,7 +57,7 @@ export function commandRow(
     body: JSON.stringify({
       playerId,
       command,
-      engine: "v0.29",
+      engine: "v0.32.1",
       ...(notes?.length ? { notes } : {}),
     } satisfies HistoryCommand),
   };
@@ -89,17 +89,19 @@ function applyAsThen(
   state: GameState,
   playerId: string,
   command: Command,
-  engine: "v0.26" | "v0.28" | "v0.28.1",
+  engine: "v0.26" | "v0.28" | "v0.28.1" | "v0.29",
 ): GameState {
   const {
     mobilizePlaces: _,
     legacyShift: _shift,
+    legacyCards032: _cards,
     ...after
   } = applyCommand(
     {
       ...state,
-      legacyShift: true,
-      mobilizePlaces: engine !== "v0.28.1",
+      legacyCards032: true,
+      legacyShift: engine !== "v0.29",
+      mobilizePlaces: engine === "v0.26" || engine === "v0.28",
       ...(state.oripathy && engine === "v0.26"
         ? { oripathy: { ...state.oripathy, openBlueprints: true } }
         : {}),
@@ -162,10 +164,11 @@ export function rebuild(
         else if (
           engine === "v0.26" ||
           engine === "v0.28" ||
-          engine === "v0.28.1"
+          engine === "v0.28.1" ||
+          engine === "v0.29"
         )
           state = applyAsThen(state, playerId, command, engine);
-        else if (engine === "v0.29")
+        else if (engine === "v0.32.1")
           state = applyCommand(state, playerId, command);
         else break;
       } catch {

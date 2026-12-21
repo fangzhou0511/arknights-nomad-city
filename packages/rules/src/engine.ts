@@ -1485,6 +1485,7 @@ function roleSteps(
             ...s.players.map((other) =>
               task("remove", id, { count: 1, who: other.id }),
             ),
+            ...(s.legacyCards032 ? [] : [task("place", id, { count: 2 })]),
             task("retire-role", id, { role: roleId }),
           ];
     case "mudrock":
@@ -2175,11 +2176,44 @@ function restoreBuildChoice(saved: GameState): GameState {
   return s;
 }
 
+/** Rebuild only uncommitted Agnes menus. Historical commands keep their stored cost. */
+function restoreCleanupChoice(saved: GameState): GameState {
+  const d = saved.decision;
+  if (
+    saved.legacyCards032 ||
+    !d ||
+    (d.kind !== "o:entrepreneur-cleanup" && d.kind !== "o:cleanup-tactical")
+  )
+    return saved;
+  const p = player(saved, d.playerId);
+  if (p.oripathy?.entrepreneur !== "agnes" || !hasDilemma(p, 5, "B"))
+    return saved;
+  const stale =
+    d.kind === "o:cleanup-tactical"
+      ? d.options.some((o) =>
+          o.steps.some(
+            (step) => step.kind === "o:markers-spend" && step.data?.count === 2,
+          ),
+        )
+      : d.options.some(
+          (o) => o.id === "tactical" && o.steps[0]?.data?.cost !== 1,
+        ) ||
+        (p.oripathy.markers === 1 &&
+          !d.options.some((o) => o.id === "tactical") &&
+          p.oripathy.dilemmas.some((v) => v.marker && !v.used && v.round <= 5));
+  if (!stale) return saved;
+  const s = structuredClone(saved);
+  s.decision = null;
+  prepend(s, [task(d.kind, d.playerId)]);
+  advance(s);
+  return s;
+}
+
 /** Upgrade pending legacy rounds without changing already paid fees or placed cards. */
 function withParallelPhase(saved: GameState, historical = false): GameState {
   const original = historical
     ? saved
-    : restoreBuildChoice(restoreDilemmaMarkers(saved));
+    : restoreCleanupChoice(restoreBuildChoice(restoreDilemmaMarkers(saved)));
   if (original.parallel || !original.decision) return original;
   const kind =
     original.phase === "select"
