@@ -331,6 +331,12 @@ export type GameState = {
    * in the covering of round 1. Never saved.
    */
   legacyCards?: boolean;
+  /**
+   * Set only while replaying commands recorded before "v0.33-fan", when
+   * 赫德雷's tactic was paid before his strategy's 金券 arrived and 伊万's
+   * 「意义」 counted his own 启示 as an opponent's. Never saved.
+   */
+  legacyFan?: boolean;
   players: Player[];
   board: BoardDef;
   sites: Record<string, Site>;

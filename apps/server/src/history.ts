@@ -39,7 +39,8 @@ export type HistoryCommand = {
     | "v0.29"
     | "v0.32.1"
     | "v0.32.1-cleanup"
-    | "v0.33-cards";
+    | "v0.33-cards"
+    | "v0.33-fan";
   /**
    * Journal entries the server added after the command itself, such as a
    * bot's remarks; replayed as they were written.
@@ -65,7 +66,7 @@ export function commandRow(
     body: JSON.stringify({
       playerId,
       command,
-      engine: "v0.33-cards",
+      engine: "v0.33-fan",
       ...(notes?.length ? { notes } : {}),
     } satisfies HistoryCommand),
   };
@@ -143,12 +144,22 @@ function applyTwoPlaced(
   return { ...after, oripathy };
 }
 
+/** Until "v0.33-fan" two fan cards were read otherwise (see `legacyFan`). */
+const applyOldFan: typeof applyCommand = (state, playerId, command) => {
+  const { legacyFan: _, ...after } = applyCommand(
+    { ...state, legacyFan: true },
+    playerId,
+    command,
+  );
+  return after;
+};
+
 /**
  * Until "v0.33-cards" four cards gave something other than their faces show
  * (see `legacyCards`). They can come up in any command, so all are replayed so.
  */
 const applyOldCards: typeof applyCommand = (state, playerId, command) => {
-  const { legacyCards: _, ...after } = applyCommand(
+  const { legacyCards: _, ...after } = applyOldFan(
     { ...state, legacyCards: true },
     playerId,
     command,
@@ -238,6 +249,8 @@ export function rebuild(
         else if (engine === "v0.32.1-cleanup")
           state = applyOldCards(state, playerId, command);
         else if (engine === "v0.33-cards")
+          state = applyOldFan(state, playerId, command);
+        else if (engine === "v0.33-fan")
           state = applyCommand(state, playerId, command);
         else break;
       } catch {

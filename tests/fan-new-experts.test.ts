@@ -340,6 +340,23 @@ it("在光明中行 · 展示仅本人和教宗可读，下一次特殊行动不
   expect(s.mainDone).toBe(false);
   expect(s.players[2].revelation?.quick).toBeFalsy();
 });
+it("光明转换「意义」只算对手的启示，自己的不算", () => {
+  const quick = "quick-special:expert:dilemma:5:main";
+  let s = table();
+  s.active = 2;
+  add(s, 2, 5, "B");
+  add(s, 2, 7, "B");
+  s.players[0].revelation!.count = 1;
+  s.players[1].revelation!.count = 1;
+  s.players[2].revelation!.count = 9;
+  s = act(s, "expert:dilemma:7:quick");
+  expect(counts(s)).toEqual([1, 1, 4]);
+  expect(actions(s).map((a) => a.id)).not.toContain(quick);
+  expect(actions({ ...s, legacyFan: true }).map((a) => a.id)).toContain(quick);
+  s.players[0].revelation!.count = 2;
+  expect(actions(s).map((a) => a.id)).toContain(quick);
+  expect(act(s, quick).decision?.kind).toBe("fan-sermon");
+});
 it("光明直接列出可用的样式和企业家特殊行动，共用一次转换", () => {
   let s = table();
   s.active = 2;

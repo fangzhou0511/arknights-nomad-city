@@ -122,7 +122,9 @@ function install(
 }
 function sources(s: GameState, p: Player, method: string) {
   if (method === "return") return [p];
-  if (method === "collect") return s.players.filter((v) => v !== p);
+  // By id: working out what can be converted hands in a copy of the player.
+  if (method === "collect")
+    return s.players.filter((v) => (s.legacyFan ? v !== p : v.id !== p.id));
   return s.players;
 }
 function payments(
@@ -163,7 +165,7 @@ function eligible(
   actor: Player,
   initial: (r: string) => boolean,
 ) {
-  return p !== actor && usable(s, p, actor, count(actor), initial);
+  return p.id !== actor.id && usable(s, p, actor, count(actor), initial);
 }
 export const ivan: FanModule = {
   id: "entrepreneur-ivan",

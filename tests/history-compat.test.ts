@@ -153,7 +153,7 @@ it("复盘 v0.25.1 的指挥中枢行动，并沿原时间线接续新版指令"
     body: JSON.stringify({ playerId: "a", engine: "v0.25", command }),
   });
   const currentRow = commandRow(current, "a", pick);
-  expect(JSON.parse(currentRow.body).engine).toBe("v0.33-cards");
+  expect(JSON.parse(currentRow.body).engine).toBe("v0.33-fan");
   const rows = numbered([
     snapshotRow("start", start),
     row25(old, special),
@@ -430,5 +430,52 @@ it("复盘城市化区域黄色还是得分时的对局，新局得至纯源石"
     ]);
   for (const engine of ["v0.29", "v0.32.1", "v0.32.1-cleanup"])
     expect(rebuild(rows(engine, then), then, then.log.length)).toEqual(then);
-  expect(rebuild(rows("v0.33-cards", now), now, now.log.length)).toEqual(now);
+  for (const engine of ["v0.33-cards", "v0.33-fan"])
+    expect(rebuild(rows(engine, now), now, now.log.length)).toEqual(now);
+});
+
+it("赫德雷修正前录下的对局按当时的效果重放，之后按新的", () => {
+  const start = createGame(seats, {
+    seed: 7,
+    expansion: true,
+    fanCards: ["company-babel"],
+  });
+  start.phase = "actions";
+  start.decision = null;
+  start.queue = [];
+  start.first = 1;
+  start.active = 0;
+  const p = start.players[0];
+  p.city = "B-01";
+  p.selected = "fan-babel-hoederer";
+  p.fanDual = { round: start.round, source: "测试" };
+  p.wallet.cash = 0;
+  const command: Command = { type: "role", mode: "strategy-tactic" };
+  const { legacyFan: _, ...then } = applyCommand(
+    { ...start, legacyFan: true },
+    "a",
+    command,
+  );
+  const now = applyCommand(start, "a", command);
+  expect(then.players[0].wallet.cash).toBe(10);
+  expect(now.players[0].wallet.cash).toBe(0);
+  for (const [engine, after] of [
+    ["v0.32.1-cleanup", then],
+    ["v0.33-cards", then],
+    ["v0.33-fan", now],
+  ] as const)
+    expect(
+      rebuild(
+        numbered([
+          snapshotRow("start", start),
+          {
+            kind: "command" as const,
+            logLength: after.log.length,
+            body: JSON.stringify({ playerId: "a", engine, command }),
+          },
+        ]),
+        after,
+        after.log.length,
+      ),
+    ).toEqual(after);
 });
