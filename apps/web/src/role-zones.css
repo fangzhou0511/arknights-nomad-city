@@ -77,7 +77,10 @@ button:hover .zone-object img:last-child {
 }
 .zone-description {
   width: 54%;
-  font: 700 clamp(12px, 0.81vw, 16px) var(--font-heading, serif);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  font: 700 13px var(--font-heading, serif);
   border-block: 1px solid #cba26f66;
   padding: 6px 4px 6px 8px;
   position: relative;
@@ -95,12 +98,15 @@ button:hover .zone-object img:last-child {
   background: #edc278;
 }
 .zone-description b {
-  float: right;
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
   color: #ffd592;
   font: 700 1.08em Georgia;
 }
 .map-dock .role-zones button .zone-description small {
   display: block;
+  grid-column: 1 / -1;
   color: #ddc9a7;
   font-size: 11px;
   margin-top: 5px;

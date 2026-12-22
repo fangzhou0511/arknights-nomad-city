@@ -264,6 +264,11 @@ test("三张退回手牌可多选撤选，确认前不改变存档，确认只�
     /nomad-table-backdrop\.webp$|^blob:/,
   );
   await expect(page.locator(".role-travel > div")).toHaveCount(0);
+  if (await box.locator("small").isVisible()) {
+    const count = (await box.locator("b").boundingBox())!;
+    const note = (await box.locator("small").boundingBox())!;
+    expect(count.y + count.height).toBeLessThanOrEqual(note.y);
+  }
   await page.screenshot({ path: info.outputPath("zones.png") });
   await page.reload();
   await expect(page.locator(".hand-card")).toHaveCount(5);
