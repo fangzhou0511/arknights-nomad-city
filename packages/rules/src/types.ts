@@ -324,6 +324,13 @@ export type GameState = {
    * the cleanup order also listed effects that could do nothing. Never saved.
    */
   listIdleCleanup?: boolean;
+  /**
+   * Set only while replaying commands recorded before "v0.33-cards", when
+   * 城市化区域 yellow gave points, 银灰's 制衡战略 placed nothing, 岩蹄安保 4
+   * placed an influence instead of replacing one and 艾格尼丝 got no command
+   * in the covering of round 1. Never saved.
+   */
+  legacyCards?: boolean;
   players: Player[];
   board: BoardDef;
   sites: Record<string, Site>;

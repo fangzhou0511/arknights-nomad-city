@@ -38,7 +38,8 @@ export type HistoryCommand = {
     | "v0.28.1"
     | "v0.29"
     | "v0.32.1"
-    | "v0.32.1-cleanup";
+    | "v0.32.1-cleanup"
+    | "v0.33-cards";
   /**
    * Journal entries the server added after the command itself, such as a
    * bot's remarks; replayed as they were written.
@@ -64,7 +65,7 @@ export function commandRow(
     body: JSON.stringify({
       playerId,
       command,
-      engine: "v0.32.1-cleanup",
+      engine: "v0.33-cards",
       ...(notes?.length ? { notes } : {}),
     } satisfies HistoryCommand),
   };
@@ -143,11 +144,24 @@ function applyTwoPlaced(
 }
 
 /**
+ * Until "v0.33-cards" four cards gave something other than their faces show
+ * (see `legacyCards`). They can come up in any command, so all are replayed so.
+ */
+const applyOldCards: typeof applyCommand = (state, playerId, command) => {
+  const { legacyCards: _, ...after } = applyCommand(
+    { ...state, legacyCards: true },
+    playerId,
+    command,
+  );
+  return after;
+};
+
+/**
  * Until "v0.32.1-cleanup" the cleanup order also listed effects that could do
  * nothing. Any command can lead into the cleanup, so all are replayed so.
  */
 const applyListingAll: typeof applyCommand = (state, playerId, command) => {
-  const { listIdleCleanup: _, ...after } = applyCommand(
+  const { listIdleCleanup: _, ...after } = applyOldCards(
     { ...state, listIdleCleanup: true },
     playerId,
     command,
@@ -222,6 +236,8 @@ export function rebuild(
         else if (engine === "v0.32.1")
           state = applyListingAll(state, playerId, command);
         else if (engine === "v0.32.1-cleanup")
+          state = applyOldCards(state, playerId, command);
+        else if (engine === "v0.33-cards")
           state = applyCommand(state, playerId, command);
         else break;
       } catch {

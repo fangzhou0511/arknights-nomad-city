@@ -89,7 +89,7 @@ const agnesTactic = (round: number, side: string) =>
 const AGNES_TACTICS: Record<string, string> = {
   "1A": "放置 1 个影响力，得 5 金券",
   "1B": "放置 2 个影响力，收尾移除 1 个",
-  "3A": "执行黑钢行动，得 1 份基础资源",
+  "3A": "放置或移除 1 个影响力，得 1 个基础资源",
   "3B": "付 2 源石，移除并放置 1 个影响力",
   "5B": "移动或移除影响力，得 1 指令",
 };
@@ -1133,8 +1133,11 @@ export function executeExpert(
           : [
               g(
                 id,
+                // Card face: 1 至纯源石 for each tower, not a point.
                 card.effect === "o-urban-score"
-                  ? { score: cores }
+                  ? s.legacyCards
+                    ? { score: cores }
+                    : { prime: cores }
                   : { cash: cores * 12 },
               ),
             ],

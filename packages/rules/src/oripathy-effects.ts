@@ -981,7 +981,13 @@ export function executeOripathy(
       return;
     case "o:security-fourth":
       // Official p. 6: Paul cannot substitute a gang token for Stonehoove's effect.
-      prepend(s, [t("o:normal-place", id), t("o:security-shift", id)]);
+      // The card shows the two-arrow icon: replace one, then move security.
+      prepend(s, [
+        s.legacyCards
+          ? t("o:normal-place", id)
+          : t("replace", id, { normal: true }),
+        t("o:security-shift", id),
+      ]);
       return;
     case "o:security-contract":
       if (

@@ -153,7 +153,7 @@ it("复盘 v0.25.1 的指挥中枢行动，并沿原时间线接续新版指令"
     body: JSON.stringify({ playerId: "a", engine: "v0.25", command }),
   });
   const currentRow = commandRow(current, "a", pick);
-  expect(JSON.parse(currentRow.body).engine).toBe("v0.32.1-cleanup");
+  expect(JSON.parse(currentRow.body).engine).toBe("v0.33-cards");
   const rows = numbered([
     snapshotRow("start", start),
     row25(old, special),
@@ -382,4 +382,53 @@ it("复盘拓荒企业家第一回合 B 还是放置两个影响力时的对局�
   expect(rebuild(rows("v0.32.1", then), old, old.log.length)).toBeNull();
   const fresh = now.states.at(-1)!;
   expect(rebuild(rows("v0.32.1", now), fresh, fresh.log.length)).toEqual(fresh);
+});
+
+it("复盘城市化区域黄色还是得分时的对局，新局得至纯源石", () => {
+  const start = createGame(seats, { seed: 7, oripathy: true, expert: true });
+  const p = start.players[0];
+  p.oripathy!.entrepreneur = "martin";
+  p.built = { "0": { cardId: "core", used: false } };
+  start.parallel = null;
+  start.queue = [];
+  start.decision = {
+    playerId: "a",
+    kind: "fixture",
+    title: "入场效果",
+    options: [
+      {
+        id: "go",
+        label: "结算",
+        steps: [
+          {
+            kind: "o:urban-entry",
+            actor: "a",
+            data: { cardId: "o-urban-yellow" },
+          },
+        ],
+      },
+    ],
+  };
+  const command: Command = { type: "choose", optionId: "go" };
+  const { legacyCards: _, ...then } = applyCommand(
+    { ...start, legacyCards: true },
+    "a",
+    command,
+  );
+  const now = applyCommand(start, "a", command);
+  const { score, prime } = p.wallet;
+  expect(then.players[0].wallet).toMatchObject({ score: score + 1, prime });
+  expect(now.players[0].wallet).toMatchObject({ score, prime: prime + 1 });
+  const rows = (engine: string, after: GameState) =>
+    numbered([
+      snapshotRow("start", start),
+      {
+        kind: "command" as const,
+        logLength: after.log.length,
+        body: JSON.stringify({ playerId: "a", engine, command }),
+      },
+    ]);
+  for (const engine of ["v0.29", "v0.32.1", "v0.32.1-cleanup"])
+    expect(rebuild(rows(engine, then), then, then.log.length)).toEqual(then);
+  expect(rebuild(rows("v0.33-cards", now), now, now.log.length)).toEqual(now);
 });

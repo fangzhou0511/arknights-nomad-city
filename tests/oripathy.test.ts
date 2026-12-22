@@ -542,6 +542,36 @@ describe("新增设施、企业与叠层", () => {
 });
 
 describe("企业家时机与计分", () => {
+  it.each(["A", "B"])(
+    "艾格尼丝第 1 回合 %s：先得 2 指令，同一回合盖放阶段再得 1 指令",
+    (side) => {
+      let s = createGame(players(3), {
+        oripathy: true,
+        expert: true,
+        seed: 42,
+      });
+      const asked: string[] = [];
+      for (let i = 0; s.phase !== "actions"; i++) {
+        expect(i).toBeLessThan(250);
+        const d = s.decision;
+        const agnes = d?.options.find((o) => o.id === "agnes");
+        const mine =
+          s.players.find((p) => p.id === d?.playerId)?.oripathy
+            ?.entrepreneur === "agnes";
+        if (d?.title.includes("指令数量")) {
+          asked.push(d.options.at(-1)!.id);
+          s = choose(s, d.options.at(-1)!.id);
+        } else if (agnes) s = choose(s, "agnes");
+        else if (mine && d?.kind === "o:dilemma") s = choose(s, side);
+        else s = choose(s);
+      }
+      expect(asked).toEqual(["2", "1"]);
+      expect(
+        s.players.find((p) => p.oripathy!.entrepreneur === "agnes")!.oripathy!
+          .markers,
+      ).toBe(3);
+    },
+  );
   it("艾格尼丝第 3 回合 B 战术：付 2 源石，移除一个影响力后只放置一个", () => {
     let s = fixture(3, true);
     const p = s.players[0];
@@ -844,21 +874,28 @@ describe("官方牌面时机、费用与抉择覆盖", () => {
       s.log.some((v) => v.text.includes(`城市所在的 ${city} 没有空位`)),
     ).toBe(true);
   });
-  it.each(["A", "B"])("保罗第三回合 %s：岩蹄四级仍只放普通影响力", (side) => {
-    let s = fixture();
-    const e = s.players[0].oripathy!;
-    e.entrepreneur = "paul";
-    e.dilemmas = [
-      { round: 3, side: side as "A" | "B", used: false, marker: true },
-    ];
-    s = effect(s, [step("o:security-fourth")]);
-    expect(s.decision!.kind).toBe("o:normal-place");
-    const target = s.decision!.options[0].id;
-    s = choose(s, target);
-    expect(s.players[0].oripathy!.gangSlots).toEqual([]);
-    const [site, index] = target.split(":");
-    expect(s.sites[site].slots[Number(index)]).toBe("p0");
-  });
+  it.each(["A", "B"])(
+    "保罗第三回合 %s：岩蹄四级替换时仍只用普通影响力",
+    (side) => {
+      let s = fixture();
+      const e = s.players[0].oripathy!;
+      e.entrepreneur = "paul";
+      e.dilemmas = [
+        { round: 3, side: side as "A" | "B", used: false, marker: true },
+      ];
+      s = effect(s, [step("o:security-fourth")]);
+      // Two-arrow icon: an opponent's influence is replaced, not one added.
+      expect(s.decision!.kind).toBe("replace");
+      const target = s.decision!.options.find((v) => {
+        const [site, index] = v.id.split(":");
+        return s.sites[site].slots[Number(index)] === "p1";
+      })!.id;
+      s = choose(s, target);
+      expect(s.players[0].oripathy!.gangSlots).toEqual([]);
+      const [site, index] = target.split(":");
+      expect(s.sites[site].slots[Number(index)]).toBe("p0");
+    },
+  );
   it("普通标记耗尽时岩蹄四级仍可移动安保，不凭空放置帮派", () => {
     let s = fixture();
     s.players[0].oripathy!.entrepreneur = "paul";
@@ -866,6 +903,8 @@ describe("官方牌面时机、费用与抉择覆盖", () => {
     const site = s.board.roads[0].id;
     s.oripathy!.security = [`${site}:0`];
     s = effect(s, [step("o:security-fourth")]);
+    expect(s.decision!.kind).toBe("replace");
+    s = choose(s, s.decision!.options.find((o) => o.id !== `${site}:0`)!.id);
     expect(s.decision!.kind).toBe("o:security-shift");
     expect(s.players[0].oripathy!.gangSlots).toEqual([]);
   });
@@ -1251,7 +1290,7 @@ describe("官方牌面时机、费用与抉择覆盖", () => {
       s = settle(s);
       if (cardId.endsWith("blue")) expect(s.players[0].wallet.cash).toBe(124);
       else if (cardId.endsWith("yellow"))
-        expect(s.players[0].wallet.score).toBe(2);
+        expect(s.players[0].wallet).toMatchObject({ prime: 12, score: 0 });
       else
         expect(
           Object.values(s.sites)
@@ -1263,7 +1302,7 @@ describe("官方牌面时机、费用与抉择覆盖", () => {
       s = settle(choose(s, "p1"));
       if (cardId.endsWith("blue")) expect(s.players[1].wallet.cash).toBe(112);
       else if (cardId.endsWith("yellow"))
-        expect(s.players[1].wallet.score).toBe(1);
+        expect(s.players[1].wallet).toMatchObject({ prime: 11, score: 0 });
     },
   );
   it("拓荒企业家与多萝西同时生效时，一个被移除的普通标记只能选择一个去向", () => {

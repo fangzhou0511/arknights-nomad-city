@@ -1487,6 +1487,7 @@ function roleSteps(
             ...s.players.map((other) =>
               task("remove", id, { count: 1, who: other.id }),
             ),
+            ...(s.legacyCards ? [] : [task("place", id, { count: 2 })]),
             task("retire-role", id, { role: roleId }),
           ];
     case "mudrock":
@@ -2943,7 +2944,10 @@ function execute(s: GameState, step: Step) {
             ownedSlotText(s, slot),
             [
               task("remove-at", id, { slot }),
-              task("place-exact", id, { slot }),
+              task("place-exact", id, {
+                slot,
+                ...(data.normal ? { normal: true, markerChoice: true } : {}),
+              }),
             ],
             slotParts(slot)[0],
           ),
@@ -2969,13 +2973,17 @@ function execute(s: GameState, step: Step) {
       );
       return;
     case "place-exact":
-      if (emptySlots(s, id).includes(data.slot))
+      if (
+        emptySlots(s, id, undefined, { normal: !!data.normal }).includes(
+          data.slot,
+        )
+      )
         prepend(s, [task("place-at", id, data)]);
       else
         log(
           s,
           id,
-          `替换后未补放影响力（${placementShortage(s, id) ?? "原位置不可放置"}）`,
+          `替换后未补放影响力（${placementShortage(s, id, !!data.normal) ?? "原位置不可放置"}）`,
         );
       return;
     case "explore":
@@ -4473,7 +4481,12 @@ function execute(s: GameState, step: Step) {
           steps.push(task("o:dilemma", actor));
       if (s.oripathy?.expert)
         for (const v of s.players)
-          if (v.oripathy?.entrepreneur === "agnes" && hasDilemma(v, 1))
+          // Official p. 5: the first dilemma comes before the covering, so
+          // round 1 already gives this command.
+          if (
+            v.oripathy?.entrepreneur === "agnes" &&
+            (hasDilemma(v, 1) || (s.round === 1 && !s.legacyCards))
+          )
             steps.push(task("o:commands", v.id, { count: 1 }));
       for (const seat of s.players) steps.push(...expertStep(seat, "round"));
       steps.push(task("parallel-roles", id));
