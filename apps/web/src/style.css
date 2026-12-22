@@ -1475,6 +1475,14 @@ label {
   }
 }
 
+/* Keep scrolling, touch panning and keyboard navigation without OS rails. */
+* {
+  scrollbar-width: none !important;
+}
+*::-webkit-scrollbar {
+  display: none !important;
+}
+
 /* The live table occupies the window; reference panels open on demand. */
 .topbar.in-game {
   height: 44px;

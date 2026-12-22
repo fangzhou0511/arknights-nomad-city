@@ -210,6 +210,60 @@ test("起始城市单击预选、双击落城一次，落地先于事件窗口",
   await expect(page.locator(".city-arrival")).toHaveCount(0);
 });
 
+test("双人开局后手可在地图上选红区航道，也可放弃补偿", async ({
+  page,
+}, info) => {
+  const { id } = await fixture(page, "actions", 2, (game) => {
+    let s = createGame(game.players, { seed: 52, first: 1, expansion: false });
+    for (let i = 0; i < 16 && s.decision?.kind !== "place"; i++) {
+      const d = s.decision!;
+      s = applyCommand(s, d.playerId, {
+        type: "choose",
+        optionId: d.options[0].id,
+      });
+    }
+    expect(s.decision?.kind).toBe("place");
+    return s;
+  });
+  await expect(page.locator(".map-decision-title")).toContainText("后手可放置");
+  await expect(
+    page.locator('.deployment-slot[data-placement-slot^="F-0"]'),
+  ).toHaveCount(0);
+  await expect(
+    page.locator('.deployment-slot[data-placement-slot^="F-1:"]').first(),
+  ).toBeVisible();
+  await expect(page.locator(".skip-shift")).toBeInViewport();
+  await page.screenshot({
+    path: info.outputPath("second-seat.png"),
+    scale: "css",
+  });
+  await page.locator(".skip-shift").click();
+  await page.getByRole("button", { name: "确认选择" }).click();
+  await expect.poll(() => read(id).game!.phase).toBe("select");
+});
+
+for (const count of [2, 4]) {
+  test(`${count} 人棋盘图不可用时航道、点位和落子交互仍然可用`, async ({
+    page,
+  }, info) => {
+    await page.route(/\/assets\/board-[34](-hd)?\.webp$/, (route) =>
+      route.abort(),
+    );
+    await fixture(page, "actions", count);
+    const sites = page.locator(".board-hit[data-site-id]");
+    const schematic = page.locator(".map-schematic");
+    await expect(schematic).toBeVisible();
+    await expect(schematic.locator("[data-map-label]")).toHaveCount(
+      await sites.count(),
+    );
+    await expect(schematic.locator("path").first()).toHaveAttribute("d", / C/);
+    await page.screenshot({ path: info.outputPath("fallback.png") });
+    const choice = page.locator(".deployment-slot").first();
+    await choice.click();
+    await expect(page.locator(".placement-panel")).toBeVisible();
+  });
+}
+
 test("三张退回手牌可多选撤选，确认前不改变存档，确认只提交一次", async ({
   page,
 }, info) => {
@@ -238,10 +292,19 @@ test("三张退回手牌可多选撤选，确认前不改变存档，确认只�
   await page.screenshot({ path: info.outputPath("batch-hand.png") });
   await page.evaluate(() => {
     const layer = document.querySelector(".role-travel")!;
-    new MutationObserver(() => {
-      if (layer.querySelector("i"))
+    const origins = new Set<string>();
+    const observer = new MutationObserver(() => {
+      for (const face of layer.querySelectorAll<HTMLElement>(
+        ".returning-role",
+      )) {
+        if (face.querySelector("i")) origins.add(face.style.left);
+      }
+      if (origins.size === 3) {
         layer.setAttribute("data-particles", "true");
-    }).observe(layer, { childList: true, subtree: true });
+        observer.disconnect();
+      }
+    });
+    observer.observe(layer, { childList: true });
   });
   await commit.click();
   if (
@@ -270,6 +333,13 @@ test("三张退回手牌可多选撤选，确认前不改变存档，确认只�
     expect(count.y + count.height).toBeLessThanOrEqual(note.y);
   }
   await page.screenshot({ path: info.outputPath("zones.png") });
+  await box.click();
+  const library = page.getByRole("dialog", { name: "游戏盒 · 3 张" });
+  await expect(library.locator(".zone-library button")).toHaveCount(3);
+  await expect(library).toHaveCSS("scrollbar-width", "none");
+  await library.screenshot({ path: info.outputPath("box-open.png") });
+  await library.getByRole("button", { name: "关闭弹窗" }).click();
+  await expect(library).toHaveCount(0);
   await page.reload();
   await expect(page.locator(".hand-card")).toHaveCount(5);
 });

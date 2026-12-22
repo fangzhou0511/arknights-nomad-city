@@ -88,6 +88,8 @@ function travel(
   zone: Zone,
   hand: DOMRect | undefined,
   skill: boolean,
+  batchTail: number,
+  first: boolean,
 ) {
   const target = root.querySelector<HTMLElement>(
     '[data-zone="' + zone + '"] .zone-object',
@@ -167,51 +169,58 @@ function travel(
       ),
     );
   } else {
-    for (let i = 0; i < 70; i++) {
-      const col = i % 7,
-        row = Math.floor(i / 7),
-        tile = document.createElement("i");
-      tile.style.cssText =
-        "position:absolute;width:14.45%;height:10.2%;left:" +
-        (col * 100) / 7 +
-        "%;top:" +
-        row * 10 +
-        "%;background:url('" +
-        src +
-        "') " +
-        (col * 100) / 6 +
-        "% " +
-        (row * 100) / 9 +
-        "%/700% 1000%";
+    // Lift the selected face first, then peel it diagonally into a stream of embers.
+    const cols = width < 100 ? 5 : 7;
+    const rows = Math.round((cols * height) / width);
+    const lift = Math.min(height * 0.42, Math.max(0, y - height * 0.55));
+    const arc = Math.min(
+      innerHeight * 0.19,
+      Math.max(0, (y + dest.top) / 2 - 44),
+    );
+    node.className = "returning-role";
+    jobs.push(
+      node.animate(
+        [
+          { opacity: 0, transform: "translateY(10px) scale(.91)" },
+          { opacity: 1, offset: 0.36 },
+          { transform: `translateY(-${lift}px)`, opacity: 1 },
+        ],
+        { ...common, duration: 210 },
+      ),
+    );
+    for (let i = 0; i < rows * cols; i++) {
+      const col = i % cols,
+        row = Math.floor(i / cols);
+      const tile = document.createElement("i");
+      const cx = (col + 0.5) / cols - 0.5,
+        cy = (row + 0.5) / rows - 0.5;
+      const color = ["#ffcf77", "#ffefbf", "#ed823d", "#ffc15b"][i % 4];
+      const delay = 200 + (cx + cy + 1) * 94;
+      tile.style.cssText = `position:absolute;left:${(col * 100) / cols}%;top:${(row * 100) / rows}%;
+        width:calc(${100 / cols}% + .4px);height:calc(${100 / rows}% + .4px);
+        background:url("${src}") ${(col * 100) / (cols - 1)}% ${(row * 100) / (rows - 1)}% / ${cols * 100}% ${rows * 100}%;
+        --ember:${color};--ignite:${delay}ms`;
       node.append(tile);
-      const u = dx + ((3 - col) * width) / 7,
-        v = dy + ((4.5 - row) * height) / 10;
+      const u = dx - cx * width,
+        v = dy + lift - cy * height;
+      const scatter = Math.sin(i * 71);
+      const duration = 570 + 42 * scatter;
+      const point = (t: number, size: number) => {
+        const wave = 4 * t * (1 - t);
+        const x = u * t + wave * Math.cos(i * 13) * width * 0.46;
+        const y = v * t - wave * arc * (1 + scatter * 0.28);
+        return `translate(${x}px,${y}px) rotate(${t * (315 + scatter * 135)}deg) scale(${size})`;
+      };
       jobs.push(
         tile.animate(
           [
-            { opacity: 0 },
-            { opacity: 1, offset: 0.12 },
-            { offset: 0.28, transform: "none", filter: "none" },
-            {
-              offset: 0.62,
-              transform:
-                "translate(" +
-                (u * 0.42 + Math.sin(i * 55) * 76) +
-                "px," +
-                (v * 0.42 - 74 + Math.cos(i * 32) * 88) +
-                "px) scale(.34) rotate(145deg)",
-              filter:
-                "brightness(0) invert(91%) sepia(20%) saturate(900%) hue-rotate(115deg)",
-              backgroundColor: "#7fece1",
-              boxShadow: "0 0 15px #83fff5",
-              opacity: 1,
-            },
-            {
-              transform: "translate(" + u + "px," + v + "px) scale(.1)",
-              opacity: 0,
-            },
+            { transform: point(0, 1) },
+            { offset: 0.18, transform: point(0.075, 0.76) },
+            { offset: 0.45, transform: point(0.34, 0.35) },
+            { offset: 0.72, transform: point(0.74, 0.21), opacity: 1 },
+            { transform: point(1, 0.08), opacity: 0 },
           ],
-          { ...common, duration: 660 + row * 13 + col * 8 },
+          { duration, delay, easing: "linear", fill: "forwards" },
         ),
       );
     }
@@ -223,17 +232,19 @@ function travel(
       { transform: "translateY(4px) scale(1.07)", filter: "brightness(1.6)" },
       { transform: "none" },
     ],
-    { duration: 260, delay: zone === "removed" ? 650 : 515 },
+    { duration: 260, delay: zone === "removed" ? 900 + batchTail : 515 },
   );
-  const lid = target
-    .querySelector(".box-lid")
+  const lid = (first ? target : null)
+    ?.querySelector(".box-lid")
     ?.animate(
       [
         { transform: "none" },
-        { transform: "translateY(-8px)" },
+        { offset: 0.24, transform: "translate(-2px,-17px) rotate(-7deg)" },
+        { offset: 0.78, transform: "translate(-1px,-14px) rotate(-5deg)" },
+        { offset: 0.93, transform: "translateY(2px)" },
         { transform: "none" },
       ],
-      { duration: 570, delay: 320 },
+      { duration: 860 + batchTail, delay: 255 },
     );
   Promise.allSettled(jobs.map((a) => a.finished)).then(() => node.remove());
   return () => {
@@ -248,11 +259,13 @@ export function RoleZones({
   game,
   quiet,
   phone,
+  selection,
   onDetail,
 }: {
   game: PlayerView;
   quiet: boolean;
   phone: boolean;
+  selection: string;
   onDetail: (d: { title: string; image: string; text: string }) => void;
 }) {
   const me = own(game);
@@ -310,7 +323,7 @@ export function RoleZones({
   }, []);
   useLayoutEffect(() => {
     const last = origins.current;
-    origins.current = new Map();
+    if (game !== previous.current) origins.current = new Map();
     root.current
       ?.closest(".table-area")
       ?.querySelectorAll<HTMLElement>("[data-hand-role]")
@@ -326,6 +339,7 @@ export function RoleZones({
       matchMedia("(prefers-reduced-motion: reduce)").matches
     )
       return;
+    if (before === game) return;
     const now = performance.now();
     if (
       roleActivationsForTransition(before, game).some(
@@ -334,7 +348,11 @@ export function RoleZones({
     )
       skillUntil.current = now + 1430;
     const wait = Math.max(0, skillUntil.current - now);
-    zoneChanges(before, game).forEach(({ id, zone }, index) => {
+    const changes = zoneChanges(before, game);
+    const removed = changes.filter((c) => c.zone === "removed").length;
+    const stagger = 155;
+    changes.forEach(({ id, zone }, index) => {
+      const tail = zone === "removed" ? (removed - index - 1) * stagger : 0;
       let stop: (() => void) | undefined;
       const start = setTimeout(
         () => {
@@ -352,16 +370,19 @@ export function RoleZones({
             zone,
             last.get(id),
             wait > 0,
+            tail,
+            index === 0,
           );
         },
-        wait + index * 105,
+        wait + index * stagger,
       );
       const end = setTimeout(
         () => {
+          stop?.();
           pending.current.delete(cancel);
           if (!pending.current.size) layer.current?.hidePopover?.();
         },
-        wait + index * 105 + 960,
+        wait + index * stagger + tail + 1200,
       );
       const cancel = () => {
         clearTimeout(start);
@@ -370,7 +391,7 @@ export function RoleZones({
       };
       pending.current.add(cancel);
     });
-  }, [game, quiet]);
+  }, [game, quiet, selection]);
   return (
     <div className="role-zones" ref={root}>
       {zones.map((zone) => (
@@ -416,37 +437,41 @@ export function RoleZones({
       {open &&
         createPortal(
           <Modal
+            className={`zone-dialog zone-count-${Math.min(4, me[open].length)}`}
             title={labels[open] + " · " + me[open].length + " 张"}
             onClose={() => setOpen(null)}
           >
+            <div className="zone-caption">
+              <span>{open === "removed" ? "已移出本局" : "待回收"}</span>
+              <span>{open === "removed" ? "GAME BOX" : "DISCARD"}</span>
+            </div>
             <div className="zone-library">
-              {me[open].length === 0
-                ? "暂无角色牌"
-                : me[open].map((id) => {
-                    const role = ROLE_BY_ID[id];
-                    return (
-                      <button
-                        key={id}
-                        onClick={() =>
-                          onDetail({
-                            title: role.name,
-                            image: role.image,
-                            text:
-                              "策略：" +
-                              role.strategy +
-                              "\n计谋：" +
-                              role.tactic,
-                          })
-                        }
-                      >
-                        <img src={assetUrl(role.image)} alt="" />
-                        {role.name}
-                      </button>
-                    );
-                  })}
+              {me[open].length === 0 ? (
+                <span className="zone-empty">暂无角色牌</span>
+              ) : (
+                me[open].map((id) => {
+                  const role = ROLE_BY_ID[id];
+                  return (
+                    <button
+                      key={id}
+                      onClick={() =>
+                        onDetail({
+                          title: role.name,
+                          image: role.image,
+                          text:
+                            "策略：" + role.strategy + "\n计谋：" + role.tactic,
+                        })
+                      }
+                    >
+                      <img src={assetUrl(role.image)} alt="" />
+                      {role.name}
+                    </button>
+                  );
+                })
+              )}
             </div>
           </Modal>,
-          document.body,
+          root.current?.closest(".playing-table") ?? document.body,
         )}
     </div>
   );

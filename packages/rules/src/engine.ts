@@ -1259,11 +1259,12 @@ export function createGame(
   }
   for (const p of order) {
     s.queue.push(task("initial-node", p.id));
+    // Founders p.23 §2: the second player may place after their opening event.
+    if (players.length === 2 && p === order[1])
+      s.queue.push(task("place", p.id, { count: 1, secondSeat: true }));
     if (s.expansion)
       s.queue.push(task("trim-hand", p.id, { count: s.oripathy ? 3 : 2 }));
   }
-  if (players.length === 2)
-    s.queue.push(task("place", order[1].id, { count: 1 }));
   s.queue.push(task("start-round", order[0].id));
   log(s, null, "企业家们抵达第 105 号拓荒区。");
   advance(s);
@@ -2209,11 +2210,39 @@ function restoreCleanupChoice(saved: GameState): GameState {
   return s;
 }
 
+const SECOND_SEAT_TITLE = "双人局 · 后手可放置 1 个影响力";
+const skipOpeningPlacement = () => option("skip", "不放置", []);
+
+// Older saves queued this mandatory placement just before round one. Leave
+// completed choices and replay order intact, but let a pending choice pass.
+function restoreSecondSeatChoice(saved: GameState): GameState {
+  const d = saved.decision;
+  if (
+    saved.phase !== "setup" ||
+    saved.players.length !== 2 ||
+    d?.kind !== "place" ||
+    d.playerId === saved.players[saved.first].id ||
+    saved.queue[0]?.kind !== "start-round" ||
+    d.options.some((o) => o.id === "skip")
+  )
+    return saved;
+  return {
+    ...saved,
+    decision: {
+      ...d,
+      title: SECOND_SEAT_TITLE,
+      options: [...d.options, skipOpeningPlacement()],
+    },
+  };
+}
+
 /** Upgrade pending legacy rounds without changing already paid fees or placed cards. */
 function withParallelPhase(saved: GameState, historical = false): GameState {
   const original = historical
     ? saved
-    : restoreCleanupChoice(restoreBuildChoice(restoreDilemmaMarkers(saved)));
+    : restoreSecondSeatChoice(
+        restoreCleanupChoice(restoreBuildChoice(restoreDilemmaMarkers(saved))),
+      );
   if (original.parallel || !original.decision) return original;
   const kind =
     original.phase === "select"
@@ -2729,23 +2758,27 @@ function execute(s: GameState, step: Step) {
         );
         return;
       }
+      const options = targets.map((slot) =>
+        option(
+          slot,
+          slotText(slot),
+          [
+            task("place-at", id, { slot }),
+            ...(count > 1
+              ? [task("place", id, { ...data, count: count - 1 })]
+              : []),
+          ],
+          slotParts(slot)[0],
+        ),
+      );
+      if (data.secondSeat) options.push(skipOpeningPlacement());
       decide(
         s,
         id,
-        `${data.source ? `${data.source} · ` : ""}放置影响力 · 剩 ${count} 次`,
-        targets.map((slot) =>
-          option(
-            slot,
-            slotText(slot),
-            [
-              task("place-at", id, { slot }),
-              ...(count > 1
-                ? [task("place", id, { ...data, count: count - 1 })]
-                : []),
-            ],
-            slotParts(slot)[0],
-          ),
-        ),
+        data.secondSeat
+          ? SECOND_SEAT_TITLE
+          : `${data.source ? `${data.source} · ` : ""}放置影响力 · 剩 ${count} 次`,
+        options,
         "place",
       );
       return;

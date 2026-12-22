@@ -156,27 +156,110 @@ button:hover .zone-object img:last-child {
 .phone-layout .role-zones[data-size="small"] button[data-zone] {
   min-height: 32px;
 }
+.playing-table .modal.zone-dialog {
+  --face: clamp(120px, 22vh, 186px);
+  --count: 4;
+  width: min(calc((var(--face) + 24px) * var(--count) + 32px), 94vw);
+  min-width: min(360px, 94vw);
+  color: #f5e7cf;
+  background:
+    linear-gradient(115deg, #110e0b55, transparent 50%, #110e0b66),
+    url("./art/paper-fibre.svg"), #372c21f5;
+  border: 1px solid #967343;
+}
+.playing-table .modal.zone-count-0,
+.playing-table .modal.zone-count-1 {
+  --count: 1;
+}
+.playing-table .modal.zone-count-2 {
+  --count: 2;
+}
+.playing-table .modal.zone-count-3 {
+  --count: 3;
+}
+.zone-caption {
+  margin: 18px 24px 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: #e9c389;
+}
+.zone-caption span:last-child {
+  font:
+    11px Georgia,
+    serif;
+  letter-spacing: 0.18em;
+  order: 2;
+}
+.zone-caption::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #caa36969;
+}
 .zone-library {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
-  gap: 14px;
-  padding: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px 24px;
+  padding: 20px 20px 24px;
 }
 .zone-library button {
   display: grid;
-  justify-items: center;
-  gap: 6px;
-  color: inherit;
+  width: min(var(--face), calc(50% - 12px));
+  padding: 0;
+  gap: 12px;
+  color: #f6e5c3;
+  font: 600 16px var(--print-serif);
+  letter-spacing: 0.12em;
   background: transparent;
   border: 0;
 }
-.zone-library img {
-  width: min(100%, 186px);
-  box-shadow: 2px 5px 10px #150f0b4d;
-  border-radius: 4px;
+.zone-empty {
+  color: #cbb896;
+  padding: 24px 0;
 }
-.zone-library button:hover img {
-  outline: 2px solid #bd823b;
+.zone-library img {
+  width: 100%;
+  box-shadow:
+    0 0 0 1px #a68452,
+    0 4px 12px #120a05aa;
+  border-radius: 4px;
+  transition: transform 0.18s;
+}
+.zone-library button:is(:hover, :focus-visible) img {
+  outline: 2px solid #f2ba66;
+  transform: translateY(-4px);
+}
+.phone-layout .modal.zone-dialog {
+  --face: clamp(76px, 32dvh, 120px);
+}
+.phone-layout .zone-caption {
+  margin: 8px 12px 0;
+  font-size: 11px;
+}
+.phone-layout .zone-library {
+  gap: 12px;
+  padding: 10px 12px;
+}
+.phone-layout .zone-library button {
+  font-size: 12px;
+  gap: 6px;
+}
+.returning-role i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--ember);
+  box-shadow: 0 0 10px 2px var(--ember);
+  opacity: 0;
+  animation: ember-ignite 160ms ease-in var(--ignite) forwards;
+}
+@keyframes ember-ignite {
+  to {
+    opacity: 1;
+  }
 }
 .role-travel {
   position: fixed;

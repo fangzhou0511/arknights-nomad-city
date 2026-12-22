@@ -17,8 +17,60 @@ import {
   fanReady,
 } from "../../../../packages/shared/fan-cards.ts";
 import { RoomRecruitment } from "./RoomRecruitment.tsx";
+import layouts from "../../../../assets/board-layout.json" with { type: "json" };
+import routes from "../../../../assets/board-roads.json" with { type: "json" };
+import "../assembly-desk.css";
 import { useDisplayMode } from "../display-mode.ts";
 import { PhonePages } from "./PhonePages.tsx";
+
+// 使用棋盘现有的坐标与路网制作轻量预览，无需加载整张高清棋盘。
+function ExpeditionMap({ four }: { four: boolean }) {
+  const board = four ? "4" : "3";
+  const paths: Record<string, Record<string, number[][]>> = routes.boards[
+    board
+  ];
+  const sites: Record<string, { x: number; y: number }> = layouts.boards[board];
+  return (
+    <div className="dossier-map">
+      <img src={assetUrl("/assets/terrain-margin-v1.webp")} alt="" />
+      <svg
+        viewBox="0 185 1000 630"
+        preserveAspectRatio="xMidYMid slice"
+        role="img"
+        aria-label="拓荒区棋盘预览"
+      >
+        <g stroke="#ffe7ad" strokeWidth="6" fill="none">
+          {Object.entries(paths).map(([road, ends]) =>
+            Object.entries(ends).map(([site, points]) => (
+              <polyline
+                key={road + site}
+                points={`${sites[site].x},${sites[site].y} ${points.join(" ")} ${sites[road].x},${sites[road].y}`}
+              />
+            )),
+          )}
+        </g>
+        {Object.entries(sites).map(([id, { x, y }]) =>
+          id.includes("-0") ? (
+            <rect
+              key={id}
+              x={x - 21}
+              y={y - 21}
+              width="42"
+              height="42"
+              stroke="#ffdd9b"
+              fill="#773426"
+              strokeWidth="6"
+            />
+          ) : (
+            <circle key={id} cx={x} cy={y} r="10" fill="#ffdf9f" />
+          ),
+        )}
+      </svg>
+      <span>第 105 号拓荒区</span>
+      <i aria-hidden="true" />
+    </div>
+  );
+}
 
 export function RoomLobby({
   room,
@@ -313,20 +365,11 @@ export function RoomLobby({
           <div className="dossier-heading">
             <span className="eyebrow">EXPEDITION FILE</span>
             <h2 id="dossier-title">本次拓荒档案</h2>
-            <span aria-hidden="true">105</span>
+            <span aria-hidden="true">Nº 105</span>
           </div>
-          <div className="dossier-map">
-            <img
-              src={assetUrl(
-                room.seats.length === 4
-                  ? "/assets/board-4.webp"
-                  : "/assets/board-3.webp",
-              )}
-              alt="拓荒区棋盘预览"
-            />
-            <span>第 105 号拓荒区</span>
-            <i aria-hidden="true" />
-          </div>
+          <ExpeditionMap
+            four={(room.targetPlayers ?? room.seats.length) === 4}
+          />
           <dl className="dossier-facts">
             <div>
               <dt>桌游版本</dt>
@@ -367,7 +410,10 @@ export function RoomLobby({
             </div>
             <div>
               <dt>同行席位</dt>
-              <dd>2–4 人 · 私人邀请</dd>
+              <dd>
+                {room.targetPlayers ?? "2–4"} 人 ·{" "}
+                {room.isPublic ? "公开招募" : "私人邀约"}
+              </dd>
             </div>
           </dl>
           <div className="dossier-invitation">
@@ -376,15 +422,9 @@ export function RoomLobby({
             <button className="secondary-button" onClick={onInvite}>
               邀请朋友 <span aria-hidden="true">↗</span>
             </button>
-            <small>分享地址或房间码，即可入座。</small>
-          </div>
-          <div className="dossier-note">
-            <img src={assetUrl("/assets/resource-score.webp")} alt="" />
-            <p>
-              控制航道，经营城市。
-              <br />
-              让你的名字留在这片荒野。
-            </p>
+            <small>
+              {room.game ? "仅限原席位返回" : "分享地址或房间码，即可入座"}
+            </small>
           </div>
         </PhonePages>
       </aside>

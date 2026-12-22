@@ -49,7 +49,9 @@ test("主要行动直接点图预览部署，改选取消不消耗，双击确�
   const unavailable = game.board.nodes.find(
     (n) => !choices.some((p) => p.target === n.id),
   )!;
-  await expect(page.locator(".map-prompt")).toContainText("点击地图高亮位置");
+  await expect(page.locator(".map-prompt")).toContainText(
+    "点地图高亮处可直接放影响力",
+  );
   await expect(
     page.locator(`.board-hit[data-site-id="${unavailable.id}"]`),
   ).not.toHaveClass(/deployable/);

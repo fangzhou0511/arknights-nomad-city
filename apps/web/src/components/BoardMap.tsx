@@ -25,6 +25,7 @@ import { influenceLook, TablePiece } from "./TablePieces.tsx";
 import { RouteOverlay } from "./MapRoutes.tsx";
 import { RemovalAlerts } from "./RemovalAlerts.tsx";
 import { ScoreTrack } from "./TableMotion.tsx";
+import { MapSchematic } from "./MapSchematic.tsx";
 import { OriginiumFog } from "./OriginiumFog.tsx";
 import {
   OripathyMarkerTip,
@@ -45,6 +46,7 @@ export function mapBounds(game: PlayerView) {
 }
 export function BoardMap({
   game,
+  schematic,
   confirm,
   target,
   placement,
@@ -64,6 +66,7 @@ export function BoardMap({
   quiet = false,
 }: {
   game: PlayerView;
+  schematic?: boolean;
   confirm: LegalAction | null;
   target: string;
   placement: InfluencePlacement | null;
@@ -276,6 +279,7 @@ export function BoardMap({
         }
         data-region-focus={regionFocus?.region}
       >
+        {schematic && <MapSchematic game={game} />}
         <OriginiumFog playerCount={game.players.length} round={game.round} />
         <RouteOverlay
           game={game}
