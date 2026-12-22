@@ -47,7 +47,7 @@ test("设施供应窗口顶部显示自己的资源，往下翻看设施时也�
   });
 });
 
-test("出售资源的选择窗口显示自己现有的资源，卖出后跟着变", async ({
+test("出售资源时标题栏显示自己的资源，多种资源一次卖出", async ({
   page,
 }, info) => {
   const { id } = await fixture(page, "actions", 2);
@@ -90,25 +90,44 @@ test("出售资源的选择窗口显示自己现有的资源，卖出后跟着�
     store.close();
   }
   await page.reload();
-  const composer = page.locator(".composer-body");
-  await expect(composer.locator(".decision-title")).toHaveText(
-    "选择出售的数量，可多次出售",
-    { timeout: 20000 },
-  );
-  const wallet = composer.getByRole("group", { name: "你的资源" });
+  const desk = page.getByRole("region", { name: "出售资源" });
+  await expect(desk).toBeVisible({ timeout: 20000 });
+  const wallet = page
+    .locator(".modal-heading")
+    .getByRole("group", { name: "你的资源" });
   for (const label of ["源岩 3", "源石 1", "异铁 4", "金券 10"])
     await expect(wallet.getByLabel(label, { exact: true })).toBeVisible();
-  // Above the options, not under them.
-  const options = composer.getByRole("button", { name: /出售 1 源岩/ });
-  expect((await wallet.boundingBox())!.y).toBeLessThan(
-    (await options.boundingBox())!.y,
-  );
+  // Shown once: the window's own bar has it, so the page does not repeat it.
+  await expect(
+    page.locator(".modal[open]").getByRole("group", { name: "你的资源" }),
+  ).toHaveCount(1);
+  const more = (name: string) =>
+    desk.getByRole("button", { name: `增加 1 ${name}` });
+  await more("源岩").click();
+  await more("源岩").click();
+  await more("异铁").click();
+  await expect(desk.getByText("获得 10 金券")).toBeVisible();
+  // Only what is held can be sold.
+  await more("源石").click();
+  await expect(more("源石")).toBeDisabled();
+  await desk.getByRole("button", { name: "减少 1 源石" }).click();
   await page.screenshot({
     path: `test-results/${info.project.name}-sell-wallet.png`,
     animations: "disabled",
   });
-  await options.click();
-  await page.getByRole("button", { name: /确认选择/ }).click();
-  await expect(wallet.getByLabel("源岩 2", { exact: true })).toBeVisible();
-  await expect(wallet.getByLabel("金券 13", { exact: true })).toBeVisible();
+  await desk.getByRole("button", { name: /确认出售/ }).click();
+  await expect(desk).toHaveCount(0, { timeout: 15000 });
+  const store2 = new RoomStore(process.env.E2E_DATABASE_PATH!);
+  try {
+    const game = store2.get(id)!.game!;
+    expect(game.players[0].wallet).toMatchObject({
+      rock: 1,
+      ore: 1,
+      iron: 3,
+      cash: 20,
+    });
+    expect(game.decision).toBeNull();
+  } finally {
+    store2.close();
+  }
 });

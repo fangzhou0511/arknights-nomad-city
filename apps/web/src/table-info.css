@@ -1789,3 +1789,40 @@
   /* The light seats' colours are too faint for text on paper. */
   color: color-mix(in srgb, var(--seat-color) 62%, #1d1200);
 }
+
+/* What you hold, in the bar of a window that asks you to choose. */
+.heading-wallet {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  padding: 4px 12px;
+  border: 1px solid #8d744780;
+  border-radius: 3px;
+  background: #00000038;
+  color: #f6e8c6;
+  font: 700 15px/1 sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.heading-wallet > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.heading-wallet > .is-empty {
+  color: #f0a48c;
+}
+.heading-wallet :is(.stock-token, .resource-token, img) {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+.site-action-why {
+  margin: 0;
+  padding: 2px 4px;
+  color: #8a4b22;
+  font-size: 12px;
+  line-height: 1.5;
+}

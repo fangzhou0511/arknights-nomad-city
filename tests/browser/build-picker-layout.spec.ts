@@ -34,8 +34,9 @@ test("建造时设施很多，选了列表靠下的设施后，城市格和付�
   await expect(picker).toBeVisible({ timeout: 20000 });
   const cards = picker.locator(".build-card > button:first-child");
   expect(await cards.count()).toBeGreaterThan(12);
-  // Before a card is chosen, the right column says what comes next.
+  // Before a card is chosen, the city is there and says what comes next.
   await expect(picker.locator(".build-steps-hint")).toBeVisible();
+  await expect(picker.locator(".build-city-grid")).toBeVisible();
 
   const last = cards.last();
   await last.scrollIntoViewIfNeeded();

@@ -87,6 +87,8 @@ function validToken(token: string, stored: string) {
     Buffer.from(stored, "hex"),
   );
 }
+/** Seats one 我的对局 request may ask about: every room is read whole. */
+const OWN_GAMES_LIMIT = 20;
 function nickname(value: unknown): string {
   if (
     typeof value !== "string" ||
@@ -380,6 +382,51 @@ export function createGameServer(options: ServerOptions = {}) {
           }
         : {}),
     };
+  }
+  /**
+   * The games behind the seat credentials a browser holds, finished ones and
+   * their save counts included. A wrong credential is left out, so the list
+   * says nothing about a room its asker has no seat in.
+   */
+  function ownGames(seats: unknown) {
+    if (!Array.isArray(seats) || seats.length > OWN_GAMES_LIMIT)
+      throw new RuleError(`一次最多查询 ${OWN_GAMES_LIMIT} 个对局`);
+    return seats.flatMap((entry) => {
+      const { id, token } = (entry ?? {}) as Record<string, unknown>;
+      if (typeof id !== "string" || !/^[A-Z0-9]{6}$/.test(id)) return [];
+      if (typeof token !== "string") return [];
+      const room = store.get(id);
+      const seat = room?.seats.find(
+        (s) => !s.bot && validToken(token, s.tokenHash),
+      );
+      if (!room || !seat) return [];
+      const name = (playerId: string) =>
+        room.seats.find((s) => s.id === playerId)?.name ?? "";
+      return [
+        {
+          id,
+          phase: room.game?.phase ?? "lobby",
+          round: room.game?.round ?? null,
+          ended: room.ended ?? null,
+          expansion: room.expansion,
+          oripathy: !!room.oripathy,
+          expert: !!room.expert,
+          updatedAt: room.updatedAt,
+          seats: room.seats.map((s) => ({ name: s.name })),
+          entrepreneur:
+            room.game?.players.find((p) => p.id === seat.id)?.oripathy
+              ?.entrepreneur ?? null,
+          saves: store.countSaves(id),
+          scores: (room.game?.phase === "finished" ? room.game.finalScores : [])
+            .map((line) => ({
+              name: name(line.playerId),
+              mine: line.playerId === seat.id,
+              total: line.total,
+            }))
+            .sort((a, b) => b.total - a.total),
+        },
+      ];
+    });
   }
   function send(
     ws: WebSocket,
@@ -777,6 +824,7 @@ export function createGameServer(options: ServerOptions = {}) {
             url.pathname,
           ) ||
             url.pathname === "/api/matchmaking" ||
+            url.pathname === "/api/games" ||
             url.pathname === "/api/feedback")
         ) {
           rate(`http:${clientAddress(req)}`, 60);
@@ -844,6 +892,10 @@ export function createGameServer(options: ServerOptions = {}) {
             )
               throw new RuleError("来信编号已使用");
             json(res, inserted ? 201 : 200, { id });
+            return;
+          }
+          if (url.pathname === "/api/games") {
+            json(res, 200, { games: ownGames(input.seats) });
             return;
           }
           if (/^\/api\/rooms\/[A-Z0-9]{6}\/leave$/.test(url.pathname)) {

@@ -520,3 +520,88 @@
 .journal-jump:hover {
   background: #73552b;
 }
+
+/* A role card used: its face and its sides stand out from what they bring. */
+.journal-entry.is-role-use {
+  background: linear-gradient(90deg, #24745a1f, transparent 75%);
+}
+.journal-role {
+  color: #2f2a1e;
+  font-weight: 600;
+}
+.journal-role > img {
+  width: 26px;
+  height: 32px;
+  margin: 0 6px 0 2px;
+  border: 1px solid #a98f5e;
+  border-radius: 3px;
+  object-fit: cover;
+  object-position: center 18%;
+  vertical-align: middle;
+}
+.journal-role-side {
+  padding: 1px 7px;
+  border-radius: 3px;
+  background: #24745a;
+  color: #fff;
+}
+.journal-role-side[data-side="tactic"] {
+  background: #9a5a14;
+}
+/* The seat's own colour, darkened: yellow and teal are faint on the paper. */
+.journal-window .journal :is(strong.journal-player, .journal-name) {
+  filter: brightness(0.62) saturate(1.15);
+}
+.journal-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 8px;
+}
+.journal-filters button {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid #9c865b;
+  border-radius: 14px;
+  background: #f5ebd5;
+  color: #4c3b22;
+  font-size: 12px;
+  line-height: 26px;
+}
+.journal-filters button[aria-pressed="true"] {
+  border-color: #2f5b3a;
+  background: #2f5b3a;
+  color: #eff7ee;
+  font-weight: 600;
+}
+.journal-empty {
+  padding: 18px 8px;
+  color: #6b5636;
+  font-size: 13px;
+  text-align: center;
+}
+.opponent-recap {
+  display: grid;
+  gap: 14px;
+  padding: 4px 2px 12px;
+}
+.opponent-recap h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+.opponent-recap ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.opponent-recap :is(li, section > p) {
+  margin: 0;
+  padding: 6px 0;
+  border-top: 1px solid rgb(128 110 80 / 35%);
+  color: #4c3b22;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.opponent-recap .is-build {
+  font-weight: 600;
+}

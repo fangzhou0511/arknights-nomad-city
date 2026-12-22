@@ -1342,3 +1342,59 @@ describe("房间服务", () => {
     expect(joined.status).toBe(201);
   });
 });
+
+describe("我的对局", () => {
+  it("只回答席位凭证对得上的对局，已结束的带名次", async () => {
+    const { app, url } = await start();
+    const mine = (await post(url + "/api/rooms", { name: "甲" })).body;
+    const other = (await post(url + "/api/rooms", { name: "乙" })).body;
+    const id = mine.room.id as string;
+    const seats = [
+      { id, token: mine.token },
+      { id: other.room.id, token: mine.token },
+      { id: "ZZZZZZ", token: mine.token },
+      { id: "not a room", token: 1 },
+      null,
+    ];
+    const lobby = await post(url + "/api/games", { seats });
+    expect(lobby.status).toBe(200);
+    expect(lobby.body.games).toHaveLength(1);
+    expect(lobby.body.games[0]).toMatchObject({
+      id,
+      phase: "lobby",
+      round: null,
+      saves: 0,
+      scores: [],
+      seats: [{ name: "甲" }],
+    });
+    expect(JSON.stringify(lobby.body)).not.toContain("tokenHash");
+
+    const room = app.store.get(id)!;
+    const rival = { ...room.seats[0], id: randomUUID(), name: "丙" };
+    room.seats.push(rival);
+    room.game = createGame(room.seats, { expansion: false, seed: 3 });
+    room.game.phase = "finished";
+    room.game.finalScores = [
+      { playerId: room.seats[0].id, total: 21 },
+      { playerId: rival.id, total: 34 },
+    ] as typeof room.game.finalScores;
+    app.store.save(room);
+    const done = await post(url + "/api/games", { seats: [seats[0]] });
+    expect(done.body.games[0]).toMatchObject({
+      phase: "finished",
+      scores: [
+        { name: "丙", mine: false, total: 34 },
+        { name: "甲", mine: true, total: 21 },
+      ],
+    });
+  });
+  it("一次最多查询 20 个", async () => {
+    const { url } = await start();
+    const seats = Array.from({ length: 21 }, () => ({
+      id: "AAAAAA",
+      token: "",
+    }));
+    expect((await post(url + "/api/games", { seats })).status).toBe(400);
+    expect((await post(url + "/api/games", {})).status).toBe(400);
+  });
+});

@@ -1,6 +1,6 @@
 import { fanExpert } from "../../../../packages/rules/src/fan/index.ts";
 import { assetUrl } from "../resource-media.ts";
-import { Fragment, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ENTERPRISE_IMAGES,
   ENTERPRISE_NAMES,
@@ -20,6 +20,8 @@ import type {
 import { patternMatches } from "../../../../packages/rules/src/engine.ts";
 import { ResourceToken } from "./TablePieces.tsx";
 import { BuildPatterns } from "./BuildPatterns.tsx";
+import { useBuildDrag } from "../build-drag.ts";
+import { describePayment, patternChances } from "../build-preview.ts";
 import { departmentDetail, type CardDetail } from "./EnterprisePanel.tsx";
 import { LabSwitchGain } from "./LabSwitchGain.tsx";
 import { CardFace } from "./CardArtwork.tsx";
@@ -130,6 +132,7 @@ function BuildPicker({
   onDetail,
   disabled,
   preferredFacility,
+  walletShown,
 }: {
   game: PlayerView;
   selected: LegalAction | null;
@@ -137,8 +140,9 @@ function BuildPicker({
   onDetail: (d: CardDetail) => void;
   disabled: boolean;
   preferredFacility?: string;
+  walletShown: boolean;
 }) {
-  const [instance, setInstance] = useState(() =>
+  const [chosen, setInstance] = useState(() =>
     preferredFacility &&
     game.actions.some((a) =>
       a.command.optionId?.startsWith(`${preferredFacility}:`),
@@ -146,7 +150,7 @@ function BuildPicker({
       ? preferredFacility
       : "",
   );
-  const [cell, setCell] = useState("");
+  const [chosenCell, setCell] = useState("");
   const options = game.actions.flatMap((action) => {
     const match = /^(.+):(\d+|instruction):(resources|cash|free)$/.exec(
       action.command.optionId ?? "",
@@ -157,6 +161,41 @@ function BuildPicker({
   });
   const cards = [...new Set(options.map((o) => o.instance))];
   const player = game.players.find((p) => p.id === game.me)!;
+  /** The city cells a card may go to. */
+  const cellsFor = (id: string) => [
+    ...new Set(
+      options
+        .filter((o) => o.instance === id && o.cell !== "instruction")
+        .map((o) => o.cell),
+    ),
+  ];
+  // Which cards complete a pattern, and in which cells.
+  const chances = useMemo(
+    () =>
+      new Map(
+        cards.map((id) => [
+          id,
+          patternChances(game, id, cellsFor(id)).filter((p) => p.after.length),
+        ]),
+      ),
+    [game],
+  );
+  const { root, preview } = useBuildDrag(!disabled, (id, cell, moved) => {
+    // Moved to another cell, it is still paid for the way it was.
+    const mode =
+      moved && options.find((o) => o.action.id === selected?.id)?.mode;
+    const same = options.find(
+      (o) => o.instance === id && o.cell === cell && o.mode === mode,
+    );
+    setInstance(id);
+    setCell(cell);
+    onSelect(same?.action ?? null);
+  });
+  const instance = preview?.id ?? chosen;
+  const cell = preview ? preview.cell : chosenCell;
+  // Moving from cell to cell keeps the prices, or the window would jump.
+  const paying = preview ? (preview.from ? chosenCell : "") : chosenCell;
+  const placedImage = instance && FACILITY_BY_ID[instance.split("@")[0]]?.image;
   const buildSite = fanExpert(player.oripathy?.entrepreneur)?.presentation
     ?.buildSite;
   const stacked = Object.entries(player.built).filter(
@@ -170,7 +209,7 @@ function BuildPicker({
     return "";
   };
   return (
-    <div className="build-picker">
+    <div className="build-picker" ref={root}>
       {/* A long supply (Martin's blueprints, stacked builds) must not push
           the city and payment out of sight: they keep their own column. The
           two columns share a box so that column stops above the patterns. */}
@@ -186,6 +225,7 @@ function BuildPicker({
               return (
                 <div className="build-card" key={id}>
                   <button
+                    data-build-id={id}
                     className={instance === id ? "picked" : ""}
                     aria-label={`选择设施 ${card.name}${from ? `（${from}）` : ""}`}
                     aria-pressed={instance === id}
@@ -198,6 +238,20 @@ function BuildPicker({
                   >
                     <img src={assetUrl(card.image)} alt="" />
                     <strong>{card.name}</strong>
+                    {!!chances.get(id)?.length && (
+                      <span
+                        className="card-pattern-badge"
+                        title={chances
+                          .get(id)!
+                          .map(
+                            (p) =>
+                              `建在 ${p.after.map((c) => Number(c) + 1).join("、")} 号格可组成「${PATTERN_BY_ID[p.id].name}」`,
+                          )
+                          .join("\n")}
+                      >
+                        可成样式
+                      </span>
+                    )}
                     {from && <span className="supply-held-tag">{from}</span>}
                   </button>
                   <button
@@ -219,26 +273,33 @@ function BuildPicker({
           </div>
         </div>
         <div className="build-steps">
-          {!instance && (
-            <p className="build-steps-hint">
-              先选一张设施，再在这里选城市格和付款方式。
-            </p>
-          )}
-          {instance && (
+          {/* The city is there from the start; a card opens its cells. */}
+          {
             <>
-              {buildsHub(instance.split("@")[0]) && <HubsLeft game={game} />}
+              {instance && buildsHub(instance.split("@")[0]) && (
+                <HubsLeft game={game} />
+              )}
               <h3>
                 <b>2</b>{" "}
                 {options.some((o) => o.cell === "instruction")
                   ? "选择建设位置"
                   : "放入城市"}
+                {!instance && (
+                  <small className="build-steps-hint">
+                    先在左边选一张设施，或直接拖进来
+                  </small>
+                )}
               </h3>
               {options.some(
                 (o) => o.instance === instance && o.cell === "instruction",
               ) && (
                 <button
                   type="button"
-                  className="instruction-site"
+                  data-drop="instruction"
+                  data-moving={
+                    chosenCell === "instruction" ? chosen : undefined
+                  }
+                  className={`instruction-site ${preview && cell === "instruction" ? "is-target" : ""}`}
                   aria-pressed={cell === "instruction"}
                   disabled={disabled}
                   onClick={() => {
@@ -250,39 +311,63 @@ function BuildPicker({
                   {buildSite?.hint && <small>{buildSite.hint}</small>}
                 </button>
               )}
-              <div className="build-city-grid" aria-label="选择建设城市格">
+              <div
+                className={`build-city-grid ${instance ? "" : "is-idle"} ${preview ? "is-dragging" : ""}`}
+                aria-label="选择建设城市格"
+              >
                 {Array.from({ length: 12 }, (_, i) => {
                   const built = player.built[i];
                   const buried = buriedNames(built);
                   const legal = options.some(
                     (o) => o.instance === instance && o.cell === String(i),
                   );
+                  const completes = (chances.get(instance) ?? []).filter((p) =>
+                    p.after.includes(String(i)),
+                  );
+                  const here = cell === String(i);
+                  // The card lies in the cell it was put in.
+                  const placed = here && !!placedImage;
                   return (
                     <button
                       key={i}
+                      data-drop={i}
+                      data-moving={
+                        chosenCell === String(i) ? chosen : undefined
+                      }
+                      data-completes={completes.length || undefined}
                       disabled={disabled || !legal}
                       aria-label={`城市 ${i + 1}${built ? `，已有${FACILITY_BY_ID[built.cardId].name}${built.used ? "，已用于宣告" : ""}${buried.length ? `，已叠建 ${buried.length + 1} 层，下层${buried.join("、")}` : ""}` : "，空地"}`}
                       title={
-                        buried.length
-                          ? `已叠建 ${buried.length + 1} 层\n上层：${FACILITY_BY_ID[built.cardId].name}\n下层：${buried.join("、")}`
-                          : undefined
+                        [
+                          completes.length &&
+                            `建在这里可组成${completes.map((p) => `「${PATTERN_BY_ID[p.id].name}」`).join("")}`,
+                          buried.length &&
+                            `已叠建 ${buried.length + 1} 层\n上层：${FACILITY_BY_ID[built.cardId].name}\n下层：${buried.join("、")}`,
+                        ]
+                          .filter(Boolean)
+                          .join("\n") || undefined
                       }
-                      aria-pressed={cell === String(i)}
-                      className={`${cell === String(i) ? "picked" : ""} ${built && legal ? "can-overbuild" : ""} ${built?.used ? "is-declared" : ""}`}
+                      aria-pressed={here}
+                      className={`${here ? "picked" : ""} ${here && preview ? "is-target" : ""} ${preview?.from === String(i) ? "is-origin" : ""} ${built && legal ? "can-overbuild" : ""} ${built?.used ? "is-declared" : ""}`}
                       onClick={() => {
                         setCell(String(i));
                         onSelect(null);
                       }}
                     >
-                      {built ? (
+                      {placed ? (
+                        <img src={assetUrl(placedImage)} alt="" />
+                      ) : built ? (
                         <img
                           src={assetUrl(FACILITY_BY_ID[built.cardId].image)}
                           alt={FACILITY_BY_ID[built.cardId].name}
                         />
                       ) : (
-                        <span>{cell === String(i) ? "◆" : "+"}</span>
+                        <span>+</span>
                       )}
                       <small>{i + 1}</small>
+                      {completes.length > 0 && (
+                        <em className="completes-label">成样式</em>
+                      )}
                       {built?.used && (
                         <span className="declared-label">已宣告</span>
                       )}
@@ -320,23 +405,25 @@ function BuildPicker({
                 </p>
               )}
             </>
-          )}
-          {cell !== "" && (
+          }
+          {paying !== "" && (
             <>
               <h3>
                 <b>3</b> 选择付款方式
                 {/* What you hold, to weigh the two prices against. */}
-                <span
-                  className="payment-wallet"
-                  role="group"
-                  aria-label="你的资源"
-                >
-                  <PlayerResourceStrip wallet={player.wallet} />
-                </span>
+                {!walletShown && (
+                  <span
+                    className="payment-wallet"
+                    role="group"
+                    aria-label="你的资源"
+                  >
+                    <PlayerResourceStrip wallet={player.wallet} />
+                  </span>
+                )}
               </h3>
               <div className="action-list payment-options">
                 {options
-                  .filter((o) => o.instance === instance && o.cell === cell)
+                  .filter((o) => o.instance === instance && o.cell === paying)
                   .map(({ action, mode }) => (
                     <button
                       key={action.id}
@@ -353,6 +440,7 @@ function BuildPicker({
                             : "免费建设"}
                         <small>{action.label.split(" · ").at(-1)}</small>
                       </span>
+                      <PaidResult game={game} action={action} mode={mode} />
                     </button>
                   ))}
               </div>
@@ -365,17 +453,47 @@ function BuildPicker({
         instance={instance}
         cell={cell}
         onDetail={onDetail}
-        cells={[
-          ...new Set(
-            options
-              .filter(
-                (o) => o.instance === instance && o.cell !== "instruction",
-              )
-              .map((o) => o.cell),
-          ),
-        ]}
+        cells={cellsFor(instance)}
       />
     </div>
+  );
+}
+
+/** 「金券 20 → 10」 beside a price: only what the payment changes. */
+function PaidResult({
+  game,
+  action,
+  mode,
+}: {
+  game: PlayerView;
+  action: LegalAction;
+  mode: string;
+}) {
+  const payment = describePayment(
+    game,
+    action.label.split(" · ").at(-1) ?? "",
+    mode,
+  );
+  if (!payment.changes.length)
+    return (
+      <span className="paid-result" data-payment={payment.kind}>
+        {payment.label}
+      </span>
+    );
+  return (
+    <span className="paid-result" data-payment={payment.kind}>
+      {payment.changes.map((c) => (
+        <span
+          key={c.resource}
+          aria-label={`付款后${RESOURCE_NAMES[c.resource]} ${c.before} 变为 ${c.after}`}
+        >
+          <ResourceToken type={c.resource} />
+          {c.before}
+          <i aria-hidden="true">→</i>
+          <b>{c.after}</b>
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -644,6 +762,7 @@ export function ActionComposer({
   onDetail,
   hideOptions = false,
   preferredFacility,
+  walletShown = false,
 }: {
   game: PlayerView;
   selected: LegalAction | null;
@@ -655,6 +774,8 @@ export function ActionComposer({
   onDetail: (d: CardDetail) => void;
   hideOptions?: boolean;
   preferredFacility?: string;
+  /** The window's own bar already shows what you hold. */
+  walletShown?: boolean;
 }) {
   const [search, setSearch] = useState("");
   const decision = game.decision;
@@ -753,6 +874,7 @@ export function ActionComposer({
   ]);
   // Selling, paying or trading resources: say what you hold right there.
   const showsWallet =
+    !walletShown &&
     !!decision &&
     decision.playerId === game.me &&
     !isBuild &&
@@ -909,6 +1031,7 @@ export function ActionComposer({
             onDetail={onDetail}
             disabled={disabled}
             preferredFacility={preferredFacility}
+            walletShown={walletShown}
           />
         ) : isExtend ? (
           <ExtensionPicker

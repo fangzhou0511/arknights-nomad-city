@@ -26,6 +26,7 @@ export function Modal({
   onClose,
   className = "",
   paged = true,
+  aside,
   beforeClose,
 }: {
   title: string;
@@ -33,6 +34,8 @@ export function Modal({
   onClose: () => void;
   className?: string;
   paged?: boolean;
+  /** Beside the title, for what is worth having in view throughout. */
+  aside?: ReactNode;
   beforeClose?: () => Promise<boolean>;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -110,6 +113,7 @@ export function Modal({
           ← <span>返回</span>
         </button>
         <h2 id={headingId}>{title}</h2>
+        {aside}
         <button className="icon-button" onClick={back} aria-label="关闭弹窗">
           ×
         </button>

@@ -1,14 +1,9 @@
 import { useState } from "react";
 import { assetUrl } from "../resource-media.ts";
 import { PATTERN_BY_ID } from "../../../../packages/rules/src/data.ts";
-import { patternMatches } from "../../../../packages/rules/src/engine.ts";
-import type {
-  Player,
-  PlayerView,
-} from "../../../../packages/rules/src/types.ts";
+import type { PlayerView } from "../../../../packages/rules/src/types.ts";
+import { patternChances } from "../build-preview.ts";
 import type { CardDetail } from "./EnterprisePanel.tsx";
-
-type Built = PlayerView["players"][number]["built"];
 
 /**
  * Which city patterns the player can declare this round, shown inside the
@@ -33,32 +28,11 @@ export function BuildPatterns({
   onDetail?: (detail: CardDetail) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const me = game.players.find((p) => p.id === game.me)!;
-  const forms = (built: Built, id: string) =>
-    patternMatches({ ...me, built } as unknown as Player, id).length > 0;
-  const cardId = instance.split("@")[0];
-  const rows = game.patterns
-    .filter((id) => PATTERN_BY_ID[id])
-    .map((id) => {
-      const now = forms(me.built, id);
-      const after = instance
-        ? cells.filter(
-            (c) =>
-              !now && forms({ ...me.built, [c]: { cardId, used: false } }, id),
-          )
-        : [];
-      return {
-        id,
-        now,
-        after,
-        claimed: me.claims.some((c) => c.patternId === id),
-      };
-    })
-    .sort(
-      (a, b) =>
-        Number(b.now) - Number(a.now) ||
-        Number(b.after.length > 0) - Number(a.after.length > 0),
-    );
+  const rows = patternChances(game, instance, cells).sort(
+    (a, b) =>
+      Number(b.now) - Number(a.now) ||
+      Number(b.after.length > 0) - Number(a.after.length > 0),
+  );
   const ready = rows.filter((r) => r.now || r.after.length).length;
   return (
     <section className="build-patterns">
@@ -68,7 +42,9 @@ export function BuildPatterns({
         onClick={() => setOpen(!open)}
       >
         本回合可组成的城市样式
-        <span>{ready ? `${ready} 种` : "暂无"}</span>
+        <span>
+          {ready ? `${ready} 种` : instance ? "暂无" : "选设施后核对"}
+        </span>
         <i aria-hidden="true">{open ? "▴" : "▾"}</i>
       </button>
       {open && (

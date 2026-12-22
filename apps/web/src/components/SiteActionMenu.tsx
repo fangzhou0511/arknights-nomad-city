@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PlayerView } from "../../../../packages/rules/src/types.ts";
 import { RESOURCE_NAMES } from "../../../../packages/rules/src/data.ts";
+import { whyNot } from "../why-not.ts";
 
 type Destination = NonNullable<PlayerView["cityDestinations"]>[number];
 type Exploration = NonNullable<PlayerView["explorationTargets"]>[number];
@@ -109,6 +110,7 @@ export function SiteActionMenu({
   }, []);
 
   const info = game.sites[site];
+  const why = whyNot(game, site);
   const moveCost = move
     ? /免费/.test(move.label)
       ? 0
@@ -194,6 +196,12 @@ export function SiteActionMenu({
               : `无需路费 · 金券仍为 ${me.wallet.cash}`}
           </span>
         </button>
+      )}
+      {!move && why.move && (
+        <p className="site-action-why">不能移动城市：{why.move}</p>
+      )}
+      {!exploration && why.explore && (
+        <p className="site-action-why">不能探索：{why.explore}</p>
       )}
       {canPlace && (
         <button className="site-action" onClick={onPlace}>
