@@ -15,6 +15,7 @@ import {
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import * as current from "../packages/rules/src/engine.ts";
+import type { GameState } from "../packages/rules/src/types.ts";
 
 const root = realpathSync(process.cwd());
 const ref = process.env.FAN_BASE ?? "a2e4fb32d7ef8cc65ef153860822dce24d7ff2c6";
@@ -92,19 +93,45 @@ try {
     url(base, "bot")
   );
   const engines = [upstream, current, stripped];
-  // 「返回行动选择」的存档点是原版没有的通用机制，不是插件带来的；只忽略这一个字段。
-  const plain = (game: object) => ({ ...game, rollback: undefined });
+  // 基线之后有意改过的原版规则：拓荒企业家 1B 只放 1 个影响力，收尾不列无效的效果。
+  // 用旧对局回看的开关让工作区按旧规则走，其余部分仍逐步对照。
+  const asBefore = (game: GameState): GameState => ({
+    ...game,
+    listIdleCleanup: true,
+    ...(game.oripathy && {
+      oripathy: { ...game.oripathy, firstPlacesTwo: true },
+    }),
+  });
+  // 只忽略这些：「返回行动选择」的存档点（原版没有的通用机制）、上面两个开关，
+  // 以及 1B 选项和日志里随规则改掉的那句文字。
+  const oldText = (text: string) =>
+    text.replace("B 方案 · 部署一次", "B 方案 · 部署两次");
+  const plain = (game: GameState) => ({
+    ...game,
+    rollback: undefined,
+    listIdleCleanup: undefined,
+    oripathy: game.oripathy && { ...game.oripathy, firstPlacesTwo: undefined },
+    decision: game.decision && {
+      ...game.decision,
+      options: game.decision.options.map((o) => ({
+        ...o,
+        label: oldText(o.label),
+      })),
+    },
+    log: game.log.map((e) => ({ ...e, text: oldText(e.text) })),
+  });
   for (const mode of [
     {},
     { expansion: true },
     { oripathy: true, expert: true },
   ]) {
-    let games = engines.map((e) =>
-      e.createGame(
+    let games = engines.map((e, i) => {
+      const game = e.createGame(
         ["a", "b", "c"].map((id) => ({ id, name: id })),
         { seed: 42, ...mode },
-      ),
-    );
+      );
+      return i ? asBefore(game) : game;
+    });
     for (let n = 0; ; n++) {
       ok(n < 3000, "未能结束对局");
       const g = games[0];
