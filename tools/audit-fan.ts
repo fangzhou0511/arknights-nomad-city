@@ -93,24 +93,33 @@ try {
     url(base, "bot")
   );
   const engines = [upstream, current, stripped];
-  // 基线之后有意改过的原版规则：拓荒企业家 1B 只放 1 个影响力，收尾不列无效的效果。
+  // 基线之后有意改过的原版规则：拓荒企业家 1B 只放 1 个影响力，收尾不列无效的效果，
+  // 马丁黄色城市化区域、银灰计谋、岩蹄安保四级和艾格尼丝第一回合改按牌面。
   // 用旧对局回看的开关让工作区按旧规则走，其余部分仍逐步对照。
   const asBefore = (game: GameState): GameState => ({
     ...game,
     listIdleCleanup: true,
+    legacyCards: true,
     ...(game.oripathy && {
       oripathy: { ...game.oripathy, firstPlacesTwo: true },
     }),
   });
-  // 只忽略这些：「返回行动选择」的存档点（原版没有的通用机制）、上面两个开关，
-  // 以及 1B 选项和日志里随规则改掉的那句文字。
+  // 只忽略这些：「返回行动选择」的存档点（原版没有的通用机制）、上面三个开关，
+  // 以及拓荒 1B 和艾格尼丝 3A 战术改掉的那两句文字。
   const oldText = (text: string) =>
-    text.replace("B 方案 · 部署一次", "B 方案 · 部署两次");
+    text
+      .replace("B 方案 · 部署一次", "B 方案 · 部署两次")
+      .replace(
+        "放置或移除 1 个影响力，得 1 个基础资源",
+        "执行黑钢行动，得 1 份基础资源",
+      );
   const plain = (game: GameState) => ({
     ...game,
     rollback: undefined,
     listIdleCleanup: undefined,
+    legacyCards: undefined,
     oripathy: game.oripathy && { ...game.oripathy, firstPlacesTwo: undefined },
+    cause: game.cause && { ...game.cause, text: oldText(game.cause.text) },
     decision: game.decision && {
       ...game.decision,
       options: game.decision.options.map((o) => ({
