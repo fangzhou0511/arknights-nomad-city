@@ -35,33 +35,20 @@ function Box() {
           stroke="#c7944b"
           d="M2 43L98 14L97 26L74 62L2 51Z"
         />
-        <g transform="matrix(.83 .13 -.46 .54 26 1)">
-          <rect
-            width="86"
-            height="79"
-            rx="3"
-            fill="#e59b3e"
-            stroke="#ffc566"
-            strokeWidth="2"
-          />
-          <circle cx="56" cy="30" r="20" fill="#b93219" />
-          <path fill="#a75626" d="M0 40L14 28L24 45L50 51L86 20V79H0Z" />
-          <path
-            fill="#321e14"
-            d="M0 63L18 59L8 44H18V31H25V17H28V37H32V9H37V26H45V19H49V32H56V22H60V39H73V32H79V48L67 60L85 56V79H0Z"
-          />
-          <path
-            stroke="#fbbd54"
-            strokeWidth="2"
-            d="M18 51H68M25 55H55M32 43H36M39 43H43M46 43H50"
+        <g transform="matrix(.45 .07 -.2667 .4667 26 1)">
+          <rect width="160" height="90" fill="#321d13" />
+          <image
+            href={assetUrl("/assets/nomad-table-backdrop.webp")}
+            width="160"
+            height="90"
+            preserveAspectRatio="xMidYMid slice"
           />
           <rect
-            x="3"
-            y="3"
-            width="80"
-            height="73"
+            width="160"
+            height="90"
             fill="none"
-            stroke="#efc378"
+            stroke="#d9ac65"
+            strokeWidth="2"
           />
         </g>
       </g>
