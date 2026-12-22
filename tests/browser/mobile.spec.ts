@@ -509,25 +509,32 @@ test("手机房间与长说明固定一屏，翻页可到末尾并返回", async
   await page.getByRole("button", { name: "拓荒日志", exact: true }).tap();
   const journal = page.getByRole("dialog", { name: "拓荒日志" });
   const next = journal.getByRole("button", { name: "下一页 →", exact: true });
-  const view = journal.locator(".phone-page-viewport");
+  const view = journal.locator(".journal");
+  const previous = journal.getByRole("button", {
+    name: "← 上一页",
+    exact: true,
+  });
   await expect(next).toBeVisible();
+  // The floating journal follows the latest entry when it opens.
+  await expect(previous).toBeEnabled();
+  await expect(next).toBeDisabled();
   const initial = await view.evaluate((el) => el.scrollTop);
-  await next.tap();
-  expect(await view.evaluate((el) => el.scrollTop)).toBeGreaterThan(initial);
+  await previous.tap();
+  await expect(next).toBeEnabled();
+  expect(await view.evaluate((el) => el.scrollTop)).toBeLessThan(initial);
   await page.screenshot({
     path: info.outputPath("phone-paged-journal.png"),
     animations: "disabled",
     scale: "css",
   });
   while (await next.isEnabled()) await next.tap();
-  await fits(page, journal.getByRole("button", { name: "关闭弹窗" }));
+  await fits(page, journal.getByRole("button", { name: "关闭窗口" }));
   const lastEntry = journal.locator(".journal-entry").last();
   await fits(page, lastEntry);
   // WebKit rounds the clipped border to a fractional pixel (e.g. 0.9996).
   // Keep the entire row visible without requiring an exact floating-point 1.
   await expect(lastEntry).toBeInViewport({ ratio: 0.999 });
-  const back = journal.getByRole("button", { name: "← 上一页", exact: true });
-  while (await back.isEnabled()) await back.tap();
+  while (await previous.isEnabled()) await previous.tap();
   expect(await view.evaluate((el) => el.scrollTop)).toBe(0);
   expect(
     await page.evaluate(() => ({

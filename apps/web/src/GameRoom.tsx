@@ -47,6 +47,7 @@ import { RoomLobby } from "./components/RoomLobby.tsx";
 import { Modal } from "./components/Modal.tsx";
 import { BatchChoices } from "./components/BatchChoices.tsx";
 import { GameSoundFeedback } from "./components/GameSoundFeedback.tsx";
+import { RoleZones } from "./components/RoleZones.tsx";
 import { RoleSkillReveal } from "./components/RoleSkillReveal.tsx";
 import {
   displaySnapshot,
@@ -118,6 +119,56 @@ function journalSpot() {
     x: Math.round((rail?.right ?? 48) + 10),
     y: Math.round(Math.max(rail?.top ?? 0, window.innerHeight * 0.1)),
   };
+}
+
+function JournalPager({
+  target,
+  version,
+}: {
+  target: React.RefObject<HTMLDivElement | null>;
+  version: number;
+}) {
+  const [edges, setEdges] = useState({ first: true, last: true });
+  useEffect(() => {
+    const log = target.current;
+    if (!log) return;
+    const measure = () => {
+      const first = log.scrollTop <= 1;
+      const last = log.scrollTop + log.clientHeight >= log.scrollHeight - 1;
+      setEdges((old) =>
+        old.first === first && old.last === last ? old : { first, last },
+      );
+    };
+    const resize = new ResizeObserver(measure);
+    resize.observe(log);
+    const content = new MutationObserver(measure);
+    content.observe(log, { childList: true, subtree: true });
+    log.addEventListener("scroll", measure);
+    measure();
+    return () => {
+      log.removeEventListener("scroll", measure);
+      resize.disconnect();
+      content.disconnect();
+    };
+  }, [target, version]);
+  function turn(direction: number) {
+    const log = target.current;
+    if (log)
+      log.scrollBy({
+        top: direction * Math.max(40, log.clientHeight - 42),
+        behavior: "instant",
+      });
+  }
+  return (
+    <nav className="journal-pager" aria-label="拓荒日志翻页">
+      <button disabled={edges.first} onClick={() => turn(-1)}>
+        ← 上一页
+      </button>
+      <button disabled={edges.last} onClick={() => turn(1)}>
+        下一页 →
+      </button>
+    </nav>
+  );
 }
 
 export default function GameRoom({
@@ -243,6 +294,7 @@ export default function GameRoom({
   const [tableFullscreen, setTableFullscreen] = useState(false);
   const table = useRef<HTMLElement>(null);
   const [zoom, setZoom] = useState(1);
+  const [loadedMap, setLoadedMap] = useState("");
   const touchMap = useMapTouch(zoom, setZoom, !phone);
   useEffect(() => {
     if (phone) {
@@ -372,7 +424,8 @@ export default function GameRoom({
         node.clientHeight * (game ? mapBounds(game).w / mapBounds(game).h : 1),
       );
       setBoardSide(size);
-      setMapGutter(Math.max(100, (node.clientWidth - size) / 2 - 10));
+      const rail = phone ? 0 : ROUND_RAIL_WIDTH;
+      setMapGutter(Math.max(100, (node.clientWidth - size - rail) / 2 - 14));
     };
     const observer = new ResizeObserver(resize);
     observer.observe(node);
@@ -693,6 +746,19 @@ export default function GameRoom({
   const skipShift = boardChoice
     ? game?.actions.find((a) => a.command.optionId === "skip" && !a.target)
     : undefined;
+  const skipButton = !waiting && skipShift && (
+    <button
+      className="skip-shift"
+      disabled={net.busy || net.status !== "online"}
+      onClick={() => {
+        openAction();
+        setTarget("");
+        setConfirm(skipShift);
+      }}
+    >
+      {skipShift.label}
+    </button>
+  );
   const selectPlacement = (choice: InfluencePlacement, quick = false) => {
     if (
       !game ||
@@ -847,7 +913,9 @@ export default function GameRoom({
           >
             ← <span>{game && !overview ? "房间大厅" : "返回"}</span>
           </button>
-          <span className="eyebrow">PRIVATE EXPEDITION</span>
+          <span className="eyebrow">
+            {room.isPublic ? "PUBLIC EXPEDITION" : "PRIVATE EXPEDITION"}
+          </span>
           <span className="room-code">{room.id}</span>
           {!training && (
             <button
@@ -1037,9 +1105,12 @@ export default function GameRoom({
                 )}
                 第 {game.round}/8 回合 ·
                 <span aria-live="polite">
-                  {parallelStatus ?? phaseNames[game.phase]}
+                  {skipButton && decision?.kind === "place"
+                    ? decision.title
+                    : (parallelStatus ?? phaseNames[game.phase])}
                 </span>
               </span>
+              {skipButton}
               <button popoverTarget="phone-score-reference">
                 回合与终局计分 ▾
               </button>
@@ -1204,6 +1275,9 @@ export default function GameRoom({
                     draggable={false}
                   />
                   <img
+                    key={game.board.image}
+                    onLoad={() => setLoadedMap(game.board.image)}
+                    onError={() => setLoadedMap("")}
                     className={`board-art board-${game.players.length === 4 ? 4 : 3}`}
                     style={{
                       width: `${(1000 / mapBounds(game).w) * 100}%`,
@@ -1222,6 +1296,7 @@ export default function GameRoom({
                   />
                   <BoardMap
                     game={game}
+                    schematic={loadedMap !== game.board.image}
                     quiet={reviewing}
                     confirm={confirm}
                     target={target}
@@ -1473,19 +1548,7 @@ export default function GameRoom({
                               : "打开窗口 ↗"}
                       </button>
                     )}
-                    {!waiting && skipShift && (
-                      <button
-                        className="skip-shift"
-                        disabled={net.busy || net.status !== "online"}
-                        onClick={() => {
-                          openAction();
-                          setTarget("");
-                          setConfirm(skipShift);
-                        }}
-                      >
-                        {skipShift.label}
-                      </button>
-                    )}
+                    {!phone && skipButton}
                     {onStepBack && (
                       <button
                         className="step-back"
@@ -1533,7 +1596,7 @@ export default function GameRoom({
             )}
             {!reviewing && <TurnAnnouncement game={game} />}
             <GameSoundFeedback game={game} error={net.error} />
-            <RoleSkillReveal game={game} />
+            {!reviewing && <RoleSkillReveal game={game} />}
             <RoleHand
               game={game}
               selected={confirm}
@@ -1617,6 +1680,14 @@ export default function GameRoom({
                   <strong>感染者档案</strong>
                 </button>
               )}
+              <RoleZones
+                key={live.id + game.me + reviewing}
+                game={game}
+                quiet={reviewing}
+                selection={batchSelected.join(",") || confirm?.id || ""}
+                phone={phone}
+                onDetail={setDetail}
+              />
             </nav>
           </section>
           <aside
@@ -1877,6 +1948,12 @@ export default function GameRoom({
                 <div className="section-label">
                   <h2>拓荒日志</h2>
                   <span>{live.game!.log.length} 条</span>
+                  {phone && (
+                    <JournalPager
+                      target={scroll}
+                      version={live.game!.log.length}
+                    />
+                  )}
                 </div>
                 {canReview && (
                   <p className="journal-review-hint">

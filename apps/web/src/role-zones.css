@@ -1,0 +1,281 @@
+.map-dock .role-zones {
+  position: absolute;
+  top: calc(100% + 9px);
+  left: 0;
+  width: 100%;
+  display: grid;
+  gap: 6px;
+}
+.map-dock .role-zones button[data-zone] {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  color: #f9ebd2;
+  filter: drop-shadow(1px 3px 3px #100a0788);
+  transition:
+    transform 0.18s,
+    filter 0.18s;
+}
+.map-dock .role-zones button[data-zone="discard"] {
+  flex-direction: row-reverse;
+}
+.map-dock .role-zones button[data-zone]:hover {
+  filter: brightness(1.25);
+  transform: translateY(-2px);
+}
+.map-dock .role-zones button[data-zone]:focus-visible {
+  outline: 2px solid #edc26e;
+}
+.zone-object {
+  position: relative;
+  width: 43%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+.return-box {
+  width: 100%;
+  overflow: visible;
+}
+.box-lid {
+  transition: transform 0.22s;
+}
+button:hover .box-lid {
+  transform: translateY(-6px);
+}
+.zone-object img,
+.zone-object i {
+  position: absolute;
+  height: 90%;
+  width: auto;
+  border: 1px solid #e4c691;
+  box-shadow: 1px 3px 3px #140e0b99;
+  transform: rotate(-11deg) translateX(-16%);
+  border-radius: 4%;
+  transition: transform 0.18s;
+}
+.zone-object img:nth-child(2) {
+  transform: rotate(1deg);
+}
+.zone-object img:last-child {
+  transform: rotate(8deg) translateX(11%);
+}
+button:hover .zone-object img:last-child {
+  transform: rotate(13deg) translate(20%, -7%);
+}
+.zone-object i {
+  aspect-ratio: 12/17;
+  background: #17131070;
+  border: 1px dashed #cfbc98aa;
+  transform: rotate(7deg);
+  box-shadow:
+    -4px 2px 0 #44382b,
+    -5px 3px 0 #7a6851;
+}
+.zone-description {
+  width: 54%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  font: 700 13px var(--font-heading, serif);
+  border-block: 1px solid #cba26f66;
+  padding: 6px 4px 6px 8px;
+  position: relative;
+  white-space: nowrap;
+}
+.zone-description:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  inset-block: 5px;
+  width: 2px;
+  background: #b34932;
+}
+[data-zone="discard"] .zone-description:before {
+  background: #edc278;
+}
+.zone-description b {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  color: #ffd592;
+  font: 700 1.08em Georgia;
+}
+.map-dock .role-zones button .zone-description small {
+  display: block;
+  grid-column: 1 / -1;
+  color: #ddc9a7;
+  font-size: 11px;
+  margin-top: 5px;
+}
+.role-zones[data-size="small"] .zone-object {
+  width: 32%;
+  max-width: 51px;
+}
+.role-zones[data-size="small"] .zone-description {
+  width: 65%;
+  font-size: 12px;
+}
+.map-dock .role-zones:not([data-size="full"]) button .zone-description small {
+  display: none;
+}
+.map-dock .role-zones[data-size="mini"] {
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  top: calc(100% + 3px);
+}
+.map-dock .role-zones[data-size="mini"] button[data-zone] {
+  flex-direction: column;
+  position: relative;
+}
+.role-zones[data-size="mini"] .zone-object {
+  width: min(88%, 39px);
+}
+.role-zones[data-size="mini"] .zone-description {
+  border: 0;
+  font-size: 0;
+  padding: 0;
+  width: 100%;
+}
+.role-zones[data-size="mini"] b {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  color: #ffe1a8;
+  font: 700 11px Georgia;
+  padding: 1px 3px;
+  background: #231a15;
+}
+.phone-layout .role-zones[data-size="small"] .zone-description {
+  font-size: 11px;
+  padding: 6px 2px 6px 5px;
+}
+.phone-layout .role-zones[data-size="small"] button[data-zone] {
+  min-height: 32px;
+}
+.playing-table .modal.zone-dialog {
+  --face: clamp(120px, 22vh, 186px);
+  --count: 4;
+  width: min(calc((var(--face) + 24px) * var(--count) + 32px), 94vw);
+  min-width: min(360px, 94vw);
+  color: #f5e7cf;
+  background:
+    linear-gradient(115deg, #110e0b55, transparent 50%, #110e0b66),
+    url("./art/paper-fibre.svg"), #372c21f5;
+  border: 1px solid #967343;
+}
+.playing-table .modal.zone-count-0,
+.playing-table .modal.zone-count-1 {
+  --count: 1;
+}
+.playing-table .modal.zone-count-2 {
+  --count: 2;
+}
+.playing-table .modal.zone-count-3 {
+  --count: 3;
+}
+.zone-caption {
+  margin: 18px 24px 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: #e9c389;
+}
+.zone-caption span:last-child {
+  font:
+    11px Georgia,
+    serif;
+  letter-spacing: 0.18em;
+  order: 2;
+}
+.zone-caption::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #caa36969;
+}
+.zone-library {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px 24px;
+  padding: 20px 20px 24px;
+}
+.zone-library button {
+  display: grid;
+  width: min(var(--face), calc(50% - 12px));
+  padding: 0;
+  gap: 12px;
+  color: #f6e5c3;
+  font: 600 16px var(--print-serif);
+  letter-spacing: 0.12em;
+  background: transparent;
+  border: 0;
+}
+.zone-empty {
+  color: #cbb896;
+  padding: 24px 0;
+}
+.zone-library img {
+  width: 100%;
+  box-shadow:
+    0 0 0 1px #a68452,
+    0 4px 12px #120a05aa;
+  border-radius: 4px;
+  transition: transform 0.18s;
+}
+.zone-library button:is(:hover, :focus-visible) img {
+  outline: 2px solid #f2ba66;
+  transform: translateY(-4px);
+}
+.phone-layout .modal.zone-dialog {
+  --face: clamp(76px, 32dvh, 120px);
+}
+.phone-layout .zone-caption {
+  margin: 8px 12px 0;
+  font-size: 11px;
+}
+.phone-layout .zone-library {
+  gap: 12px;
+  padding: 10px 12px;
+}
+.phone-layout .zone-library button {
+  font-size: 12px;
+  gap: 6px;
+}
+.returning-role i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--ember);
+  box-shadow: 0 0 10px 2px var(--ember);
+  opacity: 0;
+  animation: ember-ignite 160ms ease-in var(--ignite) forwards;
+}
+@keyframes ember-ignite {
+  to {
+    opacity: 1;
+  }
+}
+.role-travel {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+}
+.role-travel::backdrop {
+  background: none;
+  pointer-events: none;
+}

@@ -282,11 +282,6 @@ export type GameState = {
      * 建设 could also build straight from 马丁's blueprints. Never saved.
      */
     openBlueprints?: boolean;
-    /**
-     * Set only while replaying commands recorded before "v0.32.1", when
-     * 拓荒企业家's 1B placed two influence, not the one printed. Never saved.
-     */
-    firstPlacesTwo?: boolean;
     turn: number;
     marketUnder: Record<string, string[]>;
   };
@@ -326,9 +321,9 @@ export type GameState = {
   listIdleCleanup?: boolean;
   /**
    * Set only while replaying commands recorded before "v0.33-cards", when
-   * 城市化区域 yellow gave points, 银灰's 制衡战略 placed nothing, 岩蹄安保 4
-   * placed an influence instead of replacing one and 艾格尼丝 got no command
-   * in the covering of round 1. Never saved.
+   * 城市化区域 yellow gave points, 岩蹄安保 4 placed an influence instead of
+   * replacing one and 艾格尼丝 got no command in the covering of round 1.
+   * Never saved.
    */
   legacyCards?: boolean;
   /**
@@ -337,6 +332,15 @@ export type GameState = {
    * 「意义」 counted his own 启示 as an opponent's. Never saved.
    */
   legacyFan?: boolean;
+  /** Replay commands recorded before the 0.32.1 card corrections. */
+  legacyCards032?: boolean;
+  /**
+   * The fan branch had settled part of `legacyCards032` earlier: 拓荒企业家's
+   * 1B first, then also 银灰's 制衡战略. Only 艾格尼丝's 5B and 1B were left.
+   */
+  settled032?: "pioneer" | "silverash";
+  /** Replay commands recorded while the second seat had to place at setup. */
+  legacySecondSeat?: boolean;
   players: Player[];
   board: BoardDef;
   sites: Record<string, Site>;
@@ -479,6 +483,7 @@ export type PlayerView = Omit<
   } | null;
   players: (Omit<Player, "hand" | "selected" | "privateRemoved" | "lab"> & {
     hand: string[];
+    boxedAtSetup?: string[];
     handCount: number;
     selected: string | null;
     availableMarkers: number;

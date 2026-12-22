@@ -312,13 +312,13 @@ describe("原牌复核：角色与选择数量", () => {
       s = choose(s, slot);
     }
     expect(s.players.every((p) => countMarks(s, p.id) === 0)).toBe(true);
-    // Card face: then place twice.
-    for (const slot of ["A-1:0", "D-1:0"]) {
-      expect(s.decision).toMatchObject({ kind: "place", playerId: "p0" });
-      s = choose(s, slot);
-    }
-    expect(countMarks(s, "p0")).toBe(2);
     expect(s.oripathy!.security).toEqual(["A-1:1"]);
+    for (const count of [1, 2]) {
+      expect(s.decision?.kind).toBe("place");
+      expect(s.decision?.options.some((o) => o.id === "A-1:1")).toBe(false);
+      s = choose(s);
+      expect(countMarks(s, "p0")).toBe(count);
+    }
     expect(s.players[0].removed).toContain("silverash");
   });
   it("泥岩策略先付1源岩，再支付设施费用建设", () => {

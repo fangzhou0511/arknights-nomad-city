@@ -44,8 +44,30 @@ export function RoomRecruitment({
     <section className="room-recruitment" aria-label="本桌招募设置">
       <div className="room-recruitment-heading">
         <span>
-          {room.isPublic ? "公开招募" : "私人邀约"} ·{" "}
-          {room.targetPlayers ? `${room.targetPlayers} 人局` : "人数不限"}
+          <svg
+            aria-hidden="true"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+          >
+            <rect x="4" y="10" width="16" height="11" rx="1" />
+            <path
+              d={
+                room.isPublic
+                  ? "M7 10V7a5 5 0 0 1 10 0"
+                  : "M7 10V7a5 5 0 0 1 10 0v3"
+              }
+            />
+            <path d="M12 14v3" />
+          </svg>
+          {room.isPublic ? "公开招募" : "私人邀约"}
+          {(phone || !options || room.targetPlayers) &&
+            (room.targetPlayers
+              ? ` · ${room.targetPlayers} 人局`
+              : " · 2–4 人")}
         </span>
         {phone && options && (
           <button className="subtle-button" onClick={() => setSettings(true)}>

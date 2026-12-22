@@ -132,10 +132,6 @@
 .boot-choice .boot-frame {
   opacity: 0.65;
 }
-.boot-choice > :not(dialog) *,
-.boot-choice > :not(dialog) {
-  animation-play-state: paused !important;
-}
 .boot-welcome.fullscreen-welcome {
   border: 1px solid var(--entry-line);
   padding: 16px 20px;

@@ -100,25 +100,27 @@ try {
     ...game,
     listIdleCleanup: true,
     legacyCards: true,
-    ...(game.oripathy && {
-      oripathy: { ...game.oripathy, firstPlacesTwo: true },
-    }),
+    legacyCards032: true,
   });
   // 只忽略这些：「返回行动选择」的存档点（原版没有的通用机制）、上面三个开关，
-  // 以及拓荒 1B 和艾格尼丝 3A 战术改掉的那两句文字。
+  // 以及拓荒 1B、艾格尼丝 3A 和 5B 改掉的那三句文字。
   const oldText = (text: string) =>
     text
       .replace("B 方案 · 部署一次", "B 方案 · 部署两次")
       .replace(
         "放置或移除 1 个影响力，得 1 个基础资源",
         "执行黑钢行动，得 1 份基础资源",
+      )
+      .replace(
+        "每次收尾限一次，支付 1 指令执行一项本回合未使用的战术行动",
+        "收尾战术",
       );
   const plain = (game: GameState) => ({
     ...game,
     rollback: undefined,
     listIdleCleanup: undefined,
     legacyCards: undefined,
-    oripathy: game.oripathy && { ...game.oripathy, firstPlacesTwo: undefined },
+    legacyCards032: undefined,
     cause: game.cause && { ...game.cause, text: oldText(game.cause.text) },
     decision: game.decision && {
       ...game.decision,

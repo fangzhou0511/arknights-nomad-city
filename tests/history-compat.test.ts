@@ -32,6 +32,56 @@ function legacyRow(game: GameState, playerId: string, command: Command) {
 const numbered = (rows: Omit<HistoryRow, "seq">[]): HistoryRow[] =>
   rows.map((row, index) => ({ ...row, seq: index + 1 }));
 
+it("v0.29 历史保留 5B 的旧扣费，当前记录按一指令回放", () => {
+  const start = createGame(seats, { seed: 7, oripathy: true, expert: true });
+  start.queue = [];
+  start.phase = "cleanup";
+  Object.assign(start.players[0].oripathy!, {
+    entrepreneur: "agnes",
+    markers: 2,
+    dilemmas: [{ round: 5, side: "B", marker: true, used: false }],
+  });
+  start.decision = {
+    kind: "o:entrepreneur-cleanup",
+    playerId: "a",
+    title: "收尾",
+    options: [
+      {
+        id: "tactical",
+        label: "收尾战术",
+        steps: [{ kind: "o:cleanup-tactical", actor: "a", data: {} }],
+      },
+    ],
+  };
+  for (const legacy of [true, false]) {
+    const cmd = { type: "choose", optionId: "tactical" } as const;
+    const { legacyCards032: _, ...after } = applyCommand(
+      { ...start, legacyCards032: legacy },
+      "a",
+      cmd,
+    );
+    const row = commandRow(after, "a", cmd);
+    if (legacy) row.body = row.body.replace('"v0.33.2-fan"', '"v0.29"');
+    const result = rebuild(
+      numbered([snapshotRow("start", start), row]),
+      after,
+      after.log.length,
+    );
+    expect(result).toEqual(after);
+    expect(
+      applyCommand({ ...result!, legacyCards032: legacy }, "a", {
+        type: "choose",
+        optionId: "5",
+      }).players[0].oripathy!.markers,
+    ).toBe(legacy ? 0 : 1);
+    expect(
+      applyCommand(result!, "a", { type: "choose", optionId: "5" }).players[0]
+        .oripathy!.markers,
+    ).toBe(1);
+    expect(result).toEqual(after);
+  }
+});
+
 function oldDilemma(side: "A" | "B") {
   const s = v024.createGame(seats, { seed: 7, oripathy: true, expert: true });
   const agnes = s.players[0];
@@ -153,7 +203,7 @@ it("复盘 v0.25.1 的指挥中枢行动，并沿原时间线接续新版指令"
     body: JSON.stringify({ playerId: "a", engine: "v0.25", command }),
   });
   const currentRow = commandRow(current, "a", pick);
-  expect(JSON.parse(currentRow.body).engine).toBe("v0.33-fan");
+  expect(JSON.parse(currentRow.body).engine).toBe("v0.33.2-fan");
   const rows = numbered([
     snapshotRow("start", start),
     row25(old, special),
@@ -347,9 +397,9 @@ it("复盘拓荒企业家第一回合 B 还是放置两个影响力时的对局�
   const play = (two: boolean) => {
     const commands: Command[] = [{ type: "choose", optionId: "B" }];
     const first = structuredClone(start);
-    if (two) first.oripathy!.firstPlacesTwo = true;
+    if (two) first.legacyCards032 = true;
     const states = [applyCommand(first, "a", commands[0])];
-    delete states[0].oripathy!.firstPlacesTwo;
+    delete states[0].legacyCards032;
     while (states.at(-1)!.decision?.kind === "place") {
       const command: Command = {
         type: "choose",
@@ -463,6 +513,124 @@ it("赫德雷修正前录下的对局按当时的效果重放，之后按新的"
     ["v0.32.1-cleanup", then],
     ["v0.33-cards", then],
     ["v0.33-fan", now],
+  ] as const)
+    expect(
+      rebuild(
+        numbered([
+          snapshotRow("start", start),
+          {
+            kind: "command" as const,
+            logLength: after.log.length,
+            body: JSON.stringify({ playerId: "a", engine, command }),
+          },
+        ]),
+        after,
+        after.log.length,
+      ),
+    ).toEqual(after);
+});
+
+it("两条线都写过的 v0.32.1 各按当时的规则复盘，改过的说明仍显示原文", () => {
+  const start = createGame(seats, { seed: 7, oripathy: true });
+  start.phase = "actions";
+  start.decision = null;
+  start.queue = [];
+  start.first = 1;
+  start.active = 0;
+  const p = start.players[0];
+  p.city = "B-01";
+  p.selected = "silverash";
+  start.sites["B-01"].slots[0] = "a";
+  const command: Command = { type: "role", mode: "tactic" };
+  const play = (flags: Partial<GameState>, text?: string) => {
+    const after = { ...applyCommand({ ...start, ...flags }, "a", command) };
+    for (const flag of Object.keys(flags) as (keyof GameState)[])
+      delete after[flag];
+    const commands = [command];
+    const states: GameState[] = [
+      text
+        ? {
+            ...after,
+            log: after.log.map((e) => ({
+              ...e,
+              text: e.text.replace(
+                "依次移除每位玩家各 1 个影响力（包括自己），再放置 2 个影响力；一次性。",
+                text,
+              ),
+            })),
+          }
+        : after,
+    ];
+    while (states.at(-1)!.decision?.playerId === "a" && commands.length < 9) {
+      const next: Command = {
+        type: "choose",
+        optionId: states.at(-1)!.decision!.options[0].id,
+      };
+      const then = {
+        ...applyCommand({ ...states.at(-1)!, ...flags }, "a", next),
+      };
+      for (const flag of Object.keys(flags) as (keyof GameState)[])
+        delete then[flag];
+      commands.push(next);
+      states.push(then);
+    }
+    const rows = numbered([
+      snapshotRow("start", start),
+      ...commands.map((command, i) => ({
+        kind: "command" as const,
+        logLength: states[i].log.length,
+        body: JSON.stringify({ playerId: "a", engine: "v0.32.1", command }),
+      })),
+    ]);
+    return { rows, last: states.at(-1)! };
+  };
+  const fan = play(
+    { legacyCards032: true, settled032: "pioneer" },
+    "移除每位玩家一个影响力；一次性。",
+  );
+  const upstream = play({});
+  expect(upstream.rows.length).toBe(fan.rows.length + 2);
+  for (const { rows, last } of [fan, upstream]) {
+    const shown = rebuild(rows, last, last.log.length)!;
+    expect(shown.log).toEqual(last.log);
+    expect(shown.players).toEqual(last.players);
+    expect(shown.sites).toEqual(last.sites);
+    expect(shown.legacyCards032).toBeUndefined();
+    expect(shown.settled032).toBeUndefined();
+  }
+});
+
+it("双人局后手以前必须放置影响力，复盘保留当时的提问", () => {
+  const start = createGame(seats.slice(0, 2), { seed: 7 });
+  start.phase = "setup";
+  start.first = 1;
+  start.queue = [{ kind: "start-round", actor: "b", data: {} }];
+  start.decision = {
+    kind: "place",
+    playerId: "a",
+    title: "放置影响力 · 剩 1 次",
+    options: [
+      {
+        id: "A-1:0",
+        label: "A-1",
+        steps: [{ kind: "place-at", actor: "a", data: { slot: "A-1:0" } }],
+      },
+    ],
+  };
+  const command: Command = { type: "choose", optionId: "A-1:0" };
+  const { legacySecondSeat: _, ...then } = applyCommand(
+    { ...start, legacySecondSeat: true },
+    "a",
+    command,
+  );
+  const now = applyCommand(start, "a", command);
+  expect(now.log.map((e) => e.text).join()).toContain("后手可放置");
+  expect(then.log.map((e) => e.text).join()).not.toContain("后手可放置");
+  for (const [engine, after] of [
+    ["v0.29", then],
+    ["v0.32.1", then],
+    ["v0.33-fan", then],
+    ["v0.33.2-fan", now],
   ] as const)
     expect(
       rebuild(

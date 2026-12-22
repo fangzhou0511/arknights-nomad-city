@@ -1,7 +1,7 @@
 /* Display permit, field manual and the command edge of the action sheet. */
 .boot-welcome.fullscreen-welcome {
-  border: 1px solid #a89979;
-  border-inline-start: 4px solid #bd9d62;
+  border: 1px solid #9e7b46;
+  border-inline-start: 4px solid #d8a75e;
   clip-path: polygon(
     0 12px,
     12px 0,
@@ -11,9 +11,10 @@
     0 100%
   );
   background:
-    linear-gradient(100deg, #253033 40%, transparent 85%),
+    linear-gradient(110deg, #251e18 38%, transparent 96%),
+    linear-gradient(155deg, transparent 65%, #cda05421 65.2%, transparent 65.5%),
     repeating-linear-gradient(90deg, transparent 0 23px, #ddc79717 23px 24px),
-    url("./art/paper-fibre.svg"), #303c3e;
+    url("./art/paper-fibre.svg"), #493829;
   color: #f8eed7;
   text-align: start;
 }
@@ -34,7 +35,7 @@
   height: 8px;
   border: 1px solid currentColor;
   box-shadow:
-    2px -2px #334143,
+    2px -2px #2a2119,
     3px -3px currentColor;
 }
 .boot-welcome h2 {
@@ -48,14 +49,29 @@
 }
 .boot-welcome .welcome-actions .secondary-button {
   color: #f6ebd3;
-  background: #354143;
+  background: #392e22;
   border-color: #9c9078;
 }
 .boot-welcome .welcome-actions .secondary-button:is(:hover, :focus-visible) {
-  background: #475356;
+  background: #52412d;
 }
 .boot-welcome .welcome-actions .primary-button {
   color: #fff4e2;
+  background: linear-gradient(#b4452c, #902b1a);
+  border-color: #ce7c4c;
+}
+.boot-welcome .welcome-actions .primary-button:is(:hover, :focus-visible) {
+  background: #be4931;
+}
+.boot-welcome .eyebrow::after {
+  content: "";
+  width: 74px;
+  height: 6px;
+  background: linear-gradient(90deg, #c59c5d 0 42px, transparent 42px),
+    repeating-linear-gradient(-55deg, #c59c5d 0 2px, transparent 2px 5px);
+  background-size: 42px 1px, 25px 100%;
+  background-position: left center, right center;
+  background-repeat: no-repeat;
 }
 
 .guide-window .guide-mode-tabs {

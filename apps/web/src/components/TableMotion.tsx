@@ -309,7 +309,7 @@ export function BoardEdgeHints({
         />
         <p>
           {game.players.length === 2 ? "双人变体：" : ""}第{" "}
-          {redZoneOpensAt(game.players.length)} 回合起可探索红区或移动城市进入。
+          {redZoneOpensAt(game.players.length)} 回合起可探索红区资源点或移动城市进入。连接红区的航道从开局就能放置、移动影响力。
           {game.players.length === 2 &&
             "双人规则覆盖三人地图上印刷的第 5 回合提示。"}
           终局按区域控制与剩余资源追加计分。

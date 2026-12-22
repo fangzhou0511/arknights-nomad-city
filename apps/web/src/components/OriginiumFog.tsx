@@ -47,7 +47,7 @@ export function OriginiumFog({
       aria-label={
         open
           ? "源石尘正在消散，红区已开放"
-          : `源石尘封锁红区，第 ${opensAt} 回合开放`
+          : `红区资源点第 ${opensAt} 回合开放，航道不受封锁影响`
       }
       pointerEvents="none"
       onAnimationEnd={(e) => {
@@ -103,10 +103,10 @@ export function OriginiumFog({
       >
         <path d="M-60-17H60L66-11V17H-66V-11Z" />
         <text y="-3" textAnchor="middle">
-          {open ? "源石尘消散 · 红区开放" : "源石尘 · 红区封锁"}
+          {open ? "源石尘消散 · 红区开放" : "红区资源点 · 封锁"}
         </text>
         <text className="originium-opening" y="10" textAnchor="middle">
-          {open ? "现在可探索与停靠" : `第 ${opensAt} 回合消散`}
+          {open ? "现在可探索与停靠" : `第 ${opensAt} 回合开放 · 航道可用`}
         </text>
       </g>
     </g>

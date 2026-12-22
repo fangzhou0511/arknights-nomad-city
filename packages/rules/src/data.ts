@@ -512,7 +512,8 @@ export const OPERATIVES: Role[] = [
     image: "/assets/operatives/silverash.webp",
     strategy:
       "选择资源种类和玩家，令其以 4 金券单价售出全部该资源；获得 1 分。",
-    tactic: "移除每位玩家（包括自己）各一个影响力，再放置两次影响力；一次性。",
+    tactic:
+      "依次移除每位玩家各 1 个影响力（包括自己），再放置 2 个影响力；一次性。",
     operative: true,
   },
   {

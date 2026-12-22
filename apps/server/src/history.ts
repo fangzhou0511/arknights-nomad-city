@@ -40,7 +40,8 @@ export type HistoryCommand = {
     | "v0.32.1"
     | "v0.32.1-cleanup"
     | "v0.33-cards"
-    | "v0.33-fan";
+    | "v0.33-fan"
+    | "v0.33.2-fan";
   /**
    * Journal entries the server added after the command itself, such as a
    * bot's remarks; replayed as they were written.
@@ -66,7 +67,7 @@ export function commandRow(
     body: JSON.stringify({
       playerId,
       command,
-      engine: "v0.33-fan",
+      engine: "v0.33.2-fan",
       ...(notes?.length ? { notes } : {}),
     } satisfies HistoryCommand),
   };
@@ -88,34 +89,82 @@ export function commandRows(
 }
 
 /**
- * Readings corrected since "v0.26", the rest of the engine being the same:
- * any 建设 could build from 马丁's blueprints, and 动员配套体系 placed an
- * influence instead of replacing one. Commands recorded then are replayed
- * under the rule of their time; the flags are not kept. Development builds
- * also wrote "v0.28" (only the blueprints corrected) and "v0.28.1" (both).
+ * Readings corrected since "v0.26", the rest of the engine being the same.
+ * Commands recorded then are replayed under the rules of their time, by flags
+ * that are not kept (each is described in the rules' types.ts). Development
+ * builds also wrote "v0.28" and "v0.28.1".
+ *
+ * "v0.32.1" was written by two lines of the project that had corrected
+ * different cards, so it has several readings; `rebuild` tries them in turn.
  */
+type Reading = Partial<GameState>;
+const beforeSetup: Reading = { legacySecondSeat: true };
+const beforeAgnes: Reading = { ...beforeSetup, legacyCards032: true };
+const beforeFan: Reading = {
+  ...beforeAgnes,
+  settled032: "silverash",
+  legacyFan: true,
+};
+const beforeCards: Reading = {
+  ...beforeFan,
+  settled032: "pioneer",
+  legacyCards: true,
+};
+const beforeCleanup: Reading = { ...beforeCards, listIdleCleanup: true };
+const upstream032: Reading = {
+  legacyFan: true,
+  legacyCards: true,
+  listIdleCleanup: true,
+};
+const before032: Reading = {
+  ...upstream032,
+  ...beforeAgnes,
+};
+const beforeMobilize: Reading = { ...before032, legacyShift: true };
+const READINGS: Record<
+  Exclude<NonNullable<HistoryCommand["engine"]>, "v0.25">,
+  Reading[]
+> = {
+  "v0.26": [{ ...beforeMobilize, mobilizePlaces: true }],
+  "v0.28": [{ ...beforeMobilize, mobilizePlaces: true }],
+  "v0.28.1": [beforeMobilize],
+  "v0.29": [before032],
+  "v0.32.1": [
+    beforeCleanup,
+    { ...upstream032, ...beforeSetup },
+    // Written by v0.33.2, the second seat already free to pass.
+    upstream032,
+  ],
+  "v0.32.1-cleanup": [beforeCards],
+  "v0.33-cards": [beforeFan],
+  "v0.33-fan": [{ ...beforeAgnes, settled032: "silverash" }],
+  "v0.33.2-fan": [{}],
+};
+
 function applyAsThen(
   state: GameState,
   playerId: string,
   command: Command,
-  engine: "v0.26" | "v0.28" | "v0.28.1",
+  engine: keyof typeof READINGS,
+  reading: number,
 ): GameState {
-  const {
-    mobilizePlaces: _,
-    legacyShift: _shift,
-    ...after
-  } = applyListingAll(
-    {
-      ...state,
-      legacyShift: true,
-      mobilizePlaces: engine !== "v0.28.1",
-      ...(state.oripathy && engine === "v0.26"
-        ? { oripathy: { ...state.oripathy, openBlueprints: true } }
-        : {}),
-    },
-    playerId,
-    command,
-  );
+  const flags = READINGS[engine][reading] ?? READINGS[engine][0];
+  const after = {
+    ...applyCommand(
+      {
+        ...state,
+        ...flags,
+        // Any 建设 could still build from 马丁's blueprints.
+        ...(state.oripathy && engine === "v0.26"
+          ? { oripathy: { ...state.oripathy, openBlueprints: true } }
+          : {}),
+      },
+      playerId,
+      command,
+    ),
+  };
+  for (const flag of Object.keys(flags) as (keyof Reading)[])
+    delete after[flag];
   if (after.oripathy) {
     const { openBlueprints: _, ...oripathy } = after.oripathy;
     after.oripathy = oripathy;
@@ -123,68 +172,52 @@ function applyAsThen(
   return after;
 }
 
-/**
- * Until "v0.32.1" 拓荒企业家's 1B placed two influence. Only the command that
- * picks a dilemma side reads the flag, and the result does not keep it.
- */
-function applyTwoPlaced(
-  state: GameState,
-  playerId: string,
-  command: Command,
-  apply: typeof applyCommand,
-): GameState {
-  if (!state.oripathy || state.decision?.kind !== "o:dilemma")
-    return apply(state, playerId, command);
-  const after = apply(
-    { ...state, oripathy: { ...state.oripathy, firstPlacesTwo: true } },
-    playerId,
-    command,
-  );
-  const { firstPlacesTwo: _, ...oripathy } = after.oripathy!;
-  return { ...after, oripathy };
-}
-
-/** Until "v0.33-fan" two fan cards were read otherwise (see `legacyFan`). */
-const applyOldFan: typeof applyCommand = (state, playerId, command) => {
-  const { legacyFan: _, ...after } = applyCommand(
-    { ...state, legacyFan: true },
-    playerId,
-    command,
-  );
-  return after;
-};
-
-/**
- * Until "v0.33-cards" four cards gave something other than their faces show
- * (see `legacyCards`). They can come up in any command, so all are replayed so.
- */
-const applyOldCards: typeof applyCommand = (state, playerId, command) => {
-  const { legacyCards: _, ...after } = applyOldFan(
-    { ...state, legacyCards: true },
-    playerId,
-    command,
-  );
-  return after;
-};
-
-/**
- * Until "v0.32.1-cleanup" the cleanup order also listed effects that could do
- * nothing. Any command can lead into the cleanup, so all are replayed so.
- */
-const applyListingAll: typeof applyCommand = (state, playerId, command) => {
-  const { listIdleCleanup: _, ...after } = applyOldCards(
-    { ...state, listIdleCleanup: true },
-    playerId,
-    command,
-  );
-  return after;
-};
-
 /** What the kept engines know: 「返回行动选择」 came after them. */
 type ReplayCommand = Command & { type: Exclude<Command["type"], "undo"> };
 
 const sameEvent = (a: GameEvent, b: GameEvent) =>
   JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Card texts the journal quotes that were later put better, the present
+ * wording first. Only the words changed: what the cards do is in `READINGS`.
+ */
+const REWORDED: string[][] = [
+  ["放置或移除 1 个影响力，得 1 个基础资源", "执行黑钢行动，得 1 份基础资源"],
+  ["每次收尾限一次，支付 1 指令执行一项本回合未使用的战术行动", "收尾战术"],
+  [
+    "依次移除每位玩家各 1 个影响力（包括自己），再放置 2 个影响力；一次性。",
+    "移除每位玩家（包括自己）各一个影响力，再放置两次影响力；一次性。",
+    "移除每位玩家一个影响力；一次性。",
+  ],
+  ["替换一个影响力，再移动安保。", "部署自己的影响力并移动安保。"],
+  [
+    "替换一个影响力，之后移动一个安保影响力。",
+    "放置一个自己的影响力，之后移动一个安保影响力。",
+  ],
+  ["使你获得 1 至纯源石。", "使你获得 1 分。"],
+];
+export function presentWording(text: string) {
+  for (const [now, ...before] of REWORDED)
+    for (const then of before) text = text.replace(then, now);
+  return text;
+}
+/** The journal as it was written, where a replay differs only in wording. */
+function asWritten(state: GameState, final: GameEvent[], from: number) {
+  let log = state.log;
+  for (let i = from; i < Math.min(log.length, final.length); i++) {
+    const [now, then] = [log[i], final[i]];
+    if (now.text === then.text) continue;
+    if (
+      sameEvent(
+        { ...now, text: presentWording(now.text), answer: undefined },
+        { ...then, text: presentWording(then.text), answer: undefined },
+      )
+    )
+      log = log.with(i, then);
+  }
+  return log === state.log ? state : { ...state, log };
+}
 function agrees(log: GameEvent[], final: GameEvent[], from: number) {
   if (log.length > final.length) return false;
   for (let i = from; i < log.length; i++)
@@ -206,6 +239,24 @@ export function rebuild(
 ): GameState | null {
   if (!Number.isSafeInteger(seq) || seq < 1 || seq > final.log.length)
     return null;
+  const readings = rows.some(
+    (row) => row.kind === "command" && row.body.includes('"engine":"v0.32.1"'),
+  )
+    ? READINGS["v0.32.1"].length
+    : 1;
+  for (let reading = 0; reading < readings; reading++) {
+    const state = rebuildAs(rows, final, seq, reading);
+    if (state) return state;
+  }
+  return null;
+}
+
+function rebuildAs(
+  rows: HistoryRow[],
+  final: GameState,
+  seq: number,
+  reading: number,
+): GameState | null {
   for (let i = rows.length - 1; i >= 0; i--) {
     const row = rows[i];
     if (row.kind === "command") continue;
@@ -234,30 +285,15 @@ export function rebuild(
           state = applyV024Command(state, playerId, command as ReplayCommand);
         else if (engine === "v0.25")
           state = applyV025Command(state, playerId, command as ReplayCommand);
-        else if (
-          engine === "v0.26" ||
-          engine === "v0.28" ||
-          engine === "v0.28.1"
-        )
-          state = applyTwoPlaced(state, playerId, command, (s, id, c) =>
-            applyAsThen(s, id, c, engine),
-          );
-        else if (engine === "v0.29")
-          state = applyTwoPlaced(state, playerId, command, applyListingAll);
-        else if (engine === "v0.32.1")
-          state = applyListingAll(state, playerId, command);
-        else if (engine === "v0.32.1-cleanup")
-          state = applyOldCards(state, playerId, command);
-        else if (engine === "v0.33-cards")
-          state = applyOldFan(state, playerId, command);
-        else if (engine === "v0.33-fan")
-          state = applyCommand(state, playerId, command);
+        else if (Object.hasOwn(READINGS, engine))
+          state = applyAsThen(state, playerId, command, engine, reading);
         else break;
       } catch {
         break;
       }
       if (notes) state = { ...state, log: [...state.log, ...notes] };
       if (state.log.length !== next.logLength) break;
+      state = asWritten(state, final.log, agreed);
       agreed = Math.min(agreed, state.log.length);
       if (!agrees(state.log, final.log, agreed)) {
         if (j >= undone) break;

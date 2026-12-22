@@ -707,8 +707,8 @@
   background: linear-gradient(
     90deg,
     transparent,
-    #14261af5 20%,
-    #14261af5 80%,
+    #30261ef5 20%,
+    #30261ef5 80%,
     transparent
   );
   color: #f3e9c7;
@@ -727,7 +727,7 @@
 .turn-announcement > small {
   font-size: 12px;
   letter-spacing: 0.18em;
-  color: #b3c0a7;
+  color: #e2c495;
 }
 .supply-workshop {
   padding: 4px 0 10px;
