@@ -1,0 +1,192 @@
+.map-dock .role-zones {
+  position: absolute;
+  top: calc(100% + 9px);
+  left: 0;
+  width: 100%;
+  display: grid;
+  gap: 6px;
+}
+.map-dock .role-zones button[data-zone] {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  color: #f9ebd2;
+  filter: drop-shadow(1px 3px 3px #100a0788);
+  transition:
+    transform 0.18s,
+    filter 0.18s;
+}
+.map-dock .role-zones button[data-zone="discard"] {
+  flex-direction: row-reverse;
+}
+.map-dock .role-zones button[data-zone]:hover {
+  filter: brightness(1.25);
+  transform: translateY(-2px);
+}
+.map-dock .role-zones button[data-zone]:focus-visible {
+  outline: 2px solid #edc26e;
+}
+.zone-object {
+  position: relative;
+  width: 43%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+.return-box {
+  width: 100%;
+  overflow: visible;
+}
+.box-lid {
+  transition: transform 0.22s;
+}
+button:hover .box-lid {
+  transform: translateY(-6px);
+}
+.zone-object img,
+.zone-object i {
+  position: absolute;
+  height: 90%;
+  width: auto;
+  border: 1px solid #e4c691;
+  box-shadow: 1px 3px 3px #140e0b99;
+  transform: rotate(-11deg) translateX(-16%);
+  border-radius: 4%;
+  transition: transform 0.18s;
+}
+.zone-object img:nth-child(2) {
+  transform: rotate(1deg);
+}
+.zone-object img:last-child {
+  transform: rotate(8deg) translateX(11%);
+}
+button:hover .zone-object img:last-child {
+  transform: rotate(13deg) translate(20%, -7%);
+}
+.zone-object i {
+  aspect-ratio: 12/17;
+  background: #17131070;
+  border: 1px dashed #cfbc98aa;
+  transform: rotate(7deg);
+  box-shadow:
+    -4px 2px 0 #44382b,
+    -5px 3px 0 #7a6851;
+}
+.zone-description {
+  width: 54%;
+  font: 700 clamp(12px, 0.81vw, 16px) var(--font-heading, serif);
+  border-block: 1px solid #cba26f66;
+  padding: 6px 4px 6px 8px;
+  position: relative;
+  white-space: nowrap;
+}
+.zone-description:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  inset-block: 5px;
+  width: 2px;
+  background: #b34932;
+}
+[data-zone="discard"] .zone-description:before {
+  background: #edc278;
+}
+.zone-description b {
+  float: right;
+  color: #ffd592;
+  font: 700 1.08em Georgia;
+}
+.map-dock .role-zones button .zone-description small {
+  display: block;
+  color: #ddc9a7;
+  font-size: 11px;
+  margin-top: 5px;
+}
+.role-zones[data-size="small"] .zone-object {
+  width: 32%;
+  max-width: 51px;
+}
+.role-zones[data-size="small"] .zone-description {
+  width: 65%;
+  font-size: 12px;
+}
+.map-dock .role-zones:not([data-size="full"]) button .zone-description small {
+  display: none;
+}
+.map-dock .role-zones[data-size="mini"] {
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  top: calc(100% + 3px);
+}
+.map-dock .role-zones[data-size="mini"] button[data-zone] {
+  flex-direction: column;
+  position: relative;
+}
+.role-zones[data-size="mini"] .zone-object {
+  width: min(88%, 39px);
+}
+.role-zones[data-size="mini"] .zone-description {
+  border: 0;
+  font-size: 0;
+  padding: 0;
+  width: 100%;
+}
+.role-zones[data-size="mini"] b {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  color: #ffe1a8;
+  font: 700 11px Georgia;
+  padding: 1px 3px;
+  background: #231a15;
+}
+.phone-layout .role-zones[data-size="small"] .zone-description {
+  font-size: 11px;
+  padding: 6px 2px 6px 5px;
+}
+.phone-layout .role-zones[data-size="small"] button[data-zone] {
+  min-height: 32px;
+}
+.zone-library {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  gap: 14px;
+  padding: 22px;
+}
+.zone-library button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+}
+.zone-library img {
+  width: min(100%, 186px);
+  box-shadow: 2px 5px 10px #150f0b4d;
+  border-radius: 4px;
+}
+.zone-library button:hover img {
+  outline: 2px solid #bd823b;
+}
+.role-travel {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+}
+.role-travel::backdrop {
+  background: none;
+  pointer-events: none;
+}

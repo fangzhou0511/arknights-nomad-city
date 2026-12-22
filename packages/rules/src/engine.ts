@@ -5657,6 +5657,9 @@ export function projectView(
         {},
       ),
       persistent: p.persistent,
+      ...(p.id === id && p.privateRemoved.length
+        ? { boxedAtSetup: p.privateRemoved }
+        : {}),
       removed: p.removed.filter((role) => !p.privateRemoved.includes(role)),
       tokenLimit: p.tokenLimit,
       roleUsedThisTurn: p.roleUsedThisTurn,

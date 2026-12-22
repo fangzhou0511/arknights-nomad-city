@@ -47,6 +47,7 @@ import { RoomLobby } from "./components/RoomLobby.tsx";
 import { Modal } from "./components/Modal.tsx";
 import { BatchChoices } from "./components/BatchChoices.tsx";
 import { GameSoundFeedback } from "./components/GameSoundFeedback.tsx";
+import { RoleZones } from "./components/RoleZones.tsx";
 import { RoleSkillReveal } from "./components/RoleSkillReveal.tsx";
 import {
   displaySnapshot,
@@ -1501,7 +1502,7 @@ export default function GameRoom({
             )}
             {!reviewing && <TurnAnnouncement game={game} />}
             <GameSoundFeedback game={game} error={net.error} />
-            <RoleSkillReveal game={game} />
+            {!reviewing && <RoleSkillReveal game={game} />}
             <RoleHand
               game={game}
               selected={confirm}
@@ -1585,6 +1586,13 @@ export default function GameRoom({
                   <strong>感染者档案</strong>
                 </button>
               )}
+              <RoleZones
+                key={live.id + game.me + reviewing}
+                game={game}
+                quiet={reviewing}
+                phone={phone}
+                onDetail={setDetail}
+              />
             </nav>
           </section>
           <aside

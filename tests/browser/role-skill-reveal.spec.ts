@@ -30,6 +30,7 @@ async function prepare(page: Page) {
   }
   await page.reload();
   await expect(page.locator(".connection")).toContainText("已连接");
+  await expect(page.locator(".role-zones")).toBeVisible();
   return result;
 }
 async function cast(page: Page) {
@@ -97,6 +98,44 @@ test("公开技能展示半身与技能名，保留焦点和地图交互，刷�
   await expect(page.locator(".connection")).toContainText("已连接");
   await expect(reveal).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test("弃牌沿弧线落叠，点击弃牌区查看角色", async ({ page }) => {
+  await prepare(page);
+  const send = async (command: object) =>
+    page.evaluate((cmd) => {
+      const { __gameSocket, __gameRoom } = window as unknown as {
+        __gameSocket: WebSocket;
+        __gameRoom: RoomView;
+      };
+      __gameSocket.send(
+        JSON.stringify({
+          type: "command",
+          requestId: crypto.randomUUID(),
+          revision: __gameRoom.revision,
+          command: cmd,
+        }),
+      );
+    }, command);
+  await send({ type: "role", mode: "tactic" });
+  await page.waitForFunction(
+    () =>
+      (window as unknown as { __gameRoom: RoomView }).__gameRoom.game?.decision
+        ?.kind === "optional",
+  );
+  await send({ type: "choose", optionId: "no" });
+  const flight = page.locator(".role-travel > div");
+  await expect(flight).toHaveCount(1);
+  await expect(flight).toHaveCount(0);
+  const pile = page.locator('[data-zone="discard"]');
+  await expect(pile).toHaveAttribute("aria-label", /弃牌区 · [1-9]/);
+  await expect(pile).toBeVisible();
+  await pile.click();
+  await expect(
+    page
+      .getByRole("dialog", { name: /弃牌区/ })
+      .getByRole("button", { name: "雷蛇" }),
+  ).toBeVisible();
 });
 
 test("减少动态效果时保留技能信息且不播放横移或缩放", async ({ page }) => {

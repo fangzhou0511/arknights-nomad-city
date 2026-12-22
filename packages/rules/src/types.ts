@@ -446,6 +446,7 @@ export type PlayerView = Omit<
   } | null;
   players: (Omit<Player, "hand" | "selected" | "privateRemoved" | "lab"> & {
     hand: string[];
+    boxedAtSetup?: string[];
     handCount: number;
     selected: string | null;
     availableMarkers: number;

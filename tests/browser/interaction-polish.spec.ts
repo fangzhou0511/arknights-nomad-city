@@ -236,11 +236,31 @@ test("三张退回手牌可多选撤选，确认前不改变存档，确认只�
   await pick(ids[1]);
   await expect(commit).toBeEnabled();
   await page.screenshot({ path: info.outputPath("batch-hand.png") });
+  await page.evaluate(() => {
+    const layer = document.querySelector(".role-travel")!;
+    new MutationObserver(() => {
+      if (layer.querySelector("i"))
+        layer.setAttribute("data-particles", "true");
+    }).observe(layer, { childList: true, subtree: true });
+  });
   await commit.click();
+  if (
+    !(await page.evaluate(
+      () => matchMedia("(prefers-reduced-motion: reduce)").matches,
+    ))
+  )
+    await expect(page.locator(".role-travel")).toHaveAttribute(
+      "data-particles",
+      "true",
+    );
   await expect.poll(() => read(id).game!.players[0].hand.length).toBe(5);
   expect(read(id).revision).toBe(before.revision + 1);
   expect(read(id).game!.revision).toBe(before.game!.revision + 1);
   expect(read(id).game!.players[0].privateRemoved.sort()).toEqual(ids.sort());
+  const box = page.locator('[data-zone="removed"]');
+  await expect(box).toHaveAttribute("aria-label", "游戏盒 · 3 张");
+  await expect(page.locator(".role-travel > div")).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("zones.png") });
   await page.reload();
   await expect(page.locator(".hand-card")).toHaveCount(5);
 });
@@ -297,9 +317,7 @@ test("棋桌、房间、联机大厅逐级返回并恢复原席位与对局", as
   const journal = page.getByRole("dialog", { name: "拓荒日志", exact: true });
   // The journal is a floating window beside the map, closed with its ×.
   await expect(journal).toBeVisible();
-  await journal
-    .getByRole("button", { name: "关闭窗口", exact: true })
-    .click();
+  await journal.getByRole("button", { name: "关闭窗口", exact: true }).click();
   await expect(journal).toHaveCount(0);
   await page.getByRole("button", { name: "返回房间大厅", exact: true }).click();
   await expect(page.locator(".assembly-lobby")).toBeVisible();
