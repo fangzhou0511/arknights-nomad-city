@@ -31,7 +31,14 @@ export type HistoryCommand = {
   playerId: string;
   command: Command;
   /** Untagged commands were recorded by the v0.24.0 replay engine. */
-  engine?: "v0.25" | "v0.26" | "v0.28" | "v0.28.1" | "v0.29" | "v0.32.1";
+  engine?:
+    | "v0.25"
+    | "v0.26"
+    | "v0.28"
+    | "v0.28.1"
+    | "v0.29"
+    | "v0.32.1"
+    | "v0.32.1-cleanup";
   /**
    * Journal entries the server added after the command itself, such as a
    * bot's remarks; replayed as they were written.
@@ -57,7 +64,7 @@ export function commandRow(
     body: JSON.stringify({
       playerId,
       command,
-      engine: "v0.32.1",
+      engine: "v0.32.1-cleanup",
       ...(notes?.length ? { notes } : {}),
     } satisfies HistoryCommand),
   };
@@ -95,7 +102,7 @@ function applyAsThen(
     mobilizePlaces: _,
     legacyShift: _shift,
     ...after
-  } = applyCommand(
+  } = applyListingAll(
     {
       ...state,
       legacyShift: true,
@@ -134,6 +141,19 @@ function applyTwoPlaced(
   const { firstPlacesTwo: _, ...oripathy } = after.oripathy!;
   return { ...after, oripathy };
 }
+
+/**
+ * Until "v0.32.1-cleanup" the cleanup order also listed effects that could do
+ * nothing. Any command can lead into the cleanup, so all are replayed so.
+ */
+const applyListingAll: typeof applyCommand = (state, playerId, command) => {
+  const { listIdleCleanup: _, ...after } = applyCommand(
+    { ...state, listIdleCleanup: true },
+    playerId,
+    command,
+  );
+  return after;
+};
 
 /** What the kept engines know: 「返回行动选择」 came after them. */
 type ReplayCommand = Command & { type: Exclude<Command["type"], "undo"> };
@@ -198,8 +218,10 @@ export function rebuild(
             applyAsThen(s, id, c, engine),
           );
         else if (engine === "v0.29")
-          state = applyTwoPlaced(state, playerId, command, applyCommand);
+          state = applyTwoPlaced(state, playerId, command, applyListingAll);
         else if (engine === "v0.32.1")
+          state = applyListingAll(state, playerId, command);
+        else if (engine === "v0.32.1-cleanup")
           state = applyCommand(state, playerId, command);
         else break;
       } catch {

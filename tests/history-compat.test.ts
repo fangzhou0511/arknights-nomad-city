@@ -153,7 +153,7 @@ it("复盘 v0.25.1 的指挥中枢行动，并沿原时间线接续新版指令"
     body: JSON.stringify({ playerId: "a", engine: "v0.25", command }),
   });
   const currentRow = commandRow(current, "a", pick);
-  expect(JSON.parse(currentRow.body).engine).toBe("v0.32.1");
+  expect(JSON.parse(currentRow.body).engine).toBe("v0.32.1-cleanup");
   const rows = numbered([
     snapshotRow("start", start),
     row25(old, special),

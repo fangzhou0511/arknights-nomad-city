@@ -319,6 +319,11 @@ export type GameState = {
    */
   mobilizePlaces?: boolean;
   legacyShift?: boolean;
+  /**
+   * Set only while replaying commands recorded before "v0.32.1-cleanup", when
+   * the cleanup order also listed effects that could do nothing. Never saved.
+   */
+  listIdleCleanup?: boolean;
   players: Player[];
   board: BoardDef;
   sites: Record<string, Site>;

@@ -4588,8 +4588,20 @@ function execute(s: GameState, step: Step) {
     }
     case "cleanup-order": {
       const effects: Step[] = data.effects;
-      if (effects.length <= 1) {
-        prepend(s, effects);
+      // Asked again after each one: an earlier effect can give a later one
+      // something to do, or take it away.
+      const useful = effects.filter(
+        (effect) => s.listIdleCleanup || changesTable(s, [effect]),
+      );
+      if (!useful.length) return;
+      if (useful.length === 1) {
+        const rest = effects.filter((effect) => effect !== useful[0]);
+        prepend(s, [
+          useful[0],
+          ...(rest.length
+            ? [task("cleanup-order", id, { effects: rest })]
+            : []),
+        ]);
         return;
       }
       const labels = effects.map((effect) => cleanupLabel(s, effect));
@@ -4597,8 +4609,9 @@ function execute(s: GameState, step: Step) {
         s,
         id,
         "选择收尾效果的执行顺序",
-        effects.map((effect, index) =>
-          option(String(index), labels[index], [
+        useful.map((effect) => {
+          const index = effects.indexOf(effect);
+          return option(String(index), labels[index], [
             task("cause", id, {
               text: labels[index].includes("：")
                 ? labels[index].split("：")[0]
@@ -4608,8 +4621,8 @@ function execute(s: GameState, step: Step) {
             task("cleanup-order", id, {
               effects: effects.filter((_, i) => i !== index),
             }),
-          ]),
-        ),
+          ]);
+        }),
         "cleanup-order",
       );
       return;
@@ -5891,6 +5904,37 @@ export function projectView(
     },
     regionStandings: regionStandings(s),
   };
+}
+
+/** Everything on the table, without the telling of it and what is pending. */
+function tableOf(s: GameState): string {
+  const { log, logWallets, queue, decision, cause, ...table } = s;
+  return JSON.stringify(table);
+}
+/**
+ * Whether these steps can change anything at all, tried out on a copy: an
+ * unpaid condition, no target, or a question whose every answer comes to
+ * nothing all count as doing nothing. In doubt it says yes.
+ */
+function changesTable(s: GameState, steps: Step[], depth = 0): boolean {
+  if (depth > 8) return true;
+  const trial: GameState = structuredClone({
+    ...s,
+    log: s.log.slice(-1),
+    queue: steps,
+    decision: null,
+  });
+  const before = tableOf(trial);
+  try {
+    advance(trial);
+  } catch {
+    return true;
+  }
+  if (tableOf(trial) !== before) return true;
+  const { decision, queue } = trial;
+  return !!decision?.options.some((o) =>
+    changesTable(trial, [...o.steps, ...queue], depth + 1),
+  );
 }
 
 /** What a cleanup effect does, so the order choice can tell effects apart. */
