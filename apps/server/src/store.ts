@@ -190,6 +190,15 @@ export class RoomStore {
         .all(roomId) as { summary: string }[]
     ).map((r) => JSON.parse(r.summary));
   }
+  countSaves(roomId: string): number {
+    return Number(
+      (
+        this.db
+          .prepare("SELECT COUNT(*) AS n FROM room_saves WHERE room_id=?")
+          .get(roomId) as { n: number }
+      ).n,
+    );
+  }
   getSave(roomId: string, id: string): SaveSlot | null {
     const row = this.db
       .prepare("SELECT body FROM room_saves WHERE room_id=? AND id=?")

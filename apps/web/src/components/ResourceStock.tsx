@@ -4,7 +4,11 @@ import {
   RESOURCES,
   RESOURCE_NAMES,
 } from "../../../../packages/rules/src/data.ts";
-import type { Resource, Wallet } from "../../../../packages/rules/src/types.ts";
+import type {
+  PlayerView,
+  Resource,
+  Wallet,
+} from "../../../../packages/rules/src/types.ts";
 import { FlipNumber } from "./TableMotion.tsx";
 import { ResourceToken } from "./TablePieces.tsx";
 import { MineralCounter } from "./MineralCounter.tsx";
@@ -128,5 +132,25 @@ export function OwnWallet({ wallet }: { wallet: Wallet }) {
       <small>你的资源</small>
       <PlayerResourceStrip wallet={wallet} />
     </div>
+  );
+}
+
+/** What you hold, score included, in the window's own bar while you choose. */
+export function HeadingWallet({ game }: { game: PlayerView }) {
+  const wallet = game.players.find((p) => p.id === game.me)?.wallet;
+  if (!wallet) return null;
+  return (
+    <span className="heading-wallet" role="group" aria-label="你的资源">
+      {RESOURCES.map((type) => (
+        <span
+          key={type}
+          className={wallet[type] ? undefined : "is-empty"}
+          aria-label={`${RESOURCE_NAMES[type]} ${wallet[type]}`}
+        >
+          <ResourceToken type={type} />
+          {wallet[type]}
+        </span>
+      ))}
+    </span>
   );
 }

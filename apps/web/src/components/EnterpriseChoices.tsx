@@ -1,5 +1,6 @@
 import { assetUrl } from "../resource-media.ts";
 import type { CSSProperties } from "react";
+import { companyLimit } from "../../../../packages/rules/src/fan/index.ts";
 import { oripathyEnterpriseImage } from "../../../../packages/rules/src/oripathy-data.ts";
 import {
   ENTERPRISE_IMAGES,
@@ -109,16 +110,28 @@ export function EnterpriseChoices({
                   : kind === "empty"
                     ? "合作等级"
                     : "企业特效";
-            const feature =
-              (targetLevel
-                ? levels.find((level) => level.level === targetLevel)
-                : undefined) ??
-              [...levels]
-                .reverse()
-                .find(
-                  (level) => level.level > current && level.kind !== "empty",
-                ) ??
-              levels.find((level) => level.kind !== "empty")!;
+            // Only what this choice really brings: a level that gives nothing
+            // says nothing, and never the promise of a higher one instead.
+            const kind = game.decision?.kind;
+            const triggers =
+              kind === "upgrade-trigger" || kind === "trigger-all-company";
+            const reached =
+              targetLevel ||
+              (kind === "trigger-all-company"
+                ? current
+                : Math.max(
+                    current,
+                    Math.min(companyLimit(id, game.round), current + 1),
+                  ));
+            const features = levels.filter(
+              (level) =>
+                level.kind !== "empty" &&
+                ((triggers &&
+                  level.kind === "effect" &&
+                  level.level > 0 &&
+                  level.level <= reached) ||
+                  (level.level === reached && reached > current)),
+            );
             return (
               <article
                 key={action.id}
@@ -164,25 +177,38 @@ export function EnterpriseChoices({
                         </span>
                       </span>
                     ) : (
-                      option!.label !== ENTERPRISE_NAMES[id] && (
+                      (option!.label !== ENTERPRISE_NAMES[id] ||
+                        kind === "upgrade-trigger") && (
                         <span className="enterprise-offer-action">
-                          {option!.label.replace(
-                            `${ENTERPRISE_NAMES[id]} · `,
-                            "合作 · ",
-                          )}
+                          {kind === "upgrade-trigger" &&
+                            (reached > current
+                              ? `合作 · ${current} → ${reached}`
+                              : `合作 · ${current}，不再提升`)}
+                          {option!.label !== ENTERPRISE_NAMES[id] &&
+                            option!.label.replace(
+                              `${ENTERPRISE_NAMES[id]} · `,
+                              "合作 · ",
+                            )}
                         </span>
                       )
                     )}
-                    {!effect && (
-                      <span className="enterprise-offer-feature">
-                        <span className="enterprise-offer-level">
-                          {feature.level} 级 · {kindName(feature.kind)}
+                    {!effect &&
+                      features.map((feature) => (
+                        <span
+                          className="enterprise-offer-feature"
+                          key={feature.level}
+                        >
+                          <span className="enterprise-offer-level">
+                            {feature.level} 级 ·{" "}
+                            {triggers && feature.kind === "effect"
+                              ? "可触发"
+                              : kindName(feature.kind)}
+                          </span>
+                          <span>
+                            <EnterpriseRuleText text={feature.text} />
+                          </span>
                         </span>
-                        <span>
-                          <EnterpriseRuleText text={feature.text} />
-                        </span>
-                      </span>
-                    )}
+                      ))}
                   </span>
                 </button>
                 <button

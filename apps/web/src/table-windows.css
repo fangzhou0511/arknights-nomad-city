@@ -735,13 +735,10 @@
   padding: 0;
 }
 .build-steps-hint {
-  margin: 44px 0 0;
-  padding: 18px;
-  font-size: 13px;
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 400;
   color: #6f6248;
-  text-align: center;
-  border: 1px dashed #c3ad82;
-  border-radius: 3px;
 }
 .interaction-window .build-city-grid {
   max-width: 430px;
@@ -867,4 +864,101 @@
   .role-hand .hand-card {
     transition: none;
   }
+}
+
+/* Planning a build: what completes a pattern, and what the payment leaves. */
+.card-pattern-badge {
+  align-self: center;
+  margin-top: 4px;
+}
+.build-city-grid .completes-label {
+  position: absolute;
+}
+.card-pattern-badge,
+.build-city-grid .completes-label {
+  padding: 0 6px;
+  border-radius: 2px;
+  background: #a8660c;
+  color: #fff;
+  font: 600 11px/18px sans-serif;
+}
+.interaction-window .build-city-grid button[data-completes] {
+  border: 2px solid #c98a1d;
+}
+.build-city-grid .completes-label {
+  top: 1px;
+  left: 1px;
+  padding: 0 4px;
+  line-height: 16px;
+}
+/* Before a card is chosen the city is there to look at, not greyed out. */
+.interaction-window .build-city-grid.is-idle button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.payment-options .action-button:has(> .paid-result) {
+  flex-wrap: wrap;
+}
+.payment-options .action-button > .paid-result {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.paid-result > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.payment-options .action-button .paid-result img {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  object-fit: contain;
+}
+.paid-result i {
+  font-style: normal;
+  opacity: 0.65;
+}
+
+.interaction-window .build-city-grid button.picked {
+  box-shadow: 0 0 0 2px #1f7a55;
+}
+
+/* A card dragged with the mouse, and the cell it would drop into. */
+.build-card > button[data-build-id]:enabled,
+.build-steps [data-moving]:enabled {
+  cursor: grab;
+}
+.build-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  width: 84px;
+  height: 104px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 10px #1c130a80);
+  opacity: 0.9;
+  pointer-events: none;
+}
+.build-city-grid.is-dragging button:not(.is-target) {
+  opacity: 0.55;
+}
+.build-city-grid.is-dragging button.is-origin {
+  border-style: dashed;
+}
+.build-city-grid.is-dragging button:enabled:not(.is-target) {
+  opacity: 0.85;
+}
+.interaction-window
+  .build-steps
+  :is(.build-city-grid button, .instruction-site).is-target {
+  border-color: #f3c44f;
+  background: #1f7a55;
+  color: #fff;
+  box-shadow: 0 0 0 2px #1f7a55;
 }

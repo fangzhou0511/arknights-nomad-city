@@ -50,6 +50,12 @@ test("同人设施：人工海滩减价、黑市购买、写字楼提升企业�
   const payments = page.locator(".payment-options button");
   const title = page.locator(".decision-title");
   const confirm = page.getByRole("button", { name: /^确认选择/ });
+  // Buying and selling: every amount in one window, confirmed once.
+  const desk = page.locator(".trade-desk");
+  const press = async (name: string, times: number) => {
+    for (let i = 0; i < times; i++)
+      await desk.getByRole("button", { name, exact: true }).click();
+  };
   const build = async (name: string, shown?: () => Promise<void>) => {
     const action = page.getByRole("button", { name: /^建设/ });
     await page.waitForTimeout(800);
@@ -87,15 +93,12 @@ test("同人设施：人工海滩减价、黑市购买、写字楼提升企业�
   });
 
   await build("“非法”黑市");
-  await expect(title).toContainText("黑市");
+  await expect(desk).toContainText("黑市");
+  await press("增加 1 异铁", 3);
+  await expect(desk).toContainText("花费 12 金券");
   await shot("market");
-  await page
-    .getByRole("button", { name: /^获得 3 异铁，支付 12 金券/ })
-    .click();
-  await confirm.click();
-  await page.getByRole("button", { name: /^完成购买/ }).click();
-  await confirm.click();
-  await expect(title).not.toContainText("黑市");
+  await desk.getByRole("button", { name: /^确认/ }).click();
+  await expect(desk).toHaveCount(0);
 
   await build("高档写字楼");
   await expect(title).toContainText("选择提升合作等级的企业");
@@ -123,18 +126,11 @@ test("同人设施：人工海滩减价、黑市购买、写字楼提升企业�
   await expect(page.locator(".map-decision-title")).not.toContainText("城防炮");
 
   await build("商贸大街");
-  await expect(title).toContainText("商贸大街");
+  await expect(desk).toContainText("商贸大街");
+  await press("卖出 1 源岩", 2);
+  await press("买入 1 异铁", 1);
+  await expect(desk).toContainText("获得 6 金券 · 花费 4 金券");
   await shot("street");
-  await page.getByRole("button", { name: /^卖出 2 源岩，获得 6 金券/ }).click();
-  await confirm.click();
-  await expect(title).toContainText("商贸大街");
-  // What was just sold cannot be bought back on this visit.
-  await expect(page.getByRole("button", { name: /^买入 1 源岩/ })).toHaveCount(
-    0,
-  );
-  await page.getByRole("button", { name: /^买入 1 异铁，支付 4 金券/ }).click();
-  await confirm.click();
-  await page.getByRole("button", { name: /^完成交易/ }).click();
-  await confirm.click();
-  await expect(title.filter({ hasText: "商贸大街" })).toHaveCount(0);
+  await desk.getByRole("button", { name: /^确认/ }).click();
+  await expect(desk).toHaveCount(0);
 });

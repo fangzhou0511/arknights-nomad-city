@@ -14,7 +14,9 @@ import {
   PLAYER_COLORS,
   RESOURCES,
   RESOURCE_NAMES,
+  ROLES,
 } from "../../../../packages/rules/src/data.ts";
+import { assetUrl } from "../resource-media.ts";
 import { Modal } from "./Modal.tsx";
 
 type Change = {
@@ -46,6 +48,34 @@ const isPlanning = (e: GameEvent) =>
 const TURN_START = /^第 \d+ 回合 · 第 \d+ 轮行动$/;
 /** A role used for its strategy or tactic, as the engine logs it. */
 const ROLE_USE = /^使用 .+ · (策略|计谋|策略后计谋|计谋后策略)$/;
+const ROLE_SIDES = /(策略|计谋)/;
+/**
+ * A role card used: its face and its sides picked out, so it does not drown
+ * among the placements and payments it brings.
+ */
+function RoleUse({ text }: { text: string }) {
+  const [, name, mode] = /^使用 (.+) · (.+)$/.exec(text)!;
+  const role = ROLES.find((r) => r.name === name);
+  return (
+    <span className="journal-role">
+      {role && <img src={assetUrl(role.image)} alt="" draggable={false} />}
+      使用 <b>{name}</b> ·{" "}
+      {mode.split(ROLE_SIDES).map((part, i) =>
+        i % 2 ? (
+          <span
+            key={i}
+            className="journal-role-side"
+            data-side={part === "策略" ? "strategy" : "tactic"}
+          >
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </span>
+  );
+}
 /** Role cards taken back to hand before the usual time. */
 const RECALL =
   /^(手牌用完，)?回收 \d+ 张角色牌$|^收回 .+，其余 \d+ 张手牌移入弃牌区$/;
@@ -247,6 +277,25 @@ function Changes({ game, row }: { game: PlayerView; row: JournalRow }) {
     </span>
   );
 }
+export type JournalFilter = "all" | "role" | "build" | "influence" | "recap";
+export const JOURNAL_FILTERS: { id: JournalFilter; label: string }[] = [
+  { id: "all", label: "全部" },
+  { id: "role", label: "角色" },
+  { id: "build", label: "建设" },
+  { id: "influence", label: "影响力" },
+  { id: "recap", label: "对手回顾" },
+];
+const ROLE_ENTRY = /^(盖放|招募|退役)/;
+const BUILD_ENTRY = /^(建设|宣告)/;
+function matchesFilter(text: string, filter: JournalFilter): boolean {
+  if (filter === "role")
+    return [ROLE_USE, RECALL, ROLE_EXIT, ROLE_LASTING, ROLE_ENTRY].some((r) =>
+      r.test(text),
+    );
+  if (filter === "build") return isBuild(text) || BUILD_ENTRY.test(text);
+  return filter !== "influence" || text.includes("影响力");
+}
+
 function Entry({
   game,
   row,
@@ -278,7 +327,7 @@ function Entry({
     : {};
   return (
     <div
-      className={`journal-entry ${isBuild(e.text) ? "is-build" : ""} ${onReview ? "is-reviewable" : ""} ${reviewing === e.seq ? "is-reviewing" : ""}`}
+      className={`journal-entry ${ROLE_USE.test(e.text) ? "is-role-use" : ""} ${isBuild(e.text) ? "is-build" : ""} ${onReview ? "is-reviewable" : ""} ${reviewing === e.seq ? "is-reviewing" : ""}`}
       data-seq={e.seq}
       {...review}
     >
@@ -289,7 +338,11 @@ function Entry({
             <PlayerName game={game} id={e.actor} />{" "}
           </>
         )}
-        <JournalText text={e.text} answer={e.answer} players={game.players} />
+        {ROLE_USE.test(e.text) ? (
+          <RoleUse text={e.text} />
+        ) : (
+          <JournalText text={e.text} answer={e.answer} players={game.players} />
+        )}
         <Changes game={game} row={row} />
       </p>
     </div>
@@ -306,6 +359,7 @@ export function Journal({
   onReview,
   reviewing,
   showAll = false,
+  filter = "all",
 }: {
   game: PlayerView;
   /** Show every entry at once, as a search through the journal needs. */
@@ -315,8 +369,17 @@ export function Journal({
   onReview?: (seq: number) => void;
   /** The entry being reviewed, if any. */
   reviewing?: number | null;
+  /** Only the entries of one kind; the rounds' summaries stay out then. */
+  filter?: JournalFilter;
 }) {
-  const rows = useMemo(() => journalRows(game), [game.log]);
+  const all = useMemo(() => journalRows(game), [game.log]);
+  const rows = useMemo(
+    () =>
+      filter === "all"
+        ? all
+        : all.filter((r) => matchesFilter(r.event.text, filter)),
+    [all, filter],
+  );
   const finished = (round: number) =>
     round >= 1 && (round < game.round || game.phase === "finished");
   const [everything, setEverything] = useState(false);
@@ -324,7 +387,11 @@ export function Journal({
   // and an entry under review is always on the page.
   const cut = Math.max(0, rows.length - JOURNAL_LATEST);
   const reviewedAt = rows.findIndex((r) => r.event.seq === reviewing);
-  const whole = everything || showAll || (reviewedAt >= 0 && reviewedAt < cut);
+  const whole =
+    everything ||
+    showAll ||
+    filter !== "all" ||
+    (reviewedAt >= 0 && reviewedAt < cut);
   const shown = whole ? rows : rows.slice(cut);
   return (
     <>
@@ -336,9 +403,13 @@ export function Journal({
           显示更早的 {cut} 条记录
         </button>
       )}
+      {filter !== "all" && !shown.length && (
+        <p className="journal-empty">还没有这一类记录。</p>
+      )}
       {shown.map((row, i) => {
         const after = shown[i + 1]?.event.round;
         const ends =
+          filter === "all" &&
           finished(row.event.round) &&
           (after === undefined ? true : after !== row.event.round);
         return (
@@ -368,6 +439,57 @@ export function Journal({
         );
       })}
     </>
+  );
+}
+
+/** What each of the others did since your own last step, in a few lines. */
+export function OpponentRecap({ game }: { game: PlayerView }) {
+  const rows = journalRows(game);
+  // Your own steps at the very end belong to the turn you are taking now.
+  let end = rows.length;
+  while (end && rows[end - 1].event.actor === game.me) end--;
+  let start = end;
+  while (start && rows[start - 1].event.actor !== game.me) start--;
+  const done = rows.slice(start, end);
+  const others = game.players.filter((p) => p.id !== game.me);
+  return (
+    <div className="opponent-recap">
+      {others.map((p) => {
+        const own = done.filter((row) => row.event.actor === p.id);
+        return (
+          <section key={p.id}>
+            <h3>
+              <PlayerName game={game} id={p.id} />
+            </h3>
+            {own.length ? (
+              <ol>
+                {own.map((row) => (
+                  <li
+                    key={row.event.seq}
+                    className={isBuild(row.event.text) ? "is-build" : undefined}
+                  >
+                    <JournalText
+                      text={row.event.text}
+                      answer={row.event.answer}
+                      players={game.players}
+                    />
+                    <Changes
+                      game={game}
+                      row={{
+                        ...row,
+                        changes: row.changes.filter((c) => c.playerId === p.id),
+                      }}
+                    />
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p>你上次行动之后还没有动作。</p>
+            )}
+          </section>
+        );
+      })}
+    </div>
   );
 }
 

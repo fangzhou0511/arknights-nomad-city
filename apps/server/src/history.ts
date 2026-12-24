@@ -173,7 +173,9 @@ function applyAsThen(
 }
 
 /** What the kept engines know: 「返回行动选择」 came after them. */
-type ReplayCommand = Command & { type: Exclude<Command["type"], "undo"> };
+type ReplayCommand = Command & {
+  type: Exclude<Command["type"], "undo" | "trade">;
+};
 
 const sameEvent = (a: GameEvent, b: GameEvent) =>
   JSON.stringify(a) === JSON.stringify(b);

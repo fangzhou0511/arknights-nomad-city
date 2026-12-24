@@ -1,3 +1,8 @@
+import {
+  commandRow,
+  snapshotRow,
+  rebuild,
+} from "../apps/server/src/history.ts";
 import { describe, expect, it } from "vitest";
 import {
   applyCommand,
@@ -166,6 +171,77 @@ describe("“非法”黑市", () => {
 });
 
 describe("商贸大街", () => {
+  const emptyCash = () =>
+    build(table([STREET], { rock: 0, ore: 0, iron: 1, cash: 12 }), STREET);
+  it("先卖再买只写一次，零金券可预览，重放后钱包和日志一致", () => {
+    const s = emptyCash();
+    expect(wallet(s).cash).toBe(0);
+    expect(projectView(s, "p0").decision?.trade?.rock).toMatchObject({
+      buy: true,
+      price: 3,
+    });
+    expect(projectView(s, "p1").decision?.trade).toBeUndefined();
+    const cmd = { type: "trade", trade: { rock: 1, iron: -1 } } as const;
+    const next = applyCommand(s, "p0", cmd);
+    expect(wallet(next)).toMatchObject({ cash: 1, rock: 1, iron: 0 });
+    expect(next.revision).toBe(s.revision + 1);
+    expect(next.decision?.kind).not.toBe("fan:trade");
+    const rows = [
+      { ...snapshotRow("start", s), seq: 1 },
+      { ...commandRow(next, "p0", cmd), seq: 2 },
+    ];
+    expect(rebuild(rows, next, next.log.length)).toEqual(next);
+    expect(() => applyCommand(next, "p0", cmd)).toThrow();
+  });
+  it("拒绝部分成交、越权、超额和同资源回购；旧存档仍可按原选项交易", () => {
+    const s = emptyCash();
+    const before = structuredClone(s);
+    for (const trade of [
+      { iron: -1, rock: 2 },
+      { iron: -2 },
+      { iron: 0 },
+      { iron: -0.5 },
+      { score: -1 },
+      {},
+    ]) {
+      expect(() => applyCommand(s, "p0", { type: "trade", trade })).toThrow();
+    }
+    expect(() =>
+      applyCommand(s, "p1", { type: "trade", trade: { iron: -1 } }),
+    ).toThrow();
+    const broken = structuredClone(s);
+    broken.decision!.trade!.rock!.price = 1;
+    expect(() =>
+      applyCommand(broken, "p0", {
+        type: "trade",
+        trade: { iron: -1, rock: 2 },
+      }),
+    ).toThrow();
+    expect(wallet(broken)).toEqual(wallet(s));
+    expect(s).toEqual(before);
+    delete s.decision!.trade;
+    const sold = choose(s, "sell:iron:1");
+    expect(() =>
+      applyCommand(sold, "p0", { type: "trade", trade: { iron: 1 } }),
+    ).toThrow();
+    expect(wallet(choose(sold, "buy:rock:1"))).toMatchObject({
+      cash: 1,
+      rock: 1,
+    });
+  });
+  it("黑市购买超过五份，仍按单笔提交且不多买", () => {
+    const s = build(table([MARKET], { cash: 100, rock: 0, ore: 0 }), MARKET);
+    const next = applyCommand(s, "p0", {
+      type: "trade",
+      trade: { rock: 8, ore: 2 },
+    });
+    expect(wallet(next)).toMatchObject({
+      cash: wallet(s).cash - 30,
+      rock: 8,
+      ore: 2,
+    });
+    expect(next.decision?.kind).not.toBe("fan:buy");
+  });
   const settle = (s: GameState) => {
     while (s.decision?.kind === "fan:trade") s = choose(s, "done");
     return s;

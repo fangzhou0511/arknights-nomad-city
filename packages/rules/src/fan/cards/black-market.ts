@@ -46,7 +46,7 @@ export const blackMarket: FanModule = {
             ),
           );
       });
-      if (offers.length)
+      if (offers.length) {
         api.decide(
           state,
           id,
@@ -54,7 +54,11 @@ export const blackMarket: FanModule = {
           [api.option("done", "完成购买", []), ...offers],
           "fan:buy",
         );
-      else if (!data.again) api.log(state, id, "金券不足，没有在黑市购买资源");
+        state.decision!.trade = Object.fromEntries(
+          GOODS.map(({ id, price }) => [id, { price, buy: true, sell: 0 }]),
+        );
+      } else if (!data.again)
+        api.log(state, id, "金券不足，没有在黑市购买资源");
     },
   },
 };

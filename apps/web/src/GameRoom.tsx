@@ -1,5 +1,5 @@
 import { assetUrl } from "./resource-media.ts";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   PLAYER_COLORS,
   PLAYER_SYMBOLS,
@@ -19,6 +19,7 @@ import {
   SaveScreen,
   TableVotePrompt,
 } from "./components/SaveScreen.tsx";
+import { OPEN_SAVES } from "./components/GameLibrary.tsx";
 import { EnterprisePanel } from "./components/EnterprisePanel.tsx";
 import {
   ActionComposer,
@@ -46,6 +47,8 @@ import { CityPanel } from "./components/CityPanel.tsx";
 import { RoomLobby } from "./components/RoomLobby.tsx";
 import { Modal } from "./components/Modal.tsx";
 import { BatchChoices } from "./components/BatchChoices.tsx";
+import { TradeDesk, TRADE_KINDS } from "./components/TradeDesk.tsx";
+import { whyNot } from "./why-not.ts";
 import { GameSoundFeedback } from "./components/GameSoundFeedback.tsx";
 import { RoleZones } from "./components/RoleZones.tsx";
 import { RoleSkillReveal } from "./components/RoleSkillReveal.tsx";
@@ -54,7 +57,7 @@ import {
   enterGameFullscreen,
   exitGameFullscreen,
 } from "./display-mode.ts";
-import { ResourceStock } from "./components/ResourceStock.tsx";
+import { HeadingWallet, ResourceStock } from "./components/ResourceStock.tsx";
 import { useMapTouch } from "./useMapTouch.ts";
 import { InvitationPass } from "./components/InvitationPass.tsx";
 import { BoardMap, mapBounds } from "./components/BoardMap.tsx";
@@ -73,7 +76,13 @@ import {
 } from "./components/SupplyWindow.tsx";
 import { DiceNotice, useDiceNotice } from "./components/DiceRoll.tsx";
 import { FloatingWindow } from "./components/FloatingWindow.tsx";
-import { Journal, RoundSummary } from "./components/Journal.tsx";
+import {
+  JOURNAL_FILTERS,
+  Journal,
+  OpponentRecap,
+  RoundSummary,
+  type JournalFilter,
+} from "./components/Journal.tsx";
 import { JournalFind } from "./components/JournalFind.tsx";
 import { PhonePages } from "./components/PhonePages.tsx";
 import { EntrepreneurPortrait } from "./components/EntrepreneurPortrait.tsx";
@@ -129,16 +138,18 @@ function JournalPager({
   version: number;
 }) {
   const [edges, setEdges] = useState({ first: true, last: true });
+  const measure = useCallback(() => {
+    const log = target.current;
+    if (!log) return;
+    const first = log.scrollTop <= 1;
+    const last = log.scrollTop + log.clientHeight >= log.scrollHeight - 1;
+    setEdges((old) =>
+      old.first === first && old.last === last ? old : { first, last },
+    );
+  }, [target]);
   useEffect(() => {
     const log = target.current;
     if (!log) return;
-    const measure = () => {
-      const first = log.scrollTop <= 1;
-      const last = log.scrollTop + log.clientHeight >= log.scrollHeight - 1;
-      setEdges((old) =>
-        old.first === first && old.last === last ? old : { first, last },
-      );
-    };
     const resize = new ResizeObserver(measure);
     resize.observe(log);
     const content = new MutationObserver(measure);
@@ -150,14 +161,16 @@ function JournalPager({
       resize.disconnect();
       content.disconnect();
     };
-  }, [target, version]);
+  }, [target, version, measure]);
   function turn(direction: number) {
     const log = target.current;
-    if (log)
-      log.scrollBy({
-        top: direction * Math.max(40, log.clientHeight - 42),
-        behavior: "instant",
-      });
+    if (!log) return;
+    log.scrollBy({
+      top: direction * Math.max(40, log.clientHeight - 42),
+      behavior: "instant",
+    });
+    // WebKit may dispatch scroll after the next tap.
+    measure();
   }
   return (
     <nav className="journal-pager" aria-label="拓荒日志翻页">
@@ -207,7 +220,12 @@ export default function GameRoom({
   const game = room.game;
   const [invite, setInvite] = useState(false);
   // Ending the game and the save slots (see SaveScreen).
-  const [saveScreen, setSaveScreen] = useState(false);
+  const [saveScreen, setSaveScreen] = useState(() => {
+    // Came from 我的对局 for this game's saves.
+    const wanted = sessionStorage.getItem(OPEN_SAVES) === net.room?.id;
+    if (wanted) sessionStorage.removeItem(OPEN_SAVES);
+    return wanted;
+  });
   const [endAsk, setEndAsk] = useState(false);
   const [endedSeen, setEndedSeen] = useState<string | null>(null);
   // A summary of each round as it ends while the table is open (see
@@ -284,6 +302,7 @@ export default function GameRoom({
   // The journal floats beside the table, so the map stays in view in a review.
   const [journalOpen, setJournalOpen] = useState(false);
   const [journalQuery, setJournalQuery] = useState("");
+  const [journalFilter, setJournalFilter] = useState<JournalFilter>("all");
   const [interaction, setInteraction] = useState<
     "hand" | "action" | "event" | null
   >(null);
@@ -731,6 +750,13 @@ export default function GameRoom({
   const boardChoice =
     decision?.kind !== "event" &&
     (game?.actions.some((a) => a.target) ?? false);
+  // Choosing for yourself: what you hold stays in the window's own bar. The
+  // phone layout has no room there and keeps it above the options.
+  const walletInHeading =
+    !phone &&
+    !waiting &&
+    interaction === "action" &&
+    decision?.playerId === room.me;
   const openAction = () => {
     if (plannedPlacement) {
       setPlannedPlacement(null);
@@ -820,9 +846,16 @@ export default function GameRoom({
     } else {
       const site = game.sites[id];
       const city = game.players.find((p) => p.city === id);
+      const why = whyNot(game, id);
       setDetail({
         title: id,
-        text: `${game.board.nodes.some((n) => n.id === id) ? "资源点" : "航道"} · ${site.resource ? `${site.amount} ${RESOURCE_NAMES[site.resource]}` : "等待探索"}${city ? ` · ${city.name} 的城市` : ""}${site.publicRoad ? " · 公路免费通行" : ""}`,
+        text: [
+          `${game.board.nodes.some((n) => n.id === id) ? "资源点" : "航道"} · ${site.resource ? `${site.amount} ${RESOURCE_NAMES[site.resource]}` : "等待探索"}${city ? ` · ${city.name} 的城市` : ""}${site.publicRoad ? " · 公路免费通行" : ""}`,
+          why.move && `不能移动城市：${why.move}`,
+          why.explore && `不能探索：${why.explore}`,
+        ]
+          .filter(Boolean)
+          .join("\n"),
       });
     }
   };
@@ -1792,6 +1825,9 @@ export default function GameRoom({
                       ? "基金投资"
                       : "行动安排"
               }
+              aside={
+                walletInHeading ? <HeadingWallet game={game} /> : undefined
+              }
               onClose={() => showInteraction(null)}
               // A list over the map goes back to the map first.
               onBack={boardChoice ? undefined : onStepBack}
@@ -1838,6 +1874,24 @@ export default function GameRoom({
                         }
                         onCommit={commit}
                       />
+                    ) : decision?.trade &&
+                      TRADE_KINDS.includes(decision.kind) &&
+                      decision.playerId === room.me ? (
+                      <TradeDesk
+                        key={game.revision}
+                        game={game}
+                        disabled={net.busy || net.status !== "online"}
+                        onCommit={(trade) =>
+                          net.send("command", {
+                            command: { type: "trade", trade },
+                          })
+                        }
+                        onDone={() =>
+                          submit(
+                            game.actions.find((a) => a.id === "done") ?? null,
+                          )
+                        }
+                      />
                     ) : decision?.batch &&
                       (decision.batch.exchange || decision.batch.count > 1) &&
                       decision.kind !== "trim" ? (
@@ -1867,6 +1921,7 @@ export default function GameRoom({
                         onDetail={setDetail}
                         hideOptions={interaction === "hand"}
                         preferredFacility={preferredFacility}
+                        walletShown={walletInHeading}
                       />
                     )}
                   </div>
@@ -1960,27 +2015,54 @@ export default function GameRoom({
                     点击任一条记录，回看当时的棋桌（只读）；窗口可拖动标题栏移动、拖动右下角缩放。
                   </p>
                 )}
-                <JournalFind
-                  container={scroll}
-                  query={journalQuery}
-                  onQuery={setJournalQuery}
-                  version={`${live.game!.log.length}|${review?.seq ?? ""}`}
-                />
+                <div
+                  className="journal-filters"
+                  role="group"
+                  aria-label="筛选日志"
+                >
+                  {JOURNAL_FILTERS.map(({ id, label }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={journalFilter === id}
+                      onClick={() => {
+                        setJournalFilter(id);
+                        // The recap reads from its start, the journal from its end.
+                        if (id !== "recap") followJournal();
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {journalFilter !== "recap" && (
+                  <JournalFind
+                    container={scroll}
+                    query={journalQuery}
+                    onQuery={setJournalQuery}
+                    version={`${live.game!.log.length}|${review?.seq ?? ""}|${journalFilter}`}
+                  />
+                )}
                 <div className="journal-scroll">
                   <div
                     className="journal"
                     ref={scroll}
                     onScroll={onJournalScroll}
                   >
-                    <Journal
-                      game={live.game!}
-                      showAll={!!journalQuery.trim()}
-                      onSummary={training ? undefined : setSummaryRound}
-                      onReview={canReview ? net.requestReview : undefined}
-                      reviewing={review?.seq}
-                    />
+                    {journalFilter === "recap" ? (
+                      <OpponentRecap game={live.game!} />
+                    ) : (
+                      <Journal
+                        game={live.game!}
+                        showAll={!!journalQuery.trim()}
+                        filter={journalFilter}
+                        onSummary={training ? undefined : setSummaryRound}
+                        onReview={canReview ? net.requestReview : undefined}
+                        reviewing={review?.seq}
+                      />
+                    )}
                   </div>
-                  {!journalPinned && (
+                  {!journalPinned && journalFilter !== "recap" && (
                     <button
                       className="journal-jump"
                       onClick={() => {

@@ -1,59 +1,108 @@
 import { useEffect, useState } from "react";
-import { savedRooms, type RoomView } from "../network.ts";
+import { readCredential, savedRooms, type RoomView } from "../network.ts";
+import { GameLibrary } from "./GameLibrary.tsx";
 
-type Summary = Pick<RoomView, "id" | "phase" | "round" | "seats" | "ended">;
+export type OwnGame = Pick<
+  RoomView,
+  "id" | "phase" | "round" | "ended" | "expansion" | "oripathy" | "expert"
+> & {
+  updatedAt: string;
+  seats: { name: string }[];
+  /** This browser's own entrepreneur, once chosen. */
+  entrepreneur: string | null;
+  saves: number;
+  /** Final scores, best first; empty until the game is over. */
+  scores: { name: string; mine: boolean; total: number; rank: number }[];
+};
+
+/** The server answers for this many seats at a time. */
+const BATCH = 20;
+/** Unfinished games listed on the page itself; the window holds them all. */
+const LATEST = 5;
+
+export const isFinished = (game: OwnGame) => game.phase === "finished";
+export function progress(game: OwnGame) {
+  if (game.phase === "lobby") return "集结中";
+  return game.ended
+    ? `已结束 · 第 ${game.round ?? 1} 回合`
+    : `第 ${game.round ?? 1} / 8 回合`;
+}
+
+/** Every game this browser holds a seat in, the last one played first. */
+async function ownGames(): Promise<OwnGame[]> {
+  const seats = savedRooms().map((id) => ({ id, token: readCredential(id) }));
+  const games: OwnGame[] = [];
+  for (let i = 0; i < seats.length; i += BATCH) {
+    const response = await fetch("/api/games", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ seats: seats.slice(i, i + BATCH) }),
+    });
+    // What has been read so far is still worth showing.
+    if (!response.ok) break;
+    games.push(...((await response.json()) as { games: OwnGame[] }).games);
+  }
+  return games.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
 
 /**
- * Games this browser holds a seat in and that are not finished, read from
- * the saved seat credentials. Every game is saved as it is played, so one
- * click picks it up again without the room code. A game the host ended is
- * listed too: its save slots can bring it back.
+ * Games this browser holds a seat in, read from the saved seat credentials.
+ * Every game is saved as it is played, so one click picks it up again without
+ * the room code. The latest unfinished ones are listed here; the window has
+ * the rest, the finished games and their save slots.
  */
 export function MyGames({ onResume }: { onResume: (id: string) => void }) {
-  const [games, setGames] = useState<Summary[]>([]);
+  const [games, setGames] = useState<OwnGame[]>([]);
+  const [library, setLibrary] = useState(false);
   useEffect(() => {
     let active = true;
-    const ids = savedRooms().slice(-12);
-    void Promise.all(
-      ids.map((id) =>
-        fetch(`/api/rooms/${id}`)
-          .then((r) => (r.ok ? (r.json() as Promise<Summary>) : null))
-          .catch(() => null),
-      ),
-    ).then((rooms) => {
-      if (active)
-        setGames(
-          rooms
-            .filter((r): r is Summary => !!r && r.phase !== "finished")
-            .reverse(),
-        );
-    });
+    ownGames()
+      .catch(() => [])
+      .then((list) => active && setGames(list));
     return () => {
       active = false;
     };
   }, []);
   if (!games.length) return null;
+  const open = games.filter((game) => !isFinished(game));
+  const finished = games.length - open.length;
   return (
     <section className="my-games" aria-label="我的对局">
-      <h3>我的对局</h3>
+      <h3>
+        我的对局
+        <button
+          type="button"
+          className="my-games-all"
+          aria-haspopup="dialog"
+          onClick={() => setLibrary(true)}
+        >
+          全部与历史对局 {games.length} ↗
+        </button>
+      </h3>
       <ul>
-        {games.map((game) => (
+        {open.slice(0, LATEST).map((game) => (
           <li key={game.id}>
             <button className="subtle-button" onClick={() => onResume(game.id)}>
               <b>{game.id}</b>
-              <span>
-                {game.phase === "lobby"
-                  ? "集结中"
-                  : game.ended
-                    ? `已结束 · 第 ${game.round ?? 1} 回合`
-                    : `第 ${game.round ?? 1} / 8 回合`}
-              </span>
+              <span>{progress(game)}</span>
               <small>{game.seats.map((s) => s.name).join("、")}</small>
               <i aria-hidden="true">{game.ended ? "存档 →" : "继续 →"}</i>
             </button>
           </li>
         ))}
       </ul>
+      {!open.length && (
+        <p className="my-games-note">
+          没有打到一半的对局，{finished} 局已经打完。
+        </p>
+      )}
+      {library && (
+        <GameLibrary
+          games={games}
+          onOpen={onResume}
+          onClose={() => setLibrary(false)}
+        />
+      )}
     </section>
   );
 }

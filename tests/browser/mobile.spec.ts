@@ -193,6 +193,60 @@ for (const denied of ["lock", "fullscreen"] as const)
     ).toBeVisible();
   });
 
+test("手机交易零金券先卖再买，刷新后只结算一次", async ({ page }, info) => {
+  await skipWelcome(page);
+  const { id } = await fixture(page, "actions", 2, (g) => {
+    const me = g.players[0];
+    g.market = ["fan-trade-street@t"];
+    me.wallet = { rock: 0, ore: 0, iron: 1, prime: 0, cash: 12, score: 0 };
+    const start = applyCommand(g, me.id, { type: "main", action: "build" });
+    return applyCommand(start, me.id, {
+      type: "choose",
+      optionId: "fan-trade-street@t:0:cash",
+    });
+  });
+  const desk = page.locator(".trade-desk");
+  await expect(desk).toBeVisible({ timeout: 20000 });
+  const before = read(id).game!.revision;
+  const buy = desk.getByRole("button", { name: "买入 1 源岩" });
+  await expect(buy).toBeDisabled();
+  await desk.getByRole("button", { name: "卖出 1 异铁" }).tap();
+  await buy.tap();
+  await expect(desk).toContainText("金券 0 → 1");
+  const confirm = desk.getByRole("button", { name: /确认交易/ });
+  await fits(page, confirm);
+  await page.screenshot({
+    path: info.outputPath("trade.png"),
+    animations: "disabled",
+  });
+  await confirm.tap();
+  await expect(desk).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator(".connection")).toContainText("已连接");
+  const after = read(id).game!;
+  expect(after.revision).toBe(before + 1);
+  expect(after.players[0].wallet).toMatchObject({ rock: 1, iron: 0, cash: 1 });
+});
+
+test("手机建造可以点选设施和格子预览余额", async ({ page }, info) => {
+  await skipWelcome(page);
+  await fixture(page, "actions", 2, (g) =>
+    applyCommand(g, g.players[0].id, { type: "main", action: "build" }),
+  );
+  const picker = page.locator(".build-picker");
+  await expect(picker).toBeVisible({ timeout: 20000 });
+  await picker.locator("[data-build-id]").first().tap();
+  await picker.locator(".build-city-grid button:enabled").first().tap();
+  const payment = picker.locator(".payment-options button").last();
+  await expect(payment).toBeVisible();
+  await payment.tap();
+  await page.screenshot({
+    path: info.outputPath("touch-build.png"),
+    animations: "disabled",
+  });
+  await expect(page.getByRole("button", { name: /确认选择/ })).toBeEnabled();
+});
+
 test("手机调度可逐次放弃移动，刷新后保留剩余次数与原棋子", async ({ page }) => {
   await skipWelcome(page);
   const { id } = await fixture(page, "actions", 3, (game) => {

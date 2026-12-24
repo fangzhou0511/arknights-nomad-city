@@ -364,14 +364,7 @@
   .action-window
   .helm-controls
   .action-button
-  :is(
-    .action-emblem,
-    .skill-way,
-    .special-effect,
-    .action-source,
-    .action-sources,
-    .role-gain
-  ),
+  :is(.action-emblem, .skill-way, .special-effect, .action-sources, .role-gain),
 .playing-table .action-window .helm-controls .action-button > span:last-child {
   color: #f1cd92;
   border-color: #b99c6e80;

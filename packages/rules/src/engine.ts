@@ -3453,6 +3453,12 @@ function execute(s: GameState, step: Step) {
             ),
           );
       decide(s, id, "选择出售的数量，可多次出售", options, "sell");
+      s.decision!.trade = Object.fromEntries(
+        Object.entries(data.prices).map(([r, price]) => [
+          r,
+          { price: Number(price), buy: false, sell: p.wallet[r as Resource] },
+        ]),
+      );
       return;
     }
     case "forced-sale": {
@@ -4732,25 +4738,9 @@ function execute(s: GameState, step: Step) {
       if (s.round >= 8) {
         s.phase = "finished";
         s.finalScores = scoreGame(s);
-        const sorted = [...s.finalScores].sort(
-          (a, b) =>
-            b.total - a.total ||
-            player(s, b.playerId).wallet.cash -
-              player(s, a.playerId).wallet.cash ||
-            player(s, b.playerId).wallet.prime -
-              player(s, a.playerId).wallet.prime,
-        );
-        const best = sorted[0];
-        s.winners = sorted
-          .filter(
-            (v) =>
-              v.total === best.total &&
-              player(s, v.playerId).wallet.cash ===
-                player(s, best.playerId).wallet.cash &&
-              player(s, v.playerId).wallet.prime ===
-                player(s, best.playerId).wallet.prime,
-          )
-          .map((v) => v.playerId);
+        s.winners = rankedScores(s)
+          .filter((line) => line.rank === 1)
+          .map((line) => line.playerId);
         log(
           s,
           null,
@@ -5097,6 +5087,65 @@ function legalActions(
 function withoutRollback({ rollback: _, ...state }: GameState): GameState {
   return state;
 }
+// Resolve on fresh states. Only the final result is committed, journaled as one
+// command and acknowledged by the server. Reuse the single-choice effects.
+function applyTrade(original: GameState, id: string, command: Command) {
+  const d = original.decision;
+  const plan = command.trade;
+  ensure(
+    d?.playerId === id &&
+      d.trade &&
+      ["sell", "fan:trade", "fan:buy"].includes(d.kind) &&
+      !original.parallel,
+    "当前不能交易",
+  );
+  ensure(
+    Object.keys(command).length === 2 &&
+      plan &&
+      typeof plan === "object" &&
+      !Array.isArray(plan),
+    "交易格式无效",
+  );
+  const entries = Object.entries(plan);
+  ensure(entries.length > 0 && entries.length <= 4, "请选择交易数量");
+  let cash = player(original, id).wallet.cash;
+  for (const [r, n] of entries) {
+    const offer = d.trade[r as Resource];
+    ensure(
+      ["rock", "ore", "iron", "prime"].includes(r) &&
+        offer &&
+        Number.isSafeInteger(n) &&
+        n !== 0 &&
+        (n > 0 ? offer.buy : -n <= offer.sell),
+      "交易数量或方向无效",
+    );
+    cash -= n * offer.price;
+  }
+  ensure(Number.isSafeInteger(cash) && cash >= 0, "交易金券不足");
+  let s = original;
+  const choosing = () =>
+    s.decision?.kind === d.kind && s.decision.playerId === id;
+  for (const [r, n] of entries.sort((a, b) => a[1] - b[1])) {
+    const prefix =
+      (d.kind === "fan:trade" ? (n < 0 ? "sell:" : "buy:") : "") + r + ":";
+    for (let left = Math.abs(n); left > 0;) {
+      ensure(choosing(), "交易环节已结束");
+      const amount = s.decision!.options.reduce((best, o) => {
+        const count = o.id.startsWith(prefix)
+          ? Number(o.id.slice(prefix.length))
+          : 0;
+        return count <= left && count > best ? count : best;
+      }, 0);
+      ensure(amount > 0, "交易选项不可用");
+      s = applyCommand(s, id, { type: "choose", optionId: prefix + amount });
+      left -= amount;
+    }
+  }
+  if (choosing()) s = applyCommand(s, id, { type: "choose", optionId: "done" });
+  s.revision = original.revision + 1;
+  return s;
+}
+
 export function applyCommand(
   original: GameState,
   id: string,
@@ -5121,6 +5170,7 @@ export function applyCommand(
     s.revision++;
     return s;
   }
+  if (command.type === "trade") return applyTrade(original, id, command);
   if (command.type === "choose-many") {
     const batch = batchChoice(original, id);
     ensure(batch, "此选择不能批量提交");
@@ -5604,6 +5654,18 @@ export function regionStandings(
     };
   });
 }
+export function rankedScores(s: GameState) {
+  const compare = (a: ScoreLine, b: ScoreLine) =>
+    b.total - a.total ||
+    player(s, b.playerId).wallet.cash - player(s, a.playerId).wallet.cash ||
+    player(s, b.playerId).wallet.prime - player(s, a.playerId).wallet.prime;
+  let rank = 1;
+  return [...s.finalScores].sort(compare).map((line, i, all) => {
+    if (i && compare(all[i - 1], line) !== 0) rank = i + 1;
+    return { ...line, rank };
+  });
+}
+
 export function scoreGame(s: GameState): ScoreLine[] {
   const control: Record<string, Record<string, number>> = {};
   for (const r of regionStandings(s))
@@ -5811,6 +5873,9 @@ export function projectView(
               ? "该玩家正在进行秘密选择"
               : decision.title,
           kind: decision.kind,
+          ...(decision.playerId === id && decision.trade
+            ? { trade: decision.trade }
+            : {}),
           private: decision.private,
           ...(decision.playerId === id && batchChoice(s, id)
             ? { batch: batchChoice(s, id) }

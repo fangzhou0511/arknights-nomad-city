@@ -15,7 +15,15 @@ export type Option = {
   target?: string;
   image?: string;
 };
+export type TradePlan = Partial<
+  Record<"rock" | "ore" | "iron" | "prime", number>
+>;
+export type TradeOffers = Partial<
+  Record<Resource, { price: number; buy: boolean; sell: number }>
+>;
 export type Decision = {
+  /** Absent on old saves, which still support the original single choices. */
+  trade?: TradeOffers;
   exchange?: { batch: BatchChoice; step: Step };
   /** Martin's paid 5B action. Older saves do not carry this flag. */
   blueprintOnly?: boolean;
@@ -374,6 +382,7 @@ export type Command = {
   type:
     | "choose"
     | "choose-many"
+    | "trade"
     | "main"
     | "role"
     | "declare"
@@ -384,6 +393,7 @@ export type Command = {
     | "undo";
   optionId?: string;
   optionIds?: string[];
+  trade?: TradePlan;
   action?: string;
   mode?: string;
   patternId?: string;
