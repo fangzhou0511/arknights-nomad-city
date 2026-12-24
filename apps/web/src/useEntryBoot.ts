@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { prepareTaskForce } from "./resource-media.ts";
 import { gameAudio } from "./audio.ts";
 import { readCredential } from "./network.ts";
 import {
@@ -31,6 +32,7 @@ export function useEntryBoot() {
   const [status, setStatus] = useState<Record<string, ArtworkStatus>>(() =>
     Object.fromEntries(assets.map((src) => [src, "pending"])),
   );
+  const stage = useRef<HTMLDivElement>(null);
   const loaded = useRef(new Set<string>());
   const [attempt, setAttempt] = useState(0);
   const [phase, setPhase] = useState<Phase>("intro");
@@ -59,6 +61,11 @@ export function useEntryBoot() {
   useEffect(() => {
     if (!packReady) return;
     const controller = new AbortController();
+    // Optional expansion artwork must not block the base game.
+    void prepareTaskForce(controller.signal).catch((err) => {
+      if (!controller.signal.aborted)
+        console.warn("特勤小组牌面校订加载失败", err);
+    });
     for (const src of assets) {
       if (loaded.current.has(src)) continue;
       void decodeArtwork(src, controller.signal).then((ok) => {
@@ -75,11 +82,33 @@ export function useEntryBoot() {
   }, [phase, pending]);
   useEffect(() => {
     if (phase !== "settling") return;
-    const timer = setTimeout(
-      () => setPhase(offerFullscreen || failures ? "choice" : "revealing"),
-      offerFullscreen ? motionDuration(ENTRY_MOTION.settle) : 0,
+    if (!offerFullscreen && !failures) {
+      setPhase("revealing");
+      return;
+    }
+    // Cached images can finish in the very first frame. Wait for the actual
+    // fill transition and stamp before letting the dialog take focus.
+    let cancelled = false;
+    const animations = stage.current?.getAnimations?.({ subtree: true }) ?? [];
+    const finishing = animations.filter(
+      (a) =>
+        a.playState === "running" &&
+        Number.isFinite(a.effect?.getComputedTiming().endTime),
     );
-    return () => clearTimeout(timer);
+    let timer: ReturnType<typeof setTimeout>;
+    const minimum = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, motionDuration(ENTRY_MOTION.settle));
+    });
+    void Promise.allSettled([
+      minimum,
+      ...finishing.map((a) => a.finished),
+    ]).then(() => {
+      if (!cancelled) setPhase("choice");
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [phase, failures, offerFullscreen]);
   useEffect(() => {
     if (phase !== "revealing") return;
@@ -115,7 +144,8 @@ export function useEntryBoot() {
     revealDuration,
     total: assets.length,
     progress: Math.round((complete / assets.length) * 100),
-    fullIntro: offerFullscreen && attempt === 0,
+    stage,
+    fullIntro: offerFullscreen && phase === "intro",
     retry,
     reveal: () => setPhase("revealing"),
   };

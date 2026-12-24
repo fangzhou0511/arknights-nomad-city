@@ -205,7 +205,7 @@ describe("菲亚梅塔（role-335）", () => {
     },
   );
 
-  it("收尾顺序选项有来源，空场结算不询问移除", () => {
+  it("收尾顺序选项有来源，空场时不列出也不询问移除", () => {
     let s = table();
     clearBoard(s);
     s.players[0].selected = FIAMMETTA;
@@ -214,14 +214,20 @@ describe("菲亚梅塔（role-335）", () => {
       at: "cleanup",
       step: { kind: "gain", actor: "p0", data: { reward: { cash: 1 } } },
     });
-    s = cleanup(s);
-    expect(s.decision?.kind).toBe("cleanup-order");
-    const option = s.decision!.options.find((choice) =>
-      choice.label.includes("菲亚梅塔 · 计谋 · 移除相邻航道的影响力"),
+    const road = s.board.roads.find((r) =>
+      r.nodes.includes(s.players[0].city!),
+    )!;
+    const occupied = structuredClone(s);
+    occupied.sites[road.id].slots[0] = "p1";
+    const asked = cleanup(occupied);
+    expect(asked.decision?.kind).toBe("cleanup-order");
+    expect(asked.decision!.options.map((choice) => choice.label)).toContain(
+      "菲亚梅塔 · 计谋 · 移除相邻航道的影响力",
     );
-    expect(option).toBeDefined();
-    s = choose(s, option!.id);
-    expect(s.decision?.kind).not.toBe("remove");
+    const cash = s.players[0].wallet.cash;
+    s = cleanup(s);
+    expect(["cleanup-order", "remove"]).not.toContain(s.decision?.kind);
+    expect(s.players[0].wallet.cash).toBe(cash + 1);
     expect(s.round).toBe(2);
   });
 });

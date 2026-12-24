@@ -212,7 +212,9 @@ export type FanModule = {
     ) => string | undefined;
     convertSpecial?: (
       p: Player,
-    ) => { label: string; required: number; forced?: boolean } | undefined;
+    ) =>
+      | { label: string; required: number; forced?: boolean; badge?: string }
+      | undefined;
     sharedLevel?: (
       s: GameState,
       owner: Player,

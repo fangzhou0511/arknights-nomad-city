@@ -73,6 +73,12 @@ describe("独立重复选择的整组提交", () => {
       expect(next).toEqual(sequential(s, id, ids));
       expect(next.revision).toBe(s.revision + 1);
       const friend = projectView(next, s.players.find((p) => p.id !== id)!.id);
+      expect(
+        projectView(next, id).players.find((p) => p.id === id)!.boxedAtSetup,
+      ).toEqual(expect.arrayContaining(ids));
+      expect(
+        friend.players.find((p) => p.id === id)!.boxedAtSetup,
+      ).toBeUndefined();
       expect(friend.players.find((p) => p.id === id)!.removed).toEqual([]);
       expect(friend.log.filter((l) => l.visibility?.includes(id))).toEqual([]);
     },

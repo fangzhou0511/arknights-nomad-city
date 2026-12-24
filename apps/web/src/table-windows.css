@@ -117,6 +117,23 @@
   padding: 8px;
   border-left: 1px solid #65705b;
 }
+/* In the corner of the panel, where a window has its own way out. */
+.route-panel header {
+  position: relative;
+}
+.route-panel header .step-back {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  padding: 4px 8px;
+  color: #f1d491;
+  background: transparent;
+  border: 1px solid #65705b;
+  font-size: 12px;
+}
+.step-back:disabled {
+  opacity: 0.5;
+}
 .map-prompt.is-waiting {
   border-color: #596854;
 }

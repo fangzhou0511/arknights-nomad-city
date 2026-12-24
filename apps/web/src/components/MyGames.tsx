@@ -12,7 +12,7 @@ export type OwnGame = Pick<
   entrepreneur: string | null;
   saves: number;
   /** Final scores, best first; empty until the game is over. */
-  scores: { name: string; mine: boolean; total: number }[];
+  scores: { name: string; mine: boolean; total: number; rank: number }[];
 };
 
 /** The server answers for this many seats at a time. */

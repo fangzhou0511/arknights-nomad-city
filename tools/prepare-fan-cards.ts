@@ -168,7 +168,7 @@ try {
         const { canvas, context } = await cut(card);
         // Print the revised immediate text on the original paper. Keep the
         // dispatch and score glyphs from the supplied sheet at native scale.
-        if (["498", "536", "497", "535"].includes(file)) {
+        if (["498", "536", "497", "535", "539"].includes(file)) {
           const c = context,
             w = canvas.width,
             h = canvas.height;
@@ -210,36 +210,40 @@ try {
             c.fillStyle = "#221e19";
             c.fillText(msg, x, y, width);
           };
-          if (dispatch) {
+          if (file === "539") {
+            // Only the inversion limit changes. Preserve the colour key and both costs.
+            clear(240, 1237, 425, 54);
+            line(244, 1278, "每回合每色限倒置一张", 416, 39);
+          } else if (dispatch) {
             const other = (await cut(dispatch)).canvas;
             clear(228, 1140, 885, 135);
             const a = file === "498";
-            line(
-              240,
-              1215,
-              a
-                ? "从手牌额外盖放1张角色牌，然后"
-                : "从手牌选择1张角色牌留场，然后",
-              585,
-            );
             c.drawImage(
               other,
               (410 * other.width) / 1200,
               (976 * other.height) / 1700,
-              (180 * other.width) / 1200,
+              (153 * other.width) / 1200,
               (132 * other.height) / 1700,
-              836,
+              234,
               1139,
-              167,
+              142,
               123,
             );
             line(
-              240,
+              380,
+              1215,
+              a
+                ? "，然后从手牌额外盖放1张角色牌。"
+                : "，然后从手牌选择1张角色牌留场。",
+              695,
+            );
+            line(
+              455,
               1262,
               a
                 ? "（额外盖牌仅可发动1个技能）"
                 : "（不发动技能，保留持续效果）",
-              755,
+              640,
               29,
             );
           } else {

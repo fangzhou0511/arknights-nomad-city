@@ -70,7 +70,7 @@ export const tradeStreet: FanModule = {
           ),
         ),
       ]);
-      if (deals.length)
+      if (deals.length) {
         api.decide(
           state,
           id,
@@ -78,7 +78,17 @@ export const tradeStreet: FanModule = {
           [api.option("done", "完成交易", []), ...deals],
           "fan:trade",
         );
-      else if (!data.again)
+        state.decision!.trade = Object.fromEntries(
+          GOODS.map(({ id, price }) => [
+            id,
+            {
+              price,
+              buy: !sold.includes(id),
+              sell: bought.includes(id) ? 0 : wallet[id],
+            },
+          ]),
+        );
+      } else if (!data.again)
         api.log(state, id, "没有金券和基础资源，没有在商贸大街交易");
     },
   },

@@ -4,6 +4,17 @@ const ready = ({ api, state, player, id }: FanContext) =>
   api.stock(state, id) >= 4 &&
   api.canPay(player, { cash: 10 }) &&
   !player.persistent.some((e) => e.roleId === role);
+const linger = (ctx: FanContext) =>
+  ready(ctx)
+    ? [
+        ctx.api.pay(ctx.id, { cash: 10 }),
+        ctx.api.task("persistent", ctx.id, {
+          role,
+          markers: 4,
+          fixed: true,
+        }),
+      ]
+    : [];
 export const hoederer: {
   role: FanRole;
   steps: NonNullable<FanModule["steps"]>;
@@ -20,17 +31,9 @@ export const hoederer: {
     skills: ["余烬重荷", "死境硝烟"],
     strategy: ({ api, id }) => [api.gain(id, { cash: 10, score: 1 })],
     canTactic: ready,
-    tactic: (ctx) =>
-      ready(ctx)
-        ? [
-            ctx.api.pay(ctx.id, { cash: 10 }),
-            ctx.api.task("persistent", ctx.id, {
-              role,
-              markers: 4,
-              fixed: true,
-            }),
-          ]
-        : [],
+    // Used after the strategy, its 10 金券 have to arrive before the payment
+    // is looked at; old replays looked at it when the card was played.
+    tactic: (ctx) => (ctx.state.legacyFan ? linger(ctx) : [ctx.step("linger")]),
     lasting: {
       cap: 4,
       discardAtZero: true,
@@ -42,6 +45,9 @@ export const hoederer: {
     },
   },
   steps: {
+    linger(ctx) {
+      ctx.api.prepend(ctx.state, linger(ctx));
+    },
     imitate({ state: s, player: p, api, step, id, data }) {
       const e = p.persistent.find((v) => v.roleId === role);
       if (!e || e.markers < 2 || e.usedRound === s.round) return;

@@ -16,6 +16,7 @@ import {
 import { WebSocketServer, WebSocket } from "ws";
 import {
   applyCommand,
+  rankedScores,
   getParallelChoiceToken,
   createGame,
   projectView,
@@ -417,13 +418,15 @@ export function createGameServer(options: ServerOptions = {}) {
             room.game?.players.find((p) => p.id === seat.id)?.oripathy
               ?.entrepreneur ?? null,
           saves: store.countSaves(id),
-          scores: (room.game?.phase === "finished" ? room.game.finalScores : [])
-            .map((line) => ({
-              name: name(line.playerId),
-              mine: line.playerId === seat.id,
-              total: line.total,
-            }))
-            .sort((a, b) => b.total - a.total),
+          scores: (room.game?.phase === "finished"
+            ? rankedScores(room.game)
+            : []
+          ).map((line) => ({
+            name: name(line.playerId),
+            mine: line.playerId === seat.id,
+            total: line.total,
+            rank: line.rank,
+          })),
         },
       ];
     });

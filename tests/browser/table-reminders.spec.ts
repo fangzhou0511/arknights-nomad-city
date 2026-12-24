@@ -291,6 +291,10 @@ test("收尾顺序的选项标出来源，例如 W 策略的收尾移除", async
     const room = store.get(id)!;
     const game = room.game!;
     const me = game.players[0];
+    // Only cleanups that can change something are listed.
+    game.sites["A-02"].slots[0] = me.id;
+    game.sites["B-01"].slots[0] = me.id;
+    me.wallet.rock = 2;
     game.decision = {
       playerId: me.id,
       kind: "fixture",

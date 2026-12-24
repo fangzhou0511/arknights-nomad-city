@@ -161,6 +161,134 @@ test("头像左侧的角色牌位可点：翻开后显示用过的牌和策略�
   await expect(theirs).toBeHidden();
 });
 
+test("未抵押的留场角色在悬停、详情和城市列表都不虚构位置", async ({
+  page,
+}, info) => {
+  const { id } = await fixture(page, "actions", 2);
+  await seed(page, id, (g) => {
+    g.players[0].persistent = [
+      {
+        roleId: "o-jessica",
+        markers: 0,
+        stash: [],
+        sourceLabel: "历法角色",
+        sourceShort: "历法",
+      },
+      {
+        roleId: "mountain",
+        markers: 0,
+        stash: [],
+        sourceLabel: "在光明中行",
+        sourceShort: "光明",
+      },
+      {
+        roleId: "o-gavial",
+        markers: 0,
+        stash: [],
+        sourceLabel: "历法角色",
+        sourceShort: "历法",
+      },
+    ];
+    return g;
+  });
+  const chip = page.locator(".game-sidebar .lasting-chip[data-role=o-jessica]");
+  await chip.hover();
+  await expect(page.locator(".lasting-tip-status")).toHaveText("尚未抵押设施");
+  await chip.click();
+  const pop = page.locator(".lasting-popover");
+  await expect(pop.locator(".lasting-popover-state")).toContainText(
+    "尚未抵押设施",
+  );
+  await pop.screenshot({
+    path: info.outputPath("mortgage.png"),
+    animations: "disabled",
+  });
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "我的城市", exact: true }).click();
+  const list = page.locator(".persistent-effects");
+  await expect(list).toContainText("尚未抵押设施");
+  await expect(list).toContainText("留场时未发动技能");
+  await expect(list).toContainText("尚未放置指示物");
+  await expect(list).not.toContainText("NaN");
+  await list.screenshot({
+    path: info.outputPath("stays.png"),
+    animations: "disabled",
+  });
+});
+
+test("历法角色在侧栏区分来源，悬停和详情展示来源", async ({ page }, info) => {
+  const { id } = await fixture(page, "actions", 2);
+  await seed(page, id, (g) => {
+    g.players[0].persistent = [
+      {
+        roleId: "fan-archetto",
+        markers: 0,
+        stash: [],
+        sourceLabel: "历法角色",
+      },
+      { roleId: "dorothy", markers: 2, stash: [] },
+      {
+        roleId: "mountain",
+        markers: 0,
+        stash: [],
+        sourceLabel: "在光明中行",
+        sourceShort: "光明",
+      },
+    ];
+    return g;
+  });
+  const row = page.locator(".game-sidebar .player-row").first();
+  const chip = row.locator(".lasting-chip[data-role=fan-archetto]");
+  const light = row.locator(".lasting-chip[data-role=mountain]");
+  await expect(light.locator(".lasting-source")).toHaveText("光明");
+  await expect(chip.locator(".lasting-source")).toHaveText("历法");
+  const ordinary = row.locator(".lasting-chip[data-role=dorothy]");
+  const size = await ordinary.evaluate((el) => getComputedStyle(el).fontSize);
+  await expect(chip).toHaveCSS("font-size", size);
+  await expect(chip.locator(".lasting-source")).toHaveCSS("font-size", size);
+  await row.screenshot({
+    path: info.outputPath("seat.png"),
+    animations: "disabled",
+  });
+  await expect(chip).toContainText("空弦");
+  await expect(chip).not.toHaveAttribute("title", /.+/);
+  await chip.hover();
+  const tip = page.locator(".hover-tip:has(.lasting-tip-status)");
+  await expect(tip).toContainText("历法角色");
+  await expect(tip).toContainText("建设得 2 金券");
+  await expect(tip).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath("lasting-tip.png") });
+  await chip.click();
+  await expect(tip).toBeHidden();
+  const detail = page.locator(".lasting-popover");
+  await expect(detail.locator(".lasting-source")).toHaveText("历法角色");
+  await detail.screenshot({ path: info.outputPath("lasting-source.png") });
+  await page.keyboard.press("Escape");
+  await light.click();
+  await expect(detail.locator(".lasting-source")).toHaveText("在光明中行");
+  await page.keyboard.press("Escape");
+  await ordinary.hover();
+  await expect(tip).toContainText("标记 2 / 4");
+  await expect(tip).not.toContainText("历法角色");
+  await page.getByRole("button", { name: "我的城市", exact: true }).click();
+  const list = page.locator(".persistent-effects");
+  await expect(list.locator(".lasting-source")).toHaveText([
+    "历法角色",
+    "在光明中行",
+  ]);
+  await list.screenshot({
+    path: info.outputPath("roles.png"),
+    animations: "disabled",
+  });
+  await list.locator(".persistent-role").first().click();
+  const modal = page.getByRole("dialog", { name: "空弦", exact: true });
+  await expect(modal.locator(".lasting-source")).toHaveText("历法角色");
+  await modal.screenshot({
+    path: info.outputPath("detail.png"),
+    animations: "disabled",
+  });
+});
+
 test("持续角色在侧栏有小标和标记数，人人可点开看牌面与标记，移出或按 Esc 关闭", async ({
   page,
 }, info) => {

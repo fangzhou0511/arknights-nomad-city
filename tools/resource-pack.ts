@@ -12,9 +12,9 @@ import {
 } from "../packages/shared/resource-pack.ts";
 
 const publishedResourcePack = {
-  version: "2e36df79df724e7e1349112b0f0dd66185d73063c48f939b89297d0c3e743c39",
+  version: "6bad701caec62bfe491898207b740050f2186034786737d0f0f9308c188c835c",
   release:
-    "https://github.com/ignorantichliebedich/arknights-nomad-city/releases/download/resource-pack-2e36df79df72",
+    "https://github.com/ignorantichliebedich/arknights-nomad-city/releases/download/resource-pack-6bad701caec6",
 };
 
 export function createResourcePack(publicDir: string) {

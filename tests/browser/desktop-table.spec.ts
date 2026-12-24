@@ -34,9 +34,12 @@ test("建造窗标出能组成样式的设施和城市格，用鼠标拖放，�
       .map((p) => PATTERN_BY_ID[p])
       .find((p) => p?.shape?.length > 1)!;
     const plain = (colour: string) =>
-      Object.values(FACILITY_BY_ID).find(
-        (f) => f.color === colour.split("|")[0] && !f.unique && f.id !== "core",
-      )!.id;
+      [...g.market, ...g.facilityDeck]
+        .map((ref) => FACILITY_BY_ID[ref.split("@")[0]])
+        .find(
+          (f) =>
+            f.color === colour.split("|")[0] && !f.unique && f.id !== "core",
+        )!.id;
     const cells = pattern.shape.map(([row, column, colour]) => ({
       cell: row * 3 + column,
       card: plain(colour),
@@ -99,6 +102,16 @@ test("建造窗标出能组成样式的设施和城市格，用鼠标拖放，�
   expect(await cash.count()).toBe(paid);
   await page.getByRole("button", { name: /确认选择/ }).click();
   await expect(picker).toHaveCount(0, { timeout: 15000 });
+  await expect
+    .poll(() => {
+      const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
+      try {
+        return store.get(id)!.game!.players[0].built[String(target)]?.cardId;
+      } finally {
+        store.close();
+      }
+    })
+    .toBe(facility.split("@")[0]);
 });
 
 test("去不了的地点说明原因", async ({ page }) => {

@@ -4,14 +4,9 @@ import { RESOURCE_NAMES } from "../../../../packages/rules/src/data.ts";
 import type {
   PlayerView,
   Resource,
+  TradePlan,
 } from "../../../../packages/rules/src/types.ts";
 
-/**
- * Selling at a trade city, the black market and the trade street ask one
- * amount at a time. They get the exchange desk instead: set every
- * resource's amount, confirm once, and the client sends those single choices
- * in turn (the rules are untouched).
- */
 export const TRADE_KINDS = ["sell", "fan:buy", "fan:trade"];
 const ORDER: Resource[] = ["rock", "ore", "iron", "prime"];
 const TEXT: Record<
@@ -37,44 +32,15 @@ const TEXT: Record<
     done: "不交易",
   },
 };
-/** One queued deal: an option id prefix and how many are still to go. */
-export type TradeStep = { prefix: string; left: number };
-
-type Deal = { price: number; sell: number; buy: number };
-/** What each resource can do now, read from the decision's own options. */
-function deals(game: PlayerView) {
-  const kind = game.decision!.kind!;
-  const wallet = game.players.find((p) => p.id === game.me)!.wallet;
-  const out: Partial<Record<Resource, Deal>> = {};
-  for (const option of game.decision!.options) {
-    const parts = option.id.split(":");
-    const [side, resource, n] =
-      kind === "fan:trade"
-        ? parts
-        : [kind === "sell" ? "sell" : "buy", ...parts];
-    const count = Number(n);
-    if (!ORDER.includes(resource as Resource) || !(count > 0)) continue;
-    const numbers = option.label.match(/\d+/g)?.map(Number) ?? [];
-    const deal = (out[resource as Resource] ??= { price: 0, sell: 0, buy: 0 });
-    if (numbers[1]) deal.price = numbers[1] / numbers[0];
-    if (side === "sell")
-      deal.sell = Math.max(deal.sell, wallet[resource as Resource]);
-    else deal.buy = Math.max(deal.buy, count);
-  }
-  return out;
-}
-
 export function TradeDesk({
   game,
   disabled,
-  note,
   onCommit,
   onDone,
 }: {
   game: PlayerView;
   disabled: boolean;
-  note?: string;
-  onCommit: (steps: TradeStep[]) => void;
+  onCommit: (steps: TradePlan) => void;
   onDone: () => void;
 }) {
   const decision = game.decision!;
@@ -82,7 +48,7 @@ export function TradeDesk({
   const text = TEXT[kind];
   const wallet = game.players.find((p) => p.id === game.me)!.wallet;
   const cash = wallet.cash;
-  const offer = deals(game);
+  const offer = decision.trade!;
   // Sells hold a negative amount, buys a positive one.
   const [plan, setPlan] = useState<Partial<Record<Resource, number>>>({});
   // Selling shows all four, 至纯源石 last; buying has only the basic three.
@@ -110,7 +76,7 @@ export function TradeDesk({
               金券 {cash} → {left}
             </span>
           </div>
-          <p>{note ?? text.hint}</p>
+          <p>{text.hint}</p>
         </div>
         <div
           className="batch-resource-grid exchange-grid"
@@ -121,7 +87,7 @@ export function TradeDesk({
             const n = amount(r);
             const name = RESOURCE_NAMES[r];
             const canSell = kind !== "fan:buy" && !!deal?.sell;
-            const canBuy = kind !== "sell" && !!deal?.price;
+            const canBuy = !!deal?.buy;
             // Selling counts below zero, buying above it.
             const sellOne =
               n > 0 || (canSell && -n < deal!.sell) ? n - 1 : undefined;
@@ -161,7 +127,10 @@ export function TradeDesk({
                   >
                     −
                   </button>
-                  <output aria-label={`已选${name}`}>{Math.abs(n)}</output>
+                  <output aria-label={`已选${name}`}>
+                    {kind === "fan:trade" && n > 0 ? "+" : ""}
+                    {kind === "fan:trade" ? n : Math.abs(n)}
+                  </output>
                   <button
                     aria-label={
                       kind === "fan:trade"
@@ -221,21 +190,9 @@ export function TradeDesk({
           disabled={disabled || !busy || left < 0}
           onClick={() =>
             onCommit(
-              // Sell first, so the cash is there for what is bought after.
-              [
-                ...shown
-                  .filter((r) => amount(r) < 0)
-                  .map((r) => ({
-                    prefix: kind === "fan:trade" ? `sell:${r}:` : `${r}:`,
-                    left: -amount(r),
-                  })),
-                ...shown
-                  .filter((r) => amount(r) > 0)
-                  .map((r) => ({
-                    prefix: kind === "fan:trade" ? `buy:${r}:` : `${r}:`,
-                    left: amount(r),
-                  })),
-              ],
+              Object.fromEntries(
+                Object.entries(plan).filter(([, n]) => n !== 0),
+              ),
             )
           }
         >

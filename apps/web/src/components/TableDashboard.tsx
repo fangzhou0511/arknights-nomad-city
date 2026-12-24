@@ -371,29 +371,71 @@ export function TableDashboard({
                   aria-label={`${p.name}的持续角色：${p.persistent
                     .map(
                       (v) =>
-                        `${roleName(v.roleId)}（${lastingStatus(v, !!game.oripathy?.pendingRulings)}）`,
+                        `${roleName(v.roleId)}（${lastingStatus(v, !!game.oripathy?.pendingRulings, { owner: p.id, gavial: game.oripathy?.gavial })}）`,
                     )
                     .join("，")}`}
                 >
                   {p.persistent.map((v) => {
                     const count = lastingCount(v);
+                    const name = roleName(v.roleId);
+                    const status = lastingStatus(
+                      v,
+                      !!game.oripathy?.pendingRulings,
+                      { owner: p.id, gavial: game.oripathy?.gavial },
+                    );
+                    const explain = (target: HTMLElement) => {
+                      if (seatPop || dilemma) return;
+                      dilemmaTip.show(
+                        target,
+                        <>
+                          <header>
+                            <b>{name}</b>
+                            <span
+                              data-state={v.sourceLabel ? "source" : "passive"}
+                            >
+                              {v.sourceLabel ?? "持续角色"}
+                            </span>
+                          </header>
+                          <p className="lasting-tip-status">{status}</p>
+                          <small>点击查看角色详情 ↗</small>
+                        </>,
+                      );
+                    };
                     return (
                       <span
                         key={v.roleId}
                         className="lasting-chip"
+                        data-sourced={v.sourceLabel ? true : undefined}
                         data-seat-pop
                         data-role={v.roleId}
                         role="button"
                         tabIndex={0}
                         aria-haspopup="dialog"
                         aria-expanded={popOpen(p.id, v.roleId)}
-                        aria-label={`查看${p.name}的持续角色${roleName(v.roleId)}（${lastingStatus(v, !!game.oripathy?.pendingRulings)}）`}
-                        title={`持续角色 · ${roleName(v.roleId)} · ${lastingStatus(v, !!game.oripathy?.pendingRulings)} · 点击查看`}
+                        aria-label={`查看${p.name}的持续角色${name}（${v.sourceLabel ? v.sourceLabel + " · " : ""}${status}）`}
+                        onMouseEnter={(event) => explain(event.currentTarget)}
+                        onMouseLeave={dilemmaTip.hide}
+                        onFocus={(event) => {
+                          if (event.currentTarget.matches(":focus-visible"))
+                            explain(event.currentTarget);
+                        }}
+                        onBlur={dilemmaTip.hide}
                         onClick={openSeatPop(p.id, v.roleId)}
-                        onKeyDown={openSeatPop(p.id, v.roleId)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Escape") dilemmaTip.hide();
+                          openSeatPop(p.id, v.roleId)(event);
+                        }}
                       >
-                        <i aria-hidden="true">∞</i>
-                        {roleName(v.roleId)}
+                        {v.sourceLabel ? (
+                          <span className="lasting-source">
+                            {v.sourceShort ||
+                              v.sourceLabel.replace(/角色$/, "") ||
+                              v.sourceLabel}
+                          </span>
+                        ) : (
+                          <i aria-hidden="true">∞</i>
+                        )}
+                        {name}
                         {count !== null && <b>{count}</b>}
                       </span>
                     );

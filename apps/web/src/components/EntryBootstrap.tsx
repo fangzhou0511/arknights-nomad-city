@@ -11,6 +11,7 @@ export function EntryBootstrap({ children }: { children: ReactNode }) {
   const display = useDisplayMode();
   const {
     phase,
+    stage,
     packReady,
     acceptPack,
     pending,
@@ -41,6 +42,7 @@ export function EntryBootstrap({ children }: { children: ReactNode }) {
       {phase !== "ready" && (
         <div
           className={`entry-bootstrap ${display.phone ? "phone-layout" : ""} boot-${phase}`}
+          ref={stage}
           data-boot-phase={phase}
           data-full-intro={fullIntro || undefined}
           data-resources-pending={pending || undefined}

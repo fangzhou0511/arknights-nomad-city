@@ -542,6 +542,36 @@ describe("新增设施、企业与叠层", () => {
 });
 
 describe("企业家时机与计分", () => {
+  it.each(["A", "B"])(
+    "艾格尼丝第 1 回合 %s：先得 2 指令，同一回合盖放阶段再得 1 指令",
+    (side) => {
+      let s = createGame(players(3), {
+        oripathy: true,
+        expert: true,
+        seed: 42,
+      });
+      const asked: string[] = [];
+      for (let i = 0; s.phase !== "actions"; i++) {
+        expect(i).toBeLessThan(250);
+        const d = s.decision;
+        const agnes = d?.options.find((o) => o.id === "agnes");
+        const mine =
+          s.players.find((p) => p.id === d?.playerId)?.oripathy
+            ?.entrepreneur === "agnes";
+        if (d?.title.includes("指令数量")) {
+          asked.push(d.options.at(-1)!.id);
+          s = choose(s, d.options.at(-1)!.id);
+        } else if (agnes) s = choose(s, "agnes");
+        else if (mine && d?.kind === "o:dilemma") s = choose(s, side);
+        else s = choose(s);
+      }
+      expect(asked).toEqual(["2", "1"]);
+      expect(
+        s.players.find((p) => p.oripathy!.entrepreneur === "agnes")!.oripathy!
+          .markers,
+      ).toBe(3);
+    },
+  );
   it("艾格尼丝第 3 回合 B 战术：付 2 源石，移除一个影响力后只放置一个", () => {
     let s = fixture(3, true);
     const p = s.players[0];
@@ -557,6 +587,133 @@ describe("企业家时机与计分", () => {
     expect(s.players[0].wallet.ore).toBe(ore - 2);
     expect(kinds.filter((k) => k === "place")).toHaveLength(1);
     expect(kinds.filter((k) => k === "remove")).toHaveLength(1);
+  });
+  // 每个回合先 A 后 B，1 表示牌底印有本回合使用状态格。
+  for (const [who, ids, markers] of [
+    ["thiago", [1346, 1347, 1348, 1349], "00000011"],
+    ["agnes", [1406, 1400, 1399, 1398], "11110101"],
+    ["paul", [1381, 1382, 1383, 1384], "11101100"],
+    ["martin", [1386, 1387, 1388, 1389], "11001111"],
+    ["pioneer", [1393, 1392, 1391, 1390], "00000000"],
+  ] as const) {
+    ids.forEach((id, index) => {
+      for (const side of ["A", "B"] as const) {
+        const round = index * 2 + 1;
+        it(`${who} ${round}${side} 牌面、选择和使用标记一致`, () => {
+          let s = fixture(3, true);
+          s.round = round;
+          Object.assign(s.players[0].oripathy!, {
+            entrepreneur: who,
+            dilemmas: [],
+            markers: 0,
+          });
+          s = effect(s, [step("o:dilemma")]);
+          expect(s.decision?.options.find((v) => v.id === side)?.image).toBe(
+            `/assets/oripathy/${id}${side === "B" ? "-back" : ""}.webp`,
+          );
+          s = choose(s, side);
+          expect(s.players[0].oripathy!.dilemmas).toEqual([
+            {
+              round,
+              side,
+              marker: markers[index * 2 + Number(side === "B")] === "1",
+              used: false,
+            },
+          ]);
+        });
+      }
+    });
+  }
+  it("旧版收尾停在仅有完成按钮时，续玩补回可用的一指令战术", () => {
+    const start = fixture(3, true);
+    start.phase = "cleanup";
+    Object.assign(start.players[0].oripathy!, {
+      entrepreneur: "agnes",
+      markers: 1,
+      dilemmas: [{ round: 5, side: "B", used: false, marker: true }],
+    });
+    const { legacyCards032: _, ...saved } = effect(
+      { ...start, legacyCards032: true },
+      [step("o:entrepreneur-cleanup")],
+    );
+    expect(saved.decision?.options.map((v) => v.id)).toEqual(["done"]);
+    expect(
+      applyCommand(saved, "p0", { type: "choose", optionId: "tactical" })
+        .decision?.kind,
+    ).toBe("o:cleanup-tactical");
+    expect(saved.decision?.options).toHaveLength(1);
+  });
+  it("收尾发动 1B 当场移除，不遗留到下一回合", () => {
+    let s = fixture(3, true);
+    s.phase = "cleanup";
+    Object.assign(s.players[0].oripathy!, {
+      entrepreneur: "agnes",
+      markers: 1,
+      dilemmas: [
+        { round: 1, side: "B", used: false, marker: true },
+        { round: 5, side: "B", used: false, marker: true },
+      ],
+    });
+    s = choose(
+      choose(effect(s, [step("o:entrepreneur-cleanup")]), "tactical"),
+      "1",
+    );
+    for (let i = 0; i < 2; i++) {
+      expect(s.decision?.kind).toBe("place");
+      s = choose(s);
+    }
+    expect(s.decision?.kind).toBe("remove");
+    expect(
+      s.scheduled.some((v) => v.step.data?.source === "第 1 回合战术"),
+    ).toBe(false);
+  });
+  it.each([0, 1, 2])(
+    "艾格尼丝 5B 收尾持有 %i 指令时，仅消费一枚且不重复已用战术",
+    (markers) => {
+      let s = fixture(3, true);
+      Object.assign(s.players[0].oripathy!, {
+        entrepreneur: "agnes",
+        markers,
+        dilemmas: [
+          { round: 1, side: "A", used: false, marker: true },
+          { round: 5, side: "B", used: true, marker: true },
+        ],
+      });
+      s = effect(s, [step("o:entrepreneur-cleanup")]);
+      expect(
+        s.decision?.options.some((o) => o.id === "tactical") ?? false,
+      ).toBe(markers > 0);
+      if (!markers) return;
+      s = choose(s, "tactical");
+      expect(s.decision?.options.map((o) => o.id)).toEqual(["1"]);
+      s = choose(s, "1");
+      expect(s.players[0].oripathy!.markers).toBe(markers - 1);
+      expect(s.decision?.kind).toBe("place");
+      s = choose(s);
+      s.players[0].oripathy!.markers = 2;
+      s = effect(s, [step("o:entrepreneur-cleanup")]);
+      expect(
+        s.decision?.options.some((o) => o.id === "tactical") ?? false,
+      ).toBe(false);
+    },
+  );
+  it.each([
+    [1, 1],
+    [5, 2],
+    [7, 2],
+  ])("拓荒企业家 %iB 依图标放置 %i 枚影响力", (round, count) => {
+    let s = fixture(3, true);
+    Object.assign(s.players[0].oripathy!, {
+      entrepreneur: "pioneer",
+      dilemmas: [],
+    });
+    s = effect(s, [step("o:dilemma-at", { round, side: "B" })]);
+    let placements = 0;
+    for (let i = 0; s.decision && i < 20; i++) {
+      if (s.decision.kind === "place") placements++;
+      s = choose(s);
+    }
+    expect(placements).toBe(count);
   });
   it("艾格尼丝第 5 回合 A 方案没有战术：不占标记、不给战术行动，B 方案才有收尾战术", () => {
     const pick = (side: "A" | "B") => {
@@ -584,7 +741,7 @@ describe("企业家时机与计分", () => {
     expect(dilemmaDescription("agnes", 5, "A")).toBe(
       "A 方案 · 影响力终局奖励与城市移动",
     );
-    expect(dilemmaDescription("agnes", 5, "B")).toBe("B 方案 · 收尾战术");
+    expect(dilemmaDescription("agnes", 5, "B")).toContain("支付 1 指令");
     expect(dilemmaDescription("agnes", 1, "B")).toBe(
       "B 方案 · 取得指令，解锁部署战术",
     );
@@ -692,6 +849,28 @@ describe("企业家时机与计分", () => {
     expect(pick.decision!.title).toBe(
       "基金投资：掷出 5、5、2，选择要发动的点数效果（2 颗 5 点算一个选项；现有 1 声望）",
     );
+  });
+  it.each([
+    [1, 1],
+    [5, 2],
+    [7, 2],
+  ])("拓荒企业家第 %i 回合 B 按牌面放置 %i 个影响力", (round, count) => {
+    let s = fixture();
+    s.players[0].oripathy!.entrepreneur = "pioneer";
+    const placed = (v: GameState) =>
+      Object.values(v.sites)
+        .flatMap((site) => site.slots)
+        .filter((owner) => owner === "p0").length;
+    const before = placed(s);
+    s = effect(s, [step("o:dilemma-at", { round, side: "B" })]);
+    for (let n = 0; s.decision; n++) {
+      expect(n).toBeLessThan(20);
+      s =
+        s.decision.kind === "place"
+          ? choose(s, s.decision.options.find((o) => o.id !== "skip")!.id)
+          : choose(s);
+    }
+    expect(placed(s) - before).toBe(count);
   });
   it("拓荒企业家的标记转化为至纯源石，消耗后归还供应", () => {
     let s = fixture();
@@ -822,21 +1001,28 @@ describe("官方牌面时机、费用与抉择覆盖", () => {
       s.log.some((v) => v.text.includes(`城市所在的 ${city} 没有空位`)),
     ).toBe(true);
   });
-  it.each(["A", "B"])("保罗第三回合 %s：岩蹄四级仍只放普通影响力", (side) => {
-    let s = fixture();
-    const e = s.players[0].oripathy!;
-    e.entrepreneur = "paul";
-    e.dilemmas = [
-      { round: 3, side: side as "A" | "B", used: false, marker: true },
-    ];
-    s = effect(s, [step("o:security-fourth")]);
-    expect(s.decision!.kind).toBe("o:normal-place");
-    const target = s.decision!.options[0].id;
-    s = choose(s, target);
-    expect(s.players[0].oripathy!.gangSlots).toEqual([]);
-    const [site, index] = target.split(":");
-    expect(s.sites[site].slots[Number(index)]).toBe("p0");
-  });
+  it.each(["A", "B"])(
+    "保罗第三回合 %s：岩蹄四级替换时仍只用普通影响力",
+    (side) => {
+      let s = fixture();
+      const e = s.players[0].oripathy!;
+      e.entrepreneur = "paul";
+      e.dilemmas = [
+        { round: 3, side: side as "A" | "B", used: false, marker: true },
+      ];
+      s = effect(s, [step("o:security-fourth")]);
+      // Two-arrow icon: an opponent's influence is replaced, not one added.
+      expect(s.decision!.kind).toBe("replace");
+      const target = s.decision!.options.find((v) => {
+        const [site, index] = v.id.split(":");
+        return s.sites[site].slots[Number(index)] === "p1";
+      })!.id;
+      s = choose(s, target);
+      expect(s.players[0].oripathy!.gangSlots).toEqual([]);
+      const [site, index] = target.split(":");
+      expect(s.sites[site].slots[Number(index)]).toBe("p0");
+    },
+  );
   it("普通标记耗尽时岩蹄四级仍可移动安保，不凭空放置帮派", () => {
     let s = fixture();
     s.players[0].oripathy!.entrepreneur = "paul";
@@ -844,6 +1030,8 @@ describe("官方牌面时机、费用与抉择覆盖", () => {
     const site = s.board.roads[0].id;
     s.oripathy!.security = [`${site}:0`];
     s = effect(s, [step("o:security-fourth")]);
+    expect(s.decision!.kind).toBe("replace");
+    s = choose(s, s.decision!.options.find((o) => o.id !== `${site}:0`)!.id);
     expect(s.decision!.kind).toBe("o:security-shift");
     expect(s.players[0].oripathy!.gangSlots).toEqual([]);
   });
@@ -1229,7 +1417,7 @@ describe("官方牌面时机、费用与抉择覆盖", () => {
       s = settle(s);
       if (cardId.endsWith("blue")) expect(s.players[0].wallet.cash).toBe(124);
       else if (cardId.endsWith("yellow"))
-        expect(s.players[0].wallet.score).toBe(2);
+        expect(s.players[0].wallet).toMatchObject({ prime: 12, score: 0 });
       else
         expect(
           Object.values(s.sites)
@@ -1241,7 +1429,7 @@ describe("官方牌面时机、费用与抉择覆盖", () => {
       s = settle(choose(s, "p1"));
       if (cardId.endsWith("blue")) expect(s.players[1].wallet.cash).toBe(112);
       else if (cardId.endsWith("yellow"))
-        expect(s.players[1].wallet.score).toBe(1);
+        expect(s.players[1].wallet).toMatchObject({ prime: 11, score: 0 });
     },
   );
   it("拓荒企业家与多萝西同时生效时，一个被移除的普通标记只能选择一个去向", () => {

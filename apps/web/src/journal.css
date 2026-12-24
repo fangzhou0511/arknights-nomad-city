@@ -500,6 +500,21 @@
   min-height: 0;
   flex-direction: column;
 }
+.journal-pager {
+  display: flex;
+  gap: 6px;
+}
+.journal-pager button {
+  padding: 4px 10px;
+  min-height: 30px;
+  border: 1px solid #90734e;
+  color: #f7e6c5;
+  background: #4a392b;
+  font-size: 12px;
+}
+.journal-pager button:disabled {
+  opacity: 0.52;
+}
 .journal-jump {
   position: absolute;
   bottom: 10px;

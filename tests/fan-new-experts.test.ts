@@ -78,11 +78,39 @@ it("专属企业为第五家；未开放时不占对手标记，直接提升和�
     undefined,
   ]);
 });
+it.each(["A", "B"])("伊万 1%s 先特派，再从更新后的手牌选角色", (side) => {
+  let s = pick(pick(start(), "fan-ivan"), "fan-emma");
+  while (
+    s.decision &&
+    !(s.decision.kind === "o:dilemma" && s.decision.playerId === "c")
+  )
+    s = pick(s, ids(s)[0]);
+  s = pick(s, side);
+  expect(s.decision?.kind).toBe("operative-draw");
+  const score = pick(structuredClone(s), "score");
+  expect(score.decision?.kind).toBe("fan-role-pick");
+  expect(ids(score)).toEqual(score.players[2].hand);
+  const recruit = ids(s).find((id) => id !== "score")!;
+  s = pick(s, recruit);
+  expect(s.decision?.kind).toBe("operative-retire");
+  const retired = ids(s)[0];
+  s = pick(s, retired);
+  expect(s.decision?.kind).toBe("fan-role-pick");
+  expect(ids(s)).toEqual(s.players[2].hand);
+  expect(ids(s)).toContain(recruit);
+  expect(ids(s)).not.toContain(retired);
+  const player = pick(s, recruit).players[2];
+  if (side === "A") expect(player.singleCovered).toContain(recruit);
+  else expect(player.persistent.map((r) => r.roleId)).toContain(recruit);
+});
 it("互利共赢开放专属企业，1B只安装不发动，盖牌和特派不冲突", () => {
   const s = table("B", "B"),
     c = s.players[1].exclusiveCompany!;
   expect(s.players.map((v) => v.enterprise[c])).toEqual([0, 2, 0]);
   expect(s.players[2].persistent[0].roleId).toBe("cannott");
+  expect(projectView(s, "a").players[2].persistent[0].sourceLabel).toBe(
+    "历法角色",
+  );
   expect(counts(s)).toEqual([0, 0, 0]);
   expect(s.players[2].wallet.score).toBeGreaterThan(0);
 });
@@ -287,13 +315,97 @@ it("在光明中行 · 展示仅本人和教宗可读，下一次特殊行动不
   const seen = (id: string) =>
     projectView(s, id).log.some((l) => l.text.includes("向教宗展示 锡人"));
   expect([seen("a"), seen("b"), seen("c")]).toEqual([true, false, true]);
+  expect(
+    pick(structuredClone(s), "keep").players[0].persistent[0],
+  ).toMatchObject({ sourceLabel: "在光明中行", sourceShort: "光明" });
+  const scores = s.players.map((p) => p.wallet.score);
   s = pick(s, "point");
+  // The point goes to Ivan (the Pope), not to the player who showed the card.
+  expect(s.players.map((p) => p.wallet.score)).toEqual([
+    scores[0],
+    scores[1],
+    scores[2] + 1,
+  ]);
   s.players[2].revelation!.count = 9;
   s = act(s, "expert:dilemma:7:quick");
   expect(counts(s)[2]).toBe(4);
-  s = pick(act(s, "expert:convert-special"), "expert:dilemma:5:main");
+  const old = applyCommand(s, "c", {
+    type: "ability",
+    action: "convert-special",
+  });
+  expect(old.decision?.kind).toBe("convert-special");
+  expect(pick(old, "expert:dilemma:5:main").decision?.kind).toBe("fan-sermon");
+  s = act(s, "quick-special:expert:dilemma:5:main");
+  expect(s.decision?.kind).toBe("fan-sermon");
   expect(s.mainDone).toBe(false);
   expect(s.players[2].revelation?.quick).toBeFalsy();
+});
+it("光明转换「意义」只算对手的启示，自己的不算", () => {
+  const quick = "quick-special:expert:dilemma:5:main";
+  let s = table();
+  s.active = 2;
+  add(s, 2, 5, "B");
+  add(s, 2, 7, "B");
+  s.players[0].revelation!.count = 1;
+  s.players[1].revelation!.count = 1;
+  s.players[2].revelation!.count = 9;
+  s = act(s, "expert:dilemma:7:quick");
+  expect(counts(s)).toEqual([1, 1, 4]);
+  expect(actions(s).map((a) => a.id)).not.toContain(quick);
+  expect(actions({ ...s, legacyFan: true }).map((a) => a.id)).toContain(quick);
+  s.players[0].revelation!.count = 2;
+  expect(actions(s).map((a) => a.id)).toContain(quick);
+  expect(act(s, quick).decision?.kind).toBe("fan-sermon");
+});
+it("光明直接列出可用的样式和企业家特殊行动，共用一次转换", () => {
+  let s = table();
+  s.active = 2;
+  add(s, 2, 5, "A");
+  add(s, 2, 7, "B");
+  const p = s.players[2];
+  p.revelation!.count = 9;
+  p.claims = ["military", "military", "relay", "mobilize", "composite"].map(
+    (patternId) => ({
+      patternId,
+      uses: patternId === "composite" ? 0 : -1,
+      cooldown: patternId === "mobilize" ? 1 : 0,
+    }),
+  );
+  s = act(s, "expert:dilemma:7:quick");
+  const list = actions(s);
+  expect(
+    list
+      .filter((a) => a.quickBadge === "光明" && a.group === "quick")
+      .map((a) => a.id)
+      .sort(),
+  ).toEqual(["quick-special:expert:dilemma:5:main", "quick-special:military"]);
+  expect(
+    list.some((a) =>
+      [
+        "expert:convert-special",
+        "special:military",
+        "expert:dilemma:5:main",
+      ].includes(a.id),
+    ),
+  ).toBe(false);
+  expect(() =>
+    applyCommand(s, "c", {
+      type: "ability",
+      action: "convert-special",
+      optionId: "mobilize",
+    }),
+  ).toThrow();
+  const quick = list.find((a) => a.id === "quick-special:military")!.command;
+  s = applyCommand(s, "c", quick);
+  expect(s.players[2].claims[0].cooldown).toBe(1);
+  expect(s.players[2].revelation!.quick).toBeFalsy();
+  expect(counts(s)[2]).toBe(4);
+  while (s.decision) s = pick(s, ids(s)[0]);
+  expect(s.mainDone).toBe(false);
+  expect(actions(s).find((a) => a.id === "expert:dilemma:5:main")?.group).toBe(
+    "main",
+  );
+  expect(() => applyCommand(s, "c", quick)).toThrow();
 });
 it("第三、七回合合作标记不重复，收尾分别选择", () => {
   let s = table();

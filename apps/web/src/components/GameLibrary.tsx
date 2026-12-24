@@ -123,7 +123,7 @@ export function GameLibrary({
                   <ol aria-label="终局得分">
                     {game.scores.map((s, i) => (
                       <li key={i} data-mine={s.mine || undefined}>
-                        {i + 1}. {s.name} <b>{s.total}</b>
+                        {s.rank}. {s.name} <b>{s.total}</b>
                       </li>
                     ))}
                   </ol>

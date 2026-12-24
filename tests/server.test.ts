@@ -1387,6 +1387,28 @@ describe("我的对局", () => {
         { name: "甲", mine: true, total: 21 },
       ],
     });
+    const [a, b] = room.game.players;
+    room.game.finalScores[0].total = 34;
+    a.wallet.cash = 2;
+    b.wallet.cash = 3;
+    a.wallet.prime = 4;
+    b.wallet.prime = 1;
+    const standings = async () => {
+      app.store.save(room);
+      return (await post(url + "/api/games", { seats: [seats[0]] })).body
+        .games[0].scores;
+    };
+    expect(await standings()).toMatchObject([
+      { name: "丙", rank: 1 },
+      { name: "甲", rank: 2 },
+    ]);
+    a.wallet.cash = 3;
+    expect(await standings()).toMatchObject([
+      { name: "甲", rank: 1 },
+      { name: "丙", rank: 2 },
+    ]);
+    b.wallet.prime = 4;
+    expect(await standings()).toMatchObject([{ rank: 1 }, { rank: 1 }]);
   });
   it("一次最多查询 20 个", async () => {
     const { url } = await start();

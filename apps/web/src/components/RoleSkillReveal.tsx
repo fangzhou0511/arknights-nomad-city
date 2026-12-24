@@ -47,7 +47,7 @@ export function RoleSkillReveal({ game }: { game: PlayerView }) {
     element.showPopover?.();
     const timer = setTimeout(
       () => setQueue((items) => items.filter((item) => item.id !== current.id)),
-      3200,
+      1700,
     );
     return () => {
       clearTimeout(timer);
@@ -74,6 +74,7 @@ export function RoleSkillReveal({ game }: { game: PlayerView }) {
         data-role={role.id}
         style={{ "--skill-seat": PLAYER_COLORS[actor.seat] } as CSSProperties}
       >
+        <div className="skill-print" aria-hidden="true" style={{backgroundImage:`url("${assetUrl(role.image)}")`}}/>
         <div
           className={`role-skill-portrait ${role.id === "dorothy" ? "portrait-dorothy" : ""}`}
           aria-hidden="true"

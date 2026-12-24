@@ -126,6 +126,84 @@ describe("规则引擎", () => {
       expect(s.players[1].wallet.score).toBe(3);
     }
   });
+  it.each([{}, { expansion: true }, { oripathy: true }])(
+    "双人后手落城后、缩手前可在红区航道放置一次或跳过 %j",
+    (config) => {
+      let s = createGame(
+        [
+          { id: "a", name: "甲" },
+          { id: "b", name: "乙" },
+        ],
+        { ...config, seed: 42, first: 1 },
+      );
+      const landed: string[] = [];
+      for (let i = 0; i < 40 && s.decision?.kind !== "place"; i++) {
+        if (s.decision?.kind === "initial-node") {
+          landed.push(s.decision.playerId);
+          expect(
+            projectView(s, s.decision.playerId).influencePlacements,
+          ).toEqual([]);
+          expect(() =>
+            applyCommand(s, s.decision!.playerId, {
+              type: "main",
+              action: "deploy",
+            }),
+          ).toThrow();
+        }
+        s = choose(s);
+      }
+      expect(landed).toEqual(["b", "a"]);
+      const d = s.decision!;
+      expect(d.kind).toBe("place");
+      expect(d.playerId).toBe("a");
+      expect(d.title).toContain("后手");
+      expect(projectView(s, "b").actions).toEqual([]);
+      const targets = d.options.map((o) => o.target);
+      const red = s.board.nodes.find((n) => n.tier === "red")!;
+      const road = s.board.roads.find((r) => r.nodes.includes(red.id))!;
+      expect(targets).toContain(road.id);
+      expect(targets).not.toContain(red.id);
+      expect(targets).toContain(s.players[0].city);
+      expect(targets).not.toContain(s.players[1].city);
+      for (const node of [red.id, s.players[1].city!])
+        expect(() =>
+          applyCommand(s, "a", { type: "choose", optionId: node + ":0" }),
+        ).toThrow();
+      const placed = choose(s, d.options.find((o) => o.target === road.id)!.id);
+      expect(placed.sites[road.id].slots).toContain("a");
+      expect(d.options.some((o) => o.id === "skip")).toBe(true);
+      const passed = choose(s, "skip");
+      expect(
+        Object.values(passed.sites)
+          .flatMap((site) => site.slots)
+          .filter(Boolean),
+      ).toEqual([]);
+      for (const result of [placed, passed]) {
+        if (s.expansion) expect(result.decision?.kind).toBe("trim");
+        else expect(result.phase).toBe("select");
+      }
+      if (!s.expansion) {
+        d.options = d.options.filter((o) => o.id !== "skip");
+        d.title = "放置影响力 · 剩 1 次";
+        expect(projectView(s, "a", { historical: true }).decision?.title).toBe(
+          d.title,
+        );
+        expect(projectView(s, "a").decision?.title).toContain("后手");
+        expect(
+          applyCommand(s, "a", { type: "choose", optionId: "skip" }).phase,
+        ).toBe("select");
+        expect(d.options.some((o) => o.id === "skip")).toBe(false);
+      }
+    },
+  );
+  it.each([3, 4])("%i 人初始落城不会额外放置影响力", (count) => {
+    const s = fixture(count);
+    expect(
+      Object.values(s.sites)
+        .flatMap((site) => site.slots)
+        .filter(Boolean),
+    ).toEqual([]);
+  });
   it("指定起始席位后，开局顺序、起始资金与两人后手补偿都从该席位算起", () => {
     const seats = (n: number) =>
       Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `玩家${i}` }));

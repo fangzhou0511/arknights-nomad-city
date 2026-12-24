@@ -40,6 +40,9 @@ for (const [count, reduce] of [
     await page.reload();
     const fog = page.locator(".originium-fog");
     await expect(fog).toHaveClass(/is-sealed/);
+    await expect(fog.locator(".originium-opening")).toHaveText(
+      `第 ${redZoneOpensAt(count)} 回合开放 · 航道可用`,
+    );
     await expect(fog).toHaveAttribute(
       "data-opens-at",
       String(redZoneOpensAt(count)),

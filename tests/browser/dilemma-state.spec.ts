@@ -40,6 +40,7 @@ async function seedExperts(page: Page, id: string) {
       dilemmas: [
         { round: 1, side: "A", marker: true, used: true },
         { round: 3, side: "B", marker: true, used: false },
+        { round: 5, side: "B", marker: true, used: false },
       ],
     };
     room.revision++;
@@ -154,6 +155,22 @@ test("抉择牌标出可用、已使用与持续效果，自己可用的牌能�
   await page.getByRole("button", { name: /感染者档案/ }).click();
   await dossier.getByRole("button", { name: /拓荒朋友 1/ }).click();
   await expect(slot("used")).toHaveCount(1);
+  const card = dossier.getByAltText("第 5 回合 B 方案牌面");
+  await expect(card).toHaveAttribute("src", /^blob:/);
+  const src = await card.getAttribute("src");
+  expect(
+    await card.evaluate(async (img: HTMLImageElement) => {
+      await img.decode();
+      return img.naturalWidth;
+    }),
+  ).toBe(1200);
+  await card.click();
+  const enlarged = page.locator(`img[src="${src}"]`).last();
+  await expect(page.locator(`img[src="${src}"]`)).toHaveCount(2);
+  await enlarged.screenshot({
+    path: `test-results/${info.project.name}-task-force.png`,
+  });
+  await page.keyboard.press("Escape");
   await expect(dossier.getByRole("button", { name: /去使用/ })).toHaveCount(0);
   await expect(dossier.locator(".dossier-counter-note").first()).toContainText(
     "支付 2 指令",

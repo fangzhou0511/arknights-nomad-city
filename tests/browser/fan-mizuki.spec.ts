@@ -1,7 +1,16 @@
+import { catalogue } from "../../apps/web/src/diy.ts";
 import { test, expect } from "./fixtures/test.ts";
 import { fixture } from "./fixtures/table.ts";
 import { RoomStore, type Room } from "../../apps/server/src/store.ts";
 import { applyCommand, createGame } from "../../packages/rules/src/engine.ts";
+
+// MOD rooms admit only browsers that installed the cards (v0.32.0).
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(
+    (pack) => localStorage.setItem("nomad:diy:1", JSON.stringify([pack])),
+    catalogue,
+  );
+});
 
 function mizukiGame(room: Room) {
   room.fanCards = ["entrepreneur-mizuki"];
@@ -37,7 +46,14 @@ test("水月 · 离图时在指令卡建设，感染者档案可查设施", asyn
       { round: 7, side: "B", used: false, marker: true },
     ];
     me.instructions = {
-      3: { roles: [], resources: [], owners: [], spent: [], facilities: [] },
+      // A blue facility was inverted and removed earlier this round.
+      3: {
+        roles: [],
+        resources: [],
+        owners: [],
+        spent: ["blue"],
+        facilities: [],
+      },
       7: {
         roles: [],
         resources: [],
@@ -82,6 +98,9 @@ test("水月 · 离图时在指令卡建设，感染者档案可查设施", asyn
     await item.scrollIntoViewIfNeeded();
     await expect(item).toBeVisible();
     await expect(dossier).toContainText("移动城市离图");
+    const spent = dossier.getByText("本回合已用颜色 · 蓝");
+    await spent.scrollIntoViewIfNeeded();
+    await expect(spent).toBeInViewport({ ratio: 1 });
     await expect(dossier.locator(".instruction-stock strong")).toHaveText([
       "进食",
       "进食",

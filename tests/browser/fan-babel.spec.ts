@@ -1,7 +1,16 @@
+import { catalogue } from "../../apps/web/src/diy.ts";
 import { test, expect } from "./fixtures/test.ts";
 import { fixture } from "./fixtures/table.ts";
 import { RoomStore } from "../../apps/server/src/store.ts";
 import { createGame, applyCommand } from "../../packages/rules/src/engine.ts";
+
+// MOD rooms admit only browsers that installed the cards (v0.32.0).
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(
+    (pack) => localStorage.setItem("nomad:diy:1", JSON.stringify([pack])),
+    catalogue,
+  );
+});
 
 test("巴别塔 · 锁定提示、私密库存与持有人设施入口", async ({ page }, info) => {
   const { id } = await fixture(page, "actions", 3);

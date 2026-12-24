@@ -1,7 +1,7 @@
 /** Shared clocks keep the visual finish and the interaction lock in step. */
 export const ENTRY_MOTION = {
   intro: 1800,
-  settle: 180,
+  settle: 300,
   reveal: 900,
   scene: 780,
   reduced: 120,

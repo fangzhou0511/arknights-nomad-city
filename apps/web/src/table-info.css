@@ -838,6 +838,51 @@
   background: #f4ead2;
   border-radius: 7px;
 }
+.lasting-source {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  white-space: nowrap;
+  border-radius: 2px;
+  background: #193c67;
+  color: #ffda81;
+  padding: 2px 9px 2px 6px;
+  font:
+    700 14px/20px system-ui,
+    sans-serif;
+  letter-spacing: 0.04em;
+  box-shadow: inset 3px 0 #d8962f;
+}
+.lasting-source::before {
+  content: "◆";
+  font-size: 0.75em;
+  margin: 0 5px 0 2px;
+}
+.lasting-popover h4 .lasting-source,
+.persistent-role .lasting-source {
+  margin-left: 8px;
+}
+.lasting-chip[data-sourced] {
+  padding-left: 0;
+  background: #193c67;
+  color: #fff;
+}
+.lasting-chip .lasting-source,
+.dilemma-tip header > [data-state="source"] {
+  background: #ffcf65;
+  color: #172e50;
+  font-weight: 800;
+}
+.lasting-chip .lasting-source {
+  padding: 0 3px;
+  border-radius: 1px 0 0 1px;
+  font: inherit;
+  letter-spacing: normal;
+  box-shadow: none;
+}
+.lasting-chip .lasting-source::before {
+  content: none;
+}
 .lasting-chip:hover,
 .lasting-chip[aria-expanded="true"] {
   filter: brightness(1.18);
@@ -1436,6 +1481,19 @@
   margin-left: 0;
 }
 
+/* Let the wallet wrap as a unit on short landscape screens. */
+.build-picker h3:has(.payment-wallet) {
+  flex-wrap: wrap;
+  white-space: nowrap;
+}
+@media (max-height: 500px) {
+  .build-picker .payment-wallet {
+    margin-left: 0;
+  }
+  .build-picker .payment-wallet .player-stock-strip {
+    gap: 6px;
+  }
+}
 /* Your resources beside the payment step: plain icons and counts. */
 .payment-wallet {
   margin-left: 10px;
@@ -1622,6 +1680,10 @@
 .dilemma-tip header > [data-state="passive"] {
   color: #deebff;
   background: #384b62;
+}
+.lasting-tip-status {
+  margin: 0 0 6px;
+  line-height: 1.6;
 }
 .dilemma-tip small {
   display: block;

@@ -1,0 +1,384 @@
+/* 集结桌：铜边木质控制栏与纸质档案 */
+.assembly-table .room-recruitment {
+  --recruit-line: #af8e55;
+  border: 1px solid #94734880;
+  border-left: 3px solid #bd9152;
+  background: linear-gradient(100deg, #493827ef, #2b241eef 55%, #35291fee);
+  color: #efd7a8;
+}
+.assembly-table .room-recruitment-heading > span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.assembly-table .room-recruitment-heading svg {
+  color: #e9b76e;
+}
+.assembly-table .room-recruitment-heading button.subtle-button {
+  color: #e6cca1;
+  border-left: 1px solid #bc9b6559;
+  padding-inline: 1em;
+}
+.assembly-table .room-recruitment-heading button:hover {
+  background: #8e3726;
+  color: white;
+}
+.assembly-table .room-recruitment .recruitment-options {
+  --recruit-muted: #cebd9c;
+  color: #f2e1c1;
+}
+.assembly-lobby .room-recruitment .recruitment-visibility input {
+  appearance: none;
+  cursor: pointer;
+  width: 40px;
+  height: 22px;
+  border: 1px solid #b9985b;
+  border-radius: 12px;
+  background: #201a15;
+  margin: 0;
+}
+.assembly-lobby .recruitment-visibility input::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  margin: 3px;
+  background: linear-gradient(#ffe9af, #c09b5f);
+  transition: transform 0.18s ease;
+}
+.assembly-lobby .recruitment-visibility input:checked {
+  background: #a1402e;
+}
+.assembly-lobby .recruitment-visibility input:checked::before {
+  transform: translateX(18px);
+}
+.app-shell:not(.phone-layout) .assembly-lobby .room-recruitment select {
+  color: #f8e3bb;
+  background: #2b221b;
+  border: 1px solid #b59661aa;
+  cursor: pointer;
+  font-size: 12px;
+  padding-inline: 10px;
+}
+.assembly-table .room-recruitment .recruit-error {
+  color: #ffab83;
+}
+.assembly-lobby .assembly-dossier {
+  --edge: clamp(14px, 1.25vw, 21px);
+  background: linear-gradient(115deg, #f9efdc, #e8d5b0);
+  border: 1px solid #b9985f;
+  box-shadow:
+    0 0 0 4px #322719,
+    0 0 0 5px #a5875159,
+    8px 12px 34px #0d07074d;
+  padding: var(--edge);
+}
+.assembly-dossier .dossier-heading {
+  padding-bottom: 13px;
+  border-top: 3px double #977449;
+  padding-top: 10px;
+}
+.assembly-dossier .dossier-heading h2 {
+  font-size: clamp(20px, 1.35vw, 24px);
+  margin-top: 5px;
+  letter-spacing: 0.04em;
+}
+.assembly-dossier .dossier-heading > span:last-child {
+  font:
+    bold 12px Georgia,
+    serif;
+  letter-spacing: 0.04em;
+  color: #953726;
+  top: 14px;
+  border: 3px double currentColor;
+  padding: 3px 6px;
+  transform: rotate(6deg);
+}
+.assembly-dossier .dossier-map {
+  background: #53432d;
+  height: clamp(100px, 16dvh, 192px);
+}
+.assembly-dossier .dossier-map img {
+  filter: sepia(0.55) brightness(0.62);
+  object-position: center;
+}
+.dossier-map svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 1px 1px #181008);
+}
+.assembly-dossier .dossier-map > span {
+  color: #ffebbe;
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+.assembly-dossier .dossier-map > i::after {
+  content: "✥";
+  color: #f7dea6;
+  position: absolute;
+  right: 6px;
+  top: 3px;
+  font-size: 23px;
+  text-shadow: 1px 1px 2px black;
+}
+.assembly-dossier .dossier-facts {
+  margin: 10px 0 15px;
+}
+.assembly-dossier .dossier-facts > div {
+  font-size: 12px;
+  padding: 8px 0;
+  gap: 6px;
+  border-bottom: 1px solid #987d5242;
+}
+.assembly-dossier .dossier-facts dt {
+  color: #6e5635;
+  flex-shrink: 0;
+}
+.assembly-dossier .dossier-invitation {
+  padding: 14px;
+  border: 1px solid #402a1c;
+  outline: 1px dashed #ccb17a8f;
+  outline-offset: -6px;
+  background: linear-gradient(125deg, #483726, #2d241d);
+}
+.assembly-dossier .dossier-invitation > span,
+.assembly-dossier .dossier-invitation > small {
+  color: #d8c29e;
+}
+.assembly-dossier .dossier-invitation > strong {
+  color: #f6dfad;
+  margin: 4px 0 10px;
+  font:
+    600 26px Consolas,
+    monospace;
+}
+.assembly-lobby .dossier-invitation button.secondary-button {
+  color: #fff1dc;
+  background: #993a27;
+  border: 1px solid #c98460;
+  min-height: 38px;
+  padding-block: 8px;
+  justify-content: center;
+  gap: 18px;
+}
+.assembly-lobby .dossier-invitation button.secondary-button:hover {
+  background: #bc4e34;
+}
+@media (min-width: 1101px) {
+  .app-shell:not(.phone-layout) .assembly-lobby {
+    padding-block: clamp(14px, 2.5vh, 36px);
+    gap: clamp(22px, 2vw, 38px);
+    grid-template-columns: minmax(0, 1fr) clamp(254px, 19vw, 340px);
+  }
+  .assembly-lobby .assembly-seat.seat {
+    height: clamp(214px, 35dvh, 408px);
+  }
+  .assembly-lobby .assembly-heading {
+    margin-bottom: 16px;
+  }
+  .assembly-lobby .assembly-departure {
+    margin-top: 18px;
+    padding-block: 14px;
+  }
+  .assembly-lobby .assembly-journey {
+    margin-top: 14px;
+  }
+}
+@media (min-width: 1101px) and (max-height: 850px) {
+  .assembly-lobby .assembly-heading p,
+  .assembly-lobby .assembly-journey,
+  .assembly-dossier .dossier-invitation > small {
+    display: none;
+  }
+  .assembly-lobby .assembly-heading h1 {
+    margin-bottom: 0;
+  }
+  .assembly-lobby .assembly-dossier .dossier-facts > div {
+    padding: 5px 0;
+  }
+  .assembly-lobby .assembly-dossier .dossier-map {
+    height: 13vh;
+  }
+}
+.phone-layout .assembly-lobby .assembly-seats[data-capacity="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.phone-layout .assembly-lobby .assembly-seats[data-capacity="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+/* 邀请凭证 */
+.modal.invitation-window {
+  width: min(868px, calc(100vw - 32px));
+  background: linear-gradient(115deg, #f5e9d1, #ebdabc);
+}
+.invitation-window .invitation-pass {
+  display: grid;
+  grid-template-columns: 31% minmax(0, 1fr);
+  padding: 0;
+}
+.invitation-ticket {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 24px;
+  padding: 24px 20px;
+  background: linear-gradient(155deg, #4d3926, #251d16);
+  color: #f4dca8;
+  border-right: 1px dashed #cbab74;
+}
+.invitation-ticket .invitation-pass-heading {
+  display: grid;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  color: #daba81;
+  font-size: 11px;
+}
+.invitation-ticket .invitation-pass-code {
+  margin: 0;
+  flex-direction: column;
+  text-align: center;
+}
+.invitation-ticket .invitation-pass-code strong {
+  font-size: 30px;
+  letter-spacing: 4px;
+  color: #ffe5b1;
+}
+.invitation-ticket .invitation-pass-code small,
+.invitation-ticket .invitation-pass-code span,
+.invitation-ticket .invitation-seats > span {
+  color: #d9c6a0;
+  font-size: 12px;
+}
+.invitation-ticket .invitation-seats {
+  flex-direction: column;
+  border-bottom: 0;
+}
+.invitation-ticket .invitation-seats > div > span {
+  background: #231d17;
+}
+.invitation-controls {
+  min-width: 0;
+  padding: 20px 24px;
+}
+.invitation-controls > p,
+.invitation-controls > label {
+  font-size: 13px;
+  line-height: 1.65;
+  color: #644c30;
+  margin: 10px 0;
+}
+.invitation-controls .invitation-mode-tabs {
+  margin: 0 0 14px;
+  border-bottom: 1px solid #a07c4a;
+}
+.invitation-controls .invitation-mode-tabs button[aria-pressed="true"] {
+  background: #463525;
+  color: #ffe8ba;
+  border-bottom-color: #af4b31;
+}
+.invitation-controls .invitation-mode-tabs button[aria-pressed="true"] span {
+  color: #e3c898;
+}
+.invitation-controls .invitation-bot-style button[aria-checked="true"] {
+  background: #913623;
+  color: #fff0d8;
+  border-color: #6c2818;
+}
+.invitation-controls .invitation-bot-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(144px, 100%), 1fr));
+  gap: 4px;
+}
+.invitation-controls .invitation-bot-seat {
+  padding: 5px 6px;
+  gap: 4px;
+}
+.invitation-controls .invitation-bot-seat img {
+  width: 26px;
+  height: 34px;
+}
+.invitation-controls .invitation-bot-seat strong,
+.invitation-controls .invitation-bot-seat small {
+  font-size: 11px;
+}
+.invitation-controls .invitation-add-bot {
+  margin-bottom: 0;
+  padding: 10px 14px;
+}
+@media (max-width: 680px) {
+  .invitation-window .invitation-pass {
+    display: block;
+  }
+  .invitation-window .invitation-ticket {
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 12px;
+    gap: 6px;
+  }
+  .invitation-window .invitation-pass-heading,
+  .invitation-window .invitation-pass-code > img {
+    display: none;
+  }
+  .invitation-window .invitation-seats {
+    padding: 0;
+    justify-content: center;
+    border: 0;
+  }
+  .invitation-window .invitation-pass-code strong {
+    font-size: 22px;
+  }
+  .invitation-window .invitation-controls {
+    padding: 12px;
+  }
+}
+@media (max-height: 520px) {
+  .phone-layout .invitation-controls .invitation-bots > p {
+    display: none;
+  }
+  .phone-layout .invitation-controls .invitation-bot-style {
+    margin-top: 5px;
+  }
+  .phone-layout .invitation-controls .invitation-bot-style button {
+    padding: 4px 8px;
+  }
+  .phone-layout .invitation-controls .invitation-bot-style small {
+    margin-top: 2px;
+  }
+  .phone-layout .invitation-controls .invitation-bot-style legend {
+    margin-bottom: 2px;
+  }
+  .phone-layout .invitation-controls .invitation-add-bot {
+    margin-top: 6px;
+    padding-block: 4px;
+  }
+  .phone-layout .invitation-controls .invitation-mode-tabs {
+    margin-bottom: 6px;
+  }
+  .phone-layout .invitation-ticket .invitation-pass-code {
+    min-height: auto;
+  }
+  .phone-layout .invitation-ticket .invitation-pass-heading {
+    padding-bottom: 6px;
+  }
+  .phone-layout .invitation-ticket .invitation-seats {
+    padding-block: 4px;
+  }
+}
+@media (max-height: 520px) {
+  .invitation-window .invitation-pass-code > img {
+    display: none;
+  }
+  .invitation-window .invitation-ticket {
+    gap: 8px;
+    padding: 12px;
+  }
+  .invitation-window .invitation-controls {
+    padding: 10px 14px;
+  }
+  .invitation-window .invitation-mode-tabs button span {
+    display: none;
+  }
+}
