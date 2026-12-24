@@ -169,7 +169,7 @@ test("我的对局列出没打完的、历史对局和存档，都能打开", as
   try {
     const room = store.get(id)!;
     store.addSave(id, {
-      id: "slot-1",
+      id: "slot-" + id,
       round: 1,
       phase: "actions",
       createdAt: new Date().toISOString(),
@@ -179,7 +179,7 @@ test("我的对局列出没打完的、历史对局和存档，都能打开", as
       game: room.game!,
       seats: {},
     });
-    finished = `Z${id.slice(1)}`;
+    finished = (id.startsWith("Z") ? "Y" : "Z") + id.slice(1);
     const over = structuredClone(room);
     over.id = finished;
     over.game!.phase = "finished";
