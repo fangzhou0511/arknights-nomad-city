@@ -16,13 +16,7 @@ export type Rollback = {
   state: Omit<GameState, "log" | "rollback">;
 };
 
-const OPENERS: Command["type"][] = [
-  "main",
-  "special",
-  "role",
-  "ability",
-  "declare",
-];
+const OPENERS: Command["type"][] = ["main", "special", "ability", "declare"];
 
 /** Moved by choosing alone; everything else, the map included, counts. */
 const FREE: (keyof GameState)[] = [
@@ -40,17 +34,8 @@ const FREE: (keyof GameState)[] = [
   "extraOnly",
   "players",
 ];
-/** Of the one acting: the card turned up and the rights used up. */
-const FREE_SELF: (keyof Player)[] = [
-  "revealed",
-  "roleUsedThisTurn",
-  "played",
-  "coveredFlows",
-  "discard",
-  "fanDual",
-  "claims",
-  "oripathy",
-];
+/** Publicly revealing any covered card cannot be undone. */
+const FREE_SELF: (keyof Player)[] = ["claims", "oripathy"];
 
 function same(a: object, b: object, skip: string[]): boolean {
   const left = a as Record<string, unknown>,

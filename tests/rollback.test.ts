@@ -78,6 +78,27 @@ describe("返回行动选择", () => {
     expect(() => applyCommand(now, me, undo)).toThrow("不能返回行动选择");
   });
 
+  it("极境翻面后，即使还没拿资源也不能撤回暗牌", () => {
+    let s = createGame(SEATS, { seed: 1 });
+    for (let n = 0; s.phase !== "actions" || s.decision; n++) {
+      expect(n).toBeLessThan(300);
+      const options = s.decision!.options;
+      s = choose(s, options[1 % options.length].id);
+    }
+    const actor = s.players[s.active].id;
+    const other = s.players.find((p) => p.id !== actor)!.id;
+    const visible = (game: GameState) =>
+      projectView(game, other).players.find((p) => p.id === actor)!.selected;
+    expect(visible(s)).toBeNull();
+    const flipped = applyCommand(s, actor, { type: "role", mode: "strategy" });
+    expect(flipped.decision?.kind).toBe("least");
+    expect(visible(flipped)).toBe("elysium");
+    expect(projectView(flipped, actor).undo).toBeNull();
+    expect(() => applyCommand(flipped, actor, undo)).toThrow(
+      "不能返回行动选择",
+    );
+  });
+
   it("调度还没挪动时可以返回，挪过一枚就不能了", () => {
     const { s, me } = table();
     // One piece to move about, with room beside it.
@@ -160,6 +181,12 @@ describe("返回行动选择", () => {
         if (!s.rollback) continue;
         count++;
         expect(s.decision?.playerId).toBe(s.rollback.actor);
+        for (const [index, p] of s.players.entries()) {
+          const prior = s.rollback.state.players[index];
+          expect(p.revealed).toBe(prior.revealed);
+          expect(p.coveredFlows).toEqual(prior.coveredFlows);
+          expect(p.played).toEqual(prior.played);
+        }
         const back = applyCommand(s, s.rollback.actor, undo);
         expect(back.decision).toBeNull();
         expect(back.mainDone).toBe(s.rollback.state.mainDone);
