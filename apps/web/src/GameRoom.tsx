@@ -1,5 +1,5 @@
 import { assetUrl } from "./resource-media.ts";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   PLAYER_COLORS,
   PLAYER_SYMBOLS,
@@ -138,16 +138,18 @@ function JournalPager({
   version: number;
 }) {
   const [edges, setEdges] = useState({ first: true, last: true });
+  const measure = useCallback(() => {
+    const log = target.current;
+    if (!log) return;
+    const first = log.scrollTop <= 1;
+    const last = log.scrollTop + log.clientHeight >= log.scrollHeight - 1;
+    setEdges((old) =>
+      old.first === first && old.last === last ? old : { first, last },
+    );
+  }, [target]);
   useEffect(() => {
     const log = target.current;
     if (!log) return;
-    const measure = () => {
-      const first = log.scrollTop <= 1;
-      const last = log.scrollTop + log.clientHeight >= log.scrollHeight - 1;
-      setEdges((old) =>
-        old.first === first && old.last === last ? old : { first, last },
-      );
-    };
     const resize = new ResizeObserver(measure);
     resize.observe(log);
     const content = new MutationObserver(measure);
@@ -159,14 +161,16 @@ function JournalPager({
       resize.disconnect();
       content.disconnect();
     };
-  }, [target, version]);
+  }, [target, version, measure]);
   function turn(direction: number) {
     const log = target.current;
-    if (log)
-      log.scrollBy({
-        top: direction * Math.max(40, log.clientHeight - 42),
-        behavior: "instant",
-      });
+    if (!log) return;
+    log.scrollBy({
+      top: direction * Math.max(40, log.clientHeight - 42),
+      behavior: "instant",
+    });
+    // WebKit may dispatch scroll after the next tap.
+    measure();
   }
   return (
     <nav className="journal-pager" aria-label="拓荒日志翻页">

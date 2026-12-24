@@ -209,7 +209,7 @@ test("我的对局列出没打完的、历史对局和存档，都能打开", as
   const library = page.getByRole("dialog", { name: "我的对局" });
   await library.getByRole("tab", { name: /历史对局/ }).click();
   await expect(library.getByText(`房间 ${finished}`)).toBeVisible();
-  await expect(library.getByText("31")).toBeVisible();
+  await expect(library.getByText("31", { exact: true })).toBeVisible();
   await library.getByRole("tab", { name: /没打完/ }).click();
   await library.getByRole("button", { name: "存档 1" }).click();
   await expect(page.getByRole("dialog", { name: "存档" })).toBeVisible({
