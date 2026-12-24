@@ -170,6 +170,33 @@ it("赫德雷在入场结算后选择复制，不复制分数且每回合一次"
   expect(s.players[0].persistent[0].markers).toBe(2);
   expect(s.decision).toBeNull();
 });
+it("赫德雷先策略后计谋，用刚得的 10 金券支付；先计谋仍要先有钱", () => {
+  const s = table();
+  const p = s.players[0];
+  p.selected = "fan-babel-hoederer";
+  p.fanDual = { round: s.round, source: "测试" };
+  p.wallet.cash = 0;
+  s.first = 1;
+  const modes = getLegalActions(s, "a")
+    .filter((a) => a.command.type === "role")
+    .map((a) => a.command.mode);
+  expect(modes).toContain("strategy-tactic");
+  expect(modes).not.toContain("tactic");
+  expect(modes).not.toContain("tactic-strategy");
+  const command: Command = { type: "role", mode: "strategy-tactic" };
+  const score = p.wallet.score;
+  const after = applyCommand(s, "a", command).players[0];
+  expect(after.wallet).toMatchObject({ cash: 0, score: score + 1 });
+  expect(after.persistent).toContainEqual(
+    expect.objectContaining({ roleId: "fan-babel-hoederer", markers: 4 }),
+  );
+  // Games recorded before the correction are replayed as they were.
+  const then = applyCommand({ ...s, legacyFan: true }, "a", command);
+  expect(then.players[0].wallet.cash).toBe(10);
+  expect(then.players[0].persistent.map((e) => e.roleId)).not.toContain(
+    "fan-babel-hoederer",
+  );
+});
 it("阿米娅两组各额外一次", () => {
   let s = role(table(), "amiya", "strategy");
   const order: string[] = [];

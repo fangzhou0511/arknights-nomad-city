@@ -112,6 +112,14 @@ test("实际资源解码推进加载，选择窗口后播放音乐，双场景�
   ]);
   expect(phases[1].at - phases[0].at).toBeGreaterThanOrEqual(1750);
   expect(phases[4].at - phases[3].at).toBeGreaterThanOrEqual(150);
+  const track = page.locator(".boot-track");
+  const bar = (await track.locator("i").boundingBox())!;
+  expect(
+    Math.abs(bar.width - (await track.boundingBox())!.width),
+  ).toBeLessThanOrEqual(1);
+  await page
+    .locator(".boot-welcome")
+    .screenshot({ path: info.outputPath("entry-choice.png") });
   await finishIntro(page);
   await expect
     .poll(() => page.evaluate(() => (window as any).__musicStarts))

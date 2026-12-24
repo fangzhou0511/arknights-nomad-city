@@ -80,7 +80,7 @@ const use = (s: GameState, n: number) =>
 const legal = (s: GameState, id = "c") =>
   getLegalActions(s, id).map((a) => a.id);
 describe("水月", () => {
-  it("不同颜色可以连续倒置，按任意顺序分别移出，整局不再倒置同色", () => {
+  it("同回合两轮共用四色额度，连续倒置和反序移出都不恢复额度", () => {
     let s = table();
     for (const id of [
       "quarry-yellow",
@@ -107,7 +107,7 @@ describe("水月", () => {
     expect(card(s, 3).spent).toEqual(["yellow", "blue"]);
     expect(s.players[2].wallet.score).toBe(score + 2);
     expect(ids(use(s, 3))).toEqual(["0", "1", "4"]);
-    s.round = 8;
+    s.lap = 2;
     s = pick(use(s, 3), "1");
     s = pick(use(s, 3), "0");
     expect(s.players[2].wallet.rock).toBe(37);
@@ -132,6 +132,37 @@ describe("水月", () => {
       "refinery-yellow",
       "smelter-blue",
     ]);
+    expect(legal(s)).not.toContain("expert:dilemma:3:quick");
+  });
+  it("新回合只恢复颜色，旧倒置可与同色新倒置共存并分别移出", () => {
+    let s = table();
+    card(s, 3).facilities = [
+      "quarry-yellow",
+      "refinery-yellow",
+      "excavator",
+    ].map((cardId) => ({
+      cardId,
+      color: "yellow",
+      inverted: false,
+    }));
+    s = pick(use(s, 3), "0");
+    expect(ids(use(s, 3))).toEqual(["0"]);
+    s.round = 8;
+    s = run(s, prefix + "round");
+    expect(card(s, 3).spent).toEqual([]);
+    expect(ids(use(s, 3))).toEqual(["0", "1", "2"]);
+    s = pick(use(s, 3), "1");
+    expect(ids(use(s, 3))).toEqual(["0", "1"]);
+    s = pick(use(s, 3), "0");
+    expect(ids(use(s, 3))).toEqual(["0"]);
+    s = pick(use(s, 3), "0");
+    expect(card(s, 3).spent).toEqual(["yellow"]);
+    expect(s.players[2].wallet).toMatchObject({
+      rock: 23,
+      ore: 22,
+      iron: 14,
+      score: 7,
+    });
     expect(legal(s)).not.toContain("expert:dilemma:3:quick");
   });
   it("进食计分上下限与人之光辉分开结算，冻结期间不失分且不超库存", () => {
@@ -192,6 +223,34 @@ describe("水月", () => {
     for (const id of ["road", "c", "c", "c", road]) s = pick(s, id);
     expect(s.sites[road].publicRoad).toBe(true);
     expect(s.players[0].wallet.score).toBe(score);
+  });
+  it("深蓝之籽移除保罗的帮派影响力：帮派归还，可另收普通标记", () => {
+    let s = table("BBBA");
+    s.players[0].oripathy!.entrepreneur = "paul";
+    const road = s.board.roads[0].id;
+    for (let i = 0; i < 3; i++) {
+      s.sites[road].slots[0] = "a";
+      s.players[0].oripathy!.gangSlots = [road + ":0"];
+      s = run(s, "remove-at", { slot: road + ":0" });
+      expect(s.players[0].oripathy!.gangSlots).toEqual([]);
+      if (i < 2) {
+        expect(s.decision?.title).toContain("帮派影响力归还");
+        s = pick(s, "keep");
+      } else expect(s.decision).toBeNull();
+    }
+    expect(card(s, 1).owners).toEqual(["a", "a"]);
+  });
+  it("深蓝之籽：对手普通标记用完时，移除帮派影响力不能收存", () => {
+    let s = table("BBBA");
+    const paul = s.players[0];
+    paul.oripathy!.entrepreneur = "paul";
+    const road = s.board.roads[0].id;
+    s.sites[road].slots[0] = "a";
+    paul.oripathy!.gangSlots = [road + ":0"];
+    paul.tokenLimit = 0;
+    s = run(s, "remove-at", { slot: road + ":0" });
+    expect(s.decision).toBeNull();
+    expect(card(s, 1).owners).toEqual([]);
   });
   it("观望隐藏角色，只禁用用过的一次性计谋", () => {
     let s = table("AABA");

@@ -1,3 +1,4 @@
+import type { Rollback } from "./rollback.ts";
 export type Resource = "rock" | "ore" | "iron" | "prime" | "cash" | "score";
 export type Wallet = Record<Resource, number>;
 export type Reward = Partial<Wallet>;
@@ -115,6 +116,9 @@ export type PatternClaim = {
   cells?: (string | number)[];
 };
 export type Persistent = {
+  /** Public source of this stay, cleared when the role leaves play. */
+  sourceLabel?: string;
+  sourceShort?: string;
   usedRound?: number;
   roleId: string;
   markers: number;
@@ -310,6 +314,33 @@ export type GameState = {
    */
   mobilizePlaces?: boolean;
   legacyShift?: boolean;
+  /**
+   * Set only while replaying commands recorded before "v0.32.1-cleanup", when
+   * the cleanup order also listed effects that could do nothing. Never saved.
+   */
+  listIdleCleanup?: boolean;
+  /**
+   * Set only while replaying commands recorded before "v0.33-cards", when
+   * 城市化区域 yellow gave points, 岩蹄安保 4 placed an influence instead of
+   * replacing one and 艾格尼丝 got no command in the covering of round 1.
+   * Never saved.
+   */
+  legacyCards?: boolean;
+  /**
+   * Set only while replaying commands recorded before "v0.33-fan", when
+   * 赫德雷's tactic was paid before his strategy's 金券 arrived and 伊万's
+   * 「意义」 counted his own 启示 as an opponent's. Never saved.
+   */
+  legacyFan?: boolean;
+  /** Replay commands recorded before the 0.32.1 card corrections. */
+  legacyCards032?: boolean;
+  /**
+   * The fan branch had settled part of `legacyCards032` earlier: 拓荒企业家's
+   * 1B first, then also 银灰's 制衡战略. Only 艾格尼丝's 5B and 1B were left.
+   */
+  settled032?: "pioneer" | "silverash";
+  /** Replay commands recorded while the second seat had to place at setup. */
+  legacySecondSeat?: boolean;
   players: Player[];
   board: BoardDef;
   sites: Record<string, Site>;
@@ -333,6 +364,8 @@ export type GameState = {
   log: GameEvent[];
   /** Each player's balance at the last public log entry that recorded it. */
   logWallets?: Record<string, Wallet>;
+  /** The way back out of the action now being chosen; never shown to players. */
+  rollback?: Rollback;
   firstOverride: number | null;
   finalScores: ScoreLine[];
   winners: string[];
@@ -346,7 +379,9 @@ export type Command = {
     | "declare"
     | "special"
     | "ability"
-    | "end";
+    | "end"
+    /** Step back out of an unfinished action (see rollback.ts). */
+    | "undo";
   optionId?: string;
   optionIds?: string[];
   action?: string;
@@ -354,6 +389,7 @@ export type Command = {
   patternId?: string;
 };
 export type LegalAction = {
+  quickBadge?: string;
   id: string;
   label: string;
   group: string;
@@ -432,7 +468,10 @@ export type PlayerView = Omit<
   | "operativeDeck"
   | "players"
   | "parallel"
+  | "rollback"
 > & {
+  /** The action this player may still step back out of. */
+  undo?: { label: string } | null;
   companyStocks?: Record<string, Record<number, number>>;
   parallel?: {
     id: string;
@@ -444,6 +483,7 @@ export type PlayerView = Omit<
   } | null;
   players: (Omit<Player, "hand" | "selected" | "privateRemoved" | "lab"> & {
     hand: string[];
+    boxedAtSetup?: string[];
     handCount: number;
     selected: string | null;
     availableMarkers: number;

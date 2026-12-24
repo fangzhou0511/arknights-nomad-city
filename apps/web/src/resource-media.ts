@@ -32,7 +32,10 @@ function mediaPath(src: string) {
 export function assetUrl<T extends string | null | undefined>(
   src: T,
 ): T | string {
-  if (!src || !localFiles.size) return src;
+  if (!src) return src;
+  if (src === taskForce && urls.has(correctedFace))
+    return urls.get(correctedFace)!;
+  if (!localFiles.size) return src;
   const path = mediaPath(src);
   const file = localFiles.get(path);
   if (!file) return src;
@@ -42,6 +45,33 @@ export function assetUrl<T extends string | null | undefined>(
     urls.set(path, url);
   }
   return url;
+}
+
+// 鹰角《感染者》规则书第 4 页。旧资源包把收尾费用排成了 2。
+// 将下方“1 项”的字形作为 SVG 文本层显示在费用处，保留导入文件和校验摘要。
+const taskForce = "/assets/oripathy/1399-back.webp";
+const correctedFace = taskForce + "#official";
+export async function prepareTaskForce(signal: AbortSignal) {
+  if (urls.has(correctedFace)) return;
+  const response = await assetFetch(taskForce, { signal });
+  if (!response.ok) throw new Error("特勤小组牌面不可用");
+  const file = await response.blob();
+  const source = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1]);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+  if (signal.aborted || urls.has(correctedFace)) return;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1700" viewBox="0 0 1200 1700">
+  <title>特勤小组 · 每收尾阶段一次，支付 1 指令</title>
+  <image id="card" width="1200" height="1700" href="data:image/webp;base64,${source}"/>
+  <svg x="797" y="1116" width="25" height="35" viewBox="501 1181 25 35" overflow="hidden"><use href="#card"/></svg>
+  </svg>`;
+  urls.set(
+    correctedFace,
+    URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })),
+  );
 }
 
 /** Imported packs list every available file. Direct HTTP assets rely on img.onerror. */

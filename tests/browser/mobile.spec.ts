@@ -226,6 +226,34 @@ test("手机调度可逐次放弃移动，刷新后保留剩余次数与原棋�
   ]);
 });
 
+test("手机配件盘查看未抵押的留场角色", async ({ page }, info) => {
+  await skipWelcome(page);
+  await fixture(page, "actions", 2, (game) => {
+    game.players[0].persistent = [
+      {
+        roleId: "o-jessica",
+        markers: 0,
+        stash: [],
+        sourceLabel: "历法角色",
+        sourceShort: "历法",
+      },
+    ];
+    return game;
+  });
+  await page.getByRole("button", { name: "查看资源、玩家与城市" }).tap();
+  await page.locator(".game-sidebar .lasting-chip[data-role=o-jessica]").tap();
+  const pop = page.locator(".lasting-popover");
+  await expect(pop.locator(".lasting-popover-state")).toContainText(
+    "尚未抵押设施",
+  );
+  await expect(pop.locator(".lasting-source")).toHaveText("历法角色");
+  await fits(page, pop);
+  await page.screenshot({
+    path: info.outputPath("phone.png"),
+    animations: "disabled",
+  });
+});
+
 test("手机配件盘点开角色牌，策略与计谋分别展示对手的损益", async ({ page }) => {
   await skipWelcome(page);
   const { id } = await fixture(page, "actions", 4, (game) => {
@@ -481,25 +509,32 @@ test("手机房间与长说明固定一屏，翻页可到末尾并返回", async
   await page.getByRole("button", { name: "拓荒日志", exact: true }).tap();
   const journal = page.getByRole("dialog", { name: "拓荒日志" });
   const next = journal.getByRole("button", { name: "下一页 →", exact: true });
-  const view = journal.locator(".phone-page-viewport");
+  const view = journal.locator(".journal");
+  const previous = journal.getByRole("button", {
+    name: "← 上一页",
+    exact: true,
+  });
   await expect(next).toBeVisible();
+  // The floating journal follows the latest entry when it opens.
+  await expect(previous).toBeEnabled();
+  await expect(next).toBeDisabled();
   const initial = await view.evaluate((el) => el.scrollTop);
-  await next.tap();
-  expect(await view.evaluate((el) => el.scrollTop)).toBeGreaterThan(initial);
+  await previous.tap();
+  await expect(next).toBeEnabled();
+  expect(await view.evaluate((el) => el.scrollTop)).toBeLessThan(initial);
   await page.screenshot({
     path: info.outputPath("phone-paged-journal.png"),
     animations: "disabled",
     scale: "css",
   });
   while (await next.isEnabled()) await next.tap();
-  await fits(page, journal.getByRole("button", { name: "关闭弹窗" }));
+  await fits(page, journal.getByRole("button", { name: "关闭窗口" }));
   const lastEntry = journal.locator(".journal-entry").last();
   await fits(page, lastEntry);
   // WebKit rounds the clipped border to a fractional pixel (e.g. 0.9996).
   // Keep the entire row visible without requiring an exact floating-point 1.
   await expect(lastEntry).toBeInViewport({ ratio: 0.999 });
-  const back = journal.getByRole("button", { name: "← 上一页", exact: true });
-  while (await back.isEnabled()) await back.tap();
+  while (await previous.isEnabled()) await previous.tap();
   expect(await view.evaluate((el) => el.scrollTop)).toBe(0);
   expect(
     await page.evaluate(() => ({

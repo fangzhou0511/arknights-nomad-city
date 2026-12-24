@@ -15,6 +15,7 @@ import {
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import * as current from "../packages/rules/src/engine.ts";
+import type { GameState } from "../packages/rules/src/types.ts";
 
 const root = realpathSync(process.cwd());
 const ref = process.env.FAN_BASE ?? "a2e4fb32d7ef8cc65ef153860822dce24d7ff2c6";
@@ -92,24 +93,63 @@ try {
     url(base, "bot")
   );
   const engines = [upstream, current, stripped];
+  // 基线之后有意改过的原版规则：拓荒企业家 1B 只放 1 个影响力，收尾不列无效的效果，
+  // 马丁黄色城市化区域、银灰计谋、岩蹄安保四级和艾格尼丝第一回合改按牌面。
+  // 用旧对局回看的开关让工作区按旧规则走，其余部分仍逐步对照。
+  const asBefore = (game: GameState): GameState => ({
+    ...game,
+    listIdleCleanup: true,
+    legacyCards: true,
+    legacyCards032: true,
+  });
+  // 只忽略这些：「返回行动选择」的存档点（原版没有的通用机制）、上面三个开关，
+  // 以及拓荒 1B、艾格尼丝 3A 和 5B 改掉的那三句文字。
+  const oldText = (text: string) =>
+    text
+      .replace("B 方案 · 部署一次", "B 方案 · 部署两次")
+      .replace(
+        "放置或移除 1 个影响力，得 1 个基础资源",
+        "执行黑钢行动，得 1 份基础资源",
+      )
+      .replace(
+        "每次收尾限一次，支付 1 指令执行一项本回合未使用的战术行动",
+        "收尾战术",
+      );
+  const plain = (game: GameState) => ({
+    ...game,
+    rollback: undefined,
+    listIdleCleanup: undefined,
+    legacyCards: undefined,
+    legacyCards032: undefined,
+    cause: game.cause && { ...game.cause, text: oldText(game.cause.text) },
+    decision: game.decision && {
+      ...game.decision,
+      options: game.decision.options.map((o) => ({
+        ...o,
+        label: oldText(o.label),
+      })),
+    },
+    log: game.log.map((e) => ({ ...e, text: oldText(e.text) })),
+  });
   for (const mode of [
     {},
     { expansion: true },
     { oripathy: true, expert: true },
   ]) {
-    let games = engines.map((e) =>
-      e.createGame(
+    let games = engines.map((e, i) => {
+      const game = e.createGame(
         ["a", "b", "c"].map((id) => ({ id, name: id })),
         { seed: 42, ...mode },
-      ),
-    );
+      );
+      return i ? asBefore(game) : game;
+    });
     for (let n = 0; ; n++) {
       ok(n < 3000, "未能结束对局");
       const g = games[0];
       for (const i of [1, 2])
         deepStrictEqual(
-          games[i],
-          g,
+          plain(games[i]),
+          plain(g),
           `${JSON.stringify(mode)} 第 ${n} 步，${i === 1 ? "未选" : "移除"}插件后状态与原版不同`,
         );
       if (g.phase === "finished") {

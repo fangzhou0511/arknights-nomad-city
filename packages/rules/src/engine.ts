@@ -34,6 +34,7 @@ import { ownedSlotText, slotText } from "./slot-label.ts";
 import { uniqueConflict } from "./unique.ts";
 import { specialLabel } from "./special-label.ts";
 import { noteRoleHits, roleHitMarks } from "./role-hits.ts";
+import { rollbackAfter, rolledBack } from "./rollback.ts";
 import {
   allBuilt,
   dilemmaDescription,
@@ -263,8 +264,9 @@ function removeInfluence(
   if (p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 3, "A"))
     steps.push(task("o:commands", owner, { count: 1 }));
   if (actor) steps.push(...fanReactions(s, actor, { kind: "removed" }));
-  if (actor && !gang)
-    steps.push(...expertStep(player(s, actor), "removed", { owner }));
+  // Gang pieces still go home; the hook decides whether to take a normal one.
+  if (actor)
+    steps.push(...expertStep(player(s, actor), "removed", { owner, gang }));
   return steps;
 }
 function paymentOptions(
@@ -1259,11 +1261,12 @@ export function createGame(
   }
   for (const p of order) {
     s.queue.push(task("initial-node", p.id));
+    // Founders p.23 §2: the second player may place after their opening event.
+    if (players.length === 2 && p === order[1])
+      s.queue.push(task("place", p.id, { count: 1, secondSeat: true }));
     if (s.expansion)
       s.queue.push(task("trim-hand", p.id, { count: s.oripathy ? 3 : 2 }));
   }
-  if (players.length === 2)
-    s.queue.push(task("place", order[1].id, { count: 1 }));
   s.queue.push(task("start-round", order[0].id));
   log(s, null, "企业家们抵达第 105 号拓荒区。");
   advance(s);
@@ -1485,6 +1488,9 @@ function roleSteps(
             ...s.players.map((other) =>
               task("remove", id, { count: 1, who: other.id }),
             ),
+            ...(s.legacyCards032 && s.settled032 !== "silverash"
+              ? []
+              : [task("place", id, { count: 2 })]),
             task("retire-role", id, { role: roleId }),
           ];
     case "mudrock":
@@ -2175,11 +2181,73 @@ function restoreBuildChoice(saved: GameState): GameState {
   return s;
 }
 
+/** Rebuild only uncommitted Agnes menus. Historical commands keep their stored cost. */
+function restoreCleanupChoice(saved: GameState): GameState {
+  const d = saved.decision;
+  if (
+    saved.legacyCards032 ||
+    !d ||
+    (d.kind !== "o:entrepreneur-cleanup" && d.kind !== "o:cleanup-tactical")
+  )
+    return saved;
+  const p = player(saved, d.playerId);
+  if (p.oripathy?.entrepreneur !== "agnes" || !hasDilemma(p, 5, "B"))
+    return saved;
+  const stale =
+    d.kind === "o:cleanup-tactical"
+      ? d.options.some((o) =>
+          o.steps.some(
+            (step) => step.kind === "o:markers-spend" && step.data?.count === 2,
+          ),
+        )
+      : d.options.some(
+          (o) => o.id === "tactical" && o.steps[0]?.data?.cost !== 1,
+        ) ||
+        (p.oripathy.markers === 1 &&
+          !d.options.some((o) => o.id === "tactical") &&
+          p.oripathy.dilemmas.some((v) => v.marker && !v.used && v.round <= 5));
+  if (!stale) return saved;
+  const s = structuredClone(saved);
+  s.decision = null;
+  prepend(s, [task(d.kind, d.playerId)]);
+  advance(s);
+  return s;
+}
+
+const SECOND_SEAT_TITLE = "双人局 · 后手可放置 1 个影响力";
+const skipOpeningPlacement = () => option("skip", "不放置", []);
+
+// Older saves queued this mandatory placement just before round one. Leave
+// completed choices and replay order intact, but let a pending choice pass.
+function restoreSecondSeatChoice(saved: GameState): GameState {
+  const d = saved.decision;
+  if (
+    saved.legacySecondSeat ||
+    saved.phase !== "setup" ||
+    saved.players.length !== 2 ||
+    d?.kind !== "place" ||
+    d.playerId === saved.players[saved.first].id ||
+    saved.queue[0]?.kind !== "start-round" ||
+    d.options.some((o) => o.id === "skip")
+  )
+    return saved;
+  return {
+    ...saved,
+    decision: {
+      ...d,
+      title: SECOND_SEAT_TITLE,
+      options: [...d.options, skipOpeningPlacement()],
+    },
+  };
+}
+
 /** Upgrade pending legacy rounds without changing already paid fees or placed cards. */
 function withParallelPhase(saved: GameState, historical = false): GameState {
   const original = historical
     ? saved
-    : restoreBuildChoice(restoreDilemmaMarkers(saved));
+    : restoreSecondSeatChoice(
+        restoreCleanupChoice(restoreBuildChoice(restoreDilemmaMarkers(saved))),
+      );
   if (original.parallel || !original.decision) return original;
   const kind =
     original.phase === "select"
@@ -2695,23 +2763,27 @@ function execute(s: GameState, step: Step) {
         );
         return;
       }
+      const options = targets.map((slot) =>
+        option(
+          slot,
+          slotText(slot),
+          [
+            task("place-at", id, { slot }),
+            ...(count > 1
+              ? [task("place", id, { ...data, count: count - 1 })]
+              : []),
+          ],
+          slotParts(slot)[0],
+        ),
+      );
+      if (data.secondSeat) options.push(skipOpeningPlacement());
       decide(
         s,
         id,
-        `${data.source ? `${data.source} · ` : ""}放置影响力 · 剩 ${count} 次`,
-        targets.map((slot) =>
-          option(
-            slot,
-            slotText(slot),
-            [
-              task("place-at", id, { slot }),
-              ...(count > 1
-                ? [task("place", id, { ...data, count: count - 1 })]
-                : []),
-            ],
-            slotParts(slot)[0],
-          ),
-        ),
+        data.secondSeat
+          ? SECOND_SEAT_TITLE
+          : `${data.source ? `${data.source} · ` : ""}放置影响力 · 剩 ${count} 次`,
+        options,
         "place",
       );
       return;
@@ -2941,7 +3013,10 @@ function execute(s: GameState, step: Step) {
             ownedSlotText(s, slot),
             [
               task("remove-at", id, { slot }),
-              task("place-exact", id, { slot }),
+              task("place-exact", id, {
+                slot,
+                ...(data.normal ? { normal: true, markerChoice: true } : {}),
+              }),
             ],
             slotParts(slot)[0],
           ),
@@ -2967,13 +3042,17 @@ function execute(s: GameState, step: Step) {
       );
       return;
     case "place-exact":
-      if (emptySlots(s, id).includes(data.slot))
+      if (
+        emptySlots(s, id, undefined, { normal: !!data.normal }).includes(
+          data.slot,
+        )
+      )
         prepend(s, [task("place-at", id, data)]);
       else
         log(
           s,
           id,
-          `替换后未补放影响力（${placementShortage(s, id) ?? "原位置不可放置"}）`,
+          `替换后未补放影响力（${placementShortage(s, id, !!data.normal) ?? "原位置不可放置"}）`,
         );
       return;
     case "explore":
@@ -4471,7 +4550,12 @@ function execute(s: GameState, step: Step) {
           steps.push(task("o:dilemma", actor));
       if (s.oripathy?.expert)
         for (const v of s.players)
-          if (v.oripathy?.entrepreneur === "agnes" && hasDilemma(v, 1))
+          // Official p. 5: the first dilemma comes before the covering, so
+          // round 1 already gives this command.
+          if (
+            v.oripathy?.entrepreneur === "agnes" &&
+            (hasDilemma(v, 1) || (s.round === 1 && !s.legacyCards))
+          )
             steps.push(task("o:commands", v.id, { count: 1 }));
       for (const seat of s.players) steps.push(...expertStep(seat, "round"));
       steps.push(task("parallel-roles", id));
@@ -4586,8 +4670,20 @@ function execute(s: GameState, step: Step) {
     }
     case "cleanup-order": {
       const effects: Step[] = data.effects;
-      if (effects.length <= 1) {
-        prepend(s, effects);
+      // Asked again after each one: an earlier effect can give a later one
+      // something to do, or take it away.
+      const useful = effects.filter(
+        (effect) => s.listIdleCleanup || changesTable(s, [effect]),
+      );
+      if (!useful.length) return;
+      if (useful.length === 1) {
+        const rest = effects.filter((effect) => effect !== useful[0]);
+        prepend(s, [
+          useful[0],
+          ...(rest.length
+            ? [task("cleanup-order", id, { effects: rest })]
+            : []),
+        ]);
         return;
       }
       const labels = effects.map((effect) => cleanupLabel(s, effect));
@@ -4595,8 +4691,9 @@ function execute(s: GameState, step: Step) {
         s,
         id,
         "选择收尾效果的执行顺序",
-        effects.map((effect, index) =>
-          option(String(index), labels[index], [
+        useful.map((effect) => {
+          const index = effects.indexOf(effect);
+          return option(String(index), labels[index], [
             task("cause", id, {
               text: labels[index].includes("：")
                 ? labels[index].split("：")[0]
@@ -4606,8 +4703,8 @@ function execute(s: GameState, step: Step) {
             task("cleanup-order", id, {
               effects: effects.filter((_, i) => i !== index),
             }),
-          ]),
-        ),
+          ]);
+        }),
         "cleanup-order",
       );
       return;
@@ -4769,6 +4866,13 @@ function convertible(s: GameState, p: Player) {
   return options;
 }
 export function getLegalActions(s: GameState, id: string): LegalAction[] {
+  return legalActions(s, id, false);
+}
+function legalActions(
+  s: GameState,
+  id: string,
+  legacyConversion: boolean,
+): LegalAction[] {
   s = withParallelPhase(s);
   const p = player(s, id);
   const decision = currentDecision(
@@ -4821,7 +4925,8 @@ export function getLegalActions(s: GameState, id: string): LegalAction[] {
     }
   }
   const conversion = fanExpert(p.oripathy?.entrepreneur)?.convertSpecial?.(p);
-  if (conversion && convertible(s, p).length) {
+  const conversions = conversion ? convertible(s, p) : [];
+  if (conversion && conversions.length) {
     if (conversion.forced)
       for (let i = actions.length - 1; i >= 0; i--) {
         const a = actions[i];
@@ -4831,12 +4936,26 @@ export function getLegalActions(s: GameState, id: string): LegalAction[] {
         )
           actions.splice(i, 1);
       }
-    actions.push({
-      id: "expert:convert-special",
-      label: conversion.label,
-      group: "quick",
-      command: { type: "ability", action: "convert-special" },
-    });
+    if (conversion.forced && !legacyConversion) {
+      for (const o of conversions)
+        actions.push({
+          id: `quick-special:${o.id}`,
+          label: o.label,
+          quickBadge: conversion.badge,
+          group: "quick",
+          command: {
+            type: "ability",
+            action: "convert-special",
+            optionId: o.id,
+          },
+        });
+    } else
+      actions.push({
+        id: "expert:convert-special",
+        label: conversion.label,
+        group: "quick",
+        command: { type: "ability", action: "convert-special" },
+      });
   }
   // Strategy and tactic in a row may come from more than one source; when
   // they overlap, say which, and which of them is spent by using it.
@@ -4974,6 +5093,10 @@ export function getLegalActions(s: GameState, id: string): LegalAction[] {
     });
   return actions;
 }
+/** The kept table is shared between states, never copied with them. */
+function withoutRollback({ rollback: _, ...state }: GameState): GameState {
+  return state;
+}
 export function applyCommand(
   original: GameState,
   id: string,
@@ -4985,6 +5108,19 @@ export function applyCommand(
     command !== null && typeof command === "object" && !Array.isArray(command),
     "行动指令格式无效",
   );
+  if (command.type === "undo") {
+    ensure(Object.keys(command).length === 1, "行动指令格式无效");
+    ensure(
+      original.rollback?.actor === id,
+      "这一步已经支付或结算，不能返回行动选择",
+    );
+    const s = rolledBack(original);
+    const text = `撤回「${original.rollback.label}」，重新选择行动`;
+    const last = s.log.at(-1);
+    if (last?.actor !== id || last.text !== text) log(s, id, text);
+    s.revision++;
+    return s;
+  }
   if (command.type === "choose-many") {
     const batch = batchChoice(original, id);
     ensure(batch, "此选择不能批量提交");
@@ -5009,7 +5145,7 @@ export function applyCommand(
         "所选项目或数量不可用",
       );
     if (batch.exchange) {
-      const s = structuredClone(original);
+      const s = structuredClone(withoutRollback(original));
       const { step } = s.decision!.exchange!;
       s.decision = null;
       prepend(s, [{ ...step, data: { ...step.data, ids: [...ids] } }]);
@@ -5041,7 +5177,14 @@ export function applyCommand(
     next.revision = original.revision + 1;
     return next;
   }
-  const legal = getLegalActions(original, id);
+  // Old replays open a separate choice before selecting a forced conversion.
+  const legal = legalActions(
+    original,
+    id,
+    command.type === "ability" &&
+      command.action === "convert-special" &&
+      command.optionId === undefined,
+  );
   const legalAction = legal.find(({ command: expected }) => {
     const keys = Object.keys(expected) as (keyof Command)[];
     return (
@@ -5054,7 +5197,7 @@ export function applyCommand(
     );
   });
   ensure(legalAction, "此操作在当前阶段不可执行");
-  const s = structuredClone(original);
+  const s = structuredClone(withoutRollback(original));
   const p = player(s, id);
   const quickReactions =
     legalAction.group === "quick" && !command.action?.startsWith("guest:")
@@ -5180,13 +5323,22 @@ export function applyCommand(
       prepend(s, expertStep(owner, "guest", { actor: id }));
     } else if (command.action === "convert-special") {
       const options = convertible(s, p);
-      decide(
-        s,
-        id,
-        "选择作为快速行动执行的特殊行动",
-        options,
-        "convert-special",
-      );
+      if (command.optionId !== undefined) {
+        const selected = options.find((o) => o.id === command.optionId)!;
+        log(
+          s,
+          id,
+          `${legalAction.quickBadge ?? "快速行动"} · ${selected.label}`,
+        );
+        prepend(s, selected.steps);
+      } else
+        decide(
+          s,
+          id,
+          "选择作为快速行动执行的特殊行动",
+          options,
+          "convert-special",
+        );
     } else if (command.action === "award:1184") {
       s.cause = { actor: id, text: "授勋 · 触发企业特效" };
       prepend(s, [task("o:award-use", id)]);
@@ -5257,6 +5409,14 @@ export function applyCommand(
   advance(s);
   const result = withParallelPhase(s);
   result.revision++;
+  const back = rollbackAfter(
+    original,
+    result,
+    id,
+    command,
+    legalAction.label.split(" · ")[0],
+  );
+  if (back) result.rollback = back;
   return result;
 }
 /** How one resource turns into points at the end of the game. */
@@ -5546,7 +5706,7 @@ export function projectView(
     parallel,
     players,
     ...publicState
-  } = structuredClone(s);
+  } = structuredClone(withoutRollback(s));
   const decision = currentDecision(
     s,
     parallel ? parallel.players[id].decision : representativeDecision,
@@ -5563,6 +5723,10 @@ export function projectView(
   }
   return {
     ...publicState,
+    undo:
+      !historical && s.rollback?.actor === id
+        ? { label: s.rollback.label }
+        : null,
     ...(companyDecks
       ? {
           companyStocks: Object.fromEntries(
@@ -5623,6 +5787,9 @@ export function projectView(
         {},
       ),
       persistent: p.persistent,
+      ...(p.id === id && p.privateRemoved.length
+        ? { boxedAtSetup: p.privateRemoved }
+        : {}),
       removed: p.removed.filter((role) => !p.privateRemoved.includes(role)),
       tokenLimit: p.tokenLimit,
       roleUsedThisTurn: p.roleUsedThisTurn,
@@ -5822,6 +5989,37 @@ export function projectView(
     },
     regionStandings: regionStandings(s),
   };
+}
+
+/** Everything on the table, without the telling of it and what is pending. */
+function tableOf(s: GameState): string {
+  const { log, logWallets, queue, decision, cause, ...table } = s;
+  return JSON.stringify(table);
+}
+/**
+ * Whether these steps can change anything at all, tried out on a copy: an
+ * unpaid condition, no target, or a question whose every answer comes to
+ * nothing all count as doing nothing. In doubt it says yes.
+ */
+function changesTable(s: GameState, steps: Step[], depth = 0): boolean {
+  if (depth > 8) return true;
+  const trial: GameState = structuredClone({
+    ...s,
+    log: s.log.slice(-1),
+    queue: steps,
+    decision: null,
+  });
+  const before = tableOf(trial);
+  try {
+    advance(trial);
+  } catch {
+    return true;
+  }
+  if (tableOf(trial) !== before) return true;
+  const { decision, queue } = trial;
+  return !!decision?.options.some((o) =>
+    changesTable(trial, [...o.steps, ...queue], depth + 1),
+  );
 }
 
 /** What a cleanup effect does, so the order choice can tell effects apart. */

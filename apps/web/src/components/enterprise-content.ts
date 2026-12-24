@@ -21,6 +21,7 @@ export type LadderRow = {
   players: { name: string; color: string; me: boolean }[];
 };
 export type CardDetail = {
+  sourceLabel?: string;
   related?: { title: string; image: string }[];
   title: string;
   image?: string;

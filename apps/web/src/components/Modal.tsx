@@ -27,6 +27,7 @@ export function Modal({
   className = "",
   paged = true,
   beforeClose,
+  onBack,
 }: {
   title: string;
   children: ReactNode;
@@ -34,6 +35,8 @@ export function Modal({
   className?: string;
   paged?: boolean;
   beforeClose?: () => Promise<boolean>;
+  /** What 返回 and Escape do instead of closing: the step before this one. */
+  onBack?: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const headingId = useId();
@@ -62,6 +65,7 @@ export function Modal({
         parentDialog.scrollTo(position);
     };
   }, []);
+  const stepBack = () => (onBack ? onBack() : void back());
   async function back() {
     if (closeTimer.current || checkingClose.current) return;
     if (beforeClose) {
@@ -88,7 +92,7 @@ export function Modal({
       data-window-motion={closing ? "leave" : "enter"}
       onCancel={(event) => {
         event.preventDefault();
-        back();
+        stepBack();
       }}
       onPointerDown={(event) => {
         pressedBackdrop.current = onBackdrop(event);
@@ -106,7 +110,11 @@ export function Modal({
       }}
     >
       <div className="modal-heading">
-        <button className="modal-back" onClick={back} aria-label="返回上一级">
+        <button
+          className="modal-back"
+          onClick={stepBack}
+          aria-label="返回上一级"
+        >
           ← <span>返回</span>
         </button>
         <h2 id={headingId}>{title}</h2>

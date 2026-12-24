@@ -268,6 +268,7 @@ export function RoutePanel({
   onSelect,
   onCommit,
   onSend,
+  onBack,
   plannedCity,
 }: {
   game: PlayerView;
@@ -278,6 +279,8 @@ export function RoutePanel({
   onCommit: () => void;
   /** Send one choice at once, e.g. another road to a chosen harvest site. */
   onSend?: (a: LegalAction) => void;
+  /** Back to the choice of action, while the rules still allow it. */
+  onBack?: () => void;
   plannedCity: { target: string; label: string } | null;
 }) {
   const d = game.decision;
@@ -430,6 +433,11 @@ export function RoutePanel({
   return (
     <section className="route-panel" aria-label="地图路线与支付">
       <header>
+        {onBack && (
+          <button className="step-back" disabled={disabled} onClick={onBack}>
+            ← 返回
+          </button>
+        )}
         <small>地图操作</small>
         <h3>
           {plannedCity || d?.kind === "city"

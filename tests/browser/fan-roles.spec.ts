@@ -1,6 +1,15 @@
+import { catalogue } from "../../apps/web/src/diy.ts";
 import { test, expect, type Page } from "./fixtures/test.ts";
 import { RoomStore } from "../../apps/server/src/store.ts";
 import { fixture } from "./fixtures/table.ts";
+
+// MOD rooms admit only browsers that installed the cards (v0.32.0).
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(
+    (pack) => localStorage.setItem("nomad:diy:1", JSON.stringify([pack])),
+    catalogue,
+  );
+});
 
 const HEIDI = "fan-heidi";
 const HOOLHEYAK = "fan-hoolheyak";

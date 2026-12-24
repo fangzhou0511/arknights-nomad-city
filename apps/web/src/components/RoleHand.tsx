@@ -272,6 +272,7 @@ export function RoleHand({
           return (
             <div
               key={id}
+              data-hand-role={id}
               className={`hand-slot ${isPicked ? "is-picked" : ""} ${aim === i ? "is-aimed" : ""}`}
               data-index={i}
               style={

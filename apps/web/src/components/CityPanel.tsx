@@ -24,13 +24,10 @@ import { PresidentBadge } from "./TableMotion.tsx";
 import { lastingStatus } from "../role-status.ts";
 import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
 import { entrepreneurTitle } from "../entrepreneur.ts";
+import type { CardDetail } from "./enterprise-content.ts";
 
 type CityPlayer = PlayerView["players"][number];
-type ShowDetail = (value: {
-  title: string;
-  image?: string;
-  text?: string;
-}) => void;
+type ShowDetail = (value: CardDetail) => void;
 const COLOR_NAMES: Record<Color, string> = {
   red: "红色设施",
   blue: "蓝色设施",
@@ -414,7 +411,12 @@ function CityContents({
           </div>
         </section>
       )}
-      <PersistentEffects player={p} pending={pending} onDetail={onDetail} />
+      <PersistentEffects
+        player={p}
+        pending={pending}
+        gavial={game.oripathy?.gavial}
+        onDetail={onDetail}
+      />
       <div className="city-role-zones">
         {[
           { title: "角色弃牌区", cards: p.discard },
@@ -452,11 +454,14 @@ function CityContents({
 function PersistentEffects({
   player,
   pending,
+  gavial,
   onDetail,
 }: {
   player: PlayerView["players"][number];
   pending: boolean;
-  onDetail: (value: { title: string; image?: string; text?: string }) => void;
+  /** The public 嘉维尔 token, to tell a placed one from a role kept without it. */
+  gavial?: { owner: string } | null;
+  onDetail: ShowDetail;
 }) {
   if (!player.persistent.length) return null;
   return (
@@ -466,7 +471,11 @@ function PersistentEffects({
     >
       <div className="section-label">
         <h2>持续角色</h2>
-        <span>留在场上持续生效</span>
+        <span>
+          {player.persistent.some((effect) => effect.sourceLabel)
+            ? "留场时未发动的技能不自动生效"
+            : "留在场上持续生效"}
+        </span>
       </div>
       <div className="persistent-list">
         {player.persistent.map((effect) => {
@@ -478,6 +487,7 @@ function PersistentEffects({
                 onClick={() =>
                   onDetail({
                     title: role.name,
+                    sourceLabel: effect.sourceLabel,
                     image: role.image,
                     text: `策略：${role.strategy}\n计谋：${role.tactic}`,
                   })
@@ -489,11 +499,26 @@ function PersistentEffects({
                   loading="lazy"
                 />
                 <span>
-                  <strong>{role.name}</strong>
-                  <small>{lastingStatus(effect, pending)}</small>
+                  <strong>
+                    {role.name}
+                    {effect.sourceLabel && (
+                      <span className="lasting-source">
+                        {effect.sourceLabel}
+                      </span>
+                    )}
+                  </strong>
+                  <small>
+                    {lastingStatus(effect, pending, {
+                      owner: player.id,
+                      gavial,
+                    })}
+                  </small>
                 </span>
               </button>
-              <p>{role.tactic}</p>
+              <p>
+                {effect.sourceLabel && "牌面计谋："}
+                {role.tactic}
+              </p>
               {effect.stash.length > 0 && (
                 <div
                   className="stashed-facilities"
