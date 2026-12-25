@@ -1,8 +1,21 @@
 import {
   FAN_EXPERTS,
   fanExpert,
+  fanModule,
+  fanNotes,
 } from "../../../packages/rules/src/fan/index.ts";
-import { FACILITY_BY_ID } from "../../../packages/rules/src/data.ts";
+import {
+  ENTERPRISE_NAMES,
+  FACILITY_BY_ID,
+  PATTERN_BY_ID,
+  RESOURCE_NAMES,
+  ROLE_BY_ID,
+} from "../../../packages/rules/src/data.ts";
+import {
+  piecesLeft,
+  pieceKind,
+  piecesOf,
+} from "../../../packages/rules/src/fan/pieces.ts";
 import type {
   LegalAction,
   PlayerView,
@@ -31,6 +44,51 @@ export const MARKER_NOTES: Record<string, string> = {
   martin:
     "马丁的私人图纸：开局红、蓝、黄色城市设施各 3 张，普通建设不能直接使用。第 1、5 回合的抉择可与同色供应设施互换、叠放，第 5 回合选 B 面可支付 2 金券从中建设。这些都是公开信息。",
 };
+/** The entrepreneur whose private blueprints a seat has. */
+export const blueprintOwner = (p: Seat) =>
+  p.oripathy?.entrepreneur === "martin"
+    ? "马丁·费舍尔"
+    : (fanExpert(p.oripathy?.entrepreneur ?? null)?.name ?? "企业家");
+/** Whether a seat's entrepreneur goes by private blueprints at all. */
+export const hasBlueprints = (p: Seat) =>
+  p.oripathy?.entrepreneur === "martin" ||
+  !!p.oripathy?.blueprint.length ||
+  !!fanExpert(p.oripathy?.entrepreneur ?? null)?.plans;
+const PLANS_NOTE =
+  "自己的图纸：不在公共供应里，普通建设不能直接拿来建，怎么用看这位企业家的抉择。这些都是公开信息。";
+export const blueprintNote = (p: Seat) =>
+  p.oripathy?.entrepreneur === "martin" ? MARKER_NOTES.martin : PLANS_NOTE;
+/** The special influence of card packs a seat has: what is left and in play. */
+export const pieceMarkers = (
+  game: PlayerView,
+  p: Seat,
+): (SpecialMarker & { placed: number; cap: number })[] =>
+  (game.pieceKinds ?? []).flatMap((kind) => {
+    const piece = pieceKind(kind);
+    const placed = piecesOf(game, p.id, kind).length;
+    // An entrepreneur's pieces show from the start, others once they are used.
+    const expert = fanModule(kind.slice(0, kind.lastIndexOf("/")))?.expert;
+    const own = !!expert && expert.id === p.oripathy?.entrepreneur;
+    if (!piece || (!placed && !own)) return [];
+    return [
+      {
+        label: piece.label,
+        value: `剩 ${piecesLeft(game, p.id, kind)}/${piece.cap}`,
+        note: [
+          piece.note,
+          piece.neutral
+            ? "不属于任何玩家，占住格子。"
+            : piece.marker
+              ? "放在地图上会占用玩家标记。"
+              : "有自己的数量，不占用玩家标记。",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+        placed,
+        cap: piece.cap,
+      },
+    ];
+  });
 /** Why a dilemma card holds a marker. */
 export const DILEMMA_MARKER_NOTE =
   "带使用标记的抉择每回合可发动一次，发动所需的标记占用你一个玩家标记；持续效果的抉择一直生效，无需发动。";
@@ -54,6 +112,7 @@ export const BLUEPRINT_COLORS = [
   ["red", "红"],
   ["blue", "蓝"],
   ["yellow", "黄"],
+  ["wild", "彩"],
 ] as const;
 /** Martin's blueprints, by colour, the empty colours left out. */
 export function blueprintsByColor(blueprint: string[]) {
@@ -72,12 +131,42 @@ export function blueprintsByColor(blueprint: string[]) {
  * the blueprints Martin has left (public: the opening pile and every swap
  * are seen by all).
  */
-export const tableMarkers = (p: Seat): SpecialMarker[] =>
-  FAN_EXPERTS.flatMap((v) => v.presentation?.tableMarkers?.(p) ?? []);
-export function specialMarkers(p: Seat): SpecialMarker[] {
+export const tableMarkers = (p: Seat): SpecialMarker[] => [
+  ...FAN_EXPERTS.flatMap((v) => v.presentation?.tableMarkers?.(p) ?? []),
+  ...packMarkers(p),
+];
+const itemName = (item: unknown) => {
+  const id = item && typeof item === "object" && "id" in item ? item.id : item;
+  if (typeof id !== "string") return;
+  return (
+    FACILITY_BY_ID[id.split("@")[0]]?.name ??
+    ROLE_BY_ID[id]?.name ??
+    PATTERN_BY_ID[id]?.name ??
+    ENTERPRISE_NAMES[id] ??
+    (RESOURCE_NAMES as Record<string, string>)[id]
+  );
+};
+/** What cards from a pack keep on a seat, and what is in there by name. */
+function packMarkers(p: Seat): SpecialMarker[] {
+  return fanNotes(p).map(({ label, value, note, items }) => {
+    const names = items.flatMap((item) => itemName(item) ?? []);
+    const count = new Map<string, number>();
+    for (const name of names) count.set(name, (count.get(name) ?? 0) + 1);
+    const list = [...count]
+      .map(([name, n]) => (n > 1 ? `${name} × ${n}` : name))
+      .join("、");
+    return {
+      label,
+      value,
+      note: [note, list].filter(Boolean).join("\n") || label,
+    };
+  });
+}
+export function specialMarkers(p: Seat, game?: PlayerView): SpecialMarker[] {
   const e = p.oripathy;
-  if (!e?.entrepreneur) return [];
-  const out: SpecialMarker[] = tableMarkers(p);
+  const pieces = game ? pieceMarkers(game, p) : [];
+  if (!e?.entrepreneur) return [...packMarkers(p), ...pieces];
+  const out: SpecialMarker[] = [...tableMarkers(p), ...pieces];
   const counter = entrepreneurCounter(e.entrepreneur);
   if (counter) out.push({ ...counter, value: String(e.markers) });
   out.push(...(fanExpert(e.entrepreneur)?.presentation?.markers?.(p) ?? []));
@@ -88,11 +177,11 @@ export function specialMarkers(p: Seat): SpecialMarker[] {
       note: MARKER_NOTES.paul,
     });
   // Only the count fits beside the score; the chip opens the colours and names.
-  if (e.entrepreneur === "martin")
+  if (hasBlueprints(p))
     out.push({
       label: "私人图纸",
       value: String(e.blueprint.length),
-      note: MARKER_NOTES.martin,
+      note: blueprintNote(p),
       pop: "blueprint",
     });
   return out;

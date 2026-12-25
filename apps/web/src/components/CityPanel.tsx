@@ -1,3 +1,5 @@
+import { cityModel } from "../seat-art.ts";
+import { GoodsStrip } from "./ScriptParts.tsx";
 import { assetUrl } from "../resource-media.ts";
 import {
   useId,
@@ -168,6 +170,7 @@ function CityContents({
             </button>
           }
         />
+        <GoodsStrip game={game} id={p.id} names />
         {scoreOpen && (
           <ScoreDetail
             game={game}
@@ -339,7 +342,7 @@ function CityContents({
             </div>
           ) : (
             <div className="building-empty-preview">
-              <img src={assetUrl(`/assets/city-model-${p.seat}.svg`)} alt="" />
+              <img {...cityModel(p.seat)} alt="" />
               <h3 aria-live="polite">空闲格位</h3>
               <p>这里还没有设施。</p>
               <span>将鼠标移到已建建筑上，查看牌面与效果。</span>

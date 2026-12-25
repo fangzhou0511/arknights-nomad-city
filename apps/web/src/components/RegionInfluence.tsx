@@ -5,29 +5,19 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { PLAYER_COLORS } from "../../../../packages/rules/src/data.ts";
+import {
+  PLAYER_COLORS,
+  PLAYER_SYMBOLS,
+} from "../../../../packages/rules/src/data.ts";
 import type {
   PlayerView,
   RegionStanding,
 } from "../../../../packages/rules/src/types.ts";
+import { colorOf, ownMap, regionName } from "../board-layout.ts";
 import { useHoverTip } from "./HoverTip.tsx";
 
 /** A region and, within it, one player's pieces to pick out on the map. */
 export type RegionFocus = { region: string; playerId: string | null };
-
-/** The region colours printed on the board. */
-export const REGION_COLORS: Record<string, string> = {
-  A: "#2f4f86",
-  B: "#e0703a",
-  C: "#5fae9c",
-  D: "#9a7fd0",
-  E: "#e3a22c",
-  F: "#b8322e",
-  G: "#3e9a63",
-  R: "#c9c2b3",
-};
-const regionName = (region: string) =>
-  region === "R" ? "航道 R" : `${region} 区`;
 
 /**
  * What a player's count in a region is made of, naming where each piece
@@ -50,13 +40,16 @@ export function breakdownParts(
       ...(cell.city ? [{ label: "城市", value: cell.city }] : []),
       ...(cell.other ? [{ label: "合约／帮派", value: cell.other }] : []),
     ];
-  // Two pieces on one site read 「A-01 ×2」; gang pieces are named apart.
+  // Two pieces on one site read 「A-01 ×2」; special pieces are named apart.
   const counts = new Map<string, number>();
-  const gang = [...d.gang];
+  const named = [
+    ...d.gang.map((site) => ({ site, label: "帮派" })),
+    ...(d.pieces ?? []),
+  ];
   for (const site of d.sites) {
-    const i = gang.indexOf(site);
-    if (i >= 0) gang.splice(i, 1);
-    const key = i >= 0 ? `${site} 帮派` : site;
+    const i = named.findIndex((v) => v.site === site);
+    const [special] = i >= 0 ? named.splice(i, 1) : [];
+    const key = special ? `${site} ${special.label}` : site;
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   const where = [...counts].map(([key, n]) => (n > 1 ? `${key} ×${n}` : key));
@@ -129,6 +122,7 @@ export function RegionInfluenceTable({
       document.removeEventListener("keydown", key);
     };
   }, [pinned]);
+  const map = ownMap(game);
   return (
     <table
       ref={table}
@@ -148,7 +142,10 @@ export function RegionInfluenceTable({
               title={p.name}
               style={{ "--seat-color": PLAYER_COLORS[p.seat] } as CSSProperties}
             >
-              <span className="region-player">{p.name}</span>
+              <span className="region-player">
+                {/* Six names would be one letter each. */}
+                {game.players.length > 4 ? PLAYER_SYMBOLS[p.seat] : p.name}
+              </span>
             </th>
           ))}
           <th scope="col">{finished ? "得分" : "现归属"}</th>
@@ -161,9 +158,11 @@ export function RegionInfluenceTable({
           const rowFocus = focus?.region === r.region;
           const ownerNote = owner
             ? `${owner.name}${finished ? "得" : "现可得"} ${r.points} 分`
-            : r.leaders.length > 1
-              ? "平局，无人得分"
-              : "无人有影响力";
+            : r.shared
+              ? `平局，各得 ${r.points} 分`
+              : r.leaders.length > 1
+                ? "平局，无人得分"
+                : "无人有影响力";
           return (
             <tr
               key={r.region}
@@ -176,20 +175,23 @@ export function RegionInfluenceTable({
                   className="region-chip"
                   style={
                     {
-                      "--region-color": REGION_COLORS[r.region],
+                      "--region-color": colorOf(map, r.region),
                     } as CSSProperties
                   }
                   onClick={() => pin({ region: r.region, playerId: lead })}
                   onFocus={() => show({ region: r.region, playerId: lead })}
-                  aria-label={`在地图上标出${regionName(r.region)}`}
+                  aria-label={`在地图上标出${regionName(map, r.region)}`}
                 >
                   {r.region}
                 </button>
               </th>
               {r.players.map((cell) => {
                 const p = game.players.find((v) => v.id === cell.playerId)!;
-                const scorer = cell.playerId === r.winner;
-                const tied = !r.winner && r.leaders.includes(cell.playerId);
+                const scorer =
+                  cell.playerId === r.winner ||
+                  !!r.shared?.includes(cell.playerId);
+                const tied =
+                  !scorer && !r.winner && r.leaders.includes(cell.playerId);
                 return (
                   <td
                     key={cell.playerId}
@@ -212,7 +214,7 @@ export function RegionInfluenceTable({
                         <CellNote
                           name={p.name}
                           seat={p.seat}
-                          region={r.region}
+                          region={regionName(map, r.region)}
                           cell={cell}
                         />,
                       );
@@ -221,7 +223,7 @@ export function RegionInfluenceTable({
                     onClick={() =>
                       pin({ region: r.region, playerId: cell.playerId })
                     }
-                    aria-label={`${p.name} · ${regionName(r.region)}：${breakdown(cell)}`}
+                    aria-label={`${p.name} · ${regionName(map, r.region)}：${breakdown(cell)}`}
                   >
                     {cell.total || "·"}
                   </td>
@@ -249,6 +251,8 @@ export function RegionInfluenceTable({
                   >
                     {finished ? `+${r.points}` : `${r.points} 分`}
                   </span>
+                ) : r.shared ? (
+                  `各 ${r.points}`
                 ) : r.leaders.length > 1 ? (
                   "平局"
                 ) : (
@@ -285,7 +289,7 @@ function CellNote({
         >
           {name}
         </b>
-        <span>{regionName(region)}</span>
+        <span>{region}</span>
       </header>
       <ul>
         {breakdownParts(cell).map((part, i) => (

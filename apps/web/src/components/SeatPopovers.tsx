@@ -21,7 +21,11 @@ import {
   lastingStatus,
 } from "../role-status.ts";
 import { coveredText } from "./CoveredBacks.tsx";
-import { blueprintsByColor, MARKER_NOTES } from "../entrepreneur-markers.ts";
+import {
+  blueprintNote,
+  blueprintOwner,
+  blueprintsByColor,
+} from "../entrepreneur-markers.ts";
 import { DiceTactic, rollThisRound } from "./DiceRoll.tsx";
 import { RoleHits } from "./RoleHits.tsx";
 
@@ -237,7 +241,7 @@ export function BlueprintPopover({
     <SeatPopover
       anchor={anchor}
       label={`${p.name}的私人图纸`}
-      kicker={`${p.name} · 马丁·费舍尔`}
+      kicker={`${p.name} · ${blueprintOwner(p)}`}
       title={`私人图纸 · ${blueprint.length} 张`}
       className="blueprint-popover"
       onClose={onClose}
@@ -284,7 +288,7 @@ export function BlueprintPopover({
       {!byColor.length && (
         <p className="role-popover-note">私人图纸已经用完。</p>
       )}
-      <small className="dossier-use-hint">{MARKER_NOTES.martin}</small>
+      <small className="dossier-use-hint">{blueprintNote(p)}</small>
     </SeatPopover>
   );
 }

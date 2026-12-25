@@ -1,5 +1,6 @@
 import { assetUrl } from "../resource-media.ts";
 import type { CSSProperties } from "react";
+import { scriptOf } from "../../../../packages/rules/src/fan/script.ts";
 import type {
   LegalAction,
   PlayerView,
@@ -26,11 +27,14 @@ export function EventEncounter({
   const decision = game.decision!;
   const art = decision.options.find((option) => option.image)?.image;
   const title = decision.title.replace(/ · 选择事件结果$/, "");
-  const tier = art?.includes("cards-154/")
-    ? "green"
-    : art?.includes("cards-156/")
-      ? "red"
-      : "yellow";
+  const own = scriptOf(game)?.events?.cards.find((v) => v.name === title);
+  const tier =
+    own?.tier ??
+    (art?.includes("cards-154/")
+      ? "green"
+      : art?.includes("cards-156/")
+        ? "red"
+        : "yellow");
   const choices = game.actions.filter(
     (action) => action.command.type === "choose",
   );

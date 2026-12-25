@@ -256,7 +256,10 @@ for (const count of [2, 4]) {
     await expect(schematic.locator("[data-map-label]")).toHaveCount(
       await sites.count(),
     );
-    await expect(schematic.locator("path").first()).toHaveAttribute("d", / C/);
+    await expect(schematic.locator("g > path").first()).toHaveAttribute(
+      "d",
+      / C/,
+    );
     await page.screenshot({ path: info.outputPath("fallback.png") });
     const choice = page.locator(".deployment-slot").first();
     await choice.click();

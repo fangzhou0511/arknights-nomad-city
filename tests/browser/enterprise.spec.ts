@@ -74,6 +74,8 @@ for (const count of [2, 3, 4])
     }
     await page.reload();
     await expect(page.locator(".connection")).toContainText("已连接");
+    // The decision opens its own window a moment after the table.
+    await expect(page.locator(".interaction-window")).toBeVisible();
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "合作企业", exact: true }).click();
     await page.locator(".enterprise-comparison > summary").click();

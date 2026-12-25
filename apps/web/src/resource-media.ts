@@ -1,3 +1,5 @@
+import { loadedPack } from "../../../packages/rules/src/mods/register.ts";
+
 const cssMedia = {
   "--media-backdrop": "/assets/nomad-table-backdrop.webp",
   "--media-city": "/assets/city-model-0.svg",
@@ -5,6 +7,25 @@ const cssMedia = {
   "--media-mask-3": "/assets/board-mask-3.svg",
   "--media-mask-4": "/assets/board-mask-4.svg",
 };
+
+/** Pictures of card packs come with the pack, so no server has to know them. */
+const PACK_PICTURE =
+  /^\/assets\/fan\/mod-([0-9a-f]{16})-([A-Za-z0-9_-]{1,40})\.webp$/;
+const packUrls = new Map<string, string>();
+function packPicture(src: string) {
+  const known = packUrls.get(src);
+  if (known) return known;
+  const [, hash, key] = PACK_PICTURE.exec(src) ?? [];
+  const data = hash && loadedPack(hash)?.images[key];
+  if (!data) return;
+  const [head, body] = data.split(",");
+  const bytes = Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
+  const url = URL.createObjectURL(
+    new Blob([bytes], { type: head.slice(5, -7) }),
+  );
+  packUrls.set(src, url);
+  return url;
+}
 
 let localFiles = new Map<string, Blob>();
 const urls = new Map<string, string>();
@@ -33,6 +54,7 @@ export function assetUrl<T extends string | null | undefined>(
   src: T,
 ): T | string {
   if (!src) return src;
+  if (src.startsWith("/assets/fan/mod-")) return packPicture(src) ?? src;
   if (src === taskForce && urls.has(correctedFace))
     return urls.get(correctedFace)!;
   if (!localFiles.size) return src;
@@ -76,7 +98,12 @@ export async function prepareTaskForce(signal: AbortSignal) {
 
 /** Imported packs list every available file. Direct HTTP assets rely on img.onerror. */
 export function optionalAssetUrl(src: string, fallback?: string) {
-  if (fallback && localFiles.size && !localFiles.has(mediaPath(src)))
+  if (
+    fallback &&
+    localFiles.size &&
+    !src.startsWith("/assets/fan/mod-") &&
+    !localFiles.has(mediaPath(src))
+  )
     return assetUrl(fallback);
   return assetUrl(src);
 }

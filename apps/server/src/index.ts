@@ -1,4 +1,4 @@
-import { resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { createGameServer } from "./server.ts";
 const port = Number(process.env.PORT ?? 3000);
 function integer(name: string, fallback: number) {
@@ -7,9 +7,10 @@ function integer(name: string, fallback: number) {
     throw new Error("Invalid environment setting: " + name);
   return value;
 }
+const database =
+  process.env.DATABASE_PATH ?? resolve(".data/state/nomad-city.sqlite");
 const app = createGameServer({
-  database:
-    process.env.DATABASE_PATH ?? resolve(".data/state/nomad-city.sqlite"),
+  database,
   backupDirectory: process.env.BACKUP_DIR ?? resolve("backups"),
   allowedOrigins: process.env.ALLOWED_ORIGINS?.split(",").filter(Boolean),
   trustProxy: process.env.TRUST_PROXY === "true",
@@ -23,6 +24,11 @@ const app = createGameServer({
     matchingPerIp: integer("MAX_MATCHING_PER_IP", 4),
   },
   backupRetention: integer("AUTO_BACKUPS_KEEP", 7),
+  // Only the start scripts for one's own computer set this.
+  aiDesk:
+    process.env.AI_DESK === "1"
+      ? join(dirname(resolve(database)), "ai-cards")
+      : undefined,
 });
 app.http.listen(port, process.env.HOST ?? "0.0.0.0", () =>
   console.info(

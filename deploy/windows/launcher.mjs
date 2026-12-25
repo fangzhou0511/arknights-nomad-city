@@ -22,6 +22,8 @@ process.env.HOST = lan ? "0.0.0.0" : "127.0.0.1";
 // Forwarded addresses are trusted only on the local tunnel endpoint.
 process.env.TRUST_PROXY = lan ? "false" : "true";
 process.env.PORT ??= "3000";
+// An AI on this computer may bring cards to the creator; nobody else can.
+process.env.AI_DESK ??= "1";
 console.info(
   lan
     ? `局域网模式：朋友访问 http://本机局域网IP:${process.env.PORT}`

@@ -3,10 +3,12 @@
  * The choice is saved with the room; cards whose rules exist join the pools
  * when the game starts (see packages/rules/src/fan).
  */
-import { fanReady } from "../rules/src/fan/index.ts";
+import { FAN_MODULES, fanReady } from "../rules/src/fan/index.ts";
+import { replaceable } from "../rules/src/mods/originals.ts";
+import { loadedPack, packImage, packOf } from "../rules/src/mods/register.ts";
 
 export type FanCategory =
-  "company" | "entrepreneur" | "role" | "facility" | "pattern";
+  "company" | "entrepreneur" | "role" | "facility" | "pattern" | "scenario";
 export const FAN_CATEGORIES: { id: FanCategory; name: string; unit: string }[] =
   [
     { id: "entrepreneur", name: "企业家", unit: "位" },
@@ -14,6 +16,7 @@ export const FAN_CATEGORIES: { id: FanCategory; name: string; unit: string }[] =
     { id: "role", name: "角色", unit: "张" },
     { id: "facility", name: "设施", unit: "种" },
     { id: "pattern", name: "城市样式", unit: "张" },
+    { id: "scenario", name: "剧本", unit: "个" },
   ];
 export type FanCard = {
   id: string;
@@ -22,7 +25,11 @@ export type FanCard = {
   /** What the entry brings to the table when it is more than one card. */
   note?: string;
   /** Expansion the card needs when its category alone does not decide it. */
-  needs?: "expansion";
+  needs?: "expansion" | "oripathy" | "expert" | null;
+  /** The official card this one takes the place of. */
+  replaces?: string;
+  /** The pack it came in, when it was not written in code. */
+  pack?: { hash: string; name: string; author?: string };
   /** Pictures under /assets/fan, the cover first. */
   images: { file: string; caption: string }[];
 };
@@ -198,16 +205,73 @@ export const FAN_CARDS: FanCard[] = [
     ],
   },
 ];
-export const fanImage = (file: string) => `/assets/fan/${file}.webp`;
+export const fanImage = (file: string) =>
+  file.startsWith("/") ? file : `/assets/fan/${file}.webp`;
 
 export { fanReady };
 
+/** Lists the cards of every loaded pack after the ones written in code. */
+export function syncPackCards() {
+  const known = new Set(FAN_CARDS.map((card) => card.id));
+  for (const module of FAN_MODULES) {
+    const hash = packOf(module.id);
+    if (!hash || known.has(module.id)) continue;
+    const pack = loadedPack(hash)!;
+    const def = pack.cards.find((v) => module.id === `mod-${hash}-${v.id}`)!;
+    const picture = (file: string, caption: string) => ({
+      file: packImage(hash, file),
+      caption,
+    });
+    const { expert, scenario } = def;
+    const images = [
+      ...(def.image ? [picture(def.image, def.name)] : []),
+      ...(def.company ? [picture(def.company.image, def.company.name)] : []),
+      ...(expert
+        ? [
+            picture(expert.image, expert.name),
+            ...expert.dilemmas.flatMap((d, i) => [
+              picture(d.image, `第 ${i * 2 + 1} 回合 A`),
+              ...(d.back ? [picture(d.back, `第 ${i * 2 + 1} 回合 B`)] : []),
+            ]),
+          ]
+        : []),
+      ...[
+        ...(def.roles ?? []),
+        ...(def.facilities ?? []),
+        ...(def.patterns ?? []),
+      ].map((v) => picture(v.image, v.name)),
+      ...[
+        ...(scenario?.events?.cards ?? []),
+        ...(scenario?.awards?.cards ?? []),
+      ].flatMap((v) => (v.image ? [picture(v.image, v.name)] : [])),
+    ];
+    if (!images.length)
+      images.push({ file: "/assets/board-4.webp", caption: def.name });
+    const original = def.replaces && replaceable(def.kind, def.replaces);
+    FAN_CARDS.push({
+      id: module.id,
+      category: def.kind,
+      name: def.name,
+      ...(def.note ? { note: def.note } : {}),
+      ...(original ? { needs: original.needs, replaces: original.name } : {}),
+      ...(scenario?.awards ? { needs: "oripathy" as const } : {}),
+      images,
+      pack: {
+        hash,
+        name: pack.name,
+        ...(pack.author ? { author: pack.author } : {}),
+      },
+    });
+  }
+}
+type Need = NonNullable<FanCard["needs"]> | null;
 /** What has to be switched on for this card to come into play. */
-function needs(card: FanCard): "expansion" | "expert" | null {
+function needs(card: FanCard): Need {
+  if (card.needs !== undefined) return card.needs;
   if (card.category === "entrepreneur") return "expert";
   if (card.category === "role" || card.category === "pattern")
     return "expansion";
-  return card.needs ?? null;
+  return null;
 }
 type Mode = { expansion: boolean; oripathy: boolean; expert: boolean };
 /** The table's expansions with everything the chosen cards need switched on. */
@@ -216,7 +280,7 @@ export function fanMode(ids: readonly string[], mode: Mode): Mode {
     (c) => ids.includes(c.id) && fanReady(c.id),
   ).map(needs);
   const expert = wanted.includes("expert");
-  const oripathy = mode.oripathy || expert;
+  const oripathy = mode.oripathy || expert || wanted.includes("oripathy");
   return {
     expansion: mode.expansion || oripathy || wanted.includes("expansion"),
     oripathy,
@@ -231,19 +295,31 @@ export function fanAllowed(ids: readonly string[], mode: Mode): string[] {
       fanReady(card.id) &&
       ids.includes(card.id) &&
       (need === null ||
-        (need === "expert" ? mode.oripathy && mode.expert : mode.expansion))
+        (need === "expert"
+          ? mode.oripathy && mode.expert
+          : need === "oripathy"
+            ? mode.oripathy
+            : mode.expansion))
     );
   }).map((card) => card.id);
 }
 
-/** Registered ids only, once each and in catalogue order; anything else is dropped. */
+/**
+ * Registered ids only, once each and in catalogue order; anything else is
+ * dropped. Of several scenarios the one picked last stays.
+ */
 export function fanSelection(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   const wanted = new Set(value);
+  const scripts = value.filter((id) => chosenScenario([id]));
+  for (const id of scripts) if (id !== scripts.at(-1)) wanted.delete(id);
   return FAN_CARDS.filter(
     (card) => wanted.has(card.id) && fanReady(card.id),
   ).map((card) => card.id);
 }
+/** The scenario among the chosen cards, if one is. */
+export const chosenScenario = (ids: readonly string[] | undefined) =>
+  FAN_CARDS.find((c) => c.category === "scenario" && ids?.includes(c.id));
 /** The chosen cards by category, as "角色 3 张", leaving out empty categories. */
 export function fanCounts(ids: readonly string[]): string[] {
   return FAN_CATEGORIES.flatMap(({ id, name, unit }) => {

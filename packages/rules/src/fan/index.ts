@@ -3,31 +3,40 @@ import { FAN_MODULES } from "./registry.ts";
 import type {
   Facility,
   GameState,
+  Player,
   PlayerView,
   Reward,
   Role,
   Step,
 } from "../types.ts";
-import type { FanApi, FanContext, FanEvent, FanModule } from "./types.ts";
+import type {
+  FanApi,
+  FanCompany,
+  FanContext,
+  FanEvent,
+  FanFacility,
+  FanModule,
+  FanPattern,
+  FanRole,
+} from "./types.ts";
 
 export { FAN_MODULES };
 
-const patterns = FAN_MODULES.flatMap((m) =>
-  (m.patterns ?? []).map((pattern) => ({ module: m, pattern })),
-);
-const patternOf = (id: string) =>
-  patterns.find((v) => v.pattern.card.id === id);
+// Card packs add modules while the game is running, so every table below is
+// filled in place by `refresh` and never replaced.
+const modules = new Map<string, FanModule>();
+const patterns = new Map<string, { module: FanModule; pattern: FanPattern }>();
+const facilities = new Map<
+  string,
+  { module: FanModule; facility: FanFacility }
+>();
+const roles = new Map<string, { module: FanModule; role: FanRole }>();
+const patternOf = (id: string) => patterns.get(id);
+const facilityOf = (id: string) => facilities.get(id);
 
-const facilities = FAN_MODULES.flatMap((m) =>
-  (m.facilities ?? []).map((facility) => ({ module: m, facility })),
-);
-const facilityOf = (id: string) =>
-  facilities.find((v) => v.facility.card.id === id);
-
-export const FAN_COMPANIES = FAN_MODULES.flatMap((m) =>
-  m.company ? [m.company] : [],
-);
-export const fanCompany = (c: string) => FAN_COMPANIES.find((v) => v.id === c);
+export const FAN_COMPANIES: FanCompany[] = [];
+export const fanCompany = (c: string) =>
+  c.startsWith("fan-") ? FAN_COMPANIES.find((v) => v.id === c) : undefined;
 export const companyLimit = (c: string, round: number) =>
   fanCompany(c)?.limit(round) ?? 5;
 export const companyRole = (role: string) =>
@@ -44,22 +53,20 @@ export function companyEffect(
   const m = FAN_MODULES.find((v) => v.company?.id === c);
   return m?.company?.effects[l]?.(context(m, state, id, api)) ?? [];
 }
-const rolesOf = () =>
-  FAN_MODULES.flatMap((m) =>
-    [
-      ...(m.roles ?? []),
-      ...Object.values(m.company?.decks ?? {}).flatMap((d) => d.roles),
-      ...(m.expert?.attached ?? []),
-    ].map((role) => ({
-      module: m,
-      role,
-    })),
-  );
-const roleOf = (id: string) => rolesOf().find((v) => v.role.card.id === id);
+/** What a company of a card pack gives a player who reaches `level`. */
+export function companyReward(
+  state: GameState,
+  id: string,
+  c: string,
+  level: number,
+  api: FanApi,
+): Step[] {
+  const m = FAN_MODULES.find((v) => v.company?.id === c);
+  return m?.company?.rewards?.[level]?.(context(m, state, id, api)) ?? [];
+}
+const roleOf = (id: string) => roles.get(id);
 
-export const FAN_EXPERTS = FAN_MODULES.flatMap((m) =>
-  m.expert ? [m.expert] : [],
-);
+export const FAN_EXPERTS: NonNullable<FanModule["expert"]>[] = [];
 export type { PatternNote } from "./types.ts";
 export const fanExpert = (id?: string | null) =>
   id?.startsWith("fan-") ? FAN_EXPERTS.find((e) => e.id === id) : undefined;
@@ -88,6 +95,9 @@ export const recallable = (p: FanContext["player"]) =>
     const expert = attachedExpert(r);
     return !expert || expert.id === p.oripathy?.entrepreneur;
   });
+/** A role that is covered beside the ordinary one, like the 流形. */
+export const isExtraRole = (role: string) =>
+  role.startsWith("o-flow-") || !!roleOf(role)?.role.extra;
 export const canRetire = (role: string) => !attachedExpert(role);
 export function expertStep(
   p: FanContext["player"],
@@ -100,6 +110,64 @@ export function expertStep(
   return module.steps?.[name]
     ? [{ kind: "fan:" + module.id + ":" + name, actor: p.id, data }]
     : [];
+}
+
+/** What a player did, and what the player's own card calls it. */
+const WATCHED = {
+  gained: "gained",
+  paid: "paid",
+  placed: "placed",
+  explored: "explored",
+  upgraded: "ownUpgraded",
+  triggered: "ownTriggered",
+  declared: "ownDeclared",
+  // The player's own card has a step for these already.
+  removed: "",
+  built: "",
+  cityMoved: "",
+  harvested: "",
+  skill: "",
+  covered: "",
+  moved: "ownMoved",
+  acted: "ownActed",
+  turn: "ownTurn",
+};
+/** Tells the entrepreneurs that wait for it what `actor` did. */
+export function watchSteps(
+  players: readonly FanContext["player"][],
+  actor: string,
+  event: keyof typeof WATCHED,
+  data: Record<string, unknown> = {},
+): Step[] {
+  const tail = event[0].toUpperCase() + event.slice(1);
+  return players.flatMap((v) =>
+    [v.id === actor ? WATCHED[event] : `rival${tail}`, `any${tail}`].flatMap(
+      (name) =>
+        name ? expertStep(v, `watch-${name}`, { ...data, actor }) : [],
+    ),
+  );
+}
+/** Resources that came and went, for those who wait for either. */
+export function flowSteps(
+  players: readonly FanContext["player"][],
+  actor: string,
+  reward: Reward,
+): Step[] {
+  const some = (sign: 1 | -1) =>
+    Object.fromEntries(
+      Object.entries(reward).flatMap(([k, n]) =>
+        (n ?? 0) * sign > 0 ? [[k, n! * sign]] : [],
+      ),
+    );
+  const [got, gone] = [some(1), some(-1)];
+  return [
+    ...(Object.keys(got).length
+      ? watchSteps(players, actor, "gained", { reward: got })
+      : []),
+    ...(Object.keys(gone).length
+      ? watchSteps(players, actor, "paid", { reward: gone })
+      : []),
+  ];
 }
 
 /** Actor and action are fixed when a legal main action is committed. */
@@ -120,22 +188,31 @@ export function mainActionSteps(
       steps,
     });
   });
-  return [...before, ...steps];
+  return [
+    ...before,
+    ...steps,
+    ...watchSteps(state.players, actor, "acted", { action }),
+  ];
 }
+/** What the entrepreneurs of others let `actor` do in this turn. */
+export const guestActions = (state: GameState, actor: FanContext["player"]) =>
+  state.players.flatMap((owner) =>
+    owner.id === actor.id
+      ? []
+      : (
+          fanExpert(owner.oripathy?.entrepreneur)?.guestActions?.(
+            state,
+            owner,
+            actor,
+          ) ?? []
+        ).map((v) => ({ ...v, owner })),
+  );
 
 /** Card data, for the same tables the official cards are in. */
-export const FAN_PATTERNS = patterns.map((v) => v.pattern.card);
-export const FAN_ROLES: Role[] = rolesOf().map(({ role }) => ({
-  ...role.card,
-  operative: true,
-}));
-export const FAN_DICE_ROLES = Object.fromEntries(
-  rolesOf().flatMap(({ role }) =>
-    role.dice ? [[role.card.id, role.dice] as const] : [],
-  ),
-);
-export const FAN_ROLE_SKILLS: Record<string, [string, string]> =
-  Object.fromEntries(rolesOf().map(({ role }) => [role.card.id, role.skills]));
+export const FAN_PATTERNS: FanPattern["card"][] = [];
+export const FAN_ROLES: Role[] = [];
+export const FAN_DICE_ROLES: Record<string, NonNullable<FanRole["dice"]>> = {};
+export const FAN_ROLE_SKILLS: Record<string, [string, string]> = {};
 export const fanRoleDetails = (role: string) => roleOf(role)?.role.details;
 export function fanCanPlay(
   s: GameState,
@@ -153,28 +230,57 @@ export function fanCanPlay(
   );
 }
 export const fanRoleLasting = (id: string) => roleOf(id)?.role.lasting;
-export const FAN_FACILITIES: Facility[] = facilities.map(({ facility }) => ({
-  ...facility.card,
-  effect: facility.entry ? facility.card.id : "none",
-  // Only official cards have a place on a printed sheet.
-  index: -1,
-}));
+export const FAN_FACILITIES: Facility[] = [];
 /** Entry effects in words, by `effect` like the official ones. */
-export const FAN_FACILITY_TEXT: Record<string, string> = Object.fromEntries(
-  facilities.flatMap(({ facility: { card, entry, text } }) =>
-    entry && text ? [[card.id, text]] : [],
-  ),
-);
+export const FAN_FACILITY_TEXT: Record<string, string> = {};
 export const fanFacilityNote = (id: string) => facilityOf(id)?.facility.note;
 
+const packed = (id: string) => id.startsWith("mod-");
 export const isFanId = (id: string) => id.startsWith("fan-");
-export const fanReady = (id: string) => FAN_MODULES.some((m) => m.id === id);
+export const fanReady = (id: string) => modules.has(id);
+export const fanModule = (id: string) => modules.get(id);
 
 /** Everything the chosen cards bring; ids without rules are ignored. */
 export function fanContent(chosen: readonly string[] = []) {
-  const content = FAN_MODULES.filter((m) => chosen.includes(m.id));
+  // Packs go by name, not by when this server happened to load them, so the
+  // same seed always deals the same game.
+  const all = FAN_MODULES.filter((m) => chosen.includes(m.id)).sort((a, b) =>
+    packed(a.id) && packed(b.id)
+      ? a.id < b.id
+        ? -1
+        : 1
+      : Number(packed(a.id)) - Number(packed(b.id)),
+  );
+  // The first card to claim an official one gets its place.
+  const replaced = new Map<string, FanModule>();
+  for (const m of all)
+    for (const id of m.replaces ?? [])
+      if (!replaced.has(id)) replaced.set(id, m);
+  const swapped = new Set(replaced.values());
+  const content = all.filter((m) => !swapped.has(m));
   return {
+    /** Official cards that stay in the box. */
+    replaced: [...replaced.keys()],
+    /** Puts the card that replaces an official one in its exact place. */
+    swap: (
+      id: string,
+      kind: "roles" | "facilities" | "patterns" | "company" | "expert",
+    ): string[] => {
+      const m = replaced.get(id);
+      if (!m) return [id];
+      if (kind === "company") return m.company ? [m.company.id] : [id];
+      if (kind === "expert") return m.expert ? [m.expert.id] : [id];
+      const cards = (m[kind] ?? []).map((v) => v.card.id);
+      return cards.length ? cards : [id];
+    },
+    /** Every company in the game that is not an official one. */
+    allCompanies: all.flatMap((m) => (m.company ? [m.company.id] : [])),
+    allRoles: all.flatMap((m) => (m.roles ?? []).map((v) => v.card.id)),
     companies: content.flatMap((m) => (m.company ? [m.company.id] : [])),
+    /** Kinds of special influence, whichever way the card joined. */
+    pieces: all.flatMap((m) =>
+      Object.keys(m.pieces ?? {}).map((name) => `${m.id}/${name}`),
+    ),
     roles: content.flatMap((m) => (m.roles ?? []).map((v) => v.card.id)),
     facilities: content.flatMap((m) =>
       (m.facilities ?? []).flatMap(({ card }) =>
@@ -188,7 +294,7 @@ export function fanContent(chosen: readonly string[] = []) {
   };
 }
 
-function context(
+export function context(
   module: FanModule,
   state: GameState,
   id: string,
@@ -222,9 +328,7 @@ export function fanSpecial(
   ];
 }
 /** Effects of fan patterns that have no special action. */
-export const FAN_PASSIVE_PATTERNS = patterns
-  .filter((v) => !v.pattern.special)
-  .map((v) => v.pattern.card.effect);
+export const FAN_PASSIVE_PATTERNS: string[] = [];
 /** What a fan pattern's special action costs before it starts. */
 export const fanSpecialCost = (patternId: string) =>
   patternOf(patternId)?.pattern.cost;
@@ -263,13 +367,41 @@ export function fanEntry(
       }) ?? [])
     : null;
 }
+/** What a fan facility does after it was used to declare a pattern. */
+export function fanFacilityUsed(
+  state: GameState,
+  id: string,
+  cardId: string,
+  cell: string,
+  api: FanApi,
+): Step[] {
+  const found = facilityOf(cardId);
+  return (
+    found?.facility.used?.({
+      ...context(found.module, state, id, api),
+      cell,
+    }) ?? []
+  );
+}
+/** What a fan pattern does when it is declared. */
+export function fanDeclared(
+  state: GameState,
+  id: string,
+  patternId: string,
+  api: FanApi,
+): Step[] {
+  const found = patternOf(patternId);
+  return found?.pattern.declared?.(context(found.module, state, id, api)) ?? [];
+}
+export const fanKeepsRoles = (patternId: string) =>
+  !!patternOf(patternId)?.pattern.keepsRoles;
 /** What building the facility costs in this city; official prices pass through. */
 export const fanCost = (cardId: string, cost: Reward, city: Facility[]) =>
   facilityOf(cardId)?.facility.cost?.(cost, city) ?? cost;
 /** Runs a card's own step, queued as "fan:<card id>:<step name>". */
 export function executeFan(state: GameState, step: Step, api: FanApi) {
   const [, moduleId, name] = step.kind.split(":");
-  const module = FAN_MODULES.find((m) => m.id === moduleId);
+  const module = modules.get(moduleId);
   const run = module?.steps?.[name];
   if (!module || !run) throw new Error(`未知的同人卡效果：${step.kind}`);
   run(context(module, state, step.actor, api, step.data));
@@ -335,7 +467,11 @@ export function fanHasReactions(player: ReturnType<FanApi["player"]>): boolean {
   );
 }
 
-export function fanMainCityMove(player: ReturnType<FanApi["player"]>) {
+/** `base` is what the table pays before any card makes it cheaper. */
+export function fanMainCityMove(
+  player: ReturnType<FanApi["player"]>,
+  base = 3,
+) {
   return player.persistent.reduce(
     (move, { roleId }) => {
       const effect = isFanId(roleId)
@@ -347,6 +483,172 @@ export function fanMainCityMove(player: ReturnType<FanApi["player"]>) {
         placeRoad: move.placeRoad || effect.placeRoad,
       };
     },
-    { oreCost: 3, placeRoad: false },
+    { oreCost: base, placeRoad: false },
   );
+}
+
+let runtime: ((s: GameState) => FanApi) | undefined;
+/** The engine hands its functions over once, for rules asked outside a step. */
+export const setFanApi = (make: (s: GameState) => FanApi) => {
+  runtime = make;
+};
+export function fanApiFor(s: GameState): FanApi {
+  if (!runtime) throw new Error("规则引擎还没有准备好");
+  return runtime(s);
+}
+
+/** What `viewer` may see of the notes card packs keep on a player. */
+export function fanStateView(
+  p: Pick<Player, "id" | "fanState">,
+  viewer: string,
+): Pick<Player, "fanState"> {
+  if (!p.fanState) return {};
+  return {
+    fanState: Object.fromEntries(
+      Object.entries(p.fanState).map(([id, notes]) => [
+        id,
+        Object.fromEntries(
+          Object.entries(notes).map(([name, value]) => [
+            name,
+            modules.get(id)?.zones?.[name]?.see === "self" && p.id !== viewer
+              ? { hidden: Array.isArray(value) ? value.length : 1 }
+              : value,
+          ]),
+        ),
+      ]),
+    ),
+  };
+}
+/** The notes on a player that their cards want shown, in words. */
+export function fanNotes(p: { fanState?: Player["fanState"] }) {
+  return Object.entries(p.fanState ?? {}).flatMap(([id, notes]) => {
+    const module = modules.get(id);
+    const stamps = (module?.stamps ?? []).flatMap((v) =>
+      notes[v.key]
+        ? [
+            {
+              label: v.label,
+              value: notes[v.used] === undefined ? "未使用" : "已使用",
+              note: `「${v.label}」自己的标识，占用 1 个玩家标记。`,
+              items: [] as unknown[],
+            },
+          ]
+        : [],
+    );
+    const zones = Object.entries(module?.zones ?? {});
+    const kept = zones.flatMap(([name, zone]) => {
+      const value = notes[name];
+      if (!zone.label || value === undefined || value === null) return [];
+      const hidden =
+        typeof value === "object" && !Array.isArray(value) && "hidden" in value;
+      const text = hidden
+        ? `${(value as { hidden: number }).hidden} 张`
+        : Array.isArray(value)
+          ? `${value.length}`
+          : value === true
+            ? "是"
+            : String(value);
+      const nothing =
+        value === false || (Array.isArray(value) && !value.length);
+      return nothing
+        ? []
+        : [
+            {
+              label: zone.label,
+              value: text,
+              note: zone.note ?? "",
+              items: Array.isArray(value) ? (value as unknown[]) : [],
+            },
+          ];
+    });
+    const counts = (module?.counts ?? []).flatMap((v) =>
+      notes[v.key] === undefined
+        ? []
+        : [
+            {
+              label: v.label,
+              value: `${notes[v.key]}/${v.every}`,
+              note: `每累计 ${v.every} 次执行一次，现在数到 ${notes[v.key]}。`,
+              items: [] as unknown[],
+            },
+          ],
+    );
+    return [...kept, ...stamps, ...counts];
+  });
+}
+
+const refill = <T>(list: T[], items: T[]) => {
+  list.length = 0;
+  list.push(...items);
+};
+function refresh() {
+  modules.clear();
+  patterns.clear();
+  facilities.clear();
+  roles.clear();
+  for (const m of FAN_MODULES) {
+    modules.set(m.id, m);
+    for (const pattern of m.patterns ?? [])
+      patterns.set(pattern.card.id, { module: m, pattern });
+    for (const facility of m.facilities ?? [])
+      facilities.set(facility.card.id, { module: m, facility });
+    for (const role of [
+      ...(m.roles ?? []),
+      ...(m.extras ?? []),
+      ...Object.values(m.company?.decks ?? {}).flatMap((d) => d.roles),
+      ...(m.expert?.attached ?? []),
+    ])
+      roles.set(role.card.id, { module: m, role });
+  }
+  refill(
+    FAN_COMPANIES,
+    FAN_MODULES.flatMap((m) => (m.company ? [m.company] : [])),
+  );
+  refill(
+    FAN_EXPERTS,
+    FAN_MODULES.flatMap((m) => (m.expert ? [m.expert] : [])),
+  );
+  refill(
+    FAN_PATTERNS,
+    [...patterns.values()].map((v) => v.pattern.card),
+  );
+  refill(
+    FAN_PASSIVE_PATTERNS,
+    // A pattern that keeps an official effect is judged by that effect.
+    [...patterns.values()].flatMap(({ pattern: { card, special } }) =>
+      special || !isFanId(card.effect) ? [] : [card.effect],
+    ),
+  );
+  refill(
+    FAN_ROLES,
+    [...roles.values()].map(({ role }) => ({ ...role.card, operative: true })),
+  );
+  refill(
+    FAN_FACILITIES,
+    [...facilities.values()].map(({ facility }) => ({
+      ...facility.card,
+      effect: facility.entry ? facility.card.id : "none",
+      // Only official cards have a place on a printed sheet.
+      index: -1,
+    })),
+  );
+  for (const [id, { role }] of roles) {
+    FAN_ROLE_SKILLS[id] = role.skills;
+    if (role.dice) FAN_DICE_ROLES[id] = role.dice;
+  }
+  for (const [id, { facility }] of facilities)
+    if (facility.entry && facility.text) FAN_FACILITY_TEXT[id] = facility.text;
+}
+refresh();
+const watchers: (() => void)[] = [];
+/** Runs now and again whenever a card pack has brought new cards. */
+export function onFanChange(run: () => void) {
+  watchers.push(run);
+  run();
+}
+export const fanChanged = () => watchers.forEach((run) => run());
+/** Adds a card pack's modules behind the ones already here. */
+export function addFanModules(added: FanModule[]) {
+  FAN_MODULES.push(...added.filter((m) => !modules.has(m.id)));
+  refresh();
 }

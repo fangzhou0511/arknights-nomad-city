@@ -94,6 +94,78 @@ body:has(.game-layout) {
   object-fit: fill;
   pointer-events: none;
 }
+.board-props {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.board-glows {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.board-glows i {
+  position: absolute;
+  aspect-ratio: 1;
+  transform: translate(-50%, -42%);
+  border-radius: 50%;
+  background: radial-gradient(#ffb03c9c, #ff7a1c4d 34%, #ff7a1c00 68%);
+  animation: originium-glow 4.6s ease-in-out infinite alternate;
+}
+.board-glows i::after {
+  content: "";
+  position: absolute;
+  left: 46%;
+  top: 40%;
+  width: 4%;
+  aspect-ratio: 1;
+  min-width: 2px;
+  border-radius: 50%;
+  background: #ffd98a;
+  animation: originium-ember 3.8s linear infinite;
+  animation-delay: inherit;
+}
+@keyframes originium-glow {
+  from {
+    opacity: 0.12;
+  }
+  to {
+    opacity: 0.85;
+  }
+}
+@keyframes originium-ember {
+  0% {
+    transform: none;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(260%, -1100%);
+    opacity: 0;
+  }
+}
+/* A phone has less to spare for what only glows. */
+/* Breathing glows double the cost of each frame while a phone zooms. */
+.phone-layout .board-glows i {
+  animation: none;
+  opacity: 0.45;
+}
+.phone-layout .board-glows i::after {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .board-glows i {
+    animation: none;
+    opacity: 0.4;
+  }
+  .board-glows i::after {
+    display: none;
+  }
+}
 .board-art.board-3,
 .board-art.board-4 {
   clip-path: none;
@@ -105,6 +177,34 @@ body:has(.game-layout) {
 }
 .board-art.board-4 {
   mask-image: var(--media-mask-4, url("/assets/board-mask-4.svg"));
+}
+/* Where an author's land joins a printed board, its edge fades into it. */
+.board-art.joined {
+  --fade-across: linear-gradient(
+    to right,
+    transparent 4.5%,
+    #000 var(--fade-left),
+    #000 var(--fade-right),
+    transparent 96%
+  );
+  --fade-down: linear-gradient(
+    to bottom,
+    transparent 4.6%,
+    #000 var(--fade-top),
+    #000 var(--fade-bottom),
+    transparent 95.9%
+  );
+  mask-composite: intersect;
+}
+.board-art.board-3.joined {
+  mask-image:
+    var(--media-mask-3, url("/assets/board-mask-3.svg")), var(--fade-across),
+    var(--fade-down);
+}
+.board-art.board-4.joined {
+  mask-image:
+    var(--media-mask-4, url("/assets/board-mask-4.svg")), var(--fade-across),
+    var(--fade-down);
 }
 .board-toolbar {
   position: absolute;

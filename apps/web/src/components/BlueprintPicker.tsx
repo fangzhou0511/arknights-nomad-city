@@ -16,8 +16,14 @@ import type { CardDetail } from "./ActionComposer.tsx";
 
 /** Which of Martin's three blueprint moves the open decision is, if any. */
 export function blueprintMode(game: PlayerView): BlueprintMode | null {
-  const title = game.decision?.title;
-  const entry = Object.entries(BLUEPRINT_TITLES).find(([, v]) => v === title);
+  // A card pack's entrepreneur asks the same under its own name.
+  const what = (title = "") => title.slice(title.indexOf("：") + 1);
+  if (!/^o:blueprint-(swap|stack)$/.test(game.decision?.kind ?? ""))
+    return null;
+  const title = what(game.decision!.title);
+  const entry = Object.entries(BLUEPRINT_TITLES).find(
+    ([, v]) => what(v) === title,
+  );
   return entry ? (entry[0] as BlueprintMode) : null;
 }
 

@@ -7,6 +7,7 @@ import {
 } from "./data.ts";
 import { regionCounts } from "./bot-choices.ts";
 import { regionStandings } from "./engine.ts";
+import { pace, roundsLeft } from "./bot-pace.ts";
 import { outlook } from "./bot-map.ts";
 import type { BotPersona, PersonaCurves } from "./bot-personas.ts";
 import type { LegalAction, PlayerView } from "./types.ts";
@@ -188,7 +189,7 @@ const nextToRed = (view: PlayerView, node: string | null) =>
   !!node &&
   (red(view, node) || neighbours(view, node).some((n) => red(view, n)));
 const redOpen = (view: PlayerView) =>
-  view.round >= redZoneOpensAt(view.players.length);
+  view.round >= redZoneOpensAt(view.players.length, view.rules);
 const regionOf = (view: PlayerView, site: string) =>
   [...view.board.nodes, ...view.board.roads].find((s) => s.id === site)?.region;
 
@@ -219,7 +220,7 @@ export function reviewPlanState(
     const me = view.players.find((p) => p.id === view.me)!;
     const spent = Math.max(0, me.tokenLimit - me.availableMarkers);
     const pace = spent / (view.round - 1);
-    const left = 9 - view.round;
+    const left = roundsLeft(view);
     if (me.availableMarkers < pace * left * 0.8) {
       next = { ...next, tight: true };
       return { state: next, remark: "影响力吃紧，只守最有把握的区块" };
@@ -248,7 +249,7 @@ export function reviewPlanState(
     }
   }
   if (state.plan === "prime" && redOpen(view)) {
-    const opened = redZoneOpensAt(view.players.length);
+    const opened = redZoneOpensAt(view.players.length, view.rules);
     const me = view.players.find((p) => p.id === view.me)!;
     // Still in the race while the city sits next to an open red site.
     const openRed = view.board.nodes.some(
@@ -314,7 +315,7 @@ export function planCurves(
         deployRank: Object.keys(state.vacated).length ? 8 : 0,
       };
     case "perimeter":
-      return view.round >= 5 && !state.tight ? { deployRank: 4 } : {};
+      return pace(view) >= 5 && !state.tight ? { deployRank: 4 } : {};
   }
 }
 

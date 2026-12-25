@@ -22,7 +22,15 @@ import {
   projectView,
   RuleError,
 } from "../../../packages/rules/src/engine.ts";
-import { RULES_VERSION } from "../../../packages/rules/src/data.ts";
+import { lastRound, RULES_VERSION } from "../../../packages/rules/src/data.ts";
+import { PackError } from "../../../packages/rules/src/mods/formula.ts";
+import {
+  readScenario,
+  seatsOf,
+  seatTrouble,
+  tableShortages,
+  tidyRules,
+} from "../../../packages/rules/src/scenario.ts";
 import {
   BotPool,
   BotQueueFullError,
@@ -39,7 +47,13 @@ import {
   type BotProfile,
 } from "../../../packages/rules/src/bot-personas.ts";
 import type { Command } from "../../../packages/rules/src/types.ts";
+import {
+  loadedPack,
+  packOf,
+  packsOf,
+} from "../../../packages/rules/src/mods/register.ts";
 import { RoomStore } from "./store.ts";
+import { PACK_BYTES, PACK_PICTURE } from "./packs.ts";
 import {
   commandRows,
   rebuild,
@@ -47,12 +61,14 @@ import {
   snapshotRow,
   type HistoryRow,
 } from "./history.ts";
+import { AiDesk, nearby } from "./ai-desk.ts";
 import type { Room, Seat } from "./store.ts";
 import { Matchmaker, lobbyFilters, playerCount } from "./matchmaking.ts";
 import { SeatClaims, type Claim, type ClaimStatus } from "./seat-claims.ts";
 import { TABLE_ACTIONS, activeVote, tableAction } from "./table-actions.ts";
 import { capacity, modeFor } from "../../../packages/shared/lobby.ts";
 import {
+  chosenScenario,
   FAN_CARDS,
   fanMode,
   fanSelection,
@@ -100,6 +116,14 @@ function nickname(value: unknown): string {
     throw new RuleError("昵称需要 1–20 个可见字符");
   return value.trim();
 }
+function scenarioOf(value: unknown) {
+  try {
+    return readScenario(value);
+  } catch (error) {
+    if (error instanceof PackError) throw new RuleError(error.message);
+    throw error;
+  }
+}
 function credential(name: string): { seat: Seat; token: string } {
   const token = randomBytes(32).toString("base64url");
   return {
@@ -129,6 +153,11 @@ export type ServerOptions = {
   botExecutor?: BotExecutor;
   securityLimits?: Partial<SecurityLimits>;
   backupRetention?: number;
+  /**
+   * Folder for cards an AI on this computer sends to the creator; without it
+   * there is no such interface. Never for a server others can reach by name.
+   */
+  aiDesk?: string;
 };
 
 export function createGameServer(options: ServerOptions = {}) {
@@ -143,6 +172,7 @@ export function createGameServer(options: ServerOptions = {}) {
     options.database ?? resolve(".data/state/nomad-city.sqlite"),
   );
   const root = resolve(options.webRoot ?? "apps/web/dist");
+  const desk = options.aiDesk ? new AiDesk(options.aiDesk) : undefined;
   const clients = new Map<WebSocket, Client>();
   // Ephemeral room conversation stays outside saved games and replay logs.
   const chats = new Map<string, ChatLine[]>();
@@ -289,7 +319,8 @@ export function createGameServer(options: ServerOptions = {}) {
   function requireMods(ids: string[] | undefined, value: unknown) {
     if (!ids?.length) return;
     const have = new Set(fanSelection(value));
-    const missing = ids.filter((id) => !have.has(id));
+    // Cards from a pack travel with the room, so nobody installs them first.
+    const missing = ids.filter((id) => !have.has(id) && !packOf(id));
     if (missing.length)
       throw new RuleError(
         "MOD 房间需先在首页「模组工坊」安装合集或对应清单，缺少：" +
@@ -357,6 +388,7 @@ export function createGameServer(options: ServerOptions = {}) {
       expert: !!room.expert,
       pendingRulings: !!room.pendingRulings,
       fanCards: room.fanCards ?? [],
+      scenario: room.scenario ?? null,
       isPublic: !!room.isPublic,
       targetPlayers: room.targetPlayers ?? null,
       revision: room.revision,
@@ -408,6 +440,7 @@ export function createGameServer(options: ServerOptions = {}) {
           id,
           phase: room.game?.phase ?? "lobby",
           round: room.game?.round ?? null,
+          rounds: lastRound(room.game ?? {}),
           ended: room.ended ?? null,
           expansion: room.expansion,
           oripathy: !!room.oripathy,
@@ -603,6 +636,10 @@ export function createGameServer(options: ServerOptions = {}) {
                 profile: bot.botProfile ?? DEFAULT_BOT_PROFILE,
                 memory: bot.botMemory,
                 roomId,
+                packs: packsOf(current.fanCards ?? []).flatMap((hash) => {
+                  const pack = loadedPack(hash);
+                  return pack ? [{ hash, cards: pack.cards }] : [];
+                }),
               },
               job.controller.signal,
             )
@@ -765,7 +802,12 @@ export function createGameServer(options: ServerOptions = {}) {
             rulesVersion: RULES_VERSION,
             rooms: store.count(),
             uptime: Math.floor(process.uptime()),
+            ...(desk && nearby(req) ? { aiDesk: true } : {}),
           });
+          return;
+        }
+        if (desk && /^\/api\/ai(\/|$)/.test(url.pathname) && nearby(req)) {
+          await desk.handle(req, res, url);
           return;
         }
         if (req.method === "GET" && url.pathname === "/api/lobby") {
@@ -828,8 +870,10 @@ export function createGameServer(options: ServerOptions = {}) {
           ) ||
             url.pathname === "/api/matchmaking" ||
             url.pathname === "/api/games" ||
-            url.pathname === "/api/feedback")
+            url.pathname === "/api/feedback" ||
+            url.pathname === "/api/packs")
         ) {
+          const most = url.pathname === "/api/packs" ? PACK_BYTES : 16384;
           rate(`http:${clientAddress(req)}`, 60);
           if (
             !/^application\/json(?:\s*;|$)/i.test(
@@ -843,7 +887,7 @@ export function createGameServer(options: ServerOptions = {}) {
             json(res, 403, { error: "请求来源不受信任" });
             return;
           }
-          if (Number(req.headers["content-length"] ?? 0) > 16384) {
+          if (Number(req.headers["content-length"] ?? 0) > most) {
             json(res, 413, { error: "请求太大" });
             return;
           }
@@ -851,11 +895,19 @@ export function createGameServer(options: ServerOptions = {}) {
           let size = 0;
           for await (const part of req) {
             size += part.length;
-            if (size > 16384) {
+            if (size > most) {
               json(res, 413, { error: "请求太大" });
               return;
             }
             chunks.push(Buffer.from(part));
+          }
+          if (url.pathname === "/api/packs") {
+            rate("packs:" + clientAddress(req), 20);
+            const { hash } = store.packs.add(
+              Buffer.concat(chunks).toString("utf8"),
+            );
+            json(res, 201, { hash });
+            return;
           }
           let input: Record<string, unknown>;
           try {
@@ -1000,20 +1052,43 @@ export function createGameServer(options: ServerOptions = {}) {
               id = randomBytes(4).toString("hex").slice(0, 6).toUpperCase();
             } while (store.get(id));
             const date = new Date().toISOString();
+            if (Array.isArray(input.fanCards)) {
+              const wanted = input.fanCards.filter(
+                (v) => typeof v === "string",
+              );
+              store.packs.ready(wanted);
+              if (packsOf(wanted).some((hash) => !loadedPack(hash)))
+                throw new RuleError("卡包还没有传到服务器，请重试");
+            }
             const fanCards = fanSelection(input.fanCards);
             const mode = fanMode(fanCards, {
               expansion: input.expansion === true || input.oripathy === true,
               oripathy: input.oripathy === true,
               expert: input.oripathy === true && input.expert === true,
             });
+            const targetPlayers = playerCount(input.targetPlayers);
+            const trouble =
+              targetPlayers && seatTrouble(targetPlayers, fanCards);
+            if (trouble) throw new RuleError(trouble);
+            const chosen = input.scenario ? scenarioOf(input.scenario) : null;
+            const rules = chosen && tidyRules(chosen.rules);
+            if (rules || chosenScenario(fanCards)) {
+              const [short] = tableShortages(
+                rules ?? undefined,
+                { ...mode, fanCards },
+                targetPlayers,
+              );
+              if (short) throw new RuleError(short);
+            }
             const room: Room = {
               id,
               hostId: seat.id,
               ...mode,
+              ...(rules ? { scenario: { name: chosen.name, rules } } : {}),
               pendingRulings: mode.oripathy && input.pendingRulings === true,
               fanCards,
               isPublic: input.isPublic === true,
-              targetPlayers: playerCount(input.targetPlayers),
+              targetPlayers,
               revision: 0,
               seats: [seat],
               game: null,
@@ -1111,6 +1186,30 @@ export function createGameServer(options: ServerOptions = {}) {
             return;
           }
           json(res, 200, view(room));
+          return;
+        }
+        const packPath = /^\/api\/packs\/([0-9a-f]{16})$/.exec(url.pathname);
+        const picture = PACK_PICTURE.exec(url.pathname);
+        if (req.method === "GET" && (packPath || picture)) {
+          const found = packPath
+            ? store.packs.body(packPath[1])
+            : store.packs.picture(picture![1], picture![2]);
+          if (!found) {
+            json(res, 404, { error: "卡包不存在" });
+            return;
+          }
+          const body =
+            typeof found === "string" ? Buffer.from(found) : found.body;
+          // The address is made from the contents, so it never changes.
+          res.writeHead(200, {
+            "Content-Type":
+              typeof found === "string"
+                ? "application/json; charset=utf-8"
+                : found.type,
+            "Content-Length": body.length,
+            "Cache-Control": "public, max-age=31536000, immutable",
+          });
+          res.end(body);
           return;
         }
         if (url.pathname.startsWith("/api/")) {
@@ -1563,8 +1662,13 @@ export function createGameServer(options: ServerOptions = {}) {
             if (typeof message.isPublic !== "boolean")
               throw new RuleError("招募设置无效");
             const target = playerCount(message.targetPlayers);
-            if (room.seats.length > (target ?? 4))
+            if (
+              room.seats.length >
+              (target ?? Math.max(...seatsOf(room.fanCards)))
+            )
               throw new RuleError("目标人数不能少于已入座人数");
+            const trouble = target && seatTrouble(target, room.fanCards);
+            if (trouble) throw new RuleError(trouble);
             if ((room.targetPlayers ?? null) !== target)
               for (const seat of room.seats) if (!seat.bot) seat.ready = false;
             room.isPublic = message.isPublic;
@@ -1617,6 +1721,7 @@ export function createGameServer(options: ServerOptions = {}) {
               expert: room.expert,
               pendingRulings: room.pendingRulings,
               fanCards: room.fanCards,
+              rules: room.scenario?.rules,
               seed: randomBytes(4).readUInt32LE(),
               // Seats follow join order, so the host would always start.
               first: randomInt(room.seats.length),
@@ -1803,6 +1908,7 @@ export function createGameServer(options: ServerOptions = {}) {
       await new Promise<void>((resolve) => http.close(() => resolve()));
       await Promise.all(queues.values());
       await botExecutor.close();
+      await desk?.close();
       await backupTask;
       store.close();
     },

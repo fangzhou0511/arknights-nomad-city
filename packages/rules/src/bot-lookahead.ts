@@ -1,5 +1,6 @@
 import { applyCommand, projectView, scoreGame } from "./engine.ts";
 import { ROLE_BY_ID } from "./data.ts";
+import { pace } from "./bot-pace.ts";
 import { attachedExpert } from "./fan/index.ts";
 import type { BotStyle } from "./bot.ts";
 import type { GameState, LegalAction, PlayerView } from "./types.ts";
@@ -43,7 +44,7 @@ export type SearchStats = {
 
 export function searchOptions(view: PlayerView): LookaheadOptions {
   if (view.decision || view.actions.length < 2) return DEFAULT_LOOKAHEAD;
-  const late = view.round >= 6;
+  const late = pace(view) >= 6;
   return {
     ...DEFAULT_LOOKAHEAD,
     budgetMs: late ? 1500 : 900,

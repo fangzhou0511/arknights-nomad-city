@@ -209,6 +209,11 @@
 .phone-layout .assembly-lobby .assembly-seats[data-capacity="3"] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+.phone-layout
+  .assembly-lobby
+  .assembly-seats:is([data-capacity="5"], [data-capacity="6"]) {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
 /* 邀请凭证 */
 .modal.invitation-window {
   width: min(868px, calc(100vw - 32px));

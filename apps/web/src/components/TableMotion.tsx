@@ -1,3 +1,5 @@
+import { parallelWords } from "../parallel-words.ts";
+import { TableNotes } from "./TableNotes.tsx";
 import { assetUrl } from "../resource-media.ts";
 import {
   createContext,
@@ -10,10 +12,18 @@ import {
   type ReactNode,
 } from "react";
 import {
+  DEFAULT_REGION_POINTS,
   PLAYER_COLORS,
   PLAYER_SYMBOLS,
+  lastRound,
   redZoneOpensAt,
 } from "../../../../packages/rules/src/data.ts";
+import {
+  regionNames,
+  ruleDifferences,
+  rulesFor,
+} from "../../../../packages/rules/src/scenario.ts";
+import { colorOf, ownMap, printedBoard } from "../board-layout.ts";
 import type { PlayerView } from "../../../../packages/rules/src/types.ts";
 import { entrepreneurPresentation } from "../entrepreneur.ts";
 import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
@@ -155,7 +165,8 @@ export function TurnAnnouncement({ game }: { game: PlayerView }) {
       : (game.players.find((p) => p.id === game.decision?.playerId) ??
         game.players[game.active]);
   const key =
-    game.parallel?.id ?? `${game.round}:${game.phase}:${game.lap}:${actor?.id}`;
+    game.parallel?.id ??
+    `${game.round}:${game.stage ? `${game.stage.name}:${game.stage.lap}` : `${game.phase}:${game.lap}`}:${actor?.id}`;
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     if (game.phase === "finished") {
@@ -177,26 +188,28 @@ export function TurnAnnouncement({ game }: { game: PlayerView }) {
     >
       <span>
         第 {game.round} 回合
-        {game.phase === "actions"
-          ? ` · 第 ${game.lap} 轮行动`
-          : game.phase === "harvest"
-            ? " · 采集阶段"
-            : ""}
+        {game.stage
+          ? ` · ${game.stage.name}${game.stage.note ? `（${game.stage.note}）` : ""}`
+          : game.phase === "actions"
+            ? ` · 第 ${game.lap} 轮行动`
+            : game.phase === "harvest"
+              ? " · 采集阶段"
+              : ""}
       </span>
       <strong>
         {game.parallel
           ? game.parallel.ready.includes(game.me)
             ? "等待全员确认"
-            : game.parallel.kind === "select-role"
-              ? "同时盖放角色"
-              : "同时规划采集"
+            : parallelWords(game.parallel).call
           : actor.id === game.me
             ? "你的回合"
             : `${actor.name} 的回合`}
       </strong>
       <small>
         {game.parallel
-          ? "所有玩家确认后，一起进入下一阶段"
+          ? game.parallel.kind === "together"
+            ? "所有玩家选好后，一起公开"
+            : "所有玩家确认后，一起进入下一阶段"
           : game.players[game.first]?.id === actor.id
             ? "大总统领衔拓荒"
             : "筹划城市的下一步"}
@@ -208,15 +221,18 @@ export function TurnAnnouncement({ game }: { game: PlayerView }) {
 /** The round track, standing along the map's left edge. */
 export function RoundRail({ game }: { game: PlayerView }) {
   const finished = game.phase === "finished";
-  const red = redZoneOpensAt(game.players.length);
+  const red = redZoneOpensAt(game.players.length, game.rules);
+  const rounds = lastRound(game);
   return (
     <ol
       className="round-rail"
       aria-label={
-        finished ? "回合轨：已到终局" : `回合轨：第 ${game.round} / 8 回合`
+        finished
+          ? "回合轨：已到终局"
+          : `回合轨：第 ${game.round} / ${rounds} 回合`
       }
     >
-      {Array.from({ length: 8 }, (_, i) => {
+      {Array.from({ length: rounds }, (_, i) => {
         const round = i + 1;
         const current = !finished && game.round === round;
         const past = finished || round < game.round;
@@ -276,6 +292,11 @@ export function BoardEdgeHints({
       document.removeEventListener("keydown", key);
     };
   }, [pinned]);
+  const rounds = lastRound(game);
+  const red = redZoneOpensAt(game.players.length, game.rules);
+  const changed = ruleDifferences(game.rules, game.players.length);
+  const own = ownMap(game);
+  const points = rulesFor(game.rules, game.players.length).regionPoints;
   return (
     <div
       ref={root}
@@ -292,7 +313,7 @@ export function BoardEdgeHints({
       )}
       <div className="edge-hint-sheet" id="board-edge-reference">
         <div className="round-track" aria-label={`第 ${game.round} 回合`}>
-          {Array.from({ length: 8 }, (_, i) => (
+          {Array.from({ length: rounds }, (_, i) => (
             <span key={i} className={game.round === i + 1 ? "current" : ""}>
               {i + 1}
             </span>
@@ -301,16 +322,40 @@ export function BoardEdgeHints({
             FINAL
           </span>
         </div>
-        <img
-          src={assetUrl(
-            `/assets/board-hint-${game.players.length === 4 ? 4 : 3}.webp`,
-          )}
-          alt="官方地图上的终局区域分数、资源兑换与回合提示"
-        />
+        {!!changed.length && (
+          <p className="edge-hint-rules">
+            <strong>本局改了规则，以此为准：</strong>
+            {changed.map((v) => `${v.label} ${v.to}`).join("；")}
+          </p>
+        )}
+        {game.script && <TableNotes fanCards={[game.script]} />}
+        {own && !printedBoard(own.image ?? "") ? (
+          <p className="edge-hint-regions">
+            <strong>终局区块分数</strong>
+            {regionNames([own]).map((id) => (
+              <span key={id}>
+                <i style={{ background: colorOf(own, id) }}>{id}</i>
+                {own.regions?.[id]?.name} {points[id] ?? DEFAULT_REGION_POINTS}
+              </span>
+            ))}
+          </p>
+        ) : (
+          <img
+            src={assetUrl(
+              `/assets/board-hint-${game.players.length === 4 ? 4 : 3}.webp`,
+            )}
+            alt="官方地图上的终局区域分数、资源兑换与回合提示"
+          />
+        )}
         <p>
-          {game.players.length === 2 ? "双人变体：" : ""}第{" "}
-          {redZoneOpensAt(game.players.length)} 回合起可探索红区资源点或移动城市进入。连接红区的航道从开局就能放置、移动影响力。
+          {game.players.length === 2 ? "双人变体：" : ""}
+          {red > rounds
+            ? "红区整局不开放。"
+            : `第 ${red} 回合起可探索红区资源点或移动城市进入。`}
+          连接红区的航道从开局就能放置、移动影响力。
           {game.players.length === 2 &&
+            !own &&
+            !game.rules?.redZone &&
             "双人规则覆盖三人地图上印刷的第 5 回合提示。"}
           终局按区域控制与剩余资源追加计分。
         </p>

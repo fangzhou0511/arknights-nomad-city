@@ -1446,6 +1446,74 @@ describe("官方牌面时机、费用与抉择覆盖", () => {
     expect(s.players[0].oripathy!.markers).toBe(1);
     expect(s.players[0].persistent[0].markers).toBe(0);
   });
+  /** Two influences of p0 on one road, and no other marker left. */
+  function lastTwo(entrepreneur: "agnes" | "paul", dilemma: number) {
+    const s = fixture(),
+      p = s.players[0];
+    const road = s.board.roads.find((r) => s.sites[r.id].slots.length > 1)!.id;
+    for (const site of Object.values(s.sites))
+      site.slots = site.slots.map(() => null);
+    s.sites[road].slots = ["p0", "p0"];
+    p.oripathy!.entrepreneur = entrepreneur;
+    p.oripathy!.dilemmas = [
+      { round: dilemma, side: "A", used: false, marker: false },
+    ];
+    p.persistent = [{ roleId: "dorothy", markers: 0, stash: [] }];
+    p.tokenLimit -= left(s) + (entrepreneur === "paul" ? 1 : 0);
+    if (entrepreneur === "paul") p.oripathy!.gangSlots = [`${road}:0`];
+    expect(left(s)).toBe(0);
+    return {
+      s,
+      go: () =>
+        effect(s, [step("public-road-at", { road, noCompensation: true })]),
+    };
+  }
+  const left = (s: GameState) =>
+    projectView(s, "p0").players.find((v) => v.id === "p0")!.availableMarkers;
+  it.each([
+    ["yes", "yes", 2, 0],
+    ["yes", "no", 1, 1],
+    ["no", "yes", 1, 1],
+    ["no", "no", 0, 2],
+  ])(
+    "艾格尼丝用光标记时同时失去两个影响力，多萝西选 %s、%s：等着选去向的标记不能先变成指令",
+    (first, second, kept, commands) => {
+      let s = lastTwo("agnes", 3).go();
+      const cash = s.players[0].wallet.cash;
+      for (let n = 0, asked = 0; s.decision; n++) {
+        expect(n).toBeLessThan(6);
+        s =
+          s.decision.kind === "capture"
+            ? choose(s, asked++ ? second : first)
+            : choose(s, s.decision.options.at(-1)!.id);
+        expect(left(s)).toBeGreaterThanOrEqual(0);
+      }
+      expect(s.players[0].persistent[0].markers).toBe(kept);
+      expect(s.players[0].oripathy!.markers).toBe(commands);
+      expect(s.players[0].wallet.cash).toBe(cash - 2 * commands);
+    },
+  );
+  it("多萝西只剩一个位置时，放不下的那个标记照样能变成指令", () => {
+    const { s: start, go } = lastTwo("agnes", 3);
+    start.players[0].persistent[0].markers = 3;
+    start.players[0].tokenLimit += 3;
+    let s = choose(go(), "yes");
+    expect(s.decision!.options.map((o) => o.id)).toEqual(["0", "1"]);
+    s = choose(s, "1");
+    expect(s.players[0].persistent[0].markers).toBe(4);
+    expect(s.players[0].oripathy!.markers).toBe(1);
+  });
+  it("保罗用光标记时同时失去帮派和普通影响力，等着选去向的标记不能先放到城市", () => {
+    const { s: start, go } = lastTwo("paul", 1);
+    expect(start.players[0].city).toBeTruthy();
+    let s = go();
+    for (let n = 0; s.decision; n++) {
+      expect(n).toBeLessThan(4);
+      s = choose(s, s.decision.kind === "capture" ? "yes" : undefined);
+      expect(left(s)).toBeGreaterThanOrEqual(0);
+    }
+    expect(s.players[0].persistent[0].markers).toBe(1);
+  });
   it("两份安保合约分别按区块内每两个安保计入控制，安保不成为玩家", () => {
     const s = fixture();
     for (const p of s.players) p.city = null;

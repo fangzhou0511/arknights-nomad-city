@@ -1,5 +1,6 @@
 import { FACILITY_BY_ID, PATTERN_BY_ID, ROLE_BY_ID } from "./data.ts";
 import { regionCounts } from "./bot-choices.ts";
+import { dilemmaSlot, pace, roundsLeft } from "./bot-pace.ts";
 import { colourFits } from "./bot-patterns.ts";
 import { roleSidePreference } from "./bot-enterprise.ts";
 import {
@@ -509,7 +510,7 @@ export function reviewPlan(view: PlayerView, memory: BotMemory): BotMemory {
     const limit =
       next.difficulty === "easy" || next.difficulty === "beginner" ? 3 : 2;
     // From round 7 there is too little game left for a new plan to pay off.
-    if (strikes >= limit && view.round <= 6)
+    if (strikes >= limit && pace(view) <= 6)
       next = switchTo(
         view,
         next,
@@ -783,7 +784,7 @@ function ownBonus(
         if (level2) return -4;
         if (influence) return 5;
         if (CASH_PATTERNS.includes(pattern ?? ""))
-          return view.round <= 3 ? 5 : 2;
+          return pace(view) <= 3 ? 5 : 2;
         return 1;
       case "conservative":
         return influence ? 3 : 0;
@@ -830,7 +831,7 @@ function ownBonus(
     // the first rounds and for those that fire effects later.
     const bonus = words.test(text)
       ? persona === "company" &&
-        (view.round <= 4 ? /提升|合作等级/ : /触发/).test(text)
+        (pace(view) <= 4 ? /提升|合作等级/ : /触发/).test(text)
         ? 4
         : 2
       : 0;
@@ -839,7 +840,9 @@ function ownBonus(
   if (kind === "o:dilemma") {
     const who = view.players.find((p) => p.id === view.me)?.oripathy
       ?.entrepreneur;
-    const sides = who ? DILEMMA_LEANINGS[who]?.[(view.round - 1) / 2] : null;
+    const sides = who
+      ? DILEMMA_LEANINGS[who]?.[(dilemmaSlot(view) - 1) / 2]
+      : null;
     if (!sides) return 0;
     const [a, b] = sides.map((s) => s.includes(persona));
     // 1.5 outweighs a small measured edge, not a clear one (see DILEMMA_MODEL).
@@ -862,7 +865,7 @@ function ownBonus(
         (produces.length > 0 && valuableOffers(view).length === 0);
       return 1 + ([0, 1, 2.5, 4][card.points] ?? 4) + (paving && fits ? 3 : 0);
     }
-    if (persona === "company" && view.round >= 8) {
+    if (persona === "company" && roundsLeft(view) <= 1) {
       // Last round: a build is still worth it unless the resources spent
       // cost more final points than the facility brings.
       const lost = scoreStepsLost(view, action.label);
@@ -881,7 +884,7 @@ function ownBonus(
   if (ENTERPRISE_KINDS.includes(kind) || kind === "company-draft") {
     if (persona !== "company" || ["done", "skip", "no"].includes(id)) return 0;
     // Levels are filled up before the game ends.
-    return view.round >= 6 && kind !== "trigger" ? 6 : 4;
+    return pace(view) >= 6 && kind !== "trigger" ? 6 : 4;
   }
   if (kind === "explore" && action.target) {
     const hops = hopsFromCity(view, action.target);
@@ -998,7 +1001,8 @@ function ownBonus(
       return (
         site.amount * WORTH[site.resource] * 0.3 +
         // In the last round, reaching the next resource score step counts.
-        (view.round >= 8 && reachesScoreStep(view, site.resource, site.amount)
+        (roundsLeft(view) <= 1 &&
+        reachesScoreStep(view, site.resource, site.amount)
           ? 2
           : 0)
       );

@@ -1,9 +1,14 @@
 import { Fragment, useEffect, useRef } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import {
+  OFFICIAL_NUMBERS,
   PLAYER_COLORS,
   RESOURCE_NAMES,
 } from "../../../../packages/rules/src/data.ts";
+import {
+  pieceAt,
+  piecesOf,
+} from "../../../../packages/rules/src/fan/pieces.ts";
 import { PhonePages } from "./PhonePages.tsx";
 import { roadPath, smoothPath } from "../board-layout.ts";
 import type {
@@ -12,6 +17,9 @@ import type {
 } from "../../../../packages/rules/src/types.ts";
 import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
 import { ResourceToken } from "./TablePieces.tsx";
+
+/** What one foreign road costs at this table. */
+const priceOf = (game: PlayerView) => game.rules?.toll ?? OFFICIAL_NUMBERS.toll;
 
 const FREE_ROAD = "#c8f5a2";
 const BANK_GOLD = "#e9c46a";
@@ -148,7 +156,9 @@ export function RouteOverlay({
                     rx="10"
                   />
                   <text textAnchor="middle" y="4" x="3">
-                    {toll?.amount === 0 ? "免费" : "2 券"}
+                    {toll?.amount === 0
+                      ? "免费"
+                      : `${toll?.amount ?? priceOf(game)} 券`}
                   </text>
                   {payees.map((c, i) => (
                     <circle
@@ -406,11 +416,16 @@ export function RoutePanel({
     const exempt = d?.map?.tollExemptNodes?.includes(o.target!);
     const picked = o.id.startsWith("unselect:");
     const extra = (routeCost(o.label) ?? planNow) - planNow;
-    if (exempt)
+    if (exempt) {
+      const own = piecesOf(game, game.me).find((slot) =>
+        slot.startsWith(`${o.target}:`),
+      );
+      const what = own ? pieceAt(game, own)!.piece.label : "帮派";
       return {
-        full: picked ? "帮派免路费 · 已选" : "帮派免路费",
-        short: "帮派免费",
+        full: picked ? `${what}免路费 · 已选` : `${what}免路费`,
+        short: own ? "免费" : "帮派免费",
       };
+    }
     if (picked) return { full: "已选", short: "已选" };
     if (extra > 0)
       return {
@@ -559,8 +574,8 @@ export function RoutePanel({
         {toll && (
           <>
             <p>
-              <b>{d?.map?.roads[0] ?? d?.title.split(" · ")[0]}</b> 的 2
-              金券路费，选一位收款。
+              <b>{d?.map?.roads[0] ?? d?.title.split(" · ")[0]}</b> 的{" "}
+              {priceOf(game)} 金券路费，选一位收款。
               {parallel && "全员确认后统一支付。"}
             </p>
             <div className="toll-recipients">
@@ -618,7 +633,7 @@ export function RoutePanel({
                     : toll
                       ? parallel
                         ? "确认收款人 →"
-                        : "确认支付 2 金券 →"
+                        : `确认支付 ${priceOf(game)} 金券 →`
                       : "确认路费并探索 →"}
             </button>
           )}

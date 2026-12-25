@@ -1,0 +1,4081 @@
+/* The card workshop's desk: paper forms beside a dark stage of blocks. */
+.making-cards > :is(.topbar, .expedition-atmosphere, .phone-rotate-hint) {
+  display: none;
+}
+.mk,
+.mk-window,
+.mk-bench {
+  --mk-paper: #f7edd9;
+  --mk-sheet: #fffaf0;
+  --mk-ink: #362c23;
+  --mk-soft: #75634a;
+  --mk-line: #c9b48c;
+  --mk-red: #933522;
+}
+.mk {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  background: linear-gradient(110deg, #e5d6bb, #fcf3e0);
+  color: var(--mk-ink);
+  font:
+    14px/1.5 "Microsoft YaHei",
+    "Noto Sans SC",
+    sans-serif;
+}
+.mk :is(h1, h2, h3, h4),
+.mk-window h4 {
+  margin: 0;
+  font-family: SimSun, "Songti SC", serif;
+}
+.mk :is(button, select, input, textarea),
+.mk-window :is(button, select, input, textarea):not(.modal-back, .icon-button) {
+  min-height: 0;
+  font: inherit;
+  color: inherit;
+  border-radius: 2px;
+  box-shadow: none;
+}
+.mk button,
+.mk-window button:not(.modal-back, .icon-button) {
+  padding: 6px 12px;
+  background: #fff8e8;
+  border: 1px solid var(--mk-line);
+  white-space: nowrap;
+}
+.mk button:hover:not(:disabled, [aria-pressed="true"], [aria-selected="true"]),
+.mk-window
+  button:not(.modal-back, .icon-button, [aria-pressed="true"]):hover:not(
+    :disabled
+  ) {
+  background: #fdeccb;
+}
+.mk :is(input:not([type="checkbox"], [type="range"]), textarea, select),
+.mk-window :is(input:not([type="checkbox"], [type="range"]), textarea, select) {
+  min-width: 0;
+  padding: 6px 8px;
+  background: var(--mk-sheet);
+  border: 1px solid var(--mk-line);
+}
+.mk textarea,
+.mk-window textarea {
+  width: 100%;
+  resize: vertical;
+}
+.mk :focus-visible,
+.mk-window :focus-visible {
+  outline: 2px solid #d2843c;
+  outline-offset: 1px;
+}
+.mk button.mk-red,
+.mk-window button.mk-red {
+  background: var(--mk-red);
+  border-color: #7a2717;
+  color: #fff1d7;
+  font-weight: bold;
+}
+.mk button.mk-red:hover:not(:disabled),
+.mk-window button.mk-red:hover:not(:disabled) {
+  background: #ab4330;
+}
+.mk button.mk-link,
+.mk-window button.mk-link {
+  justify-self: start;
+  padding: 2px 0;
+  background: none;
+  border: 0;
+  color: var(--mk-red);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.mk button.mk-x,
+.mk-window button.mk-x {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: #8d4a37;
+  font-size: 17px;
+  line-height: 1;
+}
+.mk .mk-del,
+.mk-window .mk-del {
+  color: #a3301c;
+}
+.mk .mk-bad,
+.mk-window .mk-bad {
+  color: #b02a14;
+  font-style: normal;
+}
+.mk small,
+.mk-window small {
+  color: var(--mk-soft);
+  font-size: 12px;
+}
+.mk [hidden] {
+  display: none;
+}
+
+/* Shelf of drafts */
+.mk-home {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.mk > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: #2b3532;
+  color: #fff2d2;
+}
+.mk > header button {
+  background: #ffffff12;
+  border-color: #c7ab7466;
+}
+.mk > header button:hover:not(:disabled) {
+  background: #ffffff26;
+}
+.mk > header small {
+  color: #d9c59a;
+}
+.mk-home > header h1 {
+  font-size: 22px;
+}
+.mk-home > header h1 small {
+  margin-left: 12px;
+  font-family: "Microsoft YaHei", sans-serif;
+  font-weight: normal;
+}
+.mk-shelf {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  gap: 24px;
+  width: min(1180px, 100%);
+  min-height: 0;
+  margin: 0 auto;
+  padding: 24px;
+  overflow: auto;
+}
+.mk-start {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.mk-start > button {
+  padding: 12px;
+  font-size: 16px;
+}
+.mk-start ol {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  color: var(--mk-soft);
+  line-height: 1.9;
+}
+.mk-drafts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  align-content: start;
+  gap: 14px;
+}
+.mk-drafts > :is(h2, p) {
+  grid-column: 1 / -1;
+}
+.mk-drafts h2 {
+  font-size: 19px;
+}
+.mk-drafts article {
+  display: grid;
+  background: var(--mk-sheet);
+  border: 1px solid var(--mk-line);
+}
+.mk-drafts article > button {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  background: none;
+  border: 0;
+  text-align: left;
+  white-space: normal;
+}
+.mk-drafts article strong {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.mk-drafts article > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 0 8px 8px;
+}
+.mk-drafts article > div button {
+  padding: 3px 10px;
+}
+.mk-thumbs {
+  display: flex;
+  gap: 6px;
+  height: 92px;
+}
+.mk-thumbs > * {
+  height: 100%;
+  max-width: 48%;
+  object-fit: contain;
+}
+.mk-thumbs i {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 0.7;
+  padding: 4px;
+  background: #eadbbb;
+  font-style: normal;
+  white-space: normal;
+}
+
+/* The desk */
+.mk-desk {
+  grid-template: auto minmax(0, 1fr) / 190px minmax(0, 1fr);
+}
+.mk-desk > header {
+  grid-column: 1 / -1;
+}
+.mk-desk > header [role="status"] {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: #ffd98f;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mk-desk > header .mk-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  border: 0;
+  background: none;
+}
+.mk-name b {
+  overflow: hidden;
+  font:
+    bold 19px SimSun,
+    serif;
+  text-overflow: ellipsis;
+}
+.mk-desk > header .mk-wrong {
+  background: #8f5a16;
+}
+.mk-tree {
+  padding: 10px 8px;
+  overflow: auto;
+  border-right: 1px solid var(--mk-line);
+}
+.mk-tree section {
+  margin-bottom: 10px;
+}
+.mk-tree h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 8px;
+  font-size: 15px;
+  color: #6b5331;
+}
+.mk-tree h3 small {
+  font-size: 12px;
+  font-weight: normal;
+  white-space: nowrap;
+}
+.mk-tree h3 button {
+  width: 28px;
+  padding: 2px 0;
+  background: none;
+  border: 0;
+  font-size: 16px;
+}
+.mk-tree section > button {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  background: none;
+  border: 0;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.mk-tree section > button[aria-pressed="true"] {
+  background: var(--mk-red);
+  color: #fff1d7;
+}
+.mk-tree [aria-pressed="true"] small {
+  color: #f5d9b0;
+}
+.mk-tree i {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #c4781b;
+  color: #fff;
+  font: bold 12px/16px sans-serif;
+  text-align: center;
+}
+.mk-work {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.mk-tabs {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding: 8px 12px 0;
+  overflow-x: auto;
+  border-bottom: 2px solid var(--mk-red);
+  scrollbar-width: thin;
+}
+.mk-tabs button {
+  flex: none;
+  padding: 7px 14px;
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
+}
+.mk-tabs button small {
+  display: block;
+  font-size: 11px;
+  line-height: 1.2;
+}
+.mk-tabs button[aria-selected="true"] {
+  background: var(--mk-red);
+  color: #fff1d7;
+}
+.mk-tabs [aria-selected="true"] small {
+  color: #f5d9b0;
+}
+.mk-tabs .bad::after {
+  content: " !";
+  color: #d36a12;
+  font-weight: bold;
+}
+.mk-tabs select {
+  flex: none;
+  max-width: 120px;
+  background: none;
+  border: 0;
+  color: var(--mk-red);
+}
+.mk .mk-tabs select.mk-group {
+  max-width: 190px;
+  align-self: center;
+  background: #fff8e8;
+  border: 1px solid var(--mk-line);
+  color: var(--mk-ink);
+  font-weight: bold;
+}
+/* The cards of one entry; tabs and settings below are about the chosen one */
+.mk-hand {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.mk .mk-hand button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 4px 10px 4px 5px;
+}
+.mk-hand :is(canvas, img) {
+  width: auto;
+  height: 50px;
+}
+.mk-hand span {
+  max-width: 7em;
+  line-height: 1.3;
+  text-align: left;
+}
+.mk-hand span:only-child {
+  padding-left: 5px;
+}
+.mk .mk-hand button[aria-pressed="true"] {
+  background: #fff4d8;
+  border-color: var(--mk-red);
+  box-shadow: inset 0 0 0 1px var(--mk-red);
+  color: var(--mk-red);
+  font-weight: bold;
+}
+/* A card beside its effect */
+.mk-one,
+.mk-slot {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.mk-one.two {
+  display: grid;
+  grid-template: minmax(0, 1fr) / 264px minmax(0, 1fr);
+}
+aside.mk-pane,
+details.mk-pane > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 12px;
+  padding: 12px;
+  overflow: auto;
+}
+aside.mk-pane {
+  border-right: 1px solid var(--mk-line);
+}
+.mk-pane > summary {
+  overflow: hidden;
+  padding: 6px 12px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+details.mk-pane > div {
+  grid-template-columns: 130px minmax(0, 1fr);
+  border-bottom: 1px solid var(--mk-line);
+}
+/* An open card above its effect: both move together, neither is squeezed out. */
+.mk-one:not(.two) {
+  overflow: hidden auto;
+}
+details.mk-pane[open] {
+  flex: none;
+}
+details.mk-pane[open] + * {
+  flex: none;
+  height: max(240px, 66vh);
+}
+.mk-pane-face {
+  display: grid;
+  grid-auto-rows: max-content;
+  justify-items: center;
+  gap: 8px;
+}
+details.mk-pane > div > .mk-pane-face {
+  grid-row: 1 / span 9;
+}
+details.mk-pane > div > :not(.mk-pane-face) {
+  grid-column: 2;
+}
+.mk .mk-pane .mk-goto button,
+.mk .mk-also button {
+  max-width: 100%;
+  text-align: left;
+  white-space: normal;
+}
+.mk .mk-also {
+  align-items: center;
+  gap: 6px;
+}
+.mk .mk-also button {
+  padding: 3px 9px;
+  color: var(--mk-ink);
+}
+.mk .mk-pane-face > button:first-child {
+  max-width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: zoom-in;
+}
+.mk-pane-face :is(canvas, img) {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 250px;
+  box-shadow: 0 3px 10px #0004;
+}
+.mk .mk-tile {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px;
+  text-align: left;
+}
+.mk-tile :is(canvas, img) {
+  flex: none;
+  width: auto;
+  height: 128px;
+}
+.mk-tile > span {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.mk-tile > span > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+}
+.mk-none {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 16px;
+  flex: 1;
+  padding: 24px;
+  text-align: center;
+}
+
+/* Forms */
+.mk-face {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 27%);
+  flex: 1;
+  min-height: 0;
+}
+.mk-forms {
+  flex: 1;
+  min-height: 0;
+  padding: 14px;
+  overflow: auto;
+}
+.mk-preview {
+  display: grid;
+  /* A drawn map would let its row be squeezed and cover the text below. */
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 14px;
+  padding: 18px;
+  overflow: auto;
+  background: radial-gradient(ellipse, #475550, #1d2929 76%);
+  color: #fff2d2;
+}
+.mk-preview figure {
+  margin: 0;
+  text-align: center;
+}
+.mk-preview img {
+  max-width: 100%;
+  max-height: 68vh;
+  box-shadow: 0 6px 18px #0008;
+}
+.mk .mk-preview button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: zoom-in;
+}
+.mk-preview canvas {
+  width: auto;
+  max-width: 100%;
+  max-height: 68vh;
+  box-shadow: 0 6px 18px #0008;
+}
+.mk-section {
+  margin-bottom: 12px;
+  background: #fffaf0b8;
+  border: 1px solid #d8c7a4;
+}
+.mk-section > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  cursor: pointer;
+  background: #efe1c4;
+  list-style: none;
+}
+.mk-section > summary::before {
+  content: "▸";
+  color: var(--mk-red);
+}
+.mk-section[open] > summary::before {
+  content: "▾";
+}
+.mk-section > summary b {
+  font:
+    bold 16px SimSun,
+    serif;
+}
+.mk-section > summary .mk-x {
+  margin-left: auto;
+}
+.mk-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  align-items: start;
+  gap: 12px 16px;
+  padding: 12px;
+}
+.mk-form > :is(.wide, .mk-wide, .mk-dilemma, .mk-action, .mk-goto, .mk-adder) {
+  grid-column: 1 / -1;
+}
+.mk-wide {
+  width: 100%;
+  margin-bottom: 12px;
+  border-style: dashed !important;
+}
+.mk-field {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+}
+.mk-label:empty {
+  display: none;
+}
+.mk-label {
+  color: #5f4a2c;
+  font-weight: bold;
+}
+.mk-tick {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  cursor: pointer;
+}
+.mk-tick input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--mk-red);
+}
+.mk-step {
+  display: inline-flex;
+  flex: none;
+}
+.mk .mk-step button,
+.mk-window .mk-step button {
+  width: 32px;
+  padding: 5px 0;
+}
+.mk .mk-step input,
+.mk-window .mk-step input {
+  width: 46px;
+  border-inline: 0;
+  text-align: center;
+}
+.mk-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.mk .mk-seg button,
+.mk-window .mk-seg button:not(.modal-back) {
+  padding: 5px 11px;
+}
+.mk .mk-seg [aria-pressed="true"],
+.mk-window .mk-seg button[aria-pressed="true"]:not(.modal-back) {
+  background: var(--mk-red);
+  color: #fff1d7;
+}
+.mk-seg i {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-right: 5px;
+  vertical-align: -2px;
+}
+.mk-picture {
+  display: flex;
+  gap: 12px;
+}
+.mk .mk-picture > button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  max-height: 160px;
+  padding: 0;
+  overflow: hidden;
+  border-style: dashed;
+}
+.mk-picture canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.mk .mk-facecard > span > button {
+  justify-self: start;
+  min-width: 92px;
+}
+/* The studio: the card on the left, everything about its face on the right */
+.modal.mk-studio {
+  width: min(1240px, 97vw);
+  height: 94dvh;
+}
+.mk-studio-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 42%);
+  flex: 1;
+  min-height: 0;
+}
+.mk-stage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: radial-gradient(ellipse, #475550, #1d2929 76%);
+}
+.mk-stage-view {
+  display: flex;
+  flex: 1;
+  gap: 14px;
+  align-items: stretch;
+  justify-content: center;
+  min-height: 0;
+  padding: 14px;
+}
+.mk-stage.k-pattern .mk-stage-view,
+.mk-stage.k-event .mk-stage-view {
+  flex-direction: column;
+}
+.mk-stage figure {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+}
+.mk-stage :is(img, canvas) {
+  flex: 0 1 auto;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.mk-stage canvas {
+  filter: drop-shadow(0 6px 12px #0008);
+}
+.mk-stage canvas.mk-movable {
+  cursor: grab;
+  touch-action: none;
+}
+.mk-stage canvas.mk-movable:active {
+  cursor: grabbing;
+}
+/* As large as on the table, to see what can still be read there. */
+.mk-stage.real :is(img, canvas) {
+  width: var(--real);
+}
+.mk-tight {
+  display: grid;
+  flex: none;
+  gap: 3px;
+  margin: 0 14px 10px;
+  padding: 7px 10px;
+  background: #3a2418;
+  border-left: 3px solid #e0913f;
+  color: #ffe3b8;
+  font-size: 13px;
+}
+.mk-stage figcaption {
+  flex: none;
+  color: #fff2d2;
+  font-size: 12px;
+}
+.mk-stage-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  padding: 0 10px 12px;
+}
+.mk-window .mk-stage-bar button[aria-pressed="true"]:not(.modal-back) {
+  background: var(--mk-red);
+  color: #fff1d7;
+}
+.mk-studio-side {
+  min-height: 0;
+  overflow: auto;
+}
+.mk-studio-side > .mk-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.mk-tints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.mk-window .mk-tints button:not(.modal-back) {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 2px solid #fffaf0;
+  outline: 1px solid var(--mk-line);
+}
+.mk-window .mk-tints button[aria-pressed="true"]:not(.modal-back) {
+  outline: 3px solid #d2843c;
+}
+.mk-tints label {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 13px;
+}
+.mk-window .mk-tints input[type="color"] {
+  width: 36px;
+  height: 32px;
+  padding: 2px;
+}
+.mk-art {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.mk-window .mk-art > button:not(.modal-back) {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 108px;
+  height: 90px;
+  padding: 0;
+  overflow: hidden;
+  background: #cfc8b8;
+}
+.mk-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.mk-art > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-content: center;
+  align-items: center;
+}
+.mk-art small {
+  flex-basis: 100%;
+}
+.mk-art > span {
+  flex: 1 1 180px;
+}
+.mk-fit {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.mk-fit label {
+  display: flex;
+  flex: 1 1 150px;
+  gap: 8px;
+  align-items: center;
+}
+.mk-fit input {
+  flex: 1;
+  min-width: 0;
+}
+.mk-window .mk-fit button[aria-pressed="true"]:not(.modal-back) {
+  background: var(--mk-red);
+  color: #fff1d7;
+}
+.mk-looks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.mk-arts .mk-figures img {
+  background: #cfc8b8;
+}
+.mk-wording {
+  display: grid;
+  gap: 5px;
+  padding: 8px;
+  background: #f3e6c8;
+  border-left: 3px solid #d2843c;
+}
+.mk-window .mk-layout:not(.modal-back) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: start;
+  padding: 7px 14px 7px 10px;
+  border-left: 3px solid #d2843c;
+  text-align: left;
+}
+.mk-layout svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: #933522;
+  stroke-width: 1.7;
+}
+.mk-layout > span {
+  display: grid;
+  line-height: 1.35;
+}
+.mk-layout small {
+  color: var(--mk-soft);
+}
+.mk-rich {
+  display: grid;
+  gap: 5px;
+}
+/* The bar of a text editor, as a strip of the desk's dark leather. */
+.mk-textbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  align-items: center;
+  padding: 4px 2px;
+  background: #362c23;
+  border-top: 2px solid #c79a4b;
+}
+.mk-textbar > span {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 5px;
+}
+.mk-textbar > span + span {
+  border-left: 1px solid #6b5a45;
+}
+.mk-textbar > span > span {
+  display: flex;
+}
+.mk-window .mk-textbar :is(button, input, select):not(.modal-back) {
+  height: 28px;
+  padding: 0 4px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #f1e3c4;
+  font-size: 14px;
+}
+.mk-window .mk-textbar button:not(.modal-back) {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  font-family: Georgia, "Times New Roman", serif;
+}
+.mk-window .mk-textbar button:not(.modal-back):hover,
+.mk-window .mk-textbar button[aria-expanded="true"]:not(.modal-back) {
+  background: #57472f;
+}
+.mk-window .mk-textbar button[aria-pressed="true"]:not(.modal-back) {
+  background: var(--mk-red);
+  border-color: #d2843c;
+}
+.mk-textbar[hidden],
+.mk-signs[hidden] {
+  display: none;
+}
+.mk-window .mk-swatches .mk-unset[aria-pressed="true"]:not(.modal-back) {
+  background: #ead9b6;
+}
+.mk-window .mk-textbar input:not([type="color"]) {
+  width: 42px;
+  background: #241d17;
+  border-color: #7d6a4f;
+  text-align: center;
+}
+.mk-window .mk-textbar select {
+  background: #241d17;
+  border-color: #7d6a4f;
+  font-size: 13px;
+}
+.mk-ink {
+  display: grid;
+  place-items: center;
+  height: 22px;
+  padding: 0 3px;
+  background: #f7edd9;
+  border-bottom: 4px solid;
+  color: #362c23;
+  line-height: 1;
+}
+.mk-drop {
+  position: relative;
+}
+.mk-swatches {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: repeat(5, 28px);
+  gap: 5px;
+  padding: 9px;
+  background: var(--mk-paper);
+  border: 1px solid #362c23;
+  box-shadow: 0 6px 18px #15120e77;
+}
+.mk-window .mk-swatches button:not(.modal-back) {
+  min-width: 0;
+  width: 28px;
+  border-color: #0003;
+}
+.mk-window .mk-swatches button[aria-pressed="true"]:not(.modal-back) {
+  outline: 2px solid #362c23;
+  outline-offset: 1px;
+}
+.mk-window .mk-swatches .mk-unset:not(.modal-back) {
+  grid-column: 1 / -1;
+  width: auto;
+  background: var(--mk-sheet);
+  border-color: var(--mk-line);
+  color: var(--mk-ink);
+  font:
+    13px "Microsoft YaHei",
+    sans-serif;
+}
+.mk-swatches label {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 6px;
+  color: var(--mk-ink);
+  font-size: 13px;
+}
+.mk-window .mk-swatches input[type="color"] {
+  width: 40px;
+  padding: 0;
+}
+.mk-points {
+  color: #f1e3c4;
+  font-size: 13px;
+}
+/* What the card will show, on its own paper. */
+.mk-page {
+  min-height: 92px;
+  max-height: 46vh;
+  padding: 10px 14px;
+  overflow: auto;
+  background: #fbf4e6;
+  border: 1px solid var(--mk-line);
+  color: #181312;
+  font:
+    16px/1.7 "Microsoft YaHei",
+    "Noto Sans SC",
+    sans-serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+.mk-page img[data-sign="分隔线"] {
+  width: 90%;
+  height: 0.5em;
+}
+.mk-page img {
+  height: 1.45em;
+  margin: 0 1px;
+  vertical-align: -0.36em;
+}
+.mk-page [data-align="center"] {
+  text-align: center;
+}
+.mk-page [data-align="right"] {
+  text-align: right;
+}
+.mk-page [data-align="left"] {
+  text-align: left;
+}
+.mk-page [data-box] {
+  padding: 0 1em;
+}
+.mk-page [data-box][data-first] {
+  padding-top: 0.4em;
+}
+.mk-page [data-box][data-last] {
+  padding-bottom: 0.4em;
+}
+.mk-page [data-box="fill"] {
+  background: #1813121a;
+}
+.mk-page [data-box="bar"] {
+  border-left: 3px solid #18131299;
+}
+.mk-page [data-box="line"] {
+  border: solid #1813128c;
+  border-width: 0 1px;
+}
+.mk-page [data-box="line"][data-first] {
+  border-top-width: 1px;
+}
+.mk-page [data-box="line"][data-last] {
+  border-bottom-width: 1px;
+}
+.mk-page [data-box="bracket"] {
+  background:
+    linear-gradient(#18131280, #18131280) 0 0 / 1.5px 100% no-repeat,
+    linear-gradient(#18131280, #18131280) 100% 0 / 1.5px 100% no-repeat;
+}
+.mk-page [data-box="bracket"][data-first] {
+  background:
+    linear-gradient(#18131280, #18131280) 0 0 / 1.5px 100% no-repeat,
+    linear-gradient(#18131280, #18131280) 100% 0 / 1.5px 100% no-repeat,
+    linear-gradient(#18131280, #18131280) 0 0 / 8px 1.5px no-repeat,
+    linear-gradient(#18131280, #18131280) 100% 0 / 8px 1.5px no-repeat;
+}
+.mk-page [data-box="bracket"][data-last] {
+  background:
+    linear-gradient(#18131280, #18131280) 0 0 / 1.5px 100% no-repeat,
+    linear-gradient(#18131280, #18131280) 100% 0 / 1.5px 100% no-repeat,
+    linear-gradient(#18131280, #18131280) 0 100% / 8px 1.5px no-repeat,
+    linear-gradient(#18131280, #18131280) 100% 100% / 8px 1.5px no-repeat;
+}
+.mk-page [data-box="bracket"][data-first][data-last] {
+  background:
+    linear-gradient(#18131280, #18131280) 0 0 / 1.5px 100% no-repeat,
+    linear-gradient(#18131280, #18131280) 100% 0 / 1.5px 100% no-repeat,
+    linear-gradient(#18131280, #18131280) 0 0 / 8px 1.5px no-repeat,
+    linear-gradient(#18131280, #18131280) 100% 0 / 8px 1.5px no-repeat,
+    linear-gradient(#18131280, #18131280) 0 100% / 8px 1.5px no-repeat,
+    linear-gradient(#18131280, #18131280) 100% 100% / 8px 1.5px no-repeat;
+}
+.mk-signs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.mk-window .mk-signs button:not(.modal-back) {
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 4px;
+}
+.mk-window .mk-signs .mk-tag:not(.modal-back) {
+  padding: 0 7px;
+  color: #fff9ee;
+  font-size: 12px;
+}
+.mk-signs canvas {
+  height: 24px;
+}
+.mk-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mk-picture > span {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+.mk-goto {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mk-goto button small {
+  display: block;
+}
+.mk-goto button.none,
+.mk-levels button.none {
+  background: none;
+  border-style: dashed;
+}
+.mk-round {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mk-round > li {
+  padding: 6px 10px;
+  border: 1px solid var(--mk-line);
+  background: #efe2c6;
+  font-weight: 700;
+}
+.mk-round > li.own,
+.mk-round > li.gap {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.mk-round > li.own > button {
+  min-height: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--mk-red);
+  background: var(--mk-red);
+  color: #fff;
+  font-weight: 700;
+}
+.mk-round > li.own small {
+  display: block;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 400;
+}
+.mk-round > li.gap > button {
+  width: 28px;
+  min-width: 0;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  border: 1px dashed var(--mk-line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--mk-soft);
+}
+.mk-round > li.gap > button:not(:disabled):hover {
+  border-color: var(--mk-red);
+  color: var(--mk-red);
+}
+.mk-action,
+.mk-dilemma {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  align-items: start;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid #dccdac;
+  background: #fffdf6;
+}
+.mk-action > :is(h4, small, .wide, .mk-goto),
+.mk-dilemma > h4 {
+  grid-column: 1 / -1;
+}
+.mk-action h4 {
+  display: flex;
+  justify-content: space-between;
+}
+.mk-dilemma > div {
+  display: grid;
+  gap: 8px;
+}
+.mk-levels {
+  display: grid;
+  gap: 4px;
+}
+.mk-levels > div {
+  display: grid;
+  grid-template-columns: 28px 1fr 1fr;
+  align-items: center;
+  gap: 8px;
+}
+.mk-levels b {
+  font:
+    bold 20px Georgia,
+    serif;
+  color: var(--mk-red);
+  text-align: center;
+}
+.mk-levels button {
+  text-align: left;
+  white-space: normal;
+}
+.mk-levels button small {
+  margin-left: 8px;
+}
+.mk-decks {
+  display: grid;
+  gap: 10px;
+}
+.mk-decks > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.mk-shape {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+.mk-grid4 {
+  display: grid;
+  grid-template-columns: repeat(4, 46px);
+  gap: 4px;
+  padding: 6px;
+  background: #d9c7a0;
+}
+.mk .mk-grid4 button {
+  height: 46px;
+  padding: 0;
+  border-style: dashed;
+}
+.mk-adder {
+  display: flex;
+  gap: 8px;
+}
+.mk-adder input {
+  flex: 0 1 260px;
+}
+.mk-end {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.mk-formula {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.mk-formula-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.mk-formula-line > :is(select, input) {
+  flex: 1 1 110px;
+}
+.mk-formula-line > select {
+  max-width: 100%;
+}
+.mk-code {
+  font-family: Consolas, "Microsoft YaHei", monospace !important;
+}
+.mk .mk-fx {
+  flex: none;
+  padding: 5px 9px;
+  font:
+    italic 15px Georgia,
+    serif;
+}
+.mk-res {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.mk-res > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.mk-res img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+.mk-res .mk-formula-line select {
+  flex: 0 1 100px;
+}
+.mk-cond {
+  display: grid;
+  gap: 6px;
+}
+.mk-clause {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.mk-clause select {
+  max-width: 200px;
+}
+.mk .mk-raw {
+  white-space: normal;
+  text-align: left;
+}
+.mk-raw code {
+  display: block;
+  color: var(--mk-soft);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.mk .mk-add-clause {
+  justify-self: start;
+  max-width: 100%;
+  border-style: dashed;
+}
+
+/* Blocks */
+.mk-slot-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 6px 14px;
+  color: var(--mk-soft);
+}
+.mk-slot-note span {
+  flex: 1;
+}
+.mk-effect {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 34%);
+  flex: 1;
+  min-height: 0;
+}
+.mk-stack {
+  padding: 14px 16px 40px;
+  overflow: auto;
+  background:
+    repeating-linear-gradient(#e2c68d0c 0 1px, transparent 1px 30px),
+    repeating-linear-gradient(90deg, #e2c68d0c 0 1px, transparent 1px 30px),
+    #26312f;
+}
+.mk-blocks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mk .mk-gap {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 12px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: #e9cf9b;
+}
+.mk .mk-gap span {
+  padding: 0 18px;
+  line-height: 16px;
+  opacity: 0;
+}
+.mk .mk-gap:is(:hover, :focus-visible, .over) span {
+  background: #94732f;
+  opacity: 1;
+}
+.mk .mk-gap.over span {
+  width: 100%;
+  background: #c79a42;
+}
+.mk .mk-gap.last {
+  justify-items: start;
+  height: auto;
+  margin-top: 6px;
+}
+.mk .mk-gap.last span {
+  padding: 5px 14px;
+  border: 1px dashed #c7ab7488;
+  opacity: 1;
+}
+/* What starts an effect is red, what it does teal, what it notes down slate.
+   Blocks holding others change colour with every level. */
+.mk-starts,
+.mk-block {
+  background: var(--fill);
+  border-left: 6px solid var(--tint);
+  border-radius: 3px;
+  color: #f6efe0;
+}
+.mk-starts {
+  --tint: #d05c46;
+  --fill: #452d29;
+  margin: 0 0 4px;
+  padding: 7px 10px;
+  font-weight: bold;
+}
+:is(.g-0, .g-1, .g-2, .g-3, .g-4, .g-5, .g-8, .g-9, .g-10) {
+  --tint: #4fae97;
+  --fill: #29433c;
+}
+:is(.g-6, .g-7) {
+  --tint: #93a2ad;
+  --fill: #343d43;
+}
+.mk-piece h4 {
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+.mk-piece h4 .mk-x {
+  margin-left: auto;
+}
+.mk-piece h4 svg {
+  flex: none;
+  width: 34px;
+  height: 38px;
+}
+.mk-piece input[type="color"] {
+  width: 56px;
+  height: 34px;
+  padding: 2px;
+}
+.mk-plans {
+  display: grid;
+  gap: 8px;
+}
+.mk-block.holds {
+  --tint: #d09a36;
+  --fill: #443c27;
+}
+.mk-block.holds .holds {
+  --tint: #5f9fdc;
+  --fill: #283b50;
+}
+.mk-block.holds .holds .holds {
+  --tint: #ad86dd;
+  --fill: #3b3052;
+}
+.mk-block.holds .holds .holds .holds {
+  --tint: #df7fa6;
+  --fill: #4d2c3d;
+}
+.mk-block.holds .holds .holds .holds .holds {
+  --tint: #d09a36;
+  --fill: #443c27;
+}
+.mk-block.chosen,
+.mk-option.chosen {
+  outline: 2px solid #f0b656;
+}
+.mk-block.dragged {
+  opacity: 0.45;
+}
+.mk .mk-say {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 9px;
+  width: 100%;
+  padding: 7px 10px;
+  background: none;
+  border: 0;
+  text-align: left;
+  white-space: normal;
+}
+.mk .mk-stack :is(.mk-say, .mk-more):hover:not(:disabled) {
+  background: #ffffff14;
+}
+.mk-say i {
+  color: var(--tint, var(--mk-soft));
+  font-size: 12px;
+  font-style: normal;
+}
+.mk-say u {
+  padding: 0 9px;
+  background: #161b1a;
+  border-radius: 9px;
+  font-size: 12px;
+  text-decoration: none;
+}
+.mk-say u.when {
+  color: #bccbff;
+}
+.mk-say b {
+  overflow-wrap: anywhere;
+}
+.mk .mk-say em {
+  flex-basis: 100%;
+  color: #ffb3a1;
+  font-size: 12px;
+}
+.mk-nest,
+.mk-options {
+  margin: 0 0 0 10px;
+  padding: 2px 8px 8px 8px;
+  color: #f1dfb6;
+}
+.mk-nest > span {
+  font-size: 12px;
+}
+.mk-option {
+  margin-top: 8px;
+  padding-bottom: 6px;
+  background: #0002;
+  border-left: 4px solid var(--tint);
+  border-radius: 3px;
+}
+.mk-option > :is(.mk-blocks, .mk-options) {
+  margin-left: 12px;
+  padding-right: 8px;
+}
+.mk .mk-more {
+  margin: 6px 0 6px 12px;
+  padding: 3px 10px;
+  background: none;
+  border: 1px dashed #c7ab7488;
+  color: #f1dfb6;
+  font-size: 12px;
+}
+.mk-side {
+  overflow: auto;
+  border-left: 1px solid var(--mk-line);
+  background: var(--mk-paper);
+}
+.mk-side > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: #efe1c4;
+}
+.mk-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 12px 0;
+}
+.mk .mk-tools button {
+  padding: 3px 8px;
+  font-size: 12px;
+}
+.mk-settings {
+  display: grid;
+  gap: 14px;
+  padding: 12px;
+}
+.mk-told {
+  padding: 12px;
+}
+.mk-told h4 {
+  margin: 4px 0 8px;
+  font-size: 15px;
+}
+.mk .mk-told > button {
+  display: block;
+  width: 100%;
+  padding: 3px 8px;
+  background: none;
+  border: 0;
+  text-align: left;
+  white-space: normal;
+}
+.mk-card-text {
+  padding: 8px;
+  background: var(--mk-sheet);
+  border: 1px solid var(--mk-line);
+  white-space: pre-line;
+}
+
+/* Windows */
+.modal.mk-window {
+  max-height: 94dvh;
+  overflow: hidden;
+  color: var(--mk-ink);
+  background: var(--mk-paper);
+  font:
+    14px/1.5 "Microsoft YaHei",
+    "Noto Sans SC",
+    sans-serif;
+}
+.modal.mk-window[open] {
+  display: flex;
+  flex-direction: column;
+}
+.mk-window > .modal-heading {
+  flex: none;
+}
+.modal:is(.mk-palette, .mk-add, .mk-helper) {
+  width: min(900px, 96vw);
+  height: min(640px, 94dvh);
+}
+.modal:is(.mk-region, .mk-cutter) {
+  width: min(900px, 96vw);
+}
+.modal:is(.mk-setup, .mk-check, .mk-auto) {
+  width: min(620px, 96vw);
+}
+.mk-setup-body,
+.mk-add-body,
+.mk-helper-body,
+.mk-pick {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+}
+.mk-add-body {
+  flex: 1;
+  grid-template-rows: auto auto auto auto minmax(0, 1fr);
+}
+.mk-kinds {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+.mk-window .mk-kinds button {
+  white-space: normal;
+}
+.mk-kinds b,
+.mk-kinds small {
+  display: block;
+}
+.mk-window .mk-kinds [aria-pressed="true"] {
+  outline: 2px solid var(--mk-red);
+  background: #fbe3c4;
+}
+.mk-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 10px;
+  overflow: auto;
+}
+.mk-cards.k-pattern {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+}
+.mk-window .mk-cards button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  padding: 7px;
+  white-space: normal;
+}
+.mk-cards img {
+  width: 100%;
+  height: 130px;
+  object-fit: contain;
+}
+.mk-cards .mk-map-picture {
+  width: 100%;
+  height: 130px;
+}
+.mk-cards.k-scenario {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+}
+.mk-cards.k-scenario :is(img, .mk-map-picture) {
+  height: 170px;
+}
+.mk-pick {
+  flex: 1;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.mk-pick-top {
+  display: grid;
+  gap: 8px;
+}
+.mk-pick-top > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.mk-window .mk-pick-top button[aria-pressed="true"] {
+  background: var(--mk-red);
+  color: #fff1d7;
+}
+.mk-pick-list {
+  overflow: auto;
+}
+.mk-pick-list section {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.mk-pick-list h4 {
+  grid-column: 1 / -1;
+  font-size: 15px;
+}
+/* The explanation goes below the name; no :has(), old phones ignore it. */
+.mk-window .mk-pick-list button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  border-left: 5px solid var(--tint, #75634a);
+  text-align: left;
+  white-space: normal;
+}
+.mk-pick-list button > b {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.mk-pick-list small {
+  flex-basis: 100%;
+}
+.mk-pick-list em {
+  flex: none;
+  color: var(--mk-soft);
+  font-size: 11px;
+  font-style: normal;
+}
+.mk-helper-body {
+  flex: 1;
+  grid-template-rows: auto auto auto minmax(80px, 1fr) auto;
+}
+.mk-text-body {
+  grid-template-rows: auto auto auto auto minmax(80px, 1fr) auto;
+}
+.mk-words {
+  overflow: auto;
+}
+/* What the players read, with the parts the game fills in. */
+.mk-shown mark {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #e9d3a0;
+  color: inherit;
+}
+.mk-stamp .mk-whose {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mk .mk-suggest {
+  text-align: left;
+  white-space: normal;
+}
+.mk-words section {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 5px;
+  margin-bottom: 12px;
+}
+.mk-words h4 {
+  grid-column: 1 / -1;
+}
+.mk-window .mk-words button {
+  padding: 5px 9px;
+  text-align: left;
+  white-space: normal;
+}
+.mk-words code {
+  display: block;
+  color: var(--mk-soft);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.mk-helper footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.mk-check ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mk-window .mk-check li > button:first-child,
+.mk-check li > button:not(.mk-x) {
+  display: grid;
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+}
+.mk-test {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+.mk-test small {
+  grid-column: 1 / -1;
+}
+.mk-auto table {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+}
+.mk-auto :is(th, td:nth-child(2)) {
+  white-space: nowrap;
+}
+.mk-auto :is(th, td) {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--mk-line);
+  text-align: left;
+}
+.mk-cut {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(200px, 1fr);
+  gap: 16px;
+  padding: 16px;
+  overflow: auto;
+}
+/* The whole picture lies under a frame, dark where it will be cut off. */
+.mk-framing {
+  position: relative;
+  height: min(66dvh, 560px);
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  background: repeating-conic-gradient(#3a3f3c 0 25%, #2d3230 0 50%) 0 0 / 24px
+    24px;
+}
+.mk-framing:active {
+  cursor: grabbing;
+}
+.mk-framing canvas {
+  position: absolute;
+  max-width: none;
+  max-height: none;
+}
+.mk-framing i {
+  position: absolute;
+  pointer-events: none;
+  outline: 2px solid #fff6df;
+  background:
+    linear-gradient(#fff6df55, #fff6df55) 33.3% 0 / 1px 100% no-repeat,
+    linear-gradient(#fff6df55, #fff6df55) 66.6% 0 / 1px 100% no-repeat,
+    linear-gradient(#fff6df55, #fff6df55) 0 33.3% / 100% 1px no-repeat,
+    linear-gradient(#fff6df55, #fff6df55) 0 66.6% / 100% 1px no-repeat;
+  box-shadow: 0 0 0 4000px #0f1413b8;
+}
+.mk-framing-size {
+  white-space: nowrap;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.mk-region-card canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 34dvh;
+  margin: 0 auto;
+}
+.mk-region-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mk-window .mk-region-row button[aria-pressed="true"]:not(.modal-back) {
+  background: var(--mk-red);
+  color: #fff1d7;
+}
+.mk-cut > div:not(.mk-framing) {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+.mk-cut input {
+  width: 100%;
+  accent-color: var(--mk-red);
+}
+
+/* The panel beside the table */
+.practice-guide.mk-bench {
+  width: 236px;
+}
+.mk-bench .practice-guide-body {
+  display: grid;
+  gap: 8px;
+}
+.mk-bench button:not(.practice-guide-heading) {
+  padding: 7px 4px;
+  color: #f2e0b9;
+  background: #493b28;
+  border: 1px solid #917448;
+  border-radius: 2px;
+  font-size: 12px;
+}
+.mk-bench-row {
+  display: flex;
+  gap: 5px;
+}
+.mk-bench-row > button {
+  flex: 1;
+  white-space: nowrap;
+}
+.mk-bench .mk-leave {
+  position: sticky;
+  bottom: 0;
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 8px;
+  color: #fff2d2;
+  background: #8c682a;
+}
+.mk-bench :is(.mk-tick, .mk-seat) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+.mk-seat select {
+  flex: 1;
+  padding: 4px;
+  color: #f2e0b9;
+  background: #493b28;
+  border: 1px solid #917448;
+}
+.mk-steps {
+  display: grid;
+  gap: 6px;
+  max-height: 210px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  font-size: 12px;
+}
+.mk-steps li {
+  padding-left: 8px;
+  border-left: 2px solid #917448;
+}
+.mk-steps :is(span, b) {
+  display: block;
+}
+.mk-steps b {
+  color: #f4cd75;
+}
+.mk-trouble {
+  padding: 8px;
+  background: #6c2417;
+  font-size: 12px;
+}
+.practice-guide .mk-trouble p {
+  margin: 4px 0 0;
+  color: #ffe4c4;
+}
+
+@media (max-width: 1000px), (max-height: 540px) {
+  .mk {
+    font-size: 13px;
+  }
+  .mk > header {
+    gap: 5px;
+    padding: 5px 8px;
+  }
+  .mk > header button {
+    padding: 5px 8px;
+  }
+  .mk-desk > header > button > span {
+    display: none;
+  }
+  .mk-name b {
+    font-size: 16px;
+  }
+  .mk-desk {
+    grid-template-columns: 124px minmax(0, 1fr);
+  }
+  .mk-tree {
+    padding: 4px;
+  }
+  .mk-tree section > button {
+    padding: 7px 6px;
+  }
+  .mk-shelf {
+    grid-template-columns: 210px minmax(0, 1fr);
+    gap: 14px;
+    padding: 12px;
+  }
+  .mk-start > button {
+    padding: 9px;
+    font-size: 14px;
+  }
+  .mk-tabs,
+  .mk-hand {
+    padding: 4px 6px 0;
+  }
+  .mk .mk-hand button {
+    padding: 2px 7px;
+  }
+  .mk-hand span {
+    max-width: none;
+  }
+  .mk-hand span:only-child {
+    padding: 0;
+  }
+  .mk-tile :is(canvas, img) {
+    height: 92px;
+  }
+  .mk-tabs button {
+    padding: 5px 10px;
+  }
+  .mk-forms,
+  .mk-form {
+    padding: 8px;
+  }
+  .mk-preview {
+    padding: 8px;
+  }
+  .mk-face {
+    grid-template-columns: minmax(0, 1fr) 150px;
+  }
+  .mk-effect {
+    grid-template-columns: minmax(0, 1fr) minmax(210px, 38%);
+  }
+  .mk-stack {
+    padding: 8px 8px 30px;
+  }
+  .mk .mk-gap {
+    height: 16px;
+  }
+  .mk-setup-body,
+  .mk-add-body,
+  .mk-helper-body,
+  .mk-pick {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .mk-kinds small {
+    display: none;
+  }
+  .mk-cards img {
+    height: 92px;
+  }
+  .mk-steps {
+    max-height: 90px;
+  }
+}
+@media (max-width: 620px) {
+  .mk > header {
+    flex-wrap: wrap;
+  }
+  .mk-shelf,
+  .mk-face,
+  .mk-cut {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mk-shelf {
+    align-content: start;
+  }
+  .mk-preview {
+    display: none;
+  }
+  .mk-studio-body {
+    grid-template: minmax(0, 45%) minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .mk-desk {
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .mk-desk:has(> .mk-strip) {
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+  }
+  .mk-tree {
+    display: flex;
+    gap: 8px;
+    border: 0;
+  }
+  .mk-tree section {
+    display: flex;
+    margin: 0;
+  }
+  .mk-tree section > button,
+  .mk-tree h3 {
+    white-space: nowrap;
+  }
+  .mk-effect {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mk-side {
+    display: none;
+  }
+  .mk-side.open {
+    display: block;
+    position: fixed;
+    inset: 35% 0 0;
+    z-index: 3;
+    box-shadow: 0 -8px 24px #0006;
+  }
+}
+.mk-script h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.mk-script p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.mk-script p > b {
+  display: block;
+  color: #f0c98a;
+}
+.mk-action h4 > span {
+  display: flex;
+  gap: 4px;
+}
+.mk-event-option {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  align-items: start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--mk-red);
+  background: #f7eeda;
+}
+.mk-event-option > :is(.wide, .mk-goto) {
+  grid-column: 1 / -1;
+}
+.mk-need {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+/* The map editor */
+.mk-map {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  flex: 1;
+  min-height: 0;
+}
+.mk-map-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  padding: 10px 12px;
+}
+.mk-map-main > :not(.mk-map-stage) {
+  flex: none;
+}
+.mk-map-main .mk-seg {
+  align-items: center;
+}
+.mk-map-main .mk-tick {
+  margin-left: auto;
+}
+.mk .mk-map-tabs small {
+  color: inherit;
+  opacity: 0.85;
+}
+.mk-map-hint {
+  margin: 0;
+  color: var(--mk-soft);
+}
+.mk-map-stage {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+.mk-map-stage > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: 0 !important;
+  touch-action: none;
+  user-select: none;
+}
+.mk-map-stage :is(.tool-green, .tool-yellow, .tool-red) {
+  cursor: copy;
+}
+.mk-map-stage .tool-road {
+  cursor: crosshair;
+}
+.mk-map-track {
+  fill: #a9bdb4;
+  font-size: 12px;
+  pointer-events: none;
+}
+.mk-map-site {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 3;
+  cursor: grab;
+}
+.tool-road .mk-map-site {
+  cursor: pointer;
+}
+.mk-map-site:hover {
+  stroke: #fff0bd;
+}
+.mk-map-site.fixed {
+  cursor: pointer;
+}
+.mk-map-site.bad {
+  stroke: #ff4a2e;
+  stroke-dasharray: 7 4;
+}
+.mk-map-site.joined {
+  stroke: #8fe0b0;
+}
+.mk-map-site:is(.picked, .from) {
+  fill: #ffe9a022;
+  stroke: #ffe07a;
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+.mk-map-link {
+  stroke: #ffe07a;
+  stroke-width: 4;
+  stroke-dasharray: 9 7;
+  pointer-events: none;
+}
+.mk-map-side {
+  min-height: 0;
+  padding: 12px;
+  overflow: auto;
+  background: #f3e6ca;
+  border-left: 1px solid var(--mk-line);
+}
+.mk-map-form {
+  display: grid;
+  gap: 14px;
+}
+.mk-map-form h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 18px;
+}
+.mk-map-form p {
+  margin: 0;
+}
+.mk-map-form > .mk-del {
+  justify-self: start;
+}
+.mk-map-ticks {
+  display: grid;
+  gap: 6px;
+}
+.mk-map-bad {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 14px;
+  padding: 8px;
+  list-style: none;
+  background: #fbe3d6;
+  border: 1px solid #c9694f;
+}
+.mk .mk-map-bad button {
+  width: 100%;
+  padding: 3px 6px;
+  background: none;
+  border: 0;
+  color: #8c2413;
+  text-align: left;
+  white-space: normal;
+}
+.mk-map-regions {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mk-map-regions li {
+  display: grid;
+  grid-template-columns: 30px 14px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+}
+.mk .mk-map-regions input[type="color"] {
+  width: 30px;
+  height: 30px;
+  padding: 2px;
+}
+.mk .mk-map-regions .mk-step button {
+  width: 26px;
+}
+.mk .mk-map-regions .mk-step input {
+  width: 32px;
+  padding-inline: 2px;
+}
+.mk-grounds {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.mk .mk-grounds button {
+  display: grid;
+  gap: 3px;
+  padding: 3px;
+  font-size: 13px;
+}
+.mk .mk-grounds button[aria-pressed="true"] {
+  background: var(--mk-red);
+  color: #fff1d7;
+}
+.mk-grounds i {
+  display: block;
+  height: 40px;
+  background: #d9cbac center / 220%;
+}
+.mk-ground .mk-seg i {
+  background: #d9cbac center / 300%;
+}
+.mk-sides {
+  display: grid;
+  grid-template: auto 1fr auto / auto 1fr auto;
+  place-items: center;
+  gap: 5px;
+  margin-top: 6px;
+}
+.mk-sides > b {
+  display: grid;
+  place-items: center;
+  max-width: 100%;
+  height: 76px;
+  padding: 0 8px;
+  border: 1px dashed var(--mk-line);
+  font-size: 13px;
+}
+.mk-sides > span {
+  display: flex;
+  gap: 3px;
+}
+.mk .mk-sides button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+.mk-side-top,
+.mk-side-bottom {
+  grid-column: 2;
+}
+.mk-side-left {
+  grid-column: 1;
+}
+.mk-sides > .mk-side-left,
+.mk-sides > .mk-side-right {
+  flex-direction: column-reverse;
+}
+.mk-looks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.mk .mk-looks button {
+  display: grid;
+  justify-items: center;
+  padding: 3px;
+  font-size: 12px;
+}
+.mk .mk-looks button[aria-pressed="true"] {
+  background: var(--mk-red);
+  color: #fff1d7;
+}
+.mk-looks i {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background-color: #b8a88a;
+  background-size: 200%;
+}
+.mk-prop-size {
+  display: grid;
+  grid-template-columns: 1fr 44px;
+  align-items: center;
+  gap: 8px;
+}
+.mk .mk-prop-size input {
+  min-width: 0;
+  padding: 0;
+}
+.mk-grows summary {
+  margin: 6px 0;
+  cursor: pointer;
+}
+.mk-more-events {
+  margin-left: 6px;
+}
+/* A road's line, wide enough to take hold of, and its bends. */
+.mk-map-way {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 18;
+  pointer-events: none;
+}
+.tool-move .mk-map-way {
+  cursor: grab;
+  pointer-events: stroke;
+}
+.tool-move .mk-map-way:hover {
+  stroke: #fff0bd55;
+}
+.tool-move .mk-map-way.picked {
+  stroke: #ffe07a4d;
+}
+.mk-map-bend {
+  fill: #fff6da;
+  stroke: #b8322e;
+  stroke-width: 3;
+  cursor: grab;
+}
+.mk-map-bend:is(:hover, .picked) {
+  fill: #ffd34d;
+}
+.mk-map-ways {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mk-map-ways li {
+  display: grid;
+  grid-template-columns: 44px 1fr auto auto;
+  align-items: center;
+  gap: 6px;
+}
+.mk .mk-map-starts .mk-map-own span {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  aspect-ratio: 1;
+  border: 2px dashed var(--mk-line);
+  font-size: 40px;
+}
+.mk-map-own small {
+  font-size: 13px;
+  font-weight: normal;
+}
+.mk-own-looks > span {
+  position: relative;
+  display: grid;
+}
+.mk-own-looks img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: #b8a88a;
+}
+.mk .mk-own-looks .mk-x {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 22px;
+  height: 22px;
+  background: #fff6dfe6;
+}
+.mk .mk-looks .mk-own-add {
+  place-content: center;
+  min-height: 64px;
+  border-style: dashed;
+}
+.mk-map-prop {
+  fill: transparent;
+  cursor: move;
+}
+.mk-map-prop:hover,
+.mk-map-prop.picked {
+  stroke: #ffe2a4;
+  stroke-width: 2.5;
+  stroke-dasharray: 5 4;
+}
+.tool-road .mk-map-prop,
+.tool-green .mk-map-prop,
+.tool-yellow .mk-map-prop,
+.tool-red .mk-map-prop {
+  pointer-events: none;
+}
+.mk-map-draft summary {
+  cursor: pointer;
+}
+.mk-map-draft p {
+  margin: 8px 0;
+}
+.mk-map-none {
+  flex: 1;
+  min-height: 0;
+  padding: 24px;
+  overflow: auto;
+}
+.mk-map-none > p {
+  margin: 0 0 16px;
+}
+.mk-map-starts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 14px;
+}
+.mk .mk-map-starts button {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  font-weight: bold;
+}
+.mk-map-picture {
+  display: block;
+  width: 100%;
+  background: #4d463c;
+}
+.mk-map-more {
+  position: relative;
+}
+.mk-map-more > summary {
+  padding: 5px 11px;
+  border: 1px dashed var(--mk-line);
+  cursor: pointer;
+  list-style: none;
+}
+.mk-map-more[open] > .mk-map-starts {
+  position: absolute;
+  z-index: 3;
+  top: 38px;
+  left: 0;
+  grid-template-columns: repeat(2, 170px);
+  padding: 10px;
+  background: var(--mk-paper);
+  border: 1px solid var(--mk-line);
+  box-shadow: 0 8px 24px #0005;
+}
+/* A scenario on a phone: to read, not to change. */
+.mk-read {
+  padding: 10px;
+  overflow: auto;
+}
+.mk-read > p {
+  margin: 0 0 10px;
+}
+.mk-read .mk-preview {
+  display: flow-root;
+  overflow: visible;
+}
+.mk-read .mk-preview > * + * {
+  margin-top: 10px;
+}
+/* Beside the text, so that both are on one screen. */
+.mk-read .mk-map-picture {
+  float: right;
+  clear: right;
+  width: 58%;
+  margin-left: 14px;
+}
+@media (max-width: 560px) {
+  .mk-read .mk-map-picture {
+    float: none;
+    width: 100%;
+    margin-left: 0;
+  }
+}
+@media (max-width: 1100px) {
+  .mk-map {
+    grid-template-columns: minmax(0, 1fr) 270px;
+  }
+}
+
+/* Answers of a question for everybody, sounds, own resources. */
+.mk-answers {
+  display: grid;
+  gap: 8px;
+}
+.mk-answers > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: center;
+}
+.mk-answers > div > span:last-of-type:not(.mk-formula) {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.mk .mk-answers > .mk-more {
+  justify-self: start;
+  margin: 0;
+  border-color: #a8804a;
+  color: #6a4a25;
+}
+.mk-answer-more {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 5px;
+  padding: 8px 10px;
+  border-left: 3px solid #c7a566;
+  background: #f3e7cb;
+}
+.mk-sounds {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mk-sounds li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.mk-sounds small {
+  flex: 1;
+}
+.mk .mk-field > input[type="color"] {
+  height: 34px;
+  padding: 3px;
+}
+.mk-section > .mk-form > .mk-aside {
+  grid-column: 1 / -1;
+  color: var(--mk-soft);
+}
+
+/* Menus, versions, searching and the table */
+.mk-menu-back {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+.mk .mk-menu {
+  position: fixed;
+  display: grid;
+  min-width: 190px;
+  max-width: min(320px, 92vw);
+  max-height: calc(100vh - 12px);
+  padding: 5px;
+  overflow: auto;
+  background: var(--mk-sheet);
+  border: 1px solid #a58a5c;
+  box-shadow: 0 8px 26px #0007;
+  color: var(--mk-ink);
+}
+.mk .mk-menu hr {
+  width: 100%;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid #dccba6;
+}
+.mk .mk-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 6px 10px;
+  background: none;
+  border: 0;
+  text-align: left;
+  white-space: normal;
+}
+.mk .mk-menu button:is(:hover, :focus-visible):not(:disabled) {
+  background: #f6dfb2;
+  outline: 0;
+}
+.mk .mk-menu button:disabled {
+  opacity: 0.45;
+}
+.mk .mk-menu small {
+  display: block;
+  line-height: 1.35;
+}
+.mk kbd,
+.mk-window kbd {
+  flex: none;
+  color: var(--mk-soft);
+  font:
+    12px Consolas,
+    monospace;
+}
+.mk-over::after {
+  content: "松手，把文件放进来";
+  position: fixed;
+  inset: 10px;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: #2b3532d9;
+  border: 3px dashed #e8c98a;
+  color: #fff2d2;
+  font:
+    bold 26px SimSun,
+    serif;
+  pointer-events: none;
+}
+.mk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.mk-gap-wide {
+  flex: 1;
+}
+.mk .mk-desk > header [role="status"] button,
+.mk-desk > header [role="status"] button {
+  margin-left: 8px;
+  padding: 1px 10px;
+}
+.mk-shelf-top {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.mk-shelf-top h2 {
+  margin-right: auto;
+}
+.mk .mk-badge {
+  color: #8a5a12;
+}
+.mk .mk-drafts h2 .mk-link {
+  font: inherit;
+}
+.mk-drafts .mk-binned {
+  opacity: 0.85;
+}
+.mk-binned > span {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+}
+.mk-tree-tools {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr) 28px;
+  gap: 3px;
+  margin-bottom: 8px;
+}
+.mk .mk-tree-tools button {
+  padding: 5px 0;
+  text-align: center;
+}
+.mk-tree section > span {
+  position: relative;
+  display: flex;
+}
+.mk-tree section > span.dragged {
+  opacity: 0.45;
+}
+.mk-tree section > span > button:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  padding-right: 26px;
+  background: none;
+  border: 0;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.mk-tree section > span > button > span {
+  min-width: 0;
+}
+.mk-tree section > span > button > span > small {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.mk-tree section > span > button[aria-pressed="true"] {
+  background: var(--mk-red);
+  color: #fff1d7;
+}
+.mk .mk-tree .mk-dots {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 26px;
+  padding: 0;
+  background: none;
+  border: 0;
+  opacity: 0;
+}
+.mk-tree span:is(:hover, :focus-within) > .mk-dots,
+.mk-tree [aria-pressed="true"] + .mk-dots {
+  opacity: 1;
+}
+.mk-tree [aria-pressed="true"] + .mk-dots {
+  color: #fff1d7;
+}
+.mk .mk-tree .mk-dots:hover {
+  background: #0002;
+}
+.mk-starts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mk-starts > span {
+  flex: 1;
+  min-width: 0;
+}
+.mk .mk-starts button {
+  padding: 2px 9px;
+  background: #ffffff14;
+  border-color: #c7ab7466;
+  color: inherit;
+  font-size: 12px;
+  font-weight: normal;
+}
+.mk .mk-starts button[aria-pressed="true"] {
+  background: #d9a441;
+  color: #2a2119;
+}
+.mk-block {
+  position: relative;
+}
+.mk-block-tools {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 1;
+  display: flex;
+}
+.mk .mk-block-tools button {
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: #f3dcae;
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0.75;
+}
+.mk .mk-block-tools button:is(:hover, :focus-visible) {
+  background: #ffffff1f;
+  opacity: 1;
+}
+.mk-block > .mk-say {
+  padding-right: 56px;
+}
+.mk-block.off > .mk-say b {
+  text-decoration: line-through;
+}
+.mk-block.off > :not(.mk-block-tools) {
+  opacity: 0.55;
+}
+.mk .mk-say u.off {
+  background: #6c6255;
+  color: #fff2d2;
+}
+.mk .mk-say .mk-memo {
+  display: block;
+  width: 100%;
+  color: #ecc987;
+}
+.mk-bulk {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+}
+.mk-bulk > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.mk .mk-bulk > button {
+  display: flex;
+  justify-content: space-between;
+  text-align: left;
+}
+/* Combos: carried from place to place, or put away */
+.mk-combo {
+  position: relative;
+  display: flex;
+}
+.mk-pick-list [draggable="true"] {
+  cursor: grab;
+}
+.mk-window .mk-pick-list .mk-combo > button:first-child {
+  flex: 1;
+  align-content: center;
+  padding-right: 30px;
+}
+.mk-combo.own > button:first-child {
+  --tint: #a33a26;
+}
+.mk-window .mk-pick-list .mk-combo > .mk-dots {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  justify-content: center;
+  width: 28px;
+  min-height: 28px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--mk-soft);
+}
+.mk-window .mk-pick-list .mk-combo > .mk-dots:hover {
+  color: var(--mk-red);
+}
+.mk-window .mk-pick-list .mk-more-combos {
+  border-style: dashed;
+  border-left-style: solid;
+}
+.mk-window .mk-pick-list .mk-more-combos.over {
+  background: #f6dfb2;
+  border-color: var(--mk-red);
+}
+.mk-pick-list .held {
+  opacity: 0.4;
+}
+.mk-pick-list :is(.mk-combo, [data-block]).over {
+  position: relative;
+}
+.mk-pick-list :is(.mk-combo, [data-block]).over::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  width: 4px;
+  background: var(--mk-red);
+  border-radius: 2px;
+}
+.mk-pick-list :is(.mk-combo, [data-block]).over.after::after {
+  right: -5px;
+  left: auto;
+}
+.mk-pick-list [data-block].over {
+  overflow: visible;
+}
+.mk-pick-list section.mk-combos.over {
+  background: #f6dfb266;
+  outline: 2px dashed var(--mk-red);
+  outline-offset: 4px;
+}
+.mk-pick-list section > p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--mk-soft);
+}
+/* Side by side, so that a card can be carried across without scrolling */
+.mk-away .mk-pick-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  overflow: hidden;
+}
+.mk-away .mk-pick-list section {
+  align-content: start;
+  margin: 0;
+  padding: 8px 10px 12px;
+  overflow: auto;
+  background: #ffffff55;
+  border: 1px solid var(--mk-line);
+}
+.mk-away .mk-pick-list section.mk-combos.over {
+  outline-offset: -2px;
+}
+.mk-away h4 > small {
+  font-weight: normal;
+}
+@media (max-width: 700px) {
+  .mk-away .mk-pick-list {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+}
+.mk-away-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.mk-away-top > small {
+  flex: 1 1 200px;
+}
+.mk-gather {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  background: #f6dfb2;
+  border-left: 5px solid var(--mk-red);
+  color: #2a2119;
+}
+.mk-gather > b {
+  flex: 1;
+}
+.mk-others button {
+  position: relative;
+}
+.mk-window .mk-others button[aria-pressed="true"]:not(.modal-back) {
+  background: var(--mk-red);
+  color: #fff1d7;
+}
+.mk-window .mk-others [aria-pressed="true"] small {
+  color: #f5d9b0;
+}
+.mk-others i {
+  display: grid;
+  place-items: center;
+  height: 120px;
+  background: #eadbbb;
+  color: var(--mk-ink);
+  font-style: normal;
+}
+.modal:is(.mk-versions, .mk-table) {
+  width: min(1180px, 96vw);
+  height: min(820px, 94vh);
+}
+.modal.mk-find {
+  width: min(760px, 94vw);
+  height: min(760px, 92vh);
+}
+.modal.mk-keys {
+  width: min(720px, 94vw);
+}
+.mk-two {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+.mk-version-list {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 12px;
+  overflow: auto;
+  border-right: 1px solid var(--mk-line);
+}
+.mk-window .mk-version-list button:not(.modal-back, .mk-red) {
+  display: grid;
+  text-align: left;
+  white-space: normal;
+}
+.mk-window .mk-version-list button[aria-pressed="true"]:not(.modal-back) {
+  background: #f6dfb2;
+  border-color: var(--mk-red);
+}
+.mk-version {
+  padding: 12px 16px;
+  overflow: auto;
+}
+.mk-window .mk-changes {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mk-changes > li {
+  padding: 8px 12px;
+  background: var(--mk-sheet);
+  border: 1px solid #dccba6;
+  border-left: 4px solid #c99c2f;
+}
+.mk-changes > li.new {
+  border-left-color: #4d8a4a;
+}
+.mk-changes > li.gone {
+  border-left-color: #a3301c;
+}
+.mk-changes h4 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.mk-changes h4 small {
+  margin-left: 8px;
+  font-weight: normal;
+}
+.mk-changes div {
+  display: grid;
+  margin-top: 6px;
+}
+.mk-changes div > b {
+  color: #5f4a2c;
+  font-size: 13px;
+}
+.mk-changes :is(del, ins) {
+  padding: 1px 6px;
+  text-decoration: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mk-changes del {
+  background: #f6d9cd;
+}
+.mk-changes del::before {
+  content: "− ";
+}
+.mk-changes ins {
+  background: #dcebd0;
+}
+.mk-changes ins::before {
+  content: "＋ ";
+}
+.mk-find ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mk-window.mk-find li button {
+  display: grid;
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+}
+.mk-find li span {
+  overflow-wrap: anywhere;
+}
+.mk-keys dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 2px 20px;
+  margin: 6px 0 14px;
+}
+.mk-keys dl > div {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 8px;
+}
+.mk-keys dd {
+  margin: 0;
+}
+.mk-keys kbd {
+  color: var(--mk-red);
+}
+.mk-table-body {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  flex: 1;
+  gap: 8px;
+  min-height: 0;
+  padding: 10px 14px;
+}
+.mk-table-body > p {
+  margin: 0;
+  color: var(--mk-soft);
+}
+.mk-table-view {
+  overflow: auto;
+  background: var(--mk-sheet);
+  border: 1px solid var(--mk-line);
+}
+.mk-table-view > p {
+  padding: 24px;
+  text-align: center;
+}
+.mk-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.mk-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 6px;
+  background: #efe1c4;
+  white-space: nowrap;
+}
+.mk-table td {
+  padding: 0;
+  border: 1px solid #e2d3b2;
+  vertical-align: middle;
+  text-align: center;
+}
+.mk-table tr.chosen td {
+  background: #f6dfb2;
+}
+.mk-window.mk-table
+  td
+  :is(input:not([type="checkbox"], [type="range"]), select, textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+.mk-table .t-text {
+  min-width: 120px;
+}
+.mk-table .t-long {
+  min-width: 230px;
+}
+.mk-table .t-num {
+  min-width: 56px;
+}
+.mk-table .t-pick {
+  min-width: 72px;
+}
+.mk-window.mk-table .t-num input {
+  text-align: center;
+}
+.mk-window.mk-table td input.bad {
+  background: #f6d0c4;
+}
+.mk-table td input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--mk-red);
+}
+@media (max-width: 1000px), (max-height: 540px) {
+  .mk-tree-tools {
+    grid-template-columns: 1fr 1fr;
+  }
+  .mk .mk-tree .mk-dots {
+    opacity: 1;
+  }
+  .mk .mk-menu button {
+    padding: 5px 9px;
+  }
+  .mk-two {
+    grid-template-columns: 170px minmax(0, 1fr);
+  }
+  .mk-table-body {
+    gap: 5px;
+    padding: 6px 8px;
+  }
+}
+@media (max-width: 620px) {
+  .mk-two {
+    grid-template: 35% minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .mk-version-list {
+    border-right: 0;
+    border-bottom: 1px solid var(--mk-line);
+  }
+}
+
+.mk-window .mk-bar > input:not([hidden]) {
+  flex: 1 1 180px;
+  width: auto;
+  min-width: 0;
+}
+.mk .mk-shelf-top > :is(input, select) {
+  flex: 0 1 230px;
+  width: auto;
+}
+.mk .mk-shelf-top > select {
+  flex: none;
+}
+.mk-version > p {
+  margin: 10px 0;
+}
+/* No keyboard, no keys. */
+@media (hover: none) and (pointer: coarse) {
+  .mk .mk-menu kbd,
+  .mk-bulk kbd {
+    display: none;
+  }
+}
+
+/* The skills of one side of a dilemma */
+.mk-skills {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.mk .mk-skills button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  text-align: left;
+}
+.mk .mk-skills button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mk-skills i {
+  flex: none;
+  min-width: 34px;
+  padding: 1px 6px;
+  background: #6d5b43;
+  border-radius: 3px;
+  color: #fff6e3;
+  font-size: 11px;
+  font-style: normal;
+  text-align: center;
+}
+.mk-skills i[data-kind="quick"],
+.mk-skills i[data-kind="free"] {
+  background: #2f7a68;
+}
+.mk-skills i[data-kind="main"] {
+  background: #a33a26;
+}
+.mk-skills i[data-kind="varies"] {
+  background: #7a5a9a;
+}
+.mk-skills i[data-kind="on"],
+.mk-skills i[data-kind="swap"],
+.mk-skills i[data-kind="rule"],
+.mk-skills i[data-kind="extra"],
+.mk-skills i[data-kind="score"] {
+  background: #2f6590;
+}
+.mk-skills i[data-kind="once"] {
+  background: #94671a;
+}
+.mk .mk-skills button[aria-selected="true"] {
+  background: #f6dfb2;
+  border-color: var(--mk-red);
+  box-shadow: inset 3px 0 0 var(--mk-red);
+  font-weight: bold;
+}
+.mk-skills .bad::after {
+  content: "!";
+  margin-left: auto;
+  color: #d36a12;
+}
+.mk-slot > .mk-skills {
+  flex: none;
+  flex-direction: row;
+  padding: 6px 10px;
+  overflow-x: auto;
+}
+.mk-slot > .mk-skills > * {
+  flex: none;
+  max-width: 210px;
+}
+.mk-skill-type {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mk .mk-skill-type select {
+  min-width: 0;
+  max-width: 100%;
+  background: #fff6e3;
+  color: #2a2119;
+  font-weight: bold;
+}
+.mk-turn {
+  display: grid;
+  gap: 8px;
+  padding: 8px 10px;
+  border-left: 3px solid #7a5a9a;
+  background: #ffffff55;
+}
+.mk .mk-effect.mk-scoring {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mk-score {
+  display: grid;
+  gap: 12px;
+  max-width: 560px;
+  margin-top: 14px;
+  padding: 14px;
+  background: #f8ecd2;
+  border-radius: 4px;
+  color: var(--mk-ink);
+}
+/* What became of a card's text */
+div.mk-heard {
+  display: grid;
+  gap: 5px;
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+div.mk-heard .good {
+  color: #2d6b4f;
+}
+.mk div.mk-heard button {
+  justify-self: start;
+  max-width: 100%;
+  padding: 4px 9px;
+  border-color: var(--mk-red);
+  color: var(--mk-red);
+  font-size: 12px;
+  text-align: left;
+  white-space: normal;
+}
+.mk div.mk-heard button small {
+  display: block;
+  color: var(--mk-soft);
+}
+/* Carrying a block over another */
+.mk-stack .into {
+  outline: 2px solid #f0b851;
+  outline-offset: 1px;
+}
+.mk-stack .refused {
+  outline: 2px dashed #e0674c;
+  outline-offset: 1px;
+}
+.mk-tip {
+  position: fixed;
+  z-index: 60;
+  max-width: 280px;
+  padding: 7px 11px;
+  background: #fff6e3;
+  border: 1px solid #c79a42;
+  border-radius: 4px;
+  box-shadow: 0 4px 14px #0007;
+  color: #2a2119;
+  font-size: 13px;
+  line-height: 1.5;
+  pointer-events: none;
+}
+.mk-tip.no {
+  border-color: #b0402a;
+  color: #8c2c1a;
+}
+small.mk-heard {
+  color: var(--mk-soft);
+}
+/* Rules of a role card, which hold for as long as it stays */
+.mk-also-on {
+  margin-top: 14px;
+  color: #cdbf9f;
+  font-size: 12px;
+}
+.mk-also-on .mk-block {
+  margin-top: 6px;
+}
+/* What a block does that its words alone leave open */
+.mk-how {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  margin: 0;
+  padding: 3px 12px 7px;
+  color: #d9c9a4;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.mk .mk-how button {
+  padding: 2px 9px;
+  background: none;
+  border: 1px dashed #c7ab7488;
+  color: #f2dfb4;
+  font-size: 12px;
+  font-weight: normal;
+}
+.mk-skill-type {
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+}
+.mk .mk-skill-type select {
+  padding-block: 4px;
+}
+.mk .mk-pane textarea {
+  field-sizing: content;
+  max-height: 180px;
+}
+/* A rule text with the signs of the card in it */
+.mk-signpage {
+  min-height: 74px;
+  max-height: 240px;
+  padding: 7px 10px;
+  overflow: auto;
+  background: var(--mk-sheet);
+  border: 1px solid var(--mk-line);
+  border-radius: 3px;
+  color: var(--mk-ink);
+  font-size: 14px;
+  line-height: 1.85;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+.mk-signpage:focus {
+  outline: 2px solid var(--mk-red);
+  outline-offset: -1px;
+}
+.mk-chip {
+  display: inline-block;
+  border-radius: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mk-chip:hover {
+  background: #e9d7b0;
+}
+.mk-chip::selection,
+.mk-chip *::selection {
+  background: #d9b06a;
+}
+.mk-chip img {
+  height: 1.5em;
+  margin: 0 1px;
+  vertical-align: -0.4em;
+}
+.mk-chip img + img {
+  margin-left: 3px;
+}
+.mk-signtext {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.mk-signtext > .mk-points {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--mk-soft);
+}
+.mk .mk-signtext > .mk-points button,
+.mk-window .mk-signtext > .mk-points button:not(.modal-back) {
+  width: 28px;
+  padding: 1px 0;
+  text-align: center;
+}
+/* Taking over an official card */
+.mk-import-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 34%);
+  min-height: 0;
+  height: 100%;
+}
+.mk-import-list {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  min-height: 0;
+  padding: 12px;
+}
+.mk-window .mk-import .mk-cards button[aria-pressed="true"]:not(.modal-back),
+.mk-import .mk-cards button[aria-pressed="true"] {
+  background: #f1d9a4;
+  border-color: var(--mk-red);
+  box-shadow: inset 0 0 0 1px var(--mk-red);
+}
+.mk-import .mk-cards.k-dilemma img,
+.mk-import .mk-cards.k-expert img {
+  height: 190px;
+}
+.mk-import-side {
+  display: grid;
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 11px;
+  min-height: 0;
+  padding: 14px;
+  overflow: auto;
+  background: var(--mk-sheet);
+  border-left: 1px solid var(--mk-line);
+}
+.mk-import-side h3,
+.mk-import-side p {
+  margin: 0;
+}
+.mk-import-side p {
+  line-height: 1.7;
+  white-space: pre-line;
+}
+.mk-import-side > [role="group"] {
+  display: grid;
+  gap: 6px;
+  padding: 9px 11px;
+  background: #f6e3b8;
+  border-left: 4px solid #d2843c;
+}
+.mk-import-side .good {
+  color: #2c6b3f;
+}
+.mk-import-side small {
+  color: var(--mk-soft);
+}
+.mk-stamp {
+  display: grid;
+  gap: 2px;
+}
+.mk-stamp small {
+  padding-left: 24px;
+  line-height: 1.5;
+}
+/* Another way to pay: its settings, and below them what follows. */
+.mk-swap {
+  flex: none;
+  max-height: 62%;
+  overflow: auto;
+  padding: 12px 14px 0;
+}
+/* Who does what to what: one row of choices. */
+.mk-sense {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+.mk-sentence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 10px 8px;
+  padding: 9px 12px 11px;
+  background: #f8ecd2;
+  border-left: 4px solid #a34a2e;
+  border-radius: 4px;
+  color: var(--mk-ink);
+}
+.mk-sentence > label,
+.mk-sentence > div {
+  display: grid;
+  flex: 0 1 auto;
+  gap: 3px;
+  min-width: 0;
+}
+.mk .mk-sentence label,
+.mk .mk-starts .mk-skill-type {
+  margin: 0;
+}
+.mk-sentence small,
+.mk-needs > small {
+  color: var(--mk-soft);
+  font-size: 12px;
+}
+.mk .mk-sentence select {
+  min-width: 0;
+  max-width: 100%;
+  font-weight: bold;
+}
+.mk-every em {
+  color: var(--mk-soft);
+  font-size: 12px;
+  font-style: normal;
+}
+.mk-needs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 0 4px;
+}
+.mk-needs > small {
+  color: inherit;
+}
+.mk-rule {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+/* Backgrounds and places of a dilemma */
+.mk-scenes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mk-window .mk-scenes button:not(.modal-back) {
+  width: 64px;
+  height: 44px;
+  padding: 0;
+  overflow: hidden;
+}
+.mk-window .mk-scenes button[aria-pressed="true"]:not(.modal-back) {
+  outline: 3px solid var(--mk-red);
+}
+.mk-scenes img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mk-placing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.mk-sizer {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.mk-window .mk-sizer button:not(.modal-back) {
+  width: 30px;
+  padding: 2px 0;
+  text-align: center;
+}
+.mk-sizer b {
+  min-width: 34px;
+  text-align: center;
+}
+.mk-placed {
+  touch-action: none;
+}
+.mk-stage figure select {
+  max-width: 100%;
+}
+.mk-studio-side {
+  overflow-x: hidden;
+}
+.mk-studio-side .mk-rich,
+.mk-studio-side .mk-wording,
+.mk-cardtext,
+.mk-rich {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mk .mk-skill > .mk-dots {
+  line-height: 1;
+}
+@media (max-width: 900px) {
+  .mk-import-body {
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 42%);
+  }
+  .mk-import .mk-cards.k-dilemma img,
+  .mk-import .mk-cards.k-expert img {
+    height: 110px;
+  }
+}
+/* The two halves of the column beside the blocks */
+.mk-part {
+  margin: 0;
+  padding: 4px 0 3px 9px;
+  border-bottom: 1px solid var(--mk-line);
+  border-left: 4px solid var(--mk-red);
+  font-size: 16px;
+}
+.mk-pane .mk-page {
+  min-height: 60px;
+  max-height: 180px;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+.mk-pane-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.mk-skill {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.mk-skill[draggable="true"] {
+  cursor: grab;
+}
+.mk .mk-skill > [role="tab"] {
+  flex: 1;
+  min-width: 0;
+  margin-right: 0;
+}
+.mk .mk-skill > .mk-dots {
+  flex: none;
+  width: 32px;
+  margin-left: -1px;
+  padding: 0;
+  text-align: center;
+}
+.mk-skill.over::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: -5px;
+  right: 0;
+  left: 0;
+  height: 4px;
+  background: var(--mk-red);
+  border-radius: 2px;
+}
+.mk-skill.over.below::before {
+  top: auto;
+  bottom: -5px;
+}
+.mk .mk-paste {
+  border-style: dashed;
+}
+.mk-paste small {
+  margin-left: 8px;
+  overflow: hidden;
+  color: var(--mk-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Common steps above a text of the card */
+.mk-cardtext {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.mk-phrases {
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+}
+.mk-phrases > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+.mk-phrases b {
+  min-width: 3.2em;
+  color: var(--mk-soft);
+  font-size: 12px;
+}
+.mk .mk-phrases div button,
+.mk-window .mk-phrases div button:not(.modal-back) {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  min-height: 28px;
+  padding: 2px 8px;
+  font-size: 12.5px;
+}
+.mk .mk-phrases div .mk-term,
+.mk-window .mk-phrases div .mk-term:not(.modal-back) {
+  border-style: dashed;
+}
+.mk-phrases canvas {
+  height: 20px;
+}
+/* Official entrepreneurs to start from */
+.mk-template-side > img {
+  max-width: 100%;
+  max-height: 46vh;
+  object-fit: contain;
+  justify-self: center;
+  border-radius: 4px;
+}
+.mk-cards small {
+  color: var(--mk-soft);
+}
+.mk-tabs [role="tab"] > i {
+  margin-right: 6px;
+}
+.mk-pane .mk-field {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mk-pane .mk-skills > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.mk .mk-tabs > select[aria-label="加一个技能"] {
+  width: 142px;
+  max-width: none;
+}
+
+/* An AI of the player's own */
+.mk-desk:has(> .mk-strip) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.mk-strip {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  background: #f3e2b8;
+  border-bottom: 1px solid var(--mk-line);
+}
+.mk-strip > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mk-strip > button {
+  padding: 3px 10px;
+}
+.mk .mk-new {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--mk-red);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.modal.mk-ai {
+  width: min(760px, calc(100vw - 32px));
+}
+.mk-ai-body {
+  display: grid;
+  gap: 14px;
+  padding: 16px 20px 18px;
+}
+.mk-ai-ways {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.mk-window .mk-ai-ways button:not(.modal-back) {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  text-align: left;
+  white-space: normal;
+}
+.mk-window .mk-ai-ways button[aria-pressed="true"]:not(.modal-back) {
+  background: #fbe3c2;
+  border-color: var(--mk-red);
+  box-shadow: inset 4px 0 var(--mk-red);
+}
+.mk-ai-steps {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  counter-reset: step;
+  list-style: none;
+}
+.mk-ai-steps > li {
+  display: grid;
+  gap: 6px;
+  counter-increment: step;
+}
+.mk-ai-steps h4 {
+  font-size: 16px;
+}
+.mk-ai-steps h4::before {
+  content: counter(step) ". ";
+  color: var(--mk-red);
+}
+.mk-ai-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.mk-ai-row > small {
+  flex: 1;
+  min-width: 220px;
+}
+.mk-ai-body > [role="status"] {
+  position: sticky;
+  bottom: 0;
+  min-height: 1.5em;
+  background: #f7edd9;
+  margin: 0;
+  color: var(--mk-red);
+}
+.mk-ai-wrong {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  background: #fbe6d9;
+  border-left: 4px solid var(--mk-red);
+}
+.mk-ai-wrong ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.mk-bench .mk-tell {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 7px;
+  color: var(--mk-ink);
+  background: #f3e2b8;
+}
+
+/* Who does the blocks below, and the row that adds to what a price becomes. */
+.mk-doer {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.mk .mk-doer select {
+  width: auto;
+  min-height: 32px;
+  max-width: 14em;
+  padding: 2px 6px;
+  color: #2a2119;
+  font-weight: 700;
+}
+.mk-doer .mk-formula {
+  color: #2a2119;
+}
+.mk-doer .mk-formula small {
+  color: #d8c9a4;
+  font-weight: 400;
+}
+.mk-nest > .mk-doer {
+  color: #e9dfc2;
+  font-size: 14px;
+}
+.mk-pays > .mk-block + .mk-block {
+  margin-top: 8px;
+}
+.mk-pay-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 18px;
+}
+.mk .mk-pay-more button {
+  min-height: 32px;
+  padding: 2px 12px;
+  color: #e9dfc2;
+  background: transparent;
+  border: 1px dashed #8a835f;
+}

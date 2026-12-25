@@ -198,6 +198,7 @@ const PHASES: Record<string, string> = {
   finished: "终局",
 };
 function stage(e: GameEvent) {
+  if (e.stage) return e.stage;
   if (e.phase === "actions") return `第 ${e.lap ?? 1} 行动轮`;
   return e.phase ? (PHASES[e.phase] ?? "") : "";
 }

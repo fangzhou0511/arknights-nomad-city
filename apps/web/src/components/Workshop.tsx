@@ -1,9 +1,15 @@
 import { useState, useRef } from "react";
+import { ask } from "./Ask.tsx";
 import { Modal } from "./Modal.tsx";
 import {
+  cardPackOf,
   catalogue,
   defaults,
+  dropUnusedPacks,
+  installCardPack,
+  isCardPack,
   installMany,
+  sameCards,
   normalize,
   readWorkshop,
   saveWorkshop,
@@ -16,7 +22,10 @@ import {
   fanImage,
   fanCounts,
 } from "../../../../packages/shared/fan-cards.ts";
+import { LIMITS } from "../../../../packages/rules/src/mods/pack.ts";
 import { assetUrl } from "../resource-media.ts";
+import { openMaker } from "../useMakerRoute.ts";
+import { saveFile } from "../creator/save-file.ts";
 import "../workshop.css";
 type Props = { onSave: (ids: string[]) => void };
 export function Workshop({ onSave }: Props) {
@@ -110,10 +119,19 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
     setData({ ...data, ...update });
     report("");
   }
-  function sync(next: WorkshopData) {
+  /** `fresh` names entries just switched on by bringing them in. */
+  function sync(next: WorkshopData, fresh: string[] = []) {
     setSaved(next);
     setData((old) =>
-      normalize({ ...old, recent: next.recent, packs: next.packs }),
+      normalize({
+        ...old,
+        recent: next.recent,
+        packs: next.packs,
+        enabled: [
+          ...old.enabled,
+          ...fresh.filter((name) => next.enabled.includes(name)),
+        ],
+      }),
     );
     onSave(defaults(next));
   }
@@ -123,7 +141,7 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
     const next = installMany(items);
     pick([]);
     sync(next);
-    mark(next.packs.slice(-items.length).map((p) => p.name));
+    mark(next.recent);
     report(msg);
     search("");
     select("全部");
@@ -138,26 +156,68 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
     try {
       if (files.length > 32) throw Error("一次最多导入 32 个文件");
       const items: unknown[] = [];
+      const made: unknown[] = [];
       for (const f of files) {
-        if (f.size > 32768 || !f.name.toLowerCase().endsWith(".json"))
-          throw Error("请选择 32 KB 以内的 JSON 文件");
+        if (
+          f.size > LIMITS.bytes * 4 ||
+          !f.name.toLowerCase().endsWith(".json")
+        )
+          throw Error("请选择卡包或模组清单（JSON 文件）");
         const v = JSON.parse(await f.text());
-        items.push(...(Array.isArray(v) ? v : [v]));
+        if (v?.format === "nomad-draft/1")
+          throw Error(`「${f.name}」是创作台的草稿，请到创作台里打开`);
+        for (const item of Array.isArray(v) ? v : [v])
+          (isCardPack(item) ? made : items).push(item);
+        if (f.size > 32768 && !made.length)
+          throw Error("模组清单应在 32 KB 以内");
       }
-      add(items, "已导入 " + items.length + " 组");
+      if (JSON.stringify(readWorkshop()) !== JSON.stringify(saved))
+        throw Error("本地库已更新，请重新打开工坊");
+      const names: string[] = [];
+      for (const item of made) {
+        const next = await installCardPack(item);
+        sync(next);
+        names.push(...next.recent);
+      }
+      if (items.length) names.push(...installMany(items).recent);
+      const had = names.filter(
+        (n) =>
+          saved.packs.some((p) => p.name === n) &&
+          !made.some((v) => (v as Pack).name.trim() === n),
+      );
+      const next = readWorkshop();
+      sync(
+        next,
+        names.filter((n) => !had.includes(n)),
+      );
+      pick([]);
+      mark(names);
+      report(
+        [
+          names.length > had.length &&
+            "已导入 " + (names.length - had.length) + " 组",
+          had.length &&
+            "已有内容相同的「" + had.join("」「") + "」，没有重复存",
+        ]
+          .filter(Boolean)
+          .join("；"),
+      );
+      search("");
+      select("全部");
+      order("最新安装");
     } catch (e) {
       fail(e instanceof SyntaxError ? Error("JSON 格式错误") : e);
     } finally {
       setBusy(false);
     }
   }
-  function remove() {
+  async function remove() {
     if (
-      !confirm(
-        "移除选中的 " +
-          selected.length +
-          " 组模组？对应预设也会移除这些项目。仅想暂时不用，请选择停用。",
-      )
+      !(await ask({
+        title: `移除选中的 ${selected.length} 组模组？`,
+        text: "预设里的这些项目也会移除。暂时不用的话，停用就行。",
+        yes: "移除",
+      }))
     )
       return;
     try {
@@ -170,6 +230,7 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
           packs: latest.packs.filter((p) => !selected.includes(p.name)),
         }),
       );
+      void dropUnusedPacks(latest.packs).catch(() => {});
       pick([]);
       report("已移除");
     } catch (e) {
@@ -191,12 +252,20 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
       fail(e);
     }
   }
-  function makePreset() {
+  const giveUp = async () =>
+    !dirty ||
+    (await ask({
+      title: "放弃没保存的更改？",
+      text: "改过的启用状态和预设不会留下。",
+      yes: "放弃更改",
+      no: "继续编辑",
+    }));
+  async function makePreset() {
     const name = presetName.trim();
     if (!name) return;
     if (
       presets.some((p) => p.name === name) &&
-      !confirm("覆盖预设「" + name + "」？")
+      !(await ask({ title: `覆盖预设「${name}」？`, yes: "覆盖" }))
     )
       return;
     if (presets.length >= 32 && !presets.some((p) => p.name === name)) {
@@ -210,14 +279,14 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
     showPresets(false);
   }
   function download(items: Pack[]) {
-    const a = document.createElement("a");
-    a.href =
-      "data:application/json;charset=utf-8," +
-      encodeURIComponent(
-        JSON.stringify(items.length === 1 ? items[0] : items, null, 2),
-      );
-    a.download = "nomad-diy.json";
-    a.click();
+    // A pack made at the desk goes out whole, with its cards and pictures.
+    const files = items.map((p) => cardPackOf(p) ?? p);
+    saveFile(
+      files.length === 1 && files[0] !== items[0]
+        ? files[0].name + ".json"
+        : "nomad-diy.json",
+      JSON.stringify(files.length === 1 ? files[0] : files, null, 2),
+    );
   }
   const groups = [
     ["全部", "已安装", "◇"],
@@ -233,9 +302,7 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
       className="dossier-window diy-window"
       paged={false}
       onClose={close}
-      beforeClose={async () =>
-        !busy && (!dirty || confirm("放弃未保存的启用状态和预设更改？"))
-      }
+      beforeClose={async () => !busy && (await giveUp())}
     >
       <div className="wm">
         <aside>
@@ -281,6 +348,28 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
             <button onClick={() => showPresets(true)}>预设 ▾</button>
             <button
               className="wm-red"
+              onClick={async () => {
+                if (await giveUp()) {
+                  close();
+                  openMaker();
+                }
+              }}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4" />
+              </svg>
+              创作台
+            </button>
+            <button
+              className="wm-red"
               disabled={busy}
               onClick={() => file.current?.click()}
             >
@@ -320,20 +409,21 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
               全选 · {visible.length} 组
             </label>
             <span role="status">{status}</span>
-            {!packs.some((p) => p.name === catalogue.name) && (
-              <button
-                disabled={busy || !catalogue.cards.length}
-                onClick={() => {
-                  try {
-                    add([catalogue], "合集已安装");
-                  } catch (e) {
-                    fail(e);
-                  }
-                }}
-              >
-                安装全部 {catalogue.cards.length} 项
-              </button>
-            )}
+            {!packs.some((p) => p.name === catalogue.name) &&
+              !sameCards(packs, catalogue.cards) && (
+                <button
+                  disabled={busy || !catalogue.cards.length}
+                  onClick={() => {
+                    try {
+                      add([catalogue], "合集已安装");
+                    } catch (e) {
+                      fail(e);
+                    }
+                  }}
+                >
+                  安装全部 {catalogue.cards.length} 项
+                </button>
+              )}
             <button onClick={() => download([catalogue])}>下载示例</button>
           </div>
           <div className="wm-grid" key={filter + query + fresh.join()}>
@@ -508,8 +598,13 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
                   套用
                 </button>
                 <button
-                  onClick={() => {
-                    if (confirm("删除预设「" + p.name + "」？"))
+                  onClick={async () => {
+                    if (
+                      await ask({
+                        title: `删除预设「${p.name}」？`,
+                        yes: "删除",
+                      })
+                    )
                       change({ presets: presets.filter((q) => q !== p) });
                   }}
                 >
@@ -528,11 +623,20 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
           onClose={() => preview(null)}
         >
           <div className="wm-detail">
-            <p>{fanCounts(detail.cards).join(" · ")}</p>
+            <p>
+              {fanCounts(detail.cards).join(" · ")}
+              {cardPackOf(detail)?.author &&
+                ` · 作者 ${cardPackOf(detail)!.author}`}
+              {cardPackOf(detail)?.note && <br />}
+              {cardPackOf(detail)?.note}
+            </p>
             {cards(detail).map((c) => (
               <figure key={c.id}>
                 <img alt={c.name} src={assetUrl(fanImage(c.images[0].file))} />
-                <figcaption>{c.name}</figcaption>
+                <figcaption>
+                  {c.name}
+                  {c.replaces && <small> 替换「{c.replaces}」</small>}
+                </figcaption>
               </figure>
             ))}
           </div>

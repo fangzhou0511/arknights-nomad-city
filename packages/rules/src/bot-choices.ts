@@ -1,4 +1,5 @@
 import { FACILITY_BY_ID, PATTERN_BY_ID } from "./data.ts";
+import { dilemmasAhead, dilemmaSlot, pace } from "./bot-pace.ts";
 import { buryValue } from "./bot-patterns.ts";
 import { regionStandings } from "./engine.ts";
 import { RHINE_DEPARTMENTS, type OriginalLabReward } from "./original-labs.ts";
@@ -63,6 +64,11 @@ export function gameDraw(view: PlayerView, id: string) {
  * 2016 hard four-seat games in which every side of every round was an
  * independent coin flip; terms within one standard error of zero (about
  * 0.02–0.03 places) are left out as noise.
+ *
+ * Rounds here are the printed ones. A scenario may choose a dilemma in another
+ * round; over 2400 games with random rounds and sides, choosing later moved
+ * no side by more than about 0.06 places a round and 18 of 20 terms were
+ * within two standard errors, so the card decides and there is no such term.
  */
 const DILEMMA_MODEL: Record<
   string,
@@ -134,7 +140,8 @@ const DILEMMA_ROUNDS = [1, 3, 5, 7];
 function pathPlace(who: string, sides: Record<number, "A" | "B">) {
   const model = DILEMMA_MODEL[who];
   if (!model) return 0;
-  const x = (r: number) => (sides[r] === "B" ? 1 : -1);
+  // A round without a side is one the table leaves out; it moves nothing.
+  const x = (r: number) => (sides[r] ? (sides[r] === "B" ? 1 : -1) : 0);
   let place = 0;
   for (const r of DILEMMA_ROUNDS) place += (model.main[r] ?? 0) * x(r);
   for (const [key, g] of Object.entries(model.pair)) {
@@ -147,16 +154,17 @@ function pathPlace(who: string, sides: Record<number, "A" | "B">) {
  * The best place reachable after taking `side` this round: the sides already
  * taken stay, the rounds still to come are chosen as well as the model can.
  * So a side is judged by the path it leads into, partial paths such as
- * 1A–3B included, not by its own round alone.
+ * 1A–3B included, not by its own round alone. Rounds are the printed ones.
  */
 export function dilemmaPathPlace(
   who: string,
   taken: Record<number, "A" | "B">,
   round: number,
   side: "A" | "B",
+  /** The rounds still to come; by default all without a recorded side. */
+  ahead: readonly number[] = DILEMMA_ROUNDS,
 ) {
-  // Rounds without a recorded side (the ones to come) are planned freely.
-  const later = DILEMMA_ROUNDS.filter((r) => r !== round && !taken[r]);
+  const later = ahead.filter((r) => r !== round && !taken[r]);
   let best = Infinity;
   for (let m = 0; m < 1 << later.length; m++) {
     const sides = { ...taken, [round]: side };
@@ -450,7 +458,7 @@ export function scoreChoice(c: ChoiceContext): number | undefined {
     return expertScore(c);
   switch (kind) {
     case "o:martin-explore-place":
-      return id === "place" && player.availableMarkers >= 2 && view.round >= 4
+      return id === "place" && player.availableMarkers >= 2 && pace(view) >= 4
         ? 2
         : id === "explore"
           ? 1
@@ -465,18 +473,20 @@ export function scoreChoice(c: ChoiceContext): number | undefined {
       // separately would give two near-equal draws), so a board is not
       // always played the same.
       const who = player.oripathy?.entrepreneur ?? "";
+      const slot = dilemmaSlot(view);
+      const ahead = view.rules && dilemmasAhead(view);
       const taken = Object.fromEntries(
         (player.oripathy?.dilemmas ?? []).map((d) => [d.round, d.side]),
       );
       const side = id === "B" ? "B" : "A";
-      const need = DILEMMA_PLACEMENTS[who]?.[`${view.round}${side}`] ?? 0;
+      const need = DILEMMA_PLACEMENTS[who]?.[`${slot}${side}`] ?? 0;
       const missing = Math.max(0, need - player.availableMarkers);
       return (
         -DILEMMA_WEIGHT *
-          (dilemmaPathPlace(who, taken, view.round, side) +
+          (dilemmaPathPlace(who, taken, slot, side, ahead) +
             MISSING_PLACEMENT * missing) +
         DILEMMA_DRAW *
-          (gameDraw(view, `dilemma:${view.round}`) - 0.5) *
+          (gameDraw(view, `dilemma:${slot}`) - 0.5) *
           (side === "B" ? 1 : -1)
       );
     }
@@ -491,7 +501,7 @@ export function scoreChoice(c: ChoiceContext): number | undefined {
       );
     case "o:entrepreneur-cleanup":
       if (id === "done") return 0;
-      if (id === "score") return view.round >= 6 ? 6 : 2;
+      if (id === "score") return pace(view) >= 6 ? 6 : 2;
       return 5;
     case "o:investment":
     case "o:basic-payment":

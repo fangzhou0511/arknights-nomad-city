@@ -6,12 +6,18 @@ import type {
   MouseEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { PLAYER_COLORS } from "../../../../packages/rules/src/data.ts";
+import {
+  PLAYER_COLORS,
+  ROLE_BY_ID,
+} from "../../../../packages/rules/src/data.ts";
 import { oripathyArt } from "../../../../packages/rules/src/oripathy-data.ts";
 import { siteLayout } from "../board-layout.ts";
 import { assetUrl } from "../resource-media.ts";
 
 const GAVIAL_RADIUS = 22.5;
+/** One line, as far as a note over the map has room. */
+const brief = (text: string) =>
+  text.length > 76 ? `${text.slice(0, 75)}…` : text;
 
 /** The pointy-top hexagon of the Gavial token, `r` from middle to corner. */
 function hexagon(r: number) {
@@ -67,11 +73,12 @@ export function OripathyMapMarkers({
       });
     };
   const state = game.oripathy;
-  if (!state) return null;
+  const marks = game.placeMarks ?? [];
+  if (!state && !marks.length) return null;
   const locked = game.board.nodes.filter(
-    (n) => n.region === state.lock?.region,
+    (n) => n.region === state?.lock?.region,
   );
-  const gavial = state.gavial;
+  const gavial = state?.gavial;
   const at = gavial ? gavialPoint(game, gavial.node) : null;
   const gavialOwner = game.players.find((p) => p.id === gavial?.owner);
   const lockOpen = (node: string) => tip?.kind === "lock" && tip.node === node;
@@ -171,13 +178,71 @@ export function OripathyMapMarkers({
           />
         </g>
       )}
+      {marks.map(({ place, owner, role }, i) => {
+        // The same token for a card of a pack, with that card's portrait.
+        const p = gavialPoint(game, place);
+        const beside =
+          marks.slice(0, i).filter((v) => v.place === place).length +
+          (gavial?.node === place ? 1 : 0);
+        const kind = `mark:${i}` as const;
+        const open = tip?.kind === kind;
+        const name = ROLE_BY_ID[role]?.name ?? "";
+        return (
+          <g
+            key={`${owner}-${role}`}
+            className="gavial-token"
+            data-open={open || undefined}
+            transform={`translate(${p.x} ${p.y - beside * 42})`}
+            role="button"
+            tabIndex={0}
+            aria-label={`${name}指示物，位于 ${place}，查看效果`}
+            aria-expanded={open}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={show(kind, place)}
+            onPointerEnter={show(kind, place)}
+            onPointerLeave={() => onTip(null)}
+            onFocus={show(kind, place)}
+            onBlur={() => onTip(null)}
+          >
+            <pattern
+              id={`mark-portrait-${i}`}
+              patternUnits="userSpaceOnUse"
+              x="-52"
+              y="-32"
+              width="104"
+              height="147"
+            >
+              <image
+                href={assetUrl(ROLE_BY_ID[role]?.image ?? "")}
+                width="104"
+                height="147"
+              />
+            </pattern>
+            <path className="gavial-edge" d={hexagon(GAVIAL_RADIUS)} />
+            <path
+              className="gavial-owner"
+              d={hexagon(20)}
+              stroke={
+                PLAYER_COLORS[
+                  game.players.find((v) => v.id === owner)?.seat ?? 0
+                ]
+              }
+            />
+            <path
+              className="gavial-rim"
+              d={hexagon(18)}
+              fill={`url(#mark-portrait-${i})`}
+            />
+          </g>
+        );
+      })}
     </g>
   );
 }
 
 /** A marker the pointer or focus is on, and where it is on screen. */
 export type MarkerTip = {
-  kind: "lock" | "gavial";
+  kind: "lock" | "gavial" | `mark:${number}`;
   node: string;
   x: number;
   top: number;
@@ -214,6 +279,21 @@ export function OripathyMarkerTip({
         <small>{who ? `${who}的` : ""}下一个行动轮开始时解除</small>
       </>
     );
+  } else if (tip.kind !== "gavial") {
+    const mark = game.placeMarks?.[Number(tip.kind.slice(5))];
+    const role = mark && ROLE_BY_ID[mark.role];
+    if (!role || mark.place !== tip.node) return null;
+    const who = nameOf(mark.owner);
+    note = (
+      <>
+        <strong>{role.name}指示物</strong>
+        <span>{brief(role.tactic)}</span>
+        <small>
+          现在位于 {mark.place}
+          {who && ` · 由${who}放置`}
+        </small>
+      </>
+    );
   } else {
     const gavial = game.oripathy?.gavial;
     if (!gavial || gavial.node !== tip.node) return null;
@@ -234,7 +314,7 @@ export function OripathyMarkerTip({
   const left = Math.min(Math.max(tip.x, 140), window.innerWidth - 140);
   return createPortal(
     <div
-      className={`map-marker-tip is-${tip.kind}${below ? " is-below" : ""}`}
+      className={`map-marker-tip is-${tip.kind === "lock" ? "lock" : "gavial"}${below ? " is-below" : ""}`}
       role="tooltip"
       style={
         {

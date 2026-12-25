@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 56" width="64" height="56">
+  <!-- The gold score hexagon of the printed boards with the counter's star, bold enough for 14 pixels. -->
+  <defs>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#f6dc8c"/><stop offset=".5" stop-color="#d9a441"/><stop offset="1" stop-color="#9a6a24"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fffaf0"/><stop offset="1" stop-color="#efdcae"/>
+    </linearGradient>
+  </defs>
+  <path d="M17 2.5h30L61.5 28 47 53.5H17L2.5 28Z" fill="url(#rim)" stroke="#6b4517" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M20.5 9h23L54.5 28l-11 19h-23l-11-19Z" fill="url(#face)" stroke="#8d6426" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="m32 11 4.6 12.4L49 28l-12.4 4.6L32 45l-4.6-12.4L15 28l12.4-4.6Z" fill="#96492c" stroke="#7a3820" stroke-width="1" stroke-linejoin="round"/>
+</svg>

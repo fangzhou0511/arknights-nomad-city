@@ -1,6 +1,7 @@
 import { assetUrl } from "./resource-media.ts";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  lastRound,
   PLAYER_COLORS,
   PLAYER_SYMBOLS,
   RESOURCE_NAMES,
@@ -58,9 +59,23 @@ import {
   exitGameFullscreen,
 } from "./display-mode.ts";
 import { HeadingWallet, ResourceStock } from "./components/ResourceStock.tsx";
+import {
+  GoodsStrip,
+  ResultHeading,
+  TeamChip,
+} from "./components/ScriptParts.tsx";
+import { parallelWords } from "./parallel-words.ts";
 import { useMapTouch } from "./useMapTouch.ts";
 import { InvitationPass } from "./components/InvitationPass.tsx";
-import { BoardMap, mapBounds } from "./components/BoardMap.tsx";
+import {
+  boardArtStyle,
+  boardPicture,
+  mapBounds,
+  ownMap,
+} from "./board-layout.ts";
+import { useDrawnMap } from "./useDrawnMap.ts";
+import { BoardArt, BoardGround, BoardScenery } from "./components/BoardArt.tsx";
+import { BoardMap } from "./components/BoardMap.tsx";
 import { RoutePanel } from "./components/MapRoutes.tsx";
 import {
   ActiveEntrepreneur,
@@ -110,6 +125,9 @@ const phaseNames: Record<string, string> = {
   finished: "拓荒结算",
   lobby: "集结中",
 };
+/** A phase of the scenario's own goes by the name its author gave it. */
+const phaseOf = (game: PlayerView) =>
+  game.stage?.name ?? phaseNames[game.phase];
 function Marker({ seat }: { seat: number }) {
   return (
     <span className="marker" style={{ color: PLAYER_COLORS[seat] }}>
@@ -187,6 +205,7 @@ function JournalPager({
 export default function GameRoom({
   net,
   training,
+  bench = false,
   phone = false,
   overview = false,
   onBack,
@@ -196,6 +215,8 @@ export default function GameRoom({
 }: {
   net: ReturnType<typeof useRoom>;
   training?: React.ReactNode;
+  /** The card workshop's test table rather than a lesson. */
+  bench?: boolean;
   phone?: boolean;
   overview?: boolean;
   onBack: () => void;
@@ -314,6 +335,9 @@ export default function GameRoom({
   const table = useRef<HTMLElement>(null);
   const [zoom, setZoom] = useState(1);
   const [loadedMap, setLoadedMap] = useState("");
+  const surface = useRef<HTMLDivElement>(null);
+  const own = game && ownMap(game);
+  const drawnMap = useDrawnMap(surface, own, phone && !!own && !own.printed);
   const touchMap = useMapTouch(zoom, setZoom, !phone);
   useEffect(() => {
     if (phone) {
@@ -722,11 +746,7 @@ export default function GameRoom({
   const decision = game?.decision;
   const parallelReady = !!game?.parallel?.ready.includes(room.me!);
   const parallelStatus =
-    parallelReady && game?.parallel
-      ? game.parallel.kind === "select-role"
-        ? "角色已盖放"
-        : "采集方案已确认"
-      : null;
+    parallelReady && game?.parallel ? parallelWords(game.parallel).done : null;
   const waitingNames = game?.parallel?.participants
     .filter((id) => !game.parallel!.ready.includes(id))
     .map((id) => room.seats.find((p) => p.id === id)?.name)
@@ -937,19 +957,24 @@ export default function GameRoom({
             className="room-back"
             onClick={onBack}
             aria-label={
-              training
-                ? "返回练习前页面"
-                : game && !overview
-                  ? "返回房间大厅"
-                  : "返回联机大厅"
+              bench
+                ? "返回创作台"
+                : training
+                  ? "返回练习前页面"
+                  : game && !overview
+                    ? "返回房间大厅"
+                    : "返回联机大厅"
             }
           >
-            ← <span>{game && !overview ? "房间大厅" : "返回"}</span>
+            ←{" "}
+            <span>
+              {bench ? "创作台" : game && !overview ? "房间大厅" : "返回"}
+            </span>
           </button>
           <span className="eyebrow">
             {room.isPublic ? "PUBLIC EXPEDITION" : "PRIVATE EXPEDITION"}
           </span>
-          <span className="room-code">{room.id}</span>
+          {!bench && <span className="room-code">{room.id}</span>}
           {!training && (
             <button
               className="subtle-button"
@@ -960,7 +985,11 @@ export default function GameRoom({
               邀请朋友 ↗
             </button>
           )}
-          {training && <span className="practice-room-note">独立练习桌</span>}
+          {training && (
+            <span className="practice-room-note">
+              {bench ? "试玩台" : "独立练习桌"}
+            </span>
+          )}
           {tableOpen && (
             <button
               className="subtle-button"
@@ -999,8 +1028,10 @@ export default function GameRoom({
           )}
           {game && !training && (
             <strong>
-              第 {game.round} / 8 回合{" "}
-              <span className="phase-indicator">{phaseNames[game.phase]}</span>
+              第 {game.round} / {lastRound(game)} 回合{" "}
+              <span className="phase-indicator" title={game.stage?.note}>
+                {phaseOf(game)}
+              </span>
             </strong>
           )}
         </div>
@@ -1110,6 +1141,7 @@ export default function GameRoom({
           {phone && (
             <div className="phone-resource-hud">
               <ResourceStock wallet={me!.wallet} />
+              <GoodsStrip game={game} id={me!.id} />
               <button
                 popoverTarget="phone-dashboard"
                 aria-label="查看资源、玩家与城市"
@@ -1136,11 +1168,11 @@ export default function GameRoom({
                 {activeId === game.players[game.first]?.id && (
                   <img src={assetUrl("/assets/president.webp")} alt="大总统" />
                 )}
-                第 {game.round}/8 回合 ·
+                第 {game.round}/{lastRound(game)} 回合 ·
                 <span aria-live="polite">
                   {skipButton && decision?.kind === "place"
                     ? decision.title
-                    : (parallelStatus ?? phaseNames[game.phase])}
+                    : (parallelStatus ?? phaseOf(game))}
                 </span>
               </span>
               {skipButton}
@@ -1201,13 +1233,15 @@ export default function GameRoom({
                           ? "已确认，等待全员"
                           : "所有玩家同时选择"
                         : waiting
-                          ? `${activeName} 正在${phaseNames[game.phase]}`
+                          ? game.stage
+                            ? `${game.stage.name} · ${activeName}`
+                            : `${activeName} 正在${phaseNames[game.phase]}`
                           : "轮到你了"}
                   </strong>
                   <span className="muted">
                     {game.phase === "actions"
                       ? `第 ${game.lap} 轮主要行动`
-                      : phaseNames[game.phase]}
+                      : phaseOf(game)}
                   </span>
                 </div>
                 <div className="zoom-controls">
@@ -1287,49 +1321,38 @@ export default function GameRoom({
               <div className="board-stage">
                 {!phone && <RoundRail game={game} />}
                 <div
+                  ref={surface}
                   className="board-surface"
                   style={{
                     width: `${boardSide * zoom}px`,
                     aspectRatio: `${mapBounds(game).w} / ${mapBounds(game).h}`,
                   }}
                 >
-                  <img
-                    className="board-terrain"
-                    style={{
-                      width: `${(1000 / mapBounds(game).w) * 100}%`,
-                      height: `${(1000 / mapBounds(game).h) * 100}%`,
-                      left: `${(-mapBounds(game).x / mapBounds(game).w) * 100}%`,
-                      top: `${(-mapBounds(game).y / mapBounds(game).h) * 100}%`,
-                    }}
-                    src={assetUrl("/assets/terrain-margin-v1.webp")}
+                  <BoardGround
+                    game={game}
+                    phone={phone}
                     sizes={`${boardSide * zoom}px`}
-                    alt=""
-                    aria-hidden="true"
-                    draggable={false}
                   />
-                  <img
-                    key={game.board.image}
-                    onLoad={() => setLoadedMap(game.board.image)}
-                    onError={() => setLoadedMap("")}
-                    className={`board-art board-${game.players.length === 4 ? 4 : 3}`}
-                    style={{
-                      width: `${(1000 / mapBounds(game).w) * 100}%`,
-                      height: `${(1000 / mapBounds(game).h) * 100}%`,
-                      left: `${(-mapBounds(game).x / mapBounds(game).w) * 100}%`,
-                      top: `${(-mapBounds(game).y / mapBounds(game).h) * 100}%`,
-                    }}
-                    src={assetUrl(
-                      game.board.image.replace(".webp", "-hd.webp"),
-                    )}
-                    srcSet={`${assetUrl(game.board.image)} 2400w, ${assetUrl(game.board.image.replace(".webp", "-hd.webp"))} 5000w`}
+                  <BoardArt
+                    game={game}
+                    onLoad={setLoadedMap}
                     sizes={`${boardSide * zoom}px`}
-                    alt=""
-                    aria-hidden="true"
-                    draggable={false}
+                    style={boardArtStyle(game)}
                   />
+                  {own && <BoardScenery map={own} phone={phone} />}
+                  {drawnMap && (
+                    <img
+                      className="board-art board-own"
+                      src={drawnMap}
+                      alt=""
+                      aria-hidden="true"
+                      draggable={false}
+                    />
+                  )}
                   <BoardMap
                     game={game}
-                    schematic={loadedMap !== game.board.image}
+                    drawn={!!drawnMap}
+                    schematic={loadedMap !== boardPicture(game)}
                     quiet={reviewing}
                     confirm={confirm}
                     target={target}
@@ -1533,7 +1556,8 @@ export default function GameRoom({
                     <div>
                       <span>
                         {game.parallel
-                          ? (parallelStatus ?? "同时安排角色")
+                          ? (parallelStatus ??
+                            parallelWords(game.parallel).prompt)
                           : waiting
                             ? "等待企业家"
                             : boardChoice
@@ -1770,16 +1794,12 @@ export default function GameRoom({
               <TableFeedback game={live.game ?? game} />
               {game.phase === "finished" && (
                 <div className="final-summary">
-                  <h3>
-                    {game.winners
-                      .map((id) => game.players.find((p) => p.id === id)!.name)
-                      .join("、")}{" "}
-                    获胜
-                  </h3>
+                  <ResultHeading game={game} />
                   {game.finalScores.map((s) => (
                     <div key={s.playerId}>
                       <strong>
                         {game.players.find((p) => p.id === s.playerId)!.name}
+                        <TeamChip game={game} id={s.playerId} />
                       </strong>
                       <b>{s.total} 分</b>
                       <small>
@@ -1797,6 +1817,17 @@ export default function GameRoom({
                             {Object.values(s.expert).reduce((a, b) => a + b, 0)}
                             <br />
                             {Object.entries(s.expert)
+                              .map(([label, n]) => `${label} ${n}`)
+                              .join(" · ")}
+                          </>
+                        )}
+                        {s.script && (
+                          <>
+                            {" "}
+                            + 剧本{" "}
+                            {Object.values(s.script).reduce((a, b) => a + b, 0)}
+                            <br />
+                            {Object.entries(s.script)
                               .map(([label, n]) => `${label} ${n}`)
                               .join(" · ")}
                           </>

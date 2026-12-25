@@ -7,6 +7,8 @@ export type OwnGame = Pick<
   "id" | "phase" | "round" | "ended" | "expansion" | "oripathy" | "expert"
 > & {
   updatedAt: string;
+  /** How many rounds this game has; older servers do not say. */
+  rounds?: number;
   seats: { name: string }[];
   /** This browser's own entrepreneur, once chosen. */
   entrepreneur: string | null;
@@ -25,7 +27,7 @@ export function progress(game: OwnGame) {
   if (game.phase === "lobby") return "集结中";
   return game.ended
     ? `已结束 · 第 ${game.round ?? 1} 回合`
-    : `第 ${game.round ?? 1} / 8 回合`;
+    : `第 ${game.round ?? 1} / ${game.rounds ?? 8} 回合`;
 }
 
 /** Every game this browser holds a seat in, the last one played first. */

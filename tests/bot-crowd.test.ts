@@ -64,7 +64,8 @@ describe("人机预判地图摆满", () => {
       { expansion: true, oripathy: true, seed: 52 },
     );
     for (const node of state.board.nodes) state.sites[node.id].resource = null;
-    for (const road of state.board.roads) state.sites[road.id].publicRoad = true;
+    for (const road of state.board.roads)
+      state.sites[road.id].publicRoad = true;
     state.sites["A-03"].slots[0] = "p0";
     state.oripathy!.security = ["A-01:0", "A-01:1", "A-02:0", "A-02:1"];
 

@@ -9,6 +9,7 @@ import {
   type PublicRoom,
 } from "../../../packages/shared/lobby.ts";
 import { RuleError } from "../../../packages/rules/src/engine.ts";
+import { ALL_SEATS } from "../../../packages/rules/src/scenario.ts";
 import type { Room, RoomStore, Seat } from "./store.ts";
 import { SecurityRejection } from "./security.ts";
 
@@ -16,18 +17,19 @@ export const digest = (value: string) =>
   createHash("sha256").update(value).digest("hex");
 export function playerCount(value: unknown): PlayerCount {
   if (value === undefined || value === null) return null;
-  if (value !== 2 && value !== 3 && value !== 4)
-    throw new RuleError("人数请选择不限、2、3 或 4 人");
-  return value;
+  if (!(ALL_SEATS as unknown[]).includes(value))
+    throw new RuleError("人数请选择不限，或 2 到 6 人");
+  return value as PlayerCount;
 }
 export function lobbyFilters(input: Record<string, unknown>): LobbyFilters {
   const mode = input.mode ?? "base";
   if (!["base", "enterprise", "oripathy", "expert"].includes(String(mode)))
     throw new RuleError("玩法筛选无效");
-  return {
-    mode: mode as LobbyFilters["mode"],
-    players: playerCount(input.players),
-  };
+  const players = playerCount(input.players);
+  // Tables found for strangers play on the printed maps.
+  if (players && players > 4)
+    throw new RuleError("匹配只有 2 到 4 人局，5 人以上请房主开房邀请");
+  return { mode: mode as LobbyFilters["mode"], players };
 }
 type Ticket = {
   key: string;
@@ -233,6 +235,7 @@ export class Matchmaker {
           room.game ||
           !room.isPublic ||
           !!room.fanCards?.length ||
+          !!room.scenario ||
           room.seats.length >= capacity(room) ||
           room.seats.some((p) => p.name === t.name)
         )

@@ -1,3 +1,8 @@
+import { awardFace } from "./EnterpriseTrack.tsx";
+import {
+  dilemmaRoundOf,
+  dilemmaRounds,
+} from "../../../../packages/rules/src/data.ts";
 import { fanExpert } from "../../../../packages/rules/src/fan/index.ts";
 import { assetUrl } from "../resource-media.ts";
 import {
@@ -6,6 +11,8 @@ import {
   tableMarkers,
   entrepreneurCounter,
   MARKER_NOTES,
+  blueprintNote,
+  pieceMarkers,
   dilemmaActions,
   dilemmaState,
 } from "../entrepreneur-markers.ts";
@@ -212,6 +219,16 @@ export function EntrepreneurDossier({
                   <p className="dossier-counter-note">{counter.note}</p>
                 </div>
               )}
+              {pieceMarkers(game, p).map((m) => (
+                <div className="dossier-counter" key={`piece:${m.label}`}>
+                  <span>场上{m.label}</span>
+                  <b className="dossier-counter-limit">
+                    {m.placed}
+                    <small>/ {m.cap}</small>
+                  </b>
+                  <p className="dossier-counter-note">{m.note}</p>
+                </div>
+              ))}
               {e.entrepreneur === "paul" && (
                 <div className="dossier-counter">
                   <span>场上帮派影响力</span>
@@ -251,7 +268,7 @@ export function EntrepreneurDossier({
             </div>
             <p>
               {identity
-                ? "第 1、3、5、7 回合，各留下一张抉择。点击已归档的牌面查看效果；可使用的抉择在下方直接发动。"
+                ? `第 ${dilemmaRounds(game.rules).filter(Boolean).join("、")} 回合，各留下一张抉择。点击已归档的牌面查看效果；可使用的抉择在下方直接发动。`
                 : "本局使用常规规则。专属企业家与抉择可在创建房间时开启。"}
             </p>
             <div className="oripathy-dilemma-history">
@@ -277,7 +294,12 @@ export function EntrepreneurDossier({
                     data-dilemma-state={state ?? undefined}
                   >
                     <span className="dossier-round">
-                      <b>{String(round).padStart(2, "0")}</b> 回合
+                      <b>
+                        {String(
+                          dilemmaRoundOf(game.rules, round) || round,
+                        ).padStart(2, "0")}
+                      </b>{" "}
+                      回合
                     </span>
                     {d && face ? (
                       <button
@@ -311,9 +333,19 @@ export function EntrepreneurDossier({
                     ) : (
                       <div className="dossier-empty-card">
                         <span aria-hidden="true">◇</span>
-                        <b>{identity ? "待抉择" : "常规规则"}</b>
+                        <b>
+                          {!identity
+                            ? "常规规则"
+                            : dilemmaRoundOf(game.rules, round)
+                              ? "待抉择"
+                              : "跳过"}
+                        </b>
                         <small>
-                          {identity ? `第 ${round} 回合开启` : "未启用抉择"}
+                          {!identity
+                            ? "未启用抉择"
+                            : dilemmaRoundOf(game.rules, round)
+                              ? `第 ${dilemmaRoundOf(game.rules, round)} 回合开启`
+                              : "本局不做这次抉择"}
                         </small>
                       </div>
                     )}
@@ -439,22 +471,32 @@ export function EntrepreneurDossier({
               <span>03</span> 获得的授勋 <small>{e.awards.length} 枚</small>
             </h4>
             <div className="oripathy-reference-list">
-              {e.awards.map((face) =>
-                cardButton(face, "梅兰德授勋", oripathyArt(face)),
-              )}
+              {e.awards.map((id) => {
+                const { name, detail, image } = awardFace(game, id);
+                return image ? (
+                  cardButton(id, `梅兰德授勋 · ${name}`, image, detail)
+                ) : (
+                  <p key={id}>
+                    <b>{name}</b>：{detail}
+                  </p>
+                );
+              })}
             </div>
           </section>
         )}
         {!!e.blueprint.length && (
           <section className="dossier-attachments">
             <h4>
-              <span>附件</span> 城市化区域 · 私有建设图纸{" "}
+              <span>附件</span>{" "}
+              {e.entrepreneur === "martin"
+                ? "城市化区域 · 私有建设图纸"
+                : "自己的图纸"}{" "}
               <small>{e.blueprint.length} 张</small>
             </h4>
             <p>
-              图纸不在公共供应里，普通建设不能直接拿来建。第 1、5
-              回合的抉择可把图纸换到、叠到同色供应设施上；第 5 回合选 B 面可支付
-              2 金券从图纸中建设。
+              {e.entrepreneur === "martin"
+                ? "图纸不在公共供应里，普通建设不能直接拿来建。第 1、5 回合的抉择可把图纸换到、叠到同色供应设施上；第 5 回合选 B 面可支付 2 金券从图纸中建设。"
+                : blueprintNote(p)}
             </p>
             <div className="oripathy-reference-list">
               {e.blueprint.map((instance) => {

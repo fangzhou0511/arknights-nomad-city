@@ -1,3 +1,5 @@
+import { entrepreneurPresentation } from "../entrepreneur.ts";
+import { cityModel } from "../seat-art.ts";
 import { assetUrl } from "../resource-media.ts";
 import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import type { RoomView } from "../network.ts";
@@ -118,7 +120,7 @@ function SceneCurtain({ scene, onDone }: { scene: Scene; onDone: () => void }) {
         <span className="eyebrow">NOMAD CITY / DISTRICT 105</span>
         <div className="scene-city" aria-hidden="true">
           <i />
-          <img src={assetUrl(`/assets/city-model-${mine}.svg`)} alt="" />
+          <img {...cityModel(mine)} alt="" />
         </div>
         <h2 id="scene-heading">
           {scene.kind === "game" ? "移动城市，启程。" : "欢迎入座，企业家。"}
@@ -132,7 +134,7 @@ function SceneCurtain({ scene, onDone }: { scene: Scene; onDone: () => void }) {
           {scene.room.seats.map((seat, i) => (
             <img
               key={seat.id}
-              src={assetUrl(`/assets/avatar-${i}.webp?v=founders`)}
+              src={assetUrl(entrepreneurPresentation({ seat: i }).avatar)}
               alt=""
             />
           ))}

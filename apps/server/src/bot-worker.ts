@@ -1,6 +1,7 @@
 import { parentPort } from "node:worker_threads";
 import { projectView } from "../../../packages/rules/src/engine.ts";
 import { planBotTurn } from "../../../packages/rules/src/bot.ts";
+import { registerCards } from "../../../packages/rules/src/mods/register.ts";
 import type { BotRequest } from "./bot-pool.ts";
 import type { SearchStats } from "../../../packages/rules/src/bot-lookahead.ts";
 
@@ -18,7 +19,8 @@ parentPort!.on(
   "message",
   ({ id, request }: { id: number; request: BotRequest }) => {
     try {
-      const { game, playerId, profile, memory, roomId } = request;
+      const { game, playerId, profile, memory, roomId, packs } = request;
+      for (const pack of packs ?? []) registerCards(pack.hash, pack.cards);
       const plan = planBotTurn(
         projectView(game, playerId),
         profile,

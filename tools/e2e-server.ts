@@ -1,8 +1,12 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createGameServer } from "../apps/server/src/server.ts";
 const app = createGameServer({
   database: process.env.E2E_DATABASE_PATH ?? ":memory:",
   webRoot: process.env.E2E_WEB_ROOT,
   resourcePackCheck: process.env.E2E_REQUIRE_RESOURCE_PACK === "1",
+  aiDesk: join(mkdtempSync(join(tmpdir(), "nomad-e2e-ai-")), "ai-cards"),
   // Security limits have dedicated isolated tests; UI fixtures create many short games.
   securityLimits: {
     roomsPerMinute: 120,

@@ -150,15 +150,16 @@ SQLite 采用单实例部署。增加服务器副本前，需要调整房间锁�
 
 ## 环境变量
 
-| 变量              | 默认或用途                                                                        |
-| ----------------- | --------------------------------------------------------------------------------- |
-| `HOST`            | `0.0.0.0`                                                                         |
-| `PORT`            | `3000`                                                                            |
-| `DATABASE_PATH`   | 本地 `.data/state/nomad-city.sqlite`；容器 `/app/data/nomad-city.sqlite`          |
-| `BACKUP_DIR`      | 本地 `backups`；容器 `/app/backups`                                               |
-| `ALLOWED_ORIGINS` | 逗号分隔的允许来源；Compose 设为与 `GAME_SCHEME`、`GAME_DOMAIN` 一致的网址          |
-| `TRUST_PROXY`     | 默认关闭；Compose 在 3000 仅能经内部代理访问时设为 `true`，信任单层代理的来源地址 |
-| `GAME_DOMAIN`     | Compose/Caddy 使用的域名或公共 IP，只填主机名或 IP                                 |
-| `GAME_SCHEME`     | 默认 `https`；公共 IP 的 HTTP 试玩入口设为 `http`                                 |
+| 变量              | 默认或用途                                                                             |
+| ----------------- | -------------------------------------------------------------------------------------- |
+| `HOST`            | `0.0.0.0`                                                                              |
+| `PORT`            | `3000`                                                                                 |
+| `DATABASE_PATH`   | 本地 `.data/state/nomad-city.sqlite`；容器 `/app/data/nomad-city.sqlite`               |
+| `BACKUP_DIR`      | 本地 `backups`；容器 `/app/backups`                                                    |
+| `ALLOWED_ORIGINS` | 逗号分隔的允许来源；Compose 设为与 `GAME_SCHEME`、`GAME_DOMAIN` 一致的网址             |
+| `TRUST_PROXY`     | 默认关闭；Compose 在 3000 仅能经内部代理访问时设为 `true`，信任单层代理的来源地址      |
+| `AI_DESK`         | 默认关闭；`1` 打开创作台给本机 AI 用的接口 `/api/ai`，只给自己电脑用，公开服务器不要开 |
+| `GAME_DOMAIN`     | Compose/Caddy 使用的域名或公共 IP，只填主机名或 IP                                     |
+| `GAME_SCHEME`     | 默认 `https`；公共 IP 的 HTTP 试玩入口设为 `http`                                      |
 
 注：公网证书、线路和 Docker 运行效果在目标服务器上验收；本机生成部署包并执行代码验证。套餐与域名价格以购买页面为准。

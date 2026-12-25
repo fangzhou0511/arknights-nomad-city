@@ -1,4 +1,7 @@
-import { redZoneOpensAt } from "../../../packages/rules/src/data.ts";
+import {
+  redZoneOpensAt,
+  OFFICIAL_NUMBERS,
+} from "../../../packages/rules/src/data.ts";
 import { routeTo } from "../../../packages/rules/src/engine.ts";
 import { fanMainCityMove } from "../../../packages/rules/src/fan/index.ts";
 import type {
@@ -41,7 +44,7 @@ export function whyNot(
     !game.actions.some((a) => a.command.type === "main")
   )
     return {};
-  const opens = redZoneOpensAt(game.players.length);
+  const opens = redZoneOpensAt(game.players.length, game.rules);
   if (node.tier === "red" && game.round < opens)
     return { move: `红区第 ${opens} 回合才开放` };
   const why: { move?: string; explore?: string } = {};
@@ -50,7 +53,10 @@ export function whyNot(
     const steps = stepsFrom(game, me.city);
     const far = steps.get(id) ?? 0;
     const there = game.players.find((p) => p.city === id);
-    const cost = fanMainCityMove(me as never).oreCost;
+    const cost = fanMainCityMove(
+      me as never,
+      game.rules?.cityCost ?? OFFICIAL_NUMBERS.cityCost,
+    ).oreCost;
     if (far > 1) {
       // The points one step before it, those open to the city now first.
       const before = [

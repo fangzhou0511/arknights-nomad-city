@@ -1,6 +1,16 @@
+import { cityModel } from "../seat-art.ts";
+import { TableNotes } from "./TableNotes.tsx";
 import { assetUrl } from "../resource-media.ts";
 import type { CSSProperties } from "react";
 import {
+  ruleDifferences,
+  ownMaps,
+  seatsOf,
+  seatTrouble,
+  tableRules,
+} from "../../../../packages/rules/src/scenario.ts";
+import {
+  lastRound,
   PLAYER_COLORS,
   PLAYER_SYMBOLS,
 } from "../../../../packages/rules/src/data.ts";
@@ -9,48 +19,55 @@ import { botStyleLabel } from "../../../../packages/rules/src/bot-personas.ts";
 import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
 import {
   capacity,
+  seatWords,
   type PlayerCount,
 } from "../../../../packages/shared/lobby.ts";
 import {
   FAN_CARDS,
+  chosenScenario,
   fanCounts,
   fanReady,
 } from "../../../../packages/shared/fan-cards.ts";
 import { RoomRecruitment } from "./RoomRecruitment.tsx";
-import layouts from "../../../../assets/board-layout.json" with { type: "json" };
-import routes from "../../../../assets/board-roads.json" with { type: "json" };
+import { layoutOf, officialMap } from "../board-layout.ts";
+import { useGround } from "../board-ground.ts";
+import { viewOf, wayOf } from "../../../../packages/rules/src/board-map.ts";
+import type { MapDef } from "../../../../packages/rules/src/types.ts";
 import "../assembly-desk.css";
 import { useDisplayMode } from "../display-mode.ts";
 import { PhonePages } from "./PhonePages.tsx";
 
 // 使用棋盘现有的坐标与路网制作轻量预览，无需加载整张高清棋盘。
-function ExpeditionMap({ four }: { four: boolean }) {
-  const board = four ? "4" : "3";
-  const paths: Record<string, Record<string, number[][]>> = routes.boards[
-    board
-  ];
-  const sites: Record<string, { x: number; y: number }> = layouts.boards[board];
+const PRINTED = { 3: officialMap(3), 4: officialMap(4) };
+const PLAIN = "0 185 1000 630";
+function ExpeditionMap({ four, own }: { four: boolean; own?: MapDef }) {
+  const map = own ?? PRINTED[four ? 4 : 3];
+  const sites = layoutOf(map);
+  // Painted here already, so it is there when the game begins.
+  const { phone } = useDisplayMode();
+  const ground = useGround(own, phone ? 1.6 : 2);
+  const view = viewOf(map);
   return (
     <div className="dossier-map">
-      <img src={assetUrl("/assets/terrain-margin-v1.webp")} alt="" />
+      <img src={ground || assetUrl("/assets/terrain-margin-v1.webp")} alt="" />
       <svg
-        viewBox="0 185 1000 630"
+        viewBox={ground ? `${view.x} ${view.y} ${view.w} ${view.h}` : PLAIN}
         preserveAspectRatio="xMidYMid slice"
         role="img"
         aria-label="拓荒区棋盘预览"
       >
         <g stroke="#ffe7ad" strokeWidth="6" fill="none">
-          {Object.entries(paths).map(([road, ends]) =>
-            Object.entries(ends).map(([site, points]) => (
+          {map.roads.flatMap((road) =>
+            road.nodes.map((site) => (
               <polyline
-                key={road + site}
-                points={`${sites[site].x},${sites[site].y} ${points.join(" ")} ${sites[road].x},${sites[road].y}`}
+                key={road.id + site}
+                points={`${sites[site].x},${sites[site].y} ${wayOf(map, road, site).join(" ")} ${road.x},${road.y}`}
               />
             )),
           )}
         </g>
-        {Object.entries(sites).map(([id, { x, y }]) =>
-          id.includes("-0") ? (
+        {[...map.nodes, ...map.roads].map(({ id, x, y, ...site }) =>
+          "tier" in site ? (
             <rect
               key={id}
               x={x - 21}
@@ -66,11 +83,13 @@ function ExpeditionMap({ four }: { four: boolean }) {
           ),
         )}
       </svg>
-      <span>第 105 号拓荒区</span>
+      <span>{(own && (own.name || "自制地图")) ?? "第 105 号拓荒区"}</span>
       <i aria-hidden="true" />
     </div>
   );
 }
+
+const CHINESE = "零一二三四五六七八九十".split("").concat("十一", "十二");
 
 export function RoomLobby({
   room,
@@ -100,12 +119,22 @@ export function RoomLobby({
     (s) => s.connected && (room.game || s.ready),
   ).length;
   const seats = capacity(room);
+  const maps = ownMaps(room.fanCards);
+  const open = seatsOf(room.fanCards) as number[];
   const allReady =
-    room.seats.length >= 2 &&
+    open.includes(room.seats.length) &&
     (!room.targetPlayers || room.seats.length === room.targetPlayers) &&
     readyCount === room.seats.length;
+  const rules = room.game
+    ? room.game.rules
+    : tableRules(room.scenario?.rules, room.fanCards);
+  const rounds = lastRound({ rules });
+  const changed = ruleDifferences(
+    rules,
+    room.game?.players.length ?? room.targetPlayers,
+  );
   const waiting = room.game
-    ? `第 ${room.game.round} / 8 回合 · ${room.game.phase === "finished" ? "拓荒已结算" : "对局进行中，席位已保留"}`
+    ? `第 ${room.game.round} / ${rounds} 回合 · ${room.game.phase === "finished" ? "拓荒已结算" : "对局进行中，席位已保留"}`
     : status === "replaced"
       ? "席位已在另一个页面打开"
       : status !== "online"
@@ -116,11 +145,13 @@ export function RoomLobby({
             ? `本桌 ${room.targetPlayers} 人局，等待其余企业家入座`
             : room.seats.length < 2
               ? "邀请朋友或添加人机，即可准备出发"
-              : !allReady
-                ? "等待所有企业家确认准备"
-                : isHost
-                  ? "全员就绪，由你开启这场拓荒"
-                  : "全员就绪，等待房主开始";
+              : !open.includes(room.seats.length)
+                ? seatTrouble(room.seats.length, room.fanCards)!
+                : !allReady
+                  ? "等待所有企业家确认准备"
+                  : isHost
+                    ? "全员就绪，由你开启这场拓荒"
+                    : "全员就绪，等待房主开始";
   return (
     <main className="assembly-lobby">
       <section className="assembly-table" aria-labelledby="assembly-title">
@@ -228,11 +259,7 @@ export function RoomLobby({
                       )}
                     </div>
                     <div className="assembly-nameplate">
-                      <img
-                        src={assetUrl(`/assets/city-model-${i}.svg`)}
-                        alt=""
-                        draggable={false}
-                      />
+                      <img {...cityModel(i)} alt="" draggable={false} />
                       <div>
                         <strong title={seat.name}>{seat.name}</strong>
                         <small>
@@ -254,11 +281,7 @@ export function RoomLobby({
                     aria-label={`邀请朋友入座 ${i + 1}`}
                   >
                     <span className="empty-seat-crosshair" aria-hidden="true">
-                      <img
-                        src={assetUrl(`/assets/city-model-${i}.svg`)}
-                        alt=""
-                        draggable={false}
-                      />
+                      <img {...cityModel(i)} alt="" draggable={false} />
                     </span>
                     <strong>等待企业家</strong>
                     <span>空席位 · 点击邀请</span>
@@ -341,7 +364,7 @@ export function RoomLobby({
             <b>02</b> 开局部署
           </li>
           <li>
-            <b>03</b> 八回合拓荒
+            <b>03</b> {CHINESE[rounds]}回合拓荒
           </li>
         </ol>
       </section>
@@ -369,6 +392,11 @@ export function RoomLobby({
           </div>
           <ExpeditionMap
             four={(room.targetPlayers ?? room.seats.length) === 4}
+            own={
+              maps?.find((m) =>
+                m.seats.includes(room.targetPlayers ?? room.seats.length),
+              ) ?? maps?.[0]
+            }
           />
           <dl className="dossier-facts">
             <div>
@@ -391,7 +419,13 @@ export function RoomLobby({
                       (card) =>
                         room.fanCards!.includes(card.id) &&
                         fanReady(card.id) === ready,
-                    ).map((card) => card.name);
+                    ).map((card) =>
+                      card.replaces && card.replaces !== card.name
+                        ? `${card.name}（替换${card.replaces}）`
+                        : card.replaces
+                          ? `${card.name}（改版）`
+                          : card.name,
+                    );
                     return (
                       names.length > 0 && (
                         <small key={String(ready)}>
@@ -404,14 +438,35 @@ export function RoomLobby({
                 </dd>
               </div>
             )}
+            {chosenScenario(room.fanCards) && (
+              <div className="dossier-fan dossier-rules">
+                <dt>剧本</dt>
+                <dd>
+                  <TableNotes fanCards={room.fanCards} />
+                </dd>
+              </div>
+            )}
+            {!!changed.length && (
+              <div className="dossier-fan dossier-rules">
+                <dt>改了规则</dt>
+                <dd>
+                  {room.scenario?.name}
+                  {changed.map((v) => (
+                    <small key={v.label}>
+                      {v.label}：{v.label !== "禁用" && <s>{v.from}</s>} {v.to}
+                    </small>
+                  ))}
+                </dd>
+              </div>
+            )}
             <div>
               <dt>拓荒周期</dt>
-              <dd>8 回合</dd>
+              <dd>{rounds} 回合</dd>
             </div>
             <div>
               <dt>同行席位</dt>
               <dd>
-                {room.targetPlayers ?? "2–4"} 人 ·{" "}
+                {room.targetPlayers ?? seatWords(open)} 人 ·{" "}
                 {room.isPublic ? "公开招募" : "私人邀约"}
               </dd>
             </div>

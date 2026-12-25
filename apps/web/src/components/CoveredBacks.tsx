@@ -1,4 +1,7 @@
-import { FAN_EXPERTS } from "../../../../packages/rules/src/fan/index.ts";
+import {
+  FAN_EXPERTS,
+  onFanChange,
+} from "../../../../packages/rules/src/fan/index.ts";
 import type { CSSProperties, KeyboardEvent, MouseEvent } from "react";
 import { ROLE_BY_ID } from "../../../../packages/rules/src/data.ts";
 import type {
@@ -15,10 +18,11 @@ const BACK_NAMES: Partial<Record<CardBack, string>> = {
   role: "普通角色牌",
   rhodes: "罗德岛特派",
   flow: "流形",
-  ...Object.fromEntries(
-    FAN_EXPERTS.flatMap(({ back }) => (back ? [[back.id, back.label]] : [])),
-  ),
 };
+onFanChange(() => {
+  for (const { back } of FAN_EXPERTS)
+    if (back) BACK_NAMES[back.id] = back.label;
+});
 
 function backImage(back: CardBack, seat: number) {
   return back === "role"

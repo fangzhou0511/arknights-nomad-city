@@ -96,7 +96,9 @@ describe("人机风格的差异化打法", () => {
       mine: 1,
       strongest: 2,
     });
-    expect(measure(rivalContract).leads).toBe(measure(withoutContract).leads - 1);
+    expect(measure(rivalContract).leads).toBe(
+      measure(withoutContract).leads - 1,
+    );
     expect(standings(rivalContract).get("p0")).toBe(
       standings(withoutContract).get("p0")! - 3,
     );

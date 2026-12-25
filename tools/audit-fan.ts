@@ -102,7 +102,7 @@ try {
     legacyCards: true,
     legacyCards032: true,
   });
-  // 只忽略这些：「返回行动选择」的存档点（原版没有的通用机制）、上面三个开关，
+  // 只忽略这些：「返回行动选择」的存档点和出售窗口的整笔报价（原版没有的通用机制）、上面三个开关，
   // 以及拓荒 1B、艾格尼丝 3A 和 5B 改掉的那三句文字。
   const oldText = (text: string) =>
     text
@@ -124,6 +124,7 @@ try {
     cause: game.cause && { ...game.cause, text: oldText(game.cause.text) },
     decision: game.decision && {
       ...game.decision,
+      trade: undefined,
       options: game.decision.options.map((o) => ({
         ...o,
         label: oldText(o.label),

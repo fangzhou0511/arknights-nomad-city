@@ -1,4 +1,8 @@
 import { companyLimit } from "../../../../packages/rules/src/fan/index.ts";
+import {
+  awardPool,
+  scriptAward,
+} from "../../../../packages/rules/src/fan/script.ts";
 import { assetUrl } from "../resource-media.ts";
 import {
   AWARD_DETAIL,
@@ -96,7 +100,7 @@ export function EnterpriseTrack({
                 {game.oripathy && company === "maylander" && level === 4 && (
                   <span className="award-pile-left">
                     剩余授勋 <b>{game.oripathy.awards.length}</b> /{" "}
-                    {Object.keys(AWARD_TEXT).length}
+                    {awardPool(game).length}
                   </span>
                 )}
               </div>
@@ -137,8 +141,19 @@ export function EnterpriseTrack({
   );
 }
 
+/** What a 授勋 card is called, does and looks like, a scenario's own too. */
+export function awardFace(game: PlayerView, id: string) {
+  const own = scriptAward(game, id);
+  return own
+    ? { name: own.name, detail: own.detail, image: own.image }
+    : {
+        name: AWARD_TEXT[id],
+        detail: AWARD_DETAIL[id],
+        image: oripathyArt(id) as string | undefined,
+      };
+}
 /**
- * The four 授勋 cards beside the 4 级 text: the ones left, and the taken ones
+ * The 授勋 cards beside the 4 级 text: the ones left, and the taken ones
  * greyed with their taker's seat mark; pointing at one shows its face and
  * where it went. Older saves did not record takers; there a card still held
  * shows its holder.
@@ -159,7 +174,8 @@ function AwardPile({
   };
   return (
     <ul className="award-pile" aria-label="梅兰德授勋牌">
-      {Object.entries(AWARD_TEXT).map(([award, text]) => {
+      {awardPool(game).map((award) => {
+        const { name: text, detail, image } = awardFace(game, award);
         const taken = !left.includes(award);
         const p = taken ? taker(award) : undefined;
         const status = !taken
@@ -184,12 +200,16 @@ function AwardPile({
               onClick={() =>
                 onDetail?.({
                   title: `梅兰德授勋 · ${text}`,
-                  image: oripathyArt(award),
-                  text: `${AWARD_DETAIL[award]}\n${status}`,
+                  image: image ?? "",
+                  text: `${detail}\n${status}`,
                 })
               }
             >
-              <img src={assetUrl(oripathyArt(award))} alt="" />
+              {image ? (
+                <img src={assetUrl(image)} alt="" />
+              ) : (
+                <em className="award-blank">{text.slice(0, 4)}</em>
+              )}
               {p && (
                 <i className="award-taker" aria-hidden="true">
                   {PLAYER_SYMBOLS[p.seat]}
@@ -197,9 +217,9 @@ function AwardPile({
               )}
             </button>
             <span className="award-tip" aria-hidden="true">
-              <img src={assetUrl(oripathyArt(award))} alt="" />
+              {image && <img src={assetUrl(image)} alt="" />}
               <b>{text}</b>
-              <span>{AWARD_DETAIL[award]}</span>
+              <span>{detail}</span>
               <small>{status}</small>
             </span>
           </li>

@@ -36,6 +36,16 @@ const FREE: (keyof GameState)[] = [
 ];
 /** Publicly revealing any covered card cannot be undone. */
 const FREE_SELF: (keyof Player)[] = ["claims", "oripathy"];
+/** What stepping back used to forgive as well, see `legacyReveal`. */
+const FREE_REVEAL: (keyof Player)[] = [
+  ...FREE_SELF,
+  "revealed",
+  "roleUsedThisTurn",
+  "played",
+  "coveredFlows",
+  "discard",
+  "fanDual",
+];
 
 function same(a: object, b: object, skip: string[]): boolean {
   const left = a as Record<string, unknown>,
@@ -54,7 +64,11 @@ function untouched(before: Rollback["state"], now: GameState, actor: string) {
     before.players.every((p, i) => {
       const q = now.players[i];
       return (
-        same(p, q, p.id === actor ? FREE_SELF : []) &&
+        same(
+          p,
+          q,
+          p.id !== actor ? [] : now.legacyReveal ? FREE_REVEAL : FREE_SELF,
+        ) &&
         // Turning over a dilemma is a right used up as well; markers are paid.
         (p.id !== actor ||
           (same(p.oripathy ?? {}, q.oripathy ?? {}, ["dilemmas"]) &&
@@ -88,7 +102,11 @@ export function rollbackAfter(
   )
     return undefined;
   let back = original.rollback;
-  if (!original.decision && OPENERS.includes(command.type)) {
+  if (
+    !original.decision &&
+    (OPENERS.includes(command.type) ||
+      (original.legacyReveal && command.type === "role"))
+  ) {
     const { log, rollback: _, ...state } = original;
     back = { actor: id, label, logLength: log.length, state };
   }

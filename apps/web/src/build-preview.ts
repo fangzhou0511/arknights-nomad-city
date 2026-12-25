@@ -4,7 +4,12 @@ import {
   RESOURCE_NAMES,
 } from "../../../packages/rules/src/data.ts";
 import { patternMatches } from "../../../packages/rules/src/engine.ts";
+import {
+  fanExpert,
+  fanRoleLasting,
+} from "../../../packages/rules/src/fan/index.ts";
 import type {
+  GameState,
   Player,
   PlayerView,
   Resource,
@@ -16,12 +21,29 @@ function asksAgain(game: PlayerView, mode: string) {
   if (mode !== "resources") return false;
   const me = game.players.find((p) => p.id === game.me)!;
   return (
-    me.persistent.some((v) => v.roleId === "passenger" && v.markers > 0) ||
+    me.persistent.some(
+      (v) =>
+        v.markers > 0 &&
+        (v.roleId === "passenger" || fanRoleLasting(v.roleId)?.paysBasics),
+    ) ||
+    // Which facility it is may matter; then no number is promised either.
+    game.players.some(
+      (p) =>
+        fanExpert(p.oripathy?.entrepreneur ?? null)?.swaps?.(
+          p as unknown as Player,
+          game as unknown as GameState,
+          game.me,
+        ).length,
+    ) ||
     game.players.some(
       (p) =>
         p.id !== game.me &&
-        p.oripathy?.entrepreneur === "martin" &&
-        p.oripathy.dilemmas.some((d) => d.round === 5),
+        (fanExpert(p.oripathy?.entrepreneur ?? null)?.subsidy?.(
+          p as unknown as Player,
+          game as unknown as GameState,
+        ) ||
+          (p.oripathy?.entrepreneur === "martin" &&
+            p.oripathy.dilemmas.some((d) => d.round === 5))),
     )
   );
 }

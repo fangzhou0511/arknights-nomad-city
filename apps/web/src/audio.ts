@@ -10,6 +10,7 @@ import {
 } from "./audio-config.ts";
 import { RoleVoicePlayer, type RoleVoice } from "./role-voices.ts";
 import { assetFetch, assetUrl } from "./resource-media.ts";
+import { loadedPack } from "../../../packages/rules/src/mods/register.ts";
 
 class GameAudio {
   private preferences: AudioPreferences;
@@ -174,13 +175,16 @@ class GameAudio {
     )
       return;
     if (this.voices.size >= 4) return;
-    const voice = this.context.createBufferSource(),
-      gain = this.context.createGain();
+    this.sound(buffer, sound.gain);
+  }
+  private sound(buffer: AudioBuffer, loudness: number) {
+    const voice = this.context!.createBufferSource(),
+      gain = this.context!.createGain();
     voice.buffer = buffer;
     gain.gain.value =
-      this.preferences.volume * this.preferences.effectsVolume * sound.gain;
+      this.preferences.volume * this.preferences.effectsVolume * loudness;
     voice.connect(gain);
-    gain.connect(this.context.destination);
+    gain.connect(this.context!.destination);
     this.voices.add(voice);
     voice.onended = () => {
       this.voices.delete(voice);
@@ -188,6 +192,37 @@ class GameAudio {
       gain.disconnect();
     };
     voice.start();
+  }
+  /** A card pack's sound, by the `<pack>/<name>` its log entry carries. */
+  playPack(id: string) {
+    const cut = id.indexOf("/");
+    const sounds = loadedPack(id.slice(0, cut))?.sounds;
+    const name = id.slice(cut + 1);
+    return sounds && Object.hasOwn(sounds, name)
+      ? this.playData(sounds[name])
+      : undefined;
+  }
+  /** Decoded straight from its address: nothing is fetched for it. */
+  async playData(data: string, asked = false) {
+    // Trying one out counts as the gesture that lets the page make sounds.
+    if (asked) await this.unlock();
+    const silent = () => {
+      const { muted, effects, volume, effectsVolume } = this.preferences;
+      return muted || !effects || !volume || !effectsVolume;
+    };
+    if (silent() || !this.context || !this.unlocked) return;
+    if (!this.buffers.has(data)) {
+      const text = atob(data.slice(data.indexOf(",") + 1));
+      const bytes = Uint8Array.from(text, (c) => c.charCodeAt(0));
+      this.buffers.set(
+        data,
+        this.context.decodeAudioData(bytes.buffer).catch(() => null),
+      );
+    }
+    const buffer = await this.buffers.get(data)!;
+    if (!buffer || silent() || this.context.state !== "running") return;
+    if (this.voices.size >= 6) return;
+    this.sound(buffer, 0.8);
   }
   handleClick(event: MouseEvent) {
     const element = event.target;

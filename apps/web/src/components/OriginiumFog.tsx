@@ -1,13 +1,12 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { redZoneOpensAt } from "../../../../packages/rules/src/data.ts";
+import type {
+  MapDef,
+  TableRules,
+} from "../../../../packages/rules/src/types.ts";
+import { dustOf, PRINTED_DUST } from "../board-fog.ts";
 import "../originium-fog.css";
 
-// Trace the dust boundary on the original 5000px map scans, normalized to the
-// board's 0–1000 coordinates. Two players use the three-player map (appendix p.23).
-const TERRITORY = {
-  3: "M46 165H315 C335 193 320 250 380 270 C430 285 473 288 470 330 C468 355 415 395 400 440 L385 575 C385 615 362 632 363 679 C361 742 300 779 222 775 C155 777 104 746 46 719Z",
-  4: "M46 196 C125 170 190 158 250 165 C340 155 410 220 448 270 C488 320 505 375 480 420 C450 460 441 496 446 531 L444 588 C440 620 398 644 408 683 C425 733 375 775 317 772 C250 768 219 728 170 742 C120 760 75 760 46 766Z",
-};
 const PARTICLES = Array.from({ length: 42 }, (_, i) => ({
   x: 62 + ((i * 79) % 416),
   y: 171 + ((i * 137) % 598),
@@ -19,12 +18,17 @@ const PARTICLES = Array.from({ length: 42 }, (_, i) => ({
 export function OriginiumFog({
   playerCount,
   round,
+  rules,
+  map,
 }: {
+  /** The scenario's own map, if it is not played on a printed one. */
+  map?: MapDef;
   playerCount: number;
   round: number;
+  rules?: TableRules;
 }) {
   const id = useId().replaceAll(":", ""),
-    opensAt = redZoneOpensAt(playerCount),
+    opensAt = redZoneOpensAt(playerCount, rules),
     open = round >= opensAt;
   const previous = useRef(open);
   const [clearing, setClearing] = useState(false);
@@ -37,6 +41,19 @@ export function OriginiumFog({
     const timer = setTimeout(() => setClearing(false), 1900);
     return () => clearTimeout(timer);
   }, [open]);
+  const dust = map ? dustOf(map) : PRINTED_DUST[playerCount === 4 ? 4 : 3];
+  if (!dust) return null;
+  const { box, sign, outline } = dust;
+  const printed = PRINTED_DUST[3].box;
+  // The clouds and specks are laid out for the printed boards.
+  const fit =
+    box === printed
+      ? undefined
+      : `translate(${box.x} ${box.y}) scale(${(box.w / printed.w).toFixed(3)} ${(box.h / printed.h).toFixed(3)}) translate(${-printed.x} ${-printed.y})`;
+  const spread = (x: number, y: number) =>
+    box === printed
+      ? `${x} ${y}`
+      : `${(box.x + ((x - printed.x) / printed.w) * box.w).toFixed(1)} ${(box.y + ((y - printed.y) / printed.h) * box.h).toFixed(1)}`;
   // Reconnecting to an already open map never replays a historical dust storm.
   if (open && !clearing && previous.current) return null;
   return (
@@ -56,7 +73,7 @@ export function OriginiumFog({
     >
       <defs>
         <clipPath id={`${id}-territory`}>
-          <path d={TERRITORY[playerCount === 4 ? 4 : 3]} />
+          <path d={outline} />
         </clipPath>
         <radialGradient id={`${id}-cloud`}>
           <stop offset="0" stopColor="#a72e22" stopOpacity="0.68" />
@@ -69,18 +86,17 @@ export function OriginiumFog({
         </linearGradient>
       </defs>
       <g clipPath={`url(#${id}-territory)`}>
-        <path
-          d={TERRITORY[playerCount === 4 ? 4 : 3]}
-          fill={`url(#${id}-haze)`}
-        />
-        <g className="originium-clouds" fill={`url(#${id}-cloud)`}>
-          <ellipse cx="185" cy="340" rx="225" ry="185" />
-          <ellipse cx="300" cy="530" rx="210" ry="195" />
-          <ellipse cx="135" cy="705" rx="205" ry="155" />
+        <path d={outline} fill={`url(#${id}-haze)`} />
+        <g transform={fit}>
+          <g className="originium-clouds" fill={`url(#${id}-cloud)`}>
+            <ellipse cx="185" cy="340" rx="225" ry="185" />
+            <ellipse cx="300" cy="530" rx="210" ry="195" />
+            <ellipse cx="135" cy="705" rx="205" ry="155" />
+          </g>
         </g>
         <g className="originium-dust">
           {PARTICLES.map((p, i) => (
-            <g key={i} transform={`translate(${p.x} ${p.y})`}>
+            <g key={i} transform={`translate(${spread(p.x, p.y)})`}>
               <path
                 className="originium-particle"
                 d={`M0 ${-p.size * 2}L${p.size} 0 0 ${p.size * 2} ${-p.size} 0Z`}
@@ -97,9 +113,7 @@ export function OriginiumFog({
       </g>
       <g
         className="originium-warning"
-        transform={
-          playerCount === 4 ? "translate(260 465)" : "translate(214 546)"
-        }
+        transform={`translate(${sign.x} ${sign.y})`}
       >
         <path d="M-60-17H60L66-11V17H-66V-11Z" />
         <text y="-3" textAnchor="middle">

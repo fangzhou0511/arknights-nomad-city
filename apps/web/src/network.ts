@@ -1,6 +1,10 @@
+import { fetchPacks, missingPacks } from "./card-packs.ts";
 import { installed } from "./diy.ts";
 import { useEffect, useRef, useState } from "react";
-import type { PlayerView } from "../../../packages/rules/src/types.ts";
+import type {
+  PlayerView,
+  TableRules,
+} from "../../../packages/rules/src/types.ts";
 import type { PlayerCount } from "../../../packages/shared/lobby.ts";
 import {
   CHAT_HISTORY,
@@ -25,6 +29,8 @@ export type RoomView = {
   pendingRulings?: boolean;
   /** Ids of the fan-made cards the host chose for this table. */
   fanCards?: string[];
+  /** What this table plays differently from the printed rules. */
+  scenario?: { name: string; rules: TableRules } | null;
   isPublic?: boolean;
   targetPlayers?: PlayerCount;
   phase: string;
@@ -182,18 +188,18 @@ export function useRoom(roomId: string, token: string) {
       setStatus("connecting");
       // A socket can stay OPEN through a stalled link. Reconnect with the same
       // request ID so the server can replay its receipt without executing twice.
-      const armDeadline = () => {
+      const armDeadline = (wait = 15000) => {
         clearTimeout(deadline);
         deadline = setTimeout(() => {
           if (!isCurrent(ws)) return;
           setError("连接响应较慢，正在重新同步；已提交的操作会自动核对。");
           recover(ws);
-        }, 15000);
+        }, wait);
       };
-      awaitReceipt.current = armDeadline;
+      awaitReceipt.current = () => armDeadline();
       armDeadline();
       let initialState = true;
-      const states = new StateReceiver<RoomView>();
+      let states = new StateReceiver<RoomView>();
       ws.onopen = () => {
         if (isCurrent(ws))
           ws.send(
@@ -206,8 +212,14 @@ export function useRoom(roomId: string, token: string) {
             }),
           );
       };
-      ws.onmessage = (event) => {
+      // Cards the room brings along are fetched before its table is shown.
+      let waiting: MessageEvent[] | null = null;
+      const receive = (event: MessageEvent) => {
         if (!isCurrent(ws)) return;
+        if (waiting) {
+          waiting.push(event);
+          return;
+        }
         let message;
         let nextRoom: RoomView | null;
         try {
@@ -217,6 +229,25 @@ export function useRoom(roomId: string, token: string) {
           nextRoom = states.receive(message);
           if (nextRoom && nextRoom.id !== roomId)
             throw new Error("Unexpected room");
+          const missing = missingPacks(nextRoom?.fanCards);
+          if (missing.length) {
+            // Read again from here once the cards are known.
+            states = new StateReceiver<RoomView>();
+            const queue = (waiting = [event]);
+            armDeadline(65_000);
+            fetchPacks(missing).then(
+              () => {
+                waiting = null;
+                for (const item of queue) receive(item);
+              },
+              (reason: Error) => {
+                if (!isCurrent(ws)) return;
+                setError(`${reason.message}，正在重试…`);
+                recover(ws);
+              },
+            );
+            return;
+          }
         } catch {
           setError(
             "同步数据需要重新核对，正在恢复连接；已提交的操作会自动核对。",
@@ -318,6 +349,7 @@ export function useRoom(roomId: string, token: string) {
         }
         recover(ws);
       };
+      ws.onmessage = receive;
     };
     connect();
     return () => {

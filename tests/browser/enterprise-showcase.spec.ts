@@ -268,10 +268,8 @@ test("企业升级实时移动等级标记，保留正在查看的企业与玩�
     const friend = await context.newPage();
     await friend.goto(`/room/${id}`);
     await expect(friend.locator(".connection")).toContainText("已连接");
-    if (!(await friend.locator(".interaction-window").isVisible()))
-      await friend
-        .getByRole("button", { name: "进行行动", exact: true })
-        .click();
+    // It opens by itself a moment after the table.
+    await expect(friend.locator(".interaction-window")).toBeVisible();
     await friend
       .locator(".action-list .action-button")
       .filter({ hasText: "富森银行" })

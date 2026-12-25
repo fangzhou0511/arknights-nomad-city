@@ -79,7 +79,7 @@ export function useInfluenceTravel(game: PlayerView) {
       >
         <TablePiece
           kind="influence"
-          {...influenceLook(game.players, flight.owner, flight.to)}
+          {...influenceLook(game, flight.owner, flight.to)}
         />
       </g>
     ),
@@ -211,7 +211,7 @@ export function useInfluenceDrag(
         <g className="drag-influence">
           <TablePiece
             kind="influence"
-            seat={game.players.find((p) => p.id === drag.owner)!.seat}
+            {...influenceLook(game, drag.owner, drag.from)}
             x={drag.x}
             y={drag.y - 5}
           />

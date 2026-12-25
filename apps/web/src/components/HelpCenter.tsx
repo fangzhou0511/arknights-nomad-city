@@ -1,4 +1,5 @@
 import { assetUrl } from "../resource-media.ts";
+import scoreMark from "../art/score-mark.svg?no-inline";
 import { useState } from "react";
 import { FACILITIES, ROLES } from "../../../../packages/rules/src/data.ts";
 import { highResolutionArt } from "../art.ts";
@@ -230,11 +231,7 @@ function LessonDemo({ step }: { step: number }) {
       )}
       {step === 5 && (
         <div className="lesson-summary">
-          <img
-            className="lesson-score"
-            src={assetUrl("/assets/resource-score.webp")}
-            alt="得分"
-          />
+          <img className="lesson-score" src={assetUrl(scoreMark)} alt="得分" />
           <h4>从第一枚棋子，到城市的未来</h4>
           <div>
             {["rock", "ore", "iron", "prime", "cash"].map((type) => (
@@ -410,7 +407,11 @@ export function HelpCenter({
                 {current.image && (
                   <img
                     className="guide-result-art"
-                    src={assetUrl(highResolutionArt(current.image))}
+                    src={assetUrl(
+                      current.image === "score"
+                        ? scoreMark
+                        : highResolutionArt(current.image),
+                    )}
                     alt={current.title}
                   />
                 )}

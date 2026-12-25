@@ -1,8 +1,10 @@
+import { cityModel } from "../seat-art.ts";
 import { assetUrl } from "../resource-media.ts";
 import {
   PLAYER_COLORS,
   PLAYER_SYMBOLS,
 } from "../../../../packages/rules/src/data.ts";
+import { pieceAt } from "../../../../packages/rules/src/fan/pieces.ts";
 import { SECURITY_PLAYER_ID } from "../../../../packages/rules/src/oripathy-data.ts";
 import type {
   PlayerView,
@@ -11,6 +13,7 @@ import type {
 import primePiece from "../art/originium-prime.obj?piece";
 import printedNotes from "../art/columbian-notes.svg?no-inline";
 import scoreCounter from "../art/score-counter.svg?no-inline";
+import scoreMark from "../art/score-mark.svg?no-inline";
 
 type Point = readonly [number, number, number];
 type Face = { vertices: Point[]; light: number };
@@ -80,18 +83,29 @@ function points(vertices: Point[]) {
 export const SECURITY_PIECE_COLOR = "#33383d";
 const SHIELD =
   "M0 -18.6 L4.6 -16.7 V-13.3 C4.6 -10.8 2.5 -9.2 0 -8.2 C-2.5 -9.2 -4.6 -10.8 -4.6 -13.3 V-16.7 Z";
-export type PieceVariant = "gang" | "security";
+export type PieceVariant = "gang" | "security" | "special";
+/** How a card pack draws its own kind of influence. */
+export type PieceMark = { color: string; sign?: string; neutral?: boolean };
 // Separate the two cool seat colours on small, overlapping map pieces.
 const influenceColors: Partial<Record<number, string>> = {
   1: "#47bb60",
   2: "#3464df",
 };
-/** How an influence piece in a map slot looks: its seat colour, a gang or security. */
+/** How an influence piece in a map slot looks: its seat colour, a gang,
+ * security or a kind of a card pack. */
 export function influenceLook(
-  players: PlayerView["players"],
+  game: PlayerView,
   owner: string,
   slot: string,
-): { seat: number; variant?: PieceVariant } {
+): { seat: number; variant?: PieceVariant; mark?: PieceMark } {
+  const { players } = game;
+  const special = game.pieces?.[slot] && pieceAt(game, slot);
+  if (special)
+    return {
+      seat: players.find((p) => p.id === special.by)?.seat ?? 0,
+      variant: "special",
+      mark: special.piece,
+    };
   if (owner === SECURITY_PLAYER_ID) return { seat: -1, variant: "security" };
   return {
     seat: players.find((p) => p.id === owner)?.seat ?? 0,
@@ -107,6 +121,7 @@ export function TablePiece({
   y = 0,
   ghost = false,
   variant,
+  mark,
 }: {
   kind: "city" | "influence";
   seat: number;
@@ -114,12 +129,14 @@ export function TablePiece({
   y?: number;
   ghost?: boolean;
   variant?: PieceVariant;
+  mark?: PieceMark;
 }) {
   const city = kind === "city";
   const security = variant === "security";
   const coolSeat = !city && !variant ? influenceColors[seat] : undefined;
-  const color =
-    variant === "gang"
+  const color = mark
+    ? mark.color
+    : variant === "gang"
       ? "#9663b8"
       : security
         ? SECURITY_PIECE_COLOR
@@ -129,7 +146,7 @@ export function TablePiece({
       transform={`translate(${x} ${y})`}
       className={`table-piece piece-${kind} ${ghost ? "ghost-piece" : ""}`}
       pointerEvents="none"
-      data-seat={security ? undefined : seat}
+      data-seat={security || mark?.neutral ? undefined : seat}
       data-variant={variant}
     >
       <ellipse
@@ -143,7 +160,8 @@ export function TablePiece({
       <g className="piece-model">
         {city && (
           <image
-            href={assetUrl(`/assets/city-model-${seat}.svg`)}
+            href={cityModel(seat).src}
+            style={cityModel(seat).style}
             x="-40"
             y="-48"
             width="80"
@@ -162,7 +180,7 @@ export function TablePiece({
         ))}
         {!city && (
           <>
-            {variant === "gang" && (
+            {(variant === "gang" || (mark && !mark.neutral)) && (
               <path
                 d="M-12 -3 L-12 -20 L-4 -24 L-4 -7 Z"
                 fill={PLAYER_COLORS[seat]}
@@ -226,7 +244,7 @@ export function TablePiece({
             strokeWidth="2"
             paintOrder="stroke"
           >
-            {PLAYER_SYMBOLS[seat]}
+            {mark ? mark.sign : PLAYER_SYMBOLS[seat]}
           </text>
         )}
       </g>
@@ -285,10 +303,15 @@ export function ResourceToken({
   type: Resource;
   variant?: "printed" | "piece";
 }) {
-  const piece = variant === "piece" ? walletPieces[type] : undefined;
+  const piece =
+    variant === "piece"
+      ? walletPieces[type]
+      : type === "score"
+        ? scoreMark
+        : undefined;
   return (
     <img
-      className={`stock-token token-${type}${piece ? " wallet-piece" : ""}`}
+      className={`stock-token token-${type}${variant === "piece" && piece ? " wallet-piece" : ""}`}
       src={assetUrl(piece ?? `/assets/resource-${type}.webp`)}
       alt=""
       aria-hidden="true"

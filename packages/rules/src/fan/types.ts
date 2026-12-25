@@ -1,4 +1,5 @@
 import type { Pattern } from "../data.ts";
+import type { PaySwap } from "./swaps.ts";
 import type { OripathyRuntime } from "../oripathy-effects.ts";
 import type {
   CardBack,
@@ -8,15 +9,27 @@ import type {
   PlayerView,
   Persistent,
   Player,
+  Resource,
   Reward,
   Role,
   Step,
+  MapDef,
+  TableRules,
 } from "../types.ts";
 
 /** Engine functions a fan card may call. */
 export type FanApi = OripathyRuntime & {
+  /** The last round of this game, which a scenario may have changed. */
+  lastRound: (s: GameState) => number;
   regions: (s: GameState) => import("../types.ts").RegionStanding[];
   destinations: (s: GameState, id: string, from: string) => string[];
+  /** `piece` asks where one kind of special influence may go. */
+  emptySlots: (
+    s: GameState,
+    id: string,
+    targets?: string[],
+    mode?: { normal?: boolean; moving?: boolean; piece?: string },
+  ) => string[];
   canRetire: (r: string) => boolean;
   canPlayRole: (id: string, role: string, mode: string) => boolean;
   companyLimit: (c: string) => number;
@@ -26,7 +39,13 @@ export type FanApi = OripathyRuntime & {
   pattern: (id: string) => Pattern;
   facility: (id: string) => Facility;
   canDeclare: (p: Player, id: string) => boolean;
+  /** Whether a pattern has a special action this player could pay for. */
+  specialReady: (p: Player, id: string) => boolean;
   canDock: (s: GameState, id: string, node: string) => boolean;
+  /** Whether there is a place this player can pay the way to and explore. */
+  canExplore: (s: GameState, id: string) => boolean;
+  /** Whether the city could make a free move now. */
+  canMoveCity: (s: GameState, id: string) => boolean;
 
   recallable: (p: Player) => string[];
   enterpriseName: (company: string) => string;
@@ -36,6 +55,17 @@ export type FanApi = OripathyRuntime & {
   canMoveInfluence: (state: GameState, id: string) => boolean;
   roleCard: (id: string) => Pick<Role, "name" | "image"> | undefined;
   startingRole: (id: string) => boolean;
+  /** Whether a card keeps this player from using the role's tactic. */
+  tacticBanned: (p: Player, role: string) => boolean;
+  /** What an official company's unlocked level does. */
+  officialCompany: (
+    s: GameState,
+    id: string,
+    company: string,
+    level: number,
+  ) => Step[];
+  /** What an official company gives a player who reaches a level. */
+  officialReward: FanApi["officialCompany"];
 };
 
 export type FanContext = {
@@ -52,7 +82,19 @@ export type FanContext = {
 
 export type FanEvent =
   | { kind: "other-built"; actor: string; cell: string; cardId: string }
-  | { kind: "placed" | "built" | "triggered" | "removed" | "quick-used" }
+  | { kind: "built"; cell: string; cardId: string }
+  | { kind: "placed" | "triggered" | "removed" | "quick-used" }
+  /** One's own influence left the map; `marker`: a player marker came back. */
+  | {
+      kind: "lost";
+      slot: string;
+      actor: string | null;
+      marker: boolean;
+      /** Who did it with what and where, to put before a question. */
+      how: string;
+    }
+  /** The role for this round is covered; more may be covered beside it. */
+  | { kind: "covered"; role: string }
   | { kind: "upgraded"; count: number }
   | { kind: "role-used"; role: string };
 
@@ -77,6 +119,10 @@ export type FanPattern = {
   afterCityMove?: (ctx: FanContext & { markers: number }) => Step[];
   /** Shown beside each declarer when more markers make the action stronger. */
   declaredText?: (markers: number) => string;
+  /** Right after the pattern is declared. */
+  declared?: (ctx: FanContext) => Step[];
+  /** A level Ⅱ card whose special action goes together with a role. */
+  keepsRoles?: boolean;
 };
 
 export type FanFacility = {
@@ -93,9 +139,16 @@ export type FanFacility = {
    * facility the player has built, the core tower and buried ones included.
    */
   cost?: (cost: Reward, city: Facility[]) => Reward;
+  /** After the facility was used to declare a pattern. */
+  used?: (ctx: FanContext & { cell: string }) => Step[];
 };
 
 export type FanRole = {
+  /**
+   * Starts in the box and only comes from an effect. It is covered beside the
+   * role of the round, and goes back to the hand when it was not used.
+   */
+  extra?: boolean;
   details?: string[];
   canStrategy?: (ctx: FanContext) => boolean;
   canTactic?: (ctx: FanContext) => boolean;
@@ -116,7 +169,48 @@ export type FanRole = {
     cleanupText?: string;
     react?: (ctx: FanContext, event: FanEvent) => Step[];
     cityMove?: { oreDiscount: number; placeRoad: boolean };
+    /** Markers on it that may pay basic resources, at most so many at once. */
+    paysBasics?: number;
+    /** The next role is used on both sides, and this one leaves then. */
+    dual?: boolean;
   };
+};
+
+/** A kind of special influence; see pieces.ts. */
+export type FanPiece = {
+  label: string;
+  note?: string;
+  /** `#rrggbb`, the body of the piece on the map. */
+  color: string;
+  /** One letter on top of it. */
+  sign: string;
+  /** The most a player has on the map at once. */
+  cap: number;
+  /** Uses up a player marker instead of coming from a supply of its own. */
+  marker?: boolean;
+  /** Fills its slot for nobody. */
+  neutral?: boolean;
+  /** How many influence it counts for in its region. */
+  weight: number;
+  /** May be used whenever its owner places influence. */
+  offered?: (s: GameState, p: Player) => boolean;
+  /** Has to be used then. */
+  only?: (s: GameState, p: Player) => boolean;
+  /** Its owner harvests there without tolls. */
+  free?: (s: GameState, p: Player) => boolean;
+  /** Effects of others cannot remove, replace or move it. */
+  safe?: (s: GameState, p: Player) => boolean;
+  /** Nobody can move it. */
+  fixed?: (s: GameState, p: Player) => boolean;
+  /** More influence in every region with at least one. */
+  regionBonus?: (s: GameState, p: Player) => number;
+  /** What every region with at least one is worth more, for whoever wins it. */
+  regionPoints?: (s: GameState, p: Player) => number;
+  on?: (
+    ctx: FanContext,
+    event: "placed" | "moved" | "removed",
+    data: { slot: string; place: string; from?: string; actor: string | null },
+  ) => Step[];
 };
 
 export type PatternNote = {
@@ -172,14 +266,145 @@ export type FanCompany = {
   limit: (round: number) => number;
   decks: Record<number, { label: string; roles: FanRole[] }>;
   effects: Record<number, (ctx: FanContext) => Step[]>;
+  /** What reaching a level gives once, for levels without a deck. */
+  rewards?: Record<number, (ctx: FanContext) => Step[]>;
+};
+/** Moments of a round at which a scenario may do something. */
+export type TableMoment =
+  "round" | "covered" | "turn" | "reap" | "harvest" | "cleanup" | "end";
+export type TableEvent = {
+  id: string;
+  name: string;
+  tier: "green" | "yellow" | "red";
+  resource: Resource;
+  amount: number;
+  copies: number;
+  /** Only comes in with four players, or where cards would run short. */
+  fourOnly?: boolean;
+  image?: string;
+  /** The scenario's own resources gathered here with the printed one. */
+  goods?: Record<string, number>;
+  options: {
+    label: string;
+    cost?: Reward;
+    gain?: Reward;
+    /** Whether the player may pick it, besides being able to pay. */
+    open: (ctx: FanContext, node: string) => boolean;
+    then: (ctx: FanContext, node: string) => Step[];
+  }[];
+};
+export type TableAward = {
+  id: string;
+  name: string;
+  detail: string;
+  image?: string;
+  /** Stays with its owner after being taken. */
+  kept: boolean;
+  take: (ctx: FanContext) => Step[];
+  cleanup?: (ctx: FanContext) => Step[];
+  use?: {
+    label: string;
+    open: (ctx: FanContext) => boolean;
+    run: (ctx: FanContext) => Step[];
+  };
+  points?: (ctx: FanContext) => number;
+};
+/** A resource of the scenario's own, kept beside the six printed ones. */
+export type TableGood = {
+  id: string;
+  name: string;
+  color: string;
+  image?: string;
+  /** What everybody begins with. */
+  start: number;
+  /** The most one can hold. */
+  max: number;
+  /** How many make a point at the end; 0 scores nothing. */
+  rate: number;
+};
+/** Seats take turns joining the teams, so partners never sit side by side. */
+export type TableTeams = {
+  /** One team is everybody together, against the goal. */
+  count: number;
+  names: string[];
+  /** Adds the members up, or takes the one who has least. */
+  score: "sum" | "lowest";
+  goal?: { text: string; won: (ctx: FanContext) => boolean };
+  /** No toll on a partner's road. */
+  roads: boolean;
+  /** Effects cannot remove or replace a partner's influence. */
+  safe: boolean;
+  /** Partners' influence counts together in every region. */
+  regions: boolean;
+};
+/**
+ * What a scenario brings to the whole table. Its `ctx` speaks of the player
+ * an effect is about; its own steps are the module's, like any card's.
+ */
+export type FanScenario = {
+  rules?: TableRules;
+  /** Steps for one moment, for every player concerned, in turn order. */
+  at: (ctx: FanContext, moment: TableMoment) => Step[];
+  /** How often the player gathers this round; the table's rule if unsaid. */
+  harvests?: (ctx: FanContext) => number | undefined;
+  /** Why the game ends after this round, if it does. */
+  ends?: (ctx: FanContext) => string | undefined;
+  actions: {
+    id: string;
+    timing: "main" | "quick" | "free";
+    per: "turn" | "round" | "game";
+    limit: number;
+    label: (ctx: FanContext) => string;
+    open: (ctx: FanContext) => boolean;
+    run: (ctx: FanContext) => Step[];
+  }[];
+  scores: (ctx: FanContext) => Record<string, number>;
+  /** `only`: the official ones stay in the box. */
+  events?: { only: boolean; cards: TableEvent[] };
+  awards?: { only: boolean; cards: TableAward[] };
+  /** Boards of its own; the printed ones stay in the box then. */
+  maps?: MapDef[];
+  teams?: TableTeams;
+  goods?: TableGood[];
+  /** The scenario in words, for everybody at the table to read. */
+  notes: { title: string; name: string; text: string }[];
 };
 export type FanModule = {
+  /** Set for a scenario: rules of the table instead of a card. */
+  scenario?: FanScenario;
+  /** Official cards that stay in the box while this one is in the game. */
+  replaces?: string[];
+  /** Skills with a player marker of their own on the card. */
+  stamps?: {
+    label: string;
+    /** The note that is there while the marker lies on the card. */
+    key: string;
+    /** The note that is there once it was used. */
+    used: string;
+  }[];
+  /** Skills that wait until something has happened a number of times. */
+  counts?: { label: string; key: string; every: number }[];
+  /** Notes this module keeps on players, by name. */
+  zones?: Record<
+    string,
+    {
+      label?: string;
+      note?: string;
+      see?: "all" | "self";
+      /** Cleared when a round ends. */
+      round?: boolean;
+    }
+  >;
   company?: FanCompany;
+  /** Special influence this card brings, by name. */
+  pieces?: Record<string, FanPiece>;
   /** Id in the catalogue, packages/shared/fan-cards.ts. */
   id: string;
   patterns?: FanPattern[];
   /** Rhodes Island operatives. */
   roles?: FanRole[];
+  /** Roles that start in the box and only come from an effect. */
+  extras?: FanRole[];
   facilities?: FanFacility[];
   entrepreneurs?: string[];
   expert?: {
@@ -210,8 +435,15 @@ export type FanModule = {
       actor: Player,
       initial: FanApi["startingRole"],
     ) => string | undefined;
+    /** Actions of this entrepreneur that `actor` may take, by their id. */
+    guestActions?: (
+      s: GameState,
+      owner: Player,
+      actor: Player,
+    ) => { id: string; label: string; timing: "main" | "quick" | "free" }[];
     convertSpecial?: (
       p: Player,
+      s?: GameState,
     ) =>
       | { label: string; required: number; forced?: boolean; badge?: string }
       | undefined;
@@ -240,20 +472,60 @@ export type FanModule = {
         | "exclusiveCompany"
       >
     >;
-    tracksHarvest?: (p: Player) => boolean;
-    blocksTactic?: (p: Player, role: string) => boolean;
+    tracksHarvest?: (p: Player, s?: GameState) => boolean;
+    blocksTactic?: (p: Player, role: string, s?: GameState) => boolean;
     storedMarkers?: (p: Player, owner: string) => number;
+    /** Markers on the card from the start. */
+    startMarkers?: number;
+    /** One's own influence taken off the map may be kept on the card. */
+    keepsRemoved?: boolean;
     storedFacilities?: (p: Player) => string[];
     buildingSlot?: (
       p: Player,
+      s?: GameState,
     ) => ((id: string, color: Facility["color"]) => void) | undefined;
-    keepOnce?: (p: Player) => boolean;
+    keepOnce?: (p: Player, s?: GameState) => boolean;
+    /** Private facilities this entrepreneur starts with. */
+    plans?: (p: Player) => string[];
+    /** Building over a facility of one's own city. */
+    stack?: {
+      /** Whether `above` may be built on `below` now, the payment included. */
+      allowed: (
+        s: GameState,
+        p: Player,
+        above: Facility,
+        below: Facility,
+      ) => boolean;
+      /** Said beside the price, what it takes besides. */
+      note?: string;
+      /** What comes between paying and the construction itself. */
+      steps: (ctx: FanContext, construct: Step) => Step[];
+    };
+    /** Others may pay 1 金券 in place of one basic resource when building. */
+    subsidy?: (p: Player, s: GameState) => boolean;
+    /** Other ways to pay for a facility that `buyer` has now. */
+    swaps?: (
+      owner: Player,
+      s: GameState,
+      buyer: string,
+      /** Left out where only their being there matters. */
+      facility?: string,
+    ) => PaySwap[];
     blocksCity?: (s: GameState, p: Player, node: string) => boolean;
-    scoreOther?: (owner: Player, actor: Player) => Record<string, number>;
+    /** How much more influence the own city counts for in its region. */
+    cityInfluence?: (p: Player, s: GameState) => number;
+    /** Controls a region shared for the most influence, for 2 points less. */
+    winsTies?: (p: Player, s: GameState) => boolean;
+    scoreOther?: (
+      owner: Player,
+      actor: Player,
+      s?: GameState,
+    ) => Record<string, number>;
     score?: (p: Player, s: GameState, api: FanApi) => Record<string, number>;
     scoreOverride?: (
       p: Player,
       round: number,
+      s?: GameState,
     ) => ((delta: number, stock: number) => string) | undefined;
     attached?: FanRole[];
     /** 附属牌单独循环，回合开始时不阻止普通角色回收。 */

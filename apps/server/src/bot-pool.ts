@@ -4,6 +4,7 @@ import type {
   BotMemory,
   BotProfile,
 } from "../../../packages/rules/src/bot-personas.ts";
+import type { ModuleDef } from "../../../packages/rules/src/mods/compile.ts";
 import type { GameState } from "../../../packages/rules/src/types.ts";
 
 export type BotRequest = {
@@ -12,6 +13,8 @@ export type BotRequest = {
   profile: BotProfile;
   memory?: BotMemory;
   roomId: string;
+  /** Card packs in this game; every worker has card tables of its own. */
+  packs?: { hash: string; cards: ModuleDef[] }[];
 };
 export type BotPlan = ReturnType<typeof planBotTurn>;
 export type BotExecutor = {

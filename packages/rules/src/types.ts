@@ -43,7 +43,12 @@ export type Decision = {
 /** Private, persisted choices. Only readiness and the viewer's decision are sent. */
 export type ParallelPhase = {
   id: string;
-  kind: "select-role" | "harvest";
+  /** "together" is a question a scenario puts to several at once. */
+  kind: "select-role" | "harvest" | "together";
+  /** For "together": what it is about, and what goes on with the answers. */
+  title?: string;
+  then?: Step;
+  as?: string;
   order: string[];
   players: Record<
     string,
@@ -53,6 +58,7 @@ export type ParallelPhase = {
       decision: Decision | null;
       queue: Step[];
       effects: Step[];
+      answer?: unknown;
     }
   >;
 };
@@ -96,6 +102,13 @@ export type NodeDef = {
   x: number;
   y: number;
   slots: number;
+  /** What beginning here gives, on a map of a scenario's own. */
+  start?: NodeStart;
+};
+export type NodeStart = {
+  gain?: Reward;
+  /** Nobody may begin here in games of this many players. */
+  closed?: number[];
 };
 export type RoadDef = {
   id: string;
@@ -105,12 +118,78 @@ export type RoadDef = {
   y: number;
   slots: number;
 };
-export type BoardDef = { nodes: NodeDef[]; roads: RoadDef[]; image: string };
+export type BoardDef = {
+  nodes: NodeDef[];
+  roads: RoadDef[];
+  image: string;
+  /** Set for a map of a scenario's own. */
+  own?: boolean;
+};
+export type MapPoint = [number, number];
+/** Exactly where a place is drawn; its usual shape stands around x, y. */
+export type SiteShape = {
+  frame: { x: number; y: number; w: number; h: number };
+  resource?: { x: number; y: number; w: number; h: number };
+  slots: { x: number; y: number }[];
+};
+export type MapNode = Omit<NodeDef, "region"> & { shape?: SiteShape };
+export type MapRoad = Omit<RoadDef, "region"> & {
+  shape?: SiteShape;
+  /** The way from each place to the toll box, where it is not straight. */
+  paths?: Record<string, MapPoint[]>;
+};
+/** A piece of scenery; only for the eye. */
+export type MapProp = {
+  kind: string;
+  /** The picture of a piece of the author's own, of the kind `own`. */
+  image?: string;
+  /** Which of the pictures of its kind; the first if none. */
+  look?: number;
+  x: number;
+  y: number;
+  /** In hundredths of its usual size. */
+  size?: number;
+  /** In degrees, clockwise. */
+  turn?: number;
+  flip?: boolean;
+};
+/** A map of a scenario's own. The letter of a place's id is its region. */
+export type MapDef = {
+  /** The player counts it is for. */
+  seats: number[];
+  name?: string;
+  /** The picture below, over the whole 1000 × 1000 the places stand on. */
+  image?: string;
+  /** The picture already shows the places and roads. */
+  printed?: boolean;
+  view?: { x: number; y: number; w: number; h: number };
+  regions?: Record<string, { name?: string; color?: string; ground?: string }>;
+  /** The ground beyond the places, such as a sea; land everywhere if none. */
+  around?: string;
+  /** Another shape for the coasts and borders between grounds. */
+  grain?: number;
+  /** What the board is cut out to; all of the view if none. */
+  edge?: string;
+  /** How much stands about on the ground by itself, from 1 to 3. */
+  decor?: number;
+  /** The kinds that do; what nature grows on each ground if none. */
+  grows?: string[];
+  /** Another way to scatter them. */
+  scatter?: number;
+  /** Scenery the author put somewhere. */
+  props?: MapProp[];
+  nodes: MapNode[];
+  roads: MapRoad[];
+  /** The outline of the dust over the red places; drawn around them if none. */
+  fog?: string;
+};
 export type Site = {
   resource: Resource | null;
   amount: number;
   slots: (string | null)[];
   publicRoad?: boolean;
+  /** A scenario's own resources gathered here on top, by id. */
+  goods?: Record<string, number>;
 };
 export type Built = { cardId: string; used: boolean; layers?: Built[] };
 export type PatternClaim = {
@@ -198,6 +277,14 @@ export type Player = {
     quick?: boolean;
   };
   fanCityRemovals?: number;
+  /** Uses of a scenario's own actions, by how long they count. */
+  scriptUses?: Partial<
+    Record<"turn" | "round" | "game", Record<string, number>>
+  >;
+  /** A scenario's own resources, by id. */
+  goods?: Record<string, number>;
+  /** Notes kept by card packs, by module and name. */
+  fanState?: Record<string, Record<string, unknown>>;
   oripathy?: {
     entrepreneur: string | null;
     dilemmas: {
@@ -240,6 +327,8 @@ export type GameEvent = {
   visibility?: string[];
   /** The phase the entry was written in; absent in older saves. */
   phase?: GameState["phase"];
+  /** The phase of a scenario's own it was written in, by name. */
+  stage?: string;
   /** In the action phase, which of the round's two turns: 1 or 2. */
   lap?: number;
   /**
@@ -253,17 +342,68 @@ export type GameEvent = {
    * older saves.
    */
   answer?: number;
+  /** A card pack's sound to play with the entry, as `<pack>/<name>`. */
+  sound?: string;
 };
 export type ScoreLine = {
   playerId: string;
   ongoing: number;
   expert?: Record<string, number>;
+  /** The scenario's own score items, by name. */
+  script?: Record<string, number>;
   regions: Record<string, number>;
   resources: Reward;
   total: number;
 };
+/** Five and six only on a scenario's own map. */
+export type SeatCount = 2 | 3 | 4 | 5 | 6;
+/** What a table plays differently from the printed rules; see scenario.ts. */
+export type TableRules = {
+  rounds?: number;
+  /** Turns each player takes in a round. */
+  laps?: number;
+  tokens?: number;
+  /** Facilities laid out for sale. */
+  supply?: number;
+  /** 源石 paid for moving the city as a main action. */
+  cityCost?: number;
+  /** 金券 paid for a road that is not one's own. */
+  toll?: number;
+  /** How often everybody gathers in a round; 0 leaves the harvest out. */
+  harvests?: number;
+  /** The rounds the four dilemmas are chosen in; 0 leaves one out. */
+  dilemmas?: [number, number, number, number];
+  /** Level 1 and level 2 city patterns in play with the expansion. */
+  patterns?: [number, number];
+  /** Starting 金券 by player count, in turn order. */
+  funds?: Partial<Record<SeatCount, number[]>>;
+  /** The round the red zone opens in, by player count. */
+  redZone?: Partial<Record<SeatCount, number>>;
+  /** Official cards that stay in the box. */
+  banned?: string[];
+  /** How many of a resource make a point at the end; 0 scores nothing. */
+  rates?: Partial<Record<ScoredResource, number>>;
+  /** Points for the most influence in a region, by region. */
+  regionPoints?: Record<string, number>;
+  /** What a tie for the most gives: nobody, everyone tied, or half each. */
+  ties?: "none" | "all" | "half";
+  /** What decides between equal totals, first to last. */
+  tieBreak?: TieBreak[];
+};
+export type ScoredResource = "rock" | "ore" | "iron" | "prime" | "cash";
+export type TieBreak = ScoredResource | "facilities" | "claims" | "influence";
 export type GameState = {
+  /** Absent in games played by the printed rules. */
+  rules?: TableRules;
+  /** The card pack module whose scenario this table plays; see fan/script.ts. */
+  script?: string;
+  /** A phase of the scenario's own while it runs, beside the printed one. */
+  stage?: { name: string; note?: string; lap: number; passed: string[] };
   regionWarnings?: { region: string; owner: string; role: string }[];
+  /** Where cards have put a figure of their own on the map. */
+  placeMarks?: { place: string; owner: string; role: string }[];
+  /** Official cards left in the box because a fan card takes their place. */
+  replacedCards?: string[];
   rulesVersion: string;
   expansion: boolean;
   trackFanCityRemovals?: boolean;
@@ -340,6 +480,12 @@ export type GameState = {
    * 「意义」 counted his own 启示 as an opponent's. Never saved.
    */
   legacyFan?: boolean;
+  /**
+   * Set only while replaying commands recorded before "v0.34-settle", when a
+   * command or a placement could use a removed marker whose place had not been
+   * chosen yet. Never saved.
+   */
+  legacySettle?: boolean;
   /** Replay commands recorded before the 0.32.1 card corrections. */
   legacyCards032?: boolean;
   /**
@@ -347,11 +493,20 @@ export type GameState = {
    * 1B first, then also 银灰's 制衡战略. Only 艾格尼丝's 5B and 1B were left.
    */
   settled032?: "pioneer" | "silverash";
+  /**
+   * Set only while replaying a game in which someone stepped back: until
+   * v0.34.0 a covered card just turned up could be taken back too. Never saved.
+   */
+  legacyReveal?: boolean;
   /** Replay commands recorded while the second seat had to place at setup. */
   legacySecondSeat?: boolean;
   players: Player[];
   board: BoardDef;
   sites: Record<string, Site>;
+  /** Kinds of special influence cards may put on this map; see fan/pieces.ts. */
+  pieceKinds?: string[];
+  /** Slots with a special piece: its kind, and whose it is or who placed it. */
+  pieces?: Record<string, { kind: string; by: string }>;
   market: string[];
   facilityDeck: string[];
   extensions: string[];
@@ -377,6 +532,8 @@ export type GameState = {
   firstOverride: number | null;
   finalScores: ScoreLine[];
   winners: string[];
+  /** How a game played against the scenario's goal, not each other, ended. */
+  outcome?: { won: boolean; text: string };
 };
 export type Command = {
   type:
@@ -452,6 +609,8 @@ export type RegionStanding = {
     detail?: {
       sites: string[];
       gang: string[];
+      /** Special pieces of card packs among those, by name. */
+      pieces?: { site: string; label: string }[];
       city: string | null;
       bonuses: { name: string; value: number }[];
     };
@@ -460,7 +619,9 @@ export type RegionStanding = {
   leaders: string[];
   /** Who scores the region now: the sole leader, or a tie-breaker. */
   winner: string | null;
-  /** What the winner would score at the end, as things stand. */
+  /** Who shares the points of a tie, where the table's rules give any. */
+  shared?: string[];
+  /** What the winner, or each one sharing, would score at the end, as things stand. */
   points: number;
 };
 /** The back of a face-down role card: which of the three decks it came from. */
@@ -486,6 +647,7 @@ export type PlayerView = Omit<
   parallel?: {
     id: string;
     kind: ParallelPhase["kind"];
+    title?: string;
     participants: string[];
     ready: string[];
     /** Scoped to this player's pending choice, unchanged by other submissions. */
@@ -507,6 +669,8 @@ export type PlayerView = Omit<
       })
     | null;
   me: string;
+  /** Pieces to choose from when this seat places influence, if not only one. */
+  placing?: { label: string; left: number }[];
   actions: LegalAction[];
   deckCounts: { facility: number; operatives: number };
   /** Influence by region and who would score it, from public pieces. */

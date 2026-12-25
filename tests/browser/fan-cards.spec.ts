@@ -23,7 +23,7 @@ test("空注册表下只能查看同人牌面，不能选卡或开启扩展", as
   expect(await toggle.isChecked()).toBe(before);
 });
 
-test("应用同人：五类分开挑选，选择显示在许可上并随房间保存", async ({
+test("应用同人：各类分开挑选，选择显示在许可上并随房间保存", async ({
   page,
 }, info) => {
   test.setTimeout(90000);
@@ -31,7 +31,7 @@ test("应用同人：五类分开挑选，选择显示在许可上并随房间�
   await openHomeLobby(page);
   const entry = page.getByRole("button", { name: /应用同人/ });
   await expect(entry).toContainText(
-    "挑选同人企业家、合作企业、角色、设施与城市样式",
+    "挑选同人企业家、合作企业、角色、设施、城市样式与剧本",
   );
   await entry.click();
   const dialog = page.getByRole("dialog", { name: "应用同人" });
@@ -42,6 +42,7 @@ test("应用同人：五类分开挑选，选择显示在许可上并随房间�
     /角色\s*0 \/ 11/,
     /设施\s*0 \/ 6/,
     /城市样式\s*0 \/ 6/,
+    /剧本\s*0 \/ 0/,
   ]);
   const shot = (name: string) =>
     page.screenshot({

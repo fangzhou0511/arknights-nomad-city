@@ -1,4 +1,5 @@
 import {
+  isExtraRole,
   companyRole,
   fanRoleDetails,
   attachedExpert,
@@ -54,7 +55,7 @@ export function RoleHand({
   };
 }) {
   const me = game.players.find((p) => p.id === game.me)!;
-  const selectedFlow = !!me.selected?.startsWith("o-flow-");
+  const selectedFlow = !!me.selected && isExtraRole(me.selected);
   const roleLink = game.actions.some((a) => a.command.type === "role");
   const flowLink = game.actions.some((a) =>
     a.command.mode?.startsWith("flow|"),
@@ -69,7 +70,7 @@ export function RoleHand({
   // are fanned out.
   const coverFlow = picking && game.decision?.kind === "o:cover-flow";
   const cards = coverFlow
-    ? me.hand.filter((id) => id.startsWith("o-flow-"))
+    ? me.hand.filter((id) => isExtraRole(id))
     : trim
       ? me.hand.filter((id) =>
           game.actions.some((a) => a.command.optionId === id),
@@ -501,9 +502,7 @@ export function RoleHand({
         // corner, each a card back with its name; a click shows the card.
         <div
           className="selected-role-summary"
-          data-hats={
-            me.coveredFlows?.some((r) => !r.startsWith("o-flow-")) || undefined
-          }
+          data-hats={me.coveredFlows?.some((r) => !isExtraRole(r)) || undefined}
         >
           {me.selected && (
             // A Flow covered as the round's role looks like the extra Flow

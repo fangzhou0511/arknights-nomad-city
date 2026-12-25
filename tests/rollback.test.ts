@@ -99,6 +99,33 @@ describe("返回行动选择", () => {
     );
   });
 
+  it("以前撤回过亮牌的对局，照样能一步步回看", () => {
+    let s = createGame(SEATS, { seed: 1 });
+    for (let n = 0; s.phase !== "actions" || s.decision; n++) {
+      expect(n).toBeLessThan(300);
+      const options = s.decision!.options;
+      s = choose(s, options[1 % options.length].id);
+    }
+    const me = s.players[s.active].id;
+    const rows: HistoryRow[] = [{ seq: 1, ...snapshotRow("start", s) }];
+    const states = [s];
+    // As the rules stood then: a card turned up could be taken back.
+    for (const command of [
+      { type: "role", mode: "strategy" },
+      undo,
+      { type: "main", action: "build" },
+    ] as Command[]) {
+      const next = applyCommand({ ...s, legacyReveal: true }, me, command);
+      delete next.legacyReveal;
+      for (const row of commandRows(s, next, me, command))
+        rows.push({ seq: rows.length + 1, ...row });
+      states.push((s = next));
+    }
+    expect(s.players[s.active].revealed).toBe(false);
+    for (const then of [states[2], states[3]])
+      expect(board(rebuild(rows, s, then.log.length)!)).toEqual(board(then));
+  });
+
   it("调度还没挪动时可以返回，挪过一枚就不能了", () => {
     const { s, me } = table();
     // One piece to move about, with room beside it.

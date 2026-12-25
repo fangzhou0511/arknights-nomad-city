@@ -33,6 +33,8 @@ import { PlayerResourceStrip, ResourceStock } from "./ResourceStock.tsx";
 import { MarkerBox } from "./MarkerBox.tsx";
 import { ResourceScoreTip } from "./ResourceScoreTip.tsx";
 import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
+import { GoodsStrip, TeamChip, TeamScores } from "./ScriptParts.tsx";
+import { parallelWords } from "../parallel-words.ts";
 import { RoleSlot } from "./CoveredBacks.tsx";
 import {
   BlueprintPopover,
@@ -158,7 +160,11 @@ export function TableDashboard({
     <>
       {markerTip.tip}
       {dilemmaTip.tip}
-      <ResourceScoreTip player={me} players={game.players.length}>
+      <ResourceScoreTip
+        player={me}
+        players={game.players.length}
+        rules={game.rules}
+      >
         <div className="section-label">
           <h2>资源储备</h2>
           <MarkerBox key={me.id} count={me.availableMarkers} seat={me.seat} />
@@ -169,15 +175,12 @@ export function TableDashboard({
           focus={resourceFocus}
           onFocus={onResourceFocus}
         />
+        <GoodsStrip game={game} id={me.id} names />
       </ResourceScoreTip>
       <section className="player-panel">
         <div className="section-label">
           <h2>
-            {game.parallel
-              ? game.parallel.kind === "select-role"
-                ? "角色盖放"
-                : "采集规划"
-              : "企业家"}
+            {game.parallel ? parallelWords(game.parallel).heading : "企业家"}
           </h2>
           <span
             className={game.parallel ? "parallel-progress" : undefined}
@@ -188,6 +191,7 @@ export function TableDashboard({
               : `${game.players.length} 席`}
           </span>
         </div>
+        <TeamScores game={game} />
         {game.players.map((p) => (
           <button
             key={p.id}
@@ -215,6 +219,7 @@ export function TableDashboard({
               <strong>
                 {p.name}
                 {p.id === game.me && <small> · 你</small>}
+                <TeamChip game={game} id={p.id} />
               </strong>
               <small
                 className={
@@ -234,20 +239,20 @@ export function TableDashboard({
                   ? game.parallel.ready.includes(p.id)
                     ? game.parallel.kind === "select-role"
                       ? facts("✓ 已盖放", `手牌 ${p.handCount}`)
-                      : "✓ 已确认方案"
+                      : game.parallel.kind === "harvest"
+                        ? "✓ 已确认方案"
+                        : "✓ 已选好"
                     : connectedIds && !connectedIds.includes(p.id)
                       ? "离线 · 等待返回"
-                      : game.parallel.kind === "select-role"
-                        ? "选牌中…"
-                        : "规划路线与路费…"
+                      : parallelWords(game.parallel).busy
                   : facts(
                       `可用标记 ${p.availableMarkers}`,
                       `手牌 ${p.handCount}`,
                     )}
               </small>
-              {specialMarkers(p).length > 0 && (
+              {specialMarkers(p, game).length > 0 && (
                 <small className="entrepreneur-special">
-                  {specialMarkers(p).map((m) =>
+                  {specialMarkers(p, game).map((m) =>
                     m.pop ? (
                       <span
                         key={m.label}
@@ -448,6 +453,7 @@ export function TableDashboard({
               <small>分</small>
             </span>
             <PlayerResourceStrip wallet={p.wallet} />
+            <GoodsStrip game={game} id={p.id} />
           </button>
         ))}
         {dilemma && (

@@ -97,7 +97,8 @@ export const theresa: FanModule = {
       const effect = player.persistent.find(
         (entry) => entry.roleId === ROLE_ID,
       );
-      if (!effect || effect.markers < 3 || state.round >= 8) return;
+      if (!effect || effect.markers < 3 || state.round >= api.lastRound(state))
+        return;
       api.decide(
         state,
         id,

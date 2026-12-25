@@ -1,22 +1,21 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { RESOURCE_NAMES } from "../../../../packages/rules/src/data.ts";
+import {
+  OFFICIAL_NUMBERS,
+  RESOURCE_NAMES,
+} from "../../../../packages/rules/src/data.ts";
 import {
   resourceScoring,
   type ResourceRate,
 } from "../../../../packages/rules/src/engine.ts";
-import type { PlayerView } from "../../../../packages/rules/src/types.ts";
+import type {
+  PlayerView,
+  TableRules,
+} from "../../../../packages/rules/src/types.ts";
 import { ResourceToken } from "./TablePieces.tsx";
 
 type ViewPlayer = PlayerView["players"][number];
 
-const BASE: Record<ResourceRate["resource"], number | null> = {
-  rock: 9,
-  ore: 8,
-  iron: 6,
-  prime: 1,
-  cash: null,
-};
 const rule = (resource: ResourceRate["resource"], per: number | null) =>
   per === null
     ? `${RESOURCE_NAMES[resource]}不计分`
@@ -35,10 +34,12 @@ const ruleText = (
 export function ResourceScoreTip({
   player,
   players,
+  rules,
   children,
 }: {
   player: ViewPlayer;
   players: number;
+  rules?: TableRules;
   children: ReactNode;
 }) {
   const anchor = useRef<HTMLElement>(null);
@@ -59,12 +60,13 @@ export function ResourceScoreTip({
     const top = Math.max(8, Math.min(a.top, window.innerHeight - t.height - 8));
     setPlace({ left, top });
   }, [open]);
-  const rates = resourceScoring(player, players);
+  const rates = resourceScoring(player, players, rules);
+  const usual = { ...OFFICIAL_NUMBERS.rates, ...rules?.rates };
   const base = rates.map((r) => ({
     resource: r.resource,
-    per: BASE[r.resource],
+    per: usual[r.resource] || null,
   }));
-  const own = rates.some((r) => r.per !== BASE[r.resource]);
+  const own = rates.some((r, i) => r.per !== base[i].per);
   const stacks =
     rates.find((r) => r.resource === "iron")!.have - player.wallet.iron;
   const total = rates.reduce((n, r) => n + r.points, 0);

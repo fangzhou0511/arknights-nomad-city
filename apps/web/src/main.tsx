@@ -10,7 +10,14 @@ import {
 } from "./components/ExpeditionEntry.tsx";
 import { LobbyWindow } from "./components/LobbyWindow.tsx";
 import { FanCardWindow } from "./components/FanCardWindow.tsx";
+import { RulesWindow } from "./components/RulesWindow.tsx";
+import {
+  seatsOf,
+  tableShortages,
+  type Scenario,
+} from "../../../packages/rules/src/scenario.ts";
 import { fanAllowed, fanMode } from "../../../packages/shared/fan-cards.ts";
+import { TableChanges } from "./components/ScriptParts.tsx";
 import { useMatchmaking } from "./useMatchmaking.ts";
 import { lobbyRequest } from "./lobby-api.ts";
 import {
@@ -19,9 +26,12 @@ import {
   type PlayerCount,
 } from "../../../packages/shared/lobby.ts";
 import type { RoomView } from "./network.ts";
+import { AskWindow } from "./components/Ask.tsx";
 import { Modal } from "./components/Modal.tsx";
 import type { GuideMode } from "./components/HelpCenter.tsx";
 import { usePracticeRoute } from "./usePracticeRoute.ts";
+import { useMakerRoute } from "./useMakerRoute.ts";
+import { loadMyPacks, sharePacks } from "./card-packs.ts";
 import { PRACTICE_LESSONS } from "./practice-meta.ts";
 import { SceneMotion, buttonFeedback } from "./components/SceneMotion.tsx";
 import { EntryBootstrap } from "./components/EntryBootstrap.tsx";
@@ -74,6 +84,7 @@ import "./brass-console.css";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 const GameRoom = React.lazy(() => import("./GameRoom.tsx"));
 const PracticeTable = React.lazy(() => import("./PracticeTable.tsx"));
+const Creator = React.lazy(() => import("./creator/Creator.tsx"));
 const HelpCenter = React.lazy(() =>
   import("./components/HelpCenter.tsx").then(({ HelpCenter }) => ({
     default: HelpCenter,
@@ -121,6 +132,8 @@ function App() {
     if (!code) restoreDefaults();
   }, [code]);
   const [fanWindow, setFanWindow] = useState(false);
+  const [scenario, setScenario] = useState<Scenario | null>(null);
+  const [rulesWindow, setRulesWindow] = useState(false);
   /** Switching an expansion off also drops the fan cards that need it. */
   function setMode(mode: {
     expansion: boolean;
@@ -134,6 +147,11 @@ function App() {
   }
   const [isPublic, setPublic] = useState(false);
   const [targetPlayers, setPlayers] = useState<PlayerCount>(null);
+  // Leaving a scenario for six behind leaves its number of players as well.
+  useEffect(() => {
+    if (targetPlayers && !seatsOf(fanCards).includes(targetPlayers))
+      setPlayers(null);
+  }, [fanCards]);
   const [discovery, setDiscovery] = useState<"match" | "rooms" | null>(null);
   const [entryError, setEntryError] = useState("");
   // A started game this browser has no seat in: offer to take one back.
@@ -206,9 +224,12 @@ function App() {
     setRoomOverview(false);
   }
   const practice = usePracticeRoute();
+  const maker = useMakerRoute(() => restoreDefaults());
   const activeRoom = net.room?.id === code ? net.room : null;
   const playing =
-    practice.active || !!(code && token && activeRoom?.game && !roomOverview);
+    practice.active ||
+    maker.table ||
+    !!(code && token && activeRoom?.game && !roomOverview);
   useEffect(() => {
     const listener = () => {
       const id = currentCode();
@@ -222,6 +243,11 @@ function App() {
     window.addEventListener("popstate", listener);
     return () => window.removeEventListener("popstate", listener);
   }, []);
+  const shortOf = tableShortages(
+    scenario?.rules,
+    { expansion, oripathy, expert, fanCards },
+    targetPlayers,
+  );
   async function enter(join: boolean) {
     setLoading(true);
     setEntryError("");
@@ -245,6 +271,7 @@ function App() {
             "自选 · " + new Date().toLocaleString("zh-CN", { hour12: false }),
           cards: fanCards,
         });
+      if (!join) await sharePacks(fanCards);
       const response = await fetch(
         join ? `/api/rooms/${id}/join` : "/api/rooms",
         {
@@ -258,6 +285,7 @@ function App() {
             pendingRulings,
             installed: installed(),
             fanCards,
+            ...(scenario && !join ? { scenario } : {}),
             isPublic,
             targetPlayers,
           }),
@@ -320,7 +348,7 @@ function App() {
   }
   return (
     <div
-      className={`app-shell ${playing ? "playing-table" : "expedition-shell"} ${display.phone ? "phone-layout" : ""}`}
+      className={`app-shell ${playing ? "playing-table" : "expedition-shell"} ${display.phone ? "phone-layout" : ""} ${maker.active && !maker.table ? "making-cards" : ""}`}
       style={
         display.phone
           ? ({ "--app-height": `${display.height}px` } as React.CSSProperties)
@@ -428,6 +456,22 @@ function App() {
             />
           </React.Suspense>
         </ErrorBoundary>
+      ) : maker.active ? (
+        <ErrorBoundary label="创作台">
+          <React.Suspense
+            fallback={
+              <main className="connection-screen" role="status">
+                正在打开创作台…
+              </main>
+            }
+          >
+            <Creator
+              phone={display.phone}
+              onExit={maker.exit}
+              onTable={maker.setTable}
+            />
+          </React.Suspense>
+        </ErrorBoundary>
       ) : !code || !token ? (
         <ExpeditionEntry
           onDefaults={restoreDefaults}
@@ -444,6 +488,9 @@ function App() {
           onPendingRulings={setPendingRulings}
           fanCards={fanCards}
           onFanCards={() => setFanWindow(true)}
+          scenario={scenario}
+          scenarioProblem={shortOf[0]}
+          onScenario={() => setRulesWindow(true)}
           isPublic={isPublic}
           targetPlayers={targetPlayers}
           onPublic={setPublic}
@@ -475,7 +522,7 @@ function App() {
           onHome={home}
           onGuide={() => setGuide("tutorial")}
           onPractice={() => practice.start()}
-          paused={!!guide || help || audioSettings || fanWindow}
+          paused={!!guide || help || audioSettings || fanWindow || rulesWindow}
         />
       ) : activeRoom ? (
         <ErrorBoundary key={code} label="联机棋桌">
@@ -512,6 +559,16 @@ function App() {
           onClose={() => setDiscovery(null)}
         />
       )}
+      {rulesWindow && (
+        <RulesWindow
+          scenario={scenario}
+          mode={{ expansion, oripathy, expert, fanCards }}
+          players={targetPlayers}
+          problems={shortOf}
+          onChange={setScenario}
+          onClose={() => setRulesWindow(false)}
+        />
+      )}
       {fanWindow && (
         <FanCardWindow
           selected={fanCards}
@@ -546,6 +603,7 @@ function App() {
       {help && (
         <Modal title="拓荒规则速览" onClose={() => setHelp(false)}>
           <div className="rule-summary">
+            <TableChanges game={activeRoom?.game} />
             <p>
               全局 8
               回合。每回合盖放一张角色牌，依次进行两轮主要行动，再采集资源与收尾。先手可连续使用角色的策略与计谋，其他玩家选择其一。
@@ -626,15 +684,23 @@ function App() {
           <AudioSettings />
         </Modal>
       )}
+      <AskWindow />
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <ErrorBoundary label="游戏界面">
-      <EntryBootstrap>
-        <App />
-      </EntryBootstrap>
-    </ErrorBoundary>
-  </React.StrictMode>,
-);
+const start = () =>
+  createRoot(document.getElementById("root")!).render(
+    <React.StrictMode>
+      <ErrorBoundary label="游戏界面">
+        <EntryBootstrap>
+          <App />
+        </EntryBootstrap>
+      </ErrorBoundary>
+    </React.StrictMode>,
+  );
+// The workshop's own card packs come first, for the lists to know them; a
+// browser that keeps none, or takes too long, still opens the game.
+void Promise.race([
+  loadMyPacks().catch((error) => console.error("卡包读取失败", error)),
+  new Promise((done) => setTimeout(done, 4000)),
+]).then(start);

@@ -1,6 +1,7 @@
 import { ENTERPRISE_TEXT } from "./data.ts";
 import { DEFAULT_WEIGHTS } from "./bot-weights.ts";
 import { rhineGain, labWorthAt } from "./bot-choices.ts";
+import { pace, roundsLeft } from "./bot-pace.ts";
 import { buildNeeds, valuableOffers } from "./bot-traits.ts";
 import type { PlayerView, Resource } from "./types.ts";
 
@@ -226,7 +227,7 @@ export function effectWorth(
         worth = optional(view, { cash: 4 }, 3, value);
         break;
       case "rim:4":
-        worth = Math.max(0, (view.round >= 7 ? 9 : 7) - point);
+        worth = Math.max(0, (pace(view) >= 7 ? 9 : 7) - point);
         break;
     }
   if (worth === undefined)
@@ -282,7 +283,7 @@ function bestAt(
 
 /** Effects the seat can still expect to fire this game. */
 function triggersLeft(view: PlayerView) {
-  return Math.max(0.5, (9 - view.round) * 0.5);
+  return Math.max(0.5, roundsLeft(view) * 0.5);
 }
 
 /**

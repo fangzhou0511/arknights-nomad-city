@@ -205,7 +205,7 @@ function BuildPicker({
   const source = (id: string) => {
     const holder = player.persistent.find((v) => v.stash.includes(id));
     if (holder) return `${ROLE_BY_ID[holder.roleId]?.name ?? "角色"}暂存`;
-    if (player.oripathy?.blueprint.includes(id)) return "马丁 · 私有图纸";
+    if (player.oripathy?.blueprint.includes(id)) return "自己的图纸";
     return "";
   };
   return (
@@ -927,7 +927,7 @@ export function ActionComposer({
                           : "选择主要行动，也可以先发动角色能力。"}
         </p>
         {!decision && <DeclareBlocked game={game} />}
-        {showsWallet && <OwnWallet wallet={me.wallet} />}
+        {showsWallet && <OwnWallet wallet={me.wallet} game={game} />}
         {selected &&
           !isBuild &&
           !isExtend &&

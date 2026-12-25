@@ -10,8 +10,8 @@ import { assetUrl } from "../resource-media.ts";
 /** Journals for role effects that display a die. */
 const DICE_ROLES = {
   "o-ceobe": { pattern: /^刻俄柏掷出 (\d)$/, side: "tactic" },
-  ...FAN_DICE_ROLES,
 } as const;
+const diceRoles = () => ({ ...DICE_ROLES, ...FAN_DICE_ROLES });
 
 export type DiceRoll = {
   seq: number;
@@ -25,7 +25,7 @@ export type DiceRoll = {
 /** Every die rolled for a role, read from the public journal. */
 export function diceRolls(game: PlayerView): DiceRoll[] {
   return game.log.flatMap((e) =>
-    Object.entries(DICE_ROLES).flatMap(([role, { pattern, side }]) => {
+    Object.entries(diceRoles()).flatMap(([role, { pattern, side }]) => {
       const m = e.actor ? pattern.exec(e.text) : null;
       return m
         ? [

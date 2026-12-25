@@ -2,7 +2,10 @@ import { DatabaseSync, backup } from "node:sqlite";
 import { mkdirSync, readdirSync, unlinkSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { GameState } from "../../../packages/rules/src/types.ts";
+import type { Scenario } from "../../../packages/rules/src/scenario.ts";
 import type { HistoryRow } from "./history.ts";
+import { PackShelf } from "./packs.ts";
+import { chosenScenario } from "../../../packages/shared/fan-cards.ts";
 import type {
   BotMemory,
   BotProfile,
@@ -34,6 +37,8 @@ export type Room = {
   pendingRulings?: boolean;
   /** Fan-made cards the host chose; see packages/shared/fan-cards.ts. */
   fanCards?: string[];
+  /** What this table plays differently from the printed rules. */
+  scenario?: Pick<Scenario, "name" | "rules">;
   /** Missing fields in existing invitation rooms remain private/unrestricted. */
   isPublic?: boolean;
   targetPlayers?: PlayerCount;
@@ -79,6 +84,7 @@ export type SaveSlot = SaveSummary & {
 export const MAX_SAVES = 12;
 export class RoomStore {
   db: DatabaseSync;
+  packs: PackShelf;
   constructor(path: string) {
     if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
     this.db = new DatabaseSync(path);
@@ -96,11 +102,15 @@ export class RoomStore {
  CREATE TABLE IF NOT EXISTS seat_claims(token_hash TEXT PRIMARY KEY,room_id TEXT NOT NULL,body TEXT NOT NULL,updated_at INTEGER NOT NULL,status TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS seat_claims_room ON seat_claims(status,room_id);
  CREATE TABLE IF NOT EXISTS room_history(room_id TEXT NOT NULL REFERENCES rooms(id),seq INTEGER NOT NULL,kind TEXT NOT NULL,log_length INTEGER NOT NULL,body TEXT NOT NULL,PRIMARY KEY(room_id,seq));`);
+    this.packs = new PackShelf(this.db);
   }
   get(id: string): Room | null {
     const row = this.db.prepare("SELECT body FROM rooms WHERE id=?").get(id) as
       { body: string } | undefined;
-    return row ? JSON.parse(row.body) : null;
+    if (!row) return null;
+    const room = JSON.parse(row.body) as Room;
+    this.packs.ready(room.fanCards);
+    return room;
   }
   replay(roomId: string, playerId: string, commandId: string) {
     const row = this.db
@@ -130,6 +140,8 @@ export class RoomStore {
             JSON.stringify(command.response),
           );
       if (room.isPublic && !room.game && room.seats.length) {
+        const script =
+          chosenScenario(room.fanCards)?.name ?? room.scenario?.name;
         const summary: PublicRoom & { hostId: string } = {
           id: room.id,
           hostId: room.hostId,
@@ -140,6 +152,7 @@ export class RoomStore {
           targetPlayers: room.targetPlayers ?? null,
           capacity: capacity(room),
           ...(room.fanCards?.length ? { modded: true } : {}),
+          ...(script ? { scenario: script } : {}),
           mode: modeFor(room),
           createdAt: room.createdAt,
         };

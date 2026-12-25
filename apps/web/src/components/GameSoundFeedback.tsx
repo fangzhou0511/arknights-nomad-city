@@ -59,6 +59,16 @@ export function soundForTransition(
     return "reward";
   return null;
 }
+/** Sounds a card pack asked for since the last view, the newest last. */
+export function packSounds(before: PlayerView, next: PlayerView): string[] {
+  if (before.me !== next.me || before.revision >= next.revision) return [];
+  const seen = before.log.at(-1)?.seq ?? -1;
+  const found = next.log.flatMap((e) =>
+    e.seq > seen && e.sound ? [e.sound] : [],
+  );
+  // Several players hearing the same thing hear it once.
+  return [...new Set(found)].slice(-3);
+}
 export function GameSoundFeedback({
   game,
   error,
@@ -70,8 +80,12 @@ export function GameSoundFeedback({
   useEffect(() => {
     const cue = soundForTransition(previous.current, game);
     const voices = voicesForTransition(previous.current, game);
+    const own = packSounds(previous.current, game);
     previous.current = game;
-    if (cue) void gameAudio.play(cue);
+    own.forEach((id, i) =>
+      setTimeout(() => void gameAudio.playPack(id), i * 400),
+    );
+    if (cue && !own.length) void gameAudio.play(cue);
     if (voices.length) void gameAudio.playRoleVoices(voices);
   }, [game]);
   useEffect(() => {

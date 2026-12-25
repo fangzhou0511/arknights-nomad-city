@@ -2,20 +2,20 @@
 
 给在这个分支上写代码的人和 AI 工具看。动手前先读完「不能做的事」和「改动范围」。
 
-- 当前分支为 `local/fan-cards-v0.30.1`，已对齐主库 `Gerd1en/frontend-0291` 的 v0.32.0（`8eebc12`）。分支名沿用同步 v0.30.1 时的命名，不代表当前版本。早期分支 `local/fan-cards` 从 `12ce045` 分出。
+- 当前分支为 `local/fan-cards-v0.30.1`，已对齐主库 `Gerd1en/frontend-0291` 的 v0.34.0（`d05c848`）。分支名沿用同步 v0.30.1 时的命名，不代表当前版本。早期分支 `local/fan-cards` 从 `12ce045` 分出。
 - 用途：建房时挑选同人卡，和官方卡一起玩
 - 动手前再读 [fan-habits.md](fan-habits.md)：做事流程、哪些要问用户、代码和文字习惯、交付前自查、审查记录
 - 制作角色和企业家时，接着读 [fan-roles-entrepreneurs.md](fan-roles-entrepreneurs.md)：牌面文字、做法、要加的接口、要问用户的问题和测试
-- 本文更新于 2026-12-18。代码和本文不一致时，以代码为准，并顺手改正本文
+- 本文更新于 2026-12-25。代码和本文不一致时，以代码为准，并顺手改正本文
 
 快速入口：[新卡开发手册](#新卡开发手册) · [加一张卡](#加一张卡) · [图片](#图片) · [验收路线](fan-habits.md#验收路线)
 
 ## 不能做的事
 
-**同人插件框架已并入主库。** 主库是 `origin`（`ignorantichliebedich/arknights-nomad-city`），用户的 fork 是 `fork`（`fangzhou0511/arknights-nomad-city`）。用户与维护者沟通后开出 [PR #18](https://github.com/ignorantichliebedich/arknights-nomad-city/pull/18)，从 fork 的 `fan-cards-preview` 提交到主库的 `Gerd1en/frontend-0291`，维护者于 2026-12-17 合并。此后的同人改动都是新的一轮提交。2026-12-18 用户让开出修正 [PR #19](https://github.com/ignorantichliebedich/arknights-nomad-city/pull/19)，仍从 `fan-cards-preview` 提交到 `Gerd1en/frontend-0291`，内容是伊万特派顺序、留场角色状态、光明快速行动和新版资源包链接。
+**同人插件框架已并入主库。** 主库是 `origin`（`ignorantichliebedich/arknights-nomad-city`），用户的 fork 是 `fork`（`fangzhou0511/arknights-nomad-city`）。用户与维护者沟通后开出 [PR #18](https://github.com/ignorantichliebedich/arknights-nomad-city/pull/18)，从 fork 的 `fan-cards-preview` 提交到主库的 `Gerd1en/frontend-0291`，维护者于 2026-12-17 合并。此后的同人改动都是新的一轮提交。2026-12-18 用户让开出修正 [PR #19](https://github.com/ignorantichliebedich/arknights-nomad-city/pull/19)，仍从 `fan-cards-preview` 提交到 `Gerd1en/frontend-0291`，内容是伊万特派顺序、留场角色状态、光明快速行动和新版资源包链接。PR #19 和棋桌界面的 [PR #20](https://github.com/ignorantichliebedich/arknights-nomad-city/pull/20) 已由维护者于 2026-12-24 合并，发布为 v0.34.0。
 
 1. 用户没说要开 PR 时，不自己开 PR，也不把这里的提交合并或摘取到要提给主库的其他分支（`dev`、`feat/*`、`fix/*`）。下一轮怎么提交给主库，用哪个分支、开不开新 PR、目标分支和描述，都由用户与维护者商量后决定。
-2. PR #19 开着的时候，推送 `fan-cards-preview` 会直接加进 PR #19，维护者能马上看到，所以只推送打算交给它的提交。PR #19 合并或关闭后，推送就不再更新任何 PR。每次推送都要先得到用户同意。本地分支不设上游，推送时写明来源和目标，例如 `git push fork local/fan-cards-v0.30.1:refs/heads/fan-cards-preview`。不推送到用户没指定的远端分支。评审和合并遵循主库的协作要求。
+2. PR 开着的时候，推送它的来源分支会直接加进 PR，维护者能马上看到，所以只推送打算交给它的提交。PR #19、#20 都已合并，现在推送 `fan-cards-preview` 不会更新任何 PR。每次推送都要先得到用户同意。本地分支不设上游，推送时写明来源和目标，例如 `git push fork local/fan-cards-v0.30.1:refs/heads/fan-cards-preview`。不推送到用户没指定的远端分支。评审和合并遵循主库的协作要求。
 3. 不把同人图片加进 git。图片在 `apps/web/public/assets/fan/`，已被忽略，不要用 `git add -f`。版权归鹰角网络和各模组作者，公开前要先征得作者同意。
 4. 没有用户同意，不提交、不改版本号、不写 `CHANGELOG.md`。`CONTRIBUTING.md` 里「递增版本」「推送 GitHub」两步在这个分支也要先问用户。
 5. 不用 `git checkout .`、`git restore .`、`git reset --hard`、`git clean`、`git stash` 清理工作区。这里常有没提交的成果，删掉就找不回来。
@@ -36,7 +36,7 @@
 | `apps/server/src/server.ts`、`store.ts`，以及 `apps/web/src` 的其他文件                       | 只在接入同人卡确实需要时小改                                   |
 | `packages/rules/src/oripathy-*.ts`                                                            | 优先复用现有入口。确需新增通用入口时，先说明范围并取得用户同意 |
 | `original-labs.ts` 等其他官方规则文件                                                         | 不改                                                           |
-| `packages/rules/src/bot*.ts`                                                                  | 不改。人机调优已暂停，用户说开始才动                           |
+| `packages/rules/src/bot*.ts`                                                                  | 不改，用户说开始才动。例外：按剧本换算回合（`bot-pace.ts`）    |
 | `apps/server/src/replay/`                                                                     | 不改。这是冻结的旧引擎，用来回放旧对局                         |
 
 发现官方规则有错时，告诉用户，在别的分支处理，不在这里顺手改。

@@ -5,7 +5,16 @@ import {
   ORIPATHY_FACILITIES,
   ORIPATHY_PATTERNS,
 } from "./oripathy-data.ts";
-import type { Facility, Reward, Role, BoardDef, Resource } from "./types.ts";
+import type {
+  Facility,
+  Reward,
+  Role,
+  BoardDef,
+  NodeStart,
+  Resource,
+  SeatCount,
+  TableRules,
+} from "./types.ts";
 import { COMPLETE_RHINE_RULES } from "./original-labs.ts";
 import {
   FAN_COMPANIES,
@@ -19,9 +28,59 @@ import {
 } from "./fan/index.ts";
 export const RULES_VERSION = "founders-2023.1";
 /** Printed maps: four players open at 4, three at 5; two-player appendix p.23 overrides to 6. */
-export function redZoneOpensAt(playerCount: number): number {
-  return playerCount === 4 ? 4 : playerCount === 3 ? 5 : 6;
+export function redZoneOpensAt(
+  playerCount: number,
+  rules?: Pick<TableRules, "redZone">,
+): number {
+  return (
+    rules?.redZone?.[playerCount as SeatCount] ??
+    (playerCount >= 4 ? 4 : playerCount === 3 ? 5 : 6)
+  );
 }
+/** The rounds the dilemmas printed for 1, 3, 5 and 7 are chosen in; 0: never. */
+export const dilemmaRounds = (rules?: TableRules): readonly number[] =>
+  rules?.dilemmas ?? OFFICIAL_NUMBERS.dilemmas;
+/** Which printed dilemma is chosen in a round, by the round printed on it. */
+export function dilemmaIn(rules: TableRules | undefined, round: number) {
+  const i = dilemmaRounds(rules).indexOf(round);
+  return i < 0 ? undefined : OFFICIAL_NUMBERS.dilemmas[i];
+}
+/** The round a printed dilemma is really chosen in, for saying it. */
+export const dilemmaRoundOf = (rules: TableRules | undefined, slot: number) =>
+  dilemmaRounds(rules)[OFFICIAL_NUMBERS.dilemmas.indexOf(slot)] ?? slot;
+/** The last round of a game, eight unless the table says otherwise. */
+export const lastRound = (game: { rules?: TableRules }) =>
+  game.rules?.rounds ?? OFFICIAL_NUMBERS.rounds;
+/** For regions only a map of one's own has. */
+export const DEFAULT_REGION_POINTS = 3;
+/** Numbers of the printed rules that a scenario may change. */
+export const OFFICIAL_NUMBERS = {
+  rounds: 8,
+  laps: 2,
+  tokens: 29,
+  supply: 6,
+  cityCost: 3,
+  toll: 2,
+  harvests: 1,
+  dilemmas: [1, 3, 5, 7] as NonNullable<TableRules["dilemmas"]>,
+  patterns: [4, 2] as [number, number],
+  // Five and six are ours: the printed game stops at four.
+  funds: {
+    2: [10, 18],
+    3: [10, 12, 18],
+    4: [10, 12, 14, 18],
+    5: [10, 12, 14, 16, 18],
+    6: [10, 12, 14, 16, 18, 20],
+  },
+  /** Of each resource, how many make a point at the end; 0 scores nothing. */
+  rates: { rock: 9, ore: 8, iron: 6, prime: 1, cash: 0 },
+  regionPoints: { A: 3, B: 3, C: 3, D: 3, E: 4, F: 4, G: 3, R: 3 } as Record<
+    string,
+    number
+  >,
+  ties: "none" as NonNullable<TableRules["ties"]>,
+  tieBreak: ["cash", "prime"] as NonNullable<TableRules["tieBreak"]>,
+};
 // Only components verified against the printed rulebook enter the playable pack.
 export const VERIFIED_ENTERPRISES = [
   "rhodes",
@@ -55,9 +114,10 @@ export const PLAYER_COLORS = [
   "#66a89d",
   "#6e9fcd",
   "#d4b65b",
-  "#a8894e",
+  "#a97fc4",
+  "#8fae5a",
 ];
-export const PLAYER_SYMBOLS = ["◆", "●", "▲", "■", "✚"];
+export const PLAYER_SYMBOLS = ["◆", "●", "▲", "■", "✚", "★"];
 const facility = (
   id: string,
   name: string,
@@ -583,6 +643,32 @@ export const ENTERPRISE_IMAGES: Record<string, string> = {
   stonehoove: "/assets/oripathy/1191.webp",
   maylander: "/assets/oripathy/1192.webp",
 };
+/** Brings cards that packs added after the start into the tables above. */
+export function syncFanCards() {
+  for (const f of FAN_FACILITIES)
+    if (!FACILITY_BY_ID[f.id]) {
+      FACILITY_BY_ID[f.id] = f;
+      if (!f.special) FACILITIES.push(f);
+    }
+  for (const r of FAN_ROLES)
+    if (!ROLE_BY_ID[r.id]) {
+      ROLE_BY_ID[r.id] = r;
+      ROLES.push(r);
+    }
+  for (const p of FAN_PATTERNS)
+    if (!PATTERN_BY_ID[p.id]) {
+      PATTERN_BY_ID[p.id] = p;
+      PATTERNS.push(p);
+    }
+  for (const c of FAN_COMPANIES) {
+    ENTERPRISE_TEXT[c.id] ??= c.text;
+    ENTERPRISE_NAMES[c.id] ??= c.name;
+    ENTERPRISE_IMAGES[c.id] ??= c.image;
+  }
+  for (const effect of FAN_PASSIVE_PATTERNS) NO_SPECIAL.add(effect);
+  for (const [id, text] of Object.entries(FAN_FACILITY_TEXT))
+    FACILITY_EFFECT_TEXT[id] ??= text;
+}
 export type Pattern = {
   id: string;
   name: string;
@@ -1075,6 +1161,12 @@ const threeRoads: [string, string[], number, number, number][] = [
   ["R-6", ["E-01", "C-03"], 349, 779, 1],
   ["R-7", ["E-01", "C-02"], 503, 767, 1],
 ];
+const PRINTED_STARTS: Record<string, NodeStart> = {
+  "B-01": { gain: { rock: 2, ore: 2, iron: 2 }, closed: [2] },
+};
+/** What the board says about beginning at a place. */
+export const startAt = (board: BoardDef, id: string): NodeStart | undefined =>
+  board.own ? board.nodes.find((n) => n.id === id)?.start : PRINTED_STARTS[id];
 export function boardFor(count: number): BoardDef {
   const four = count === 4;
   return {

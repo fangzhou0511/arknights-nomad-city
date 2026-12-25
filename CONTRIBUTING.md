@@ -23,7 +23,7 @@ SELECT created_at, upper(substr(id, 1, 8)) AS receipt, kind, message
 FROM feedback ORDER BY created_at DESC, rowid DESC;
 ```
 
-玩家可从 [DIY 开发指南](docs/diy.md) 获取本地规则接口与可运行的人机示例。
+玩家可从 [DIY 开发指南](docs/diy.md) 获取本地规则接口与可运行的人机示例。修改或扩展模组工坊前，先看 [模组工坊开发文档](docs/mod-development.md)。
 
 ## 文档范围
 

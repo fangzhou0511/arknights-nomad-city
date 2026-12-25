@@ -43,8 +43,12 @@ export function PlacementPreview({
   const ordinary = paul?.dilemmas.some((d) => d.round === 3)
     ? 0
     : me.availableMarkers;
-  const markerCost =
-    gang > 0
+  const special = game.placing;
+  const markerCost = special
+    ? special.length > 1
+      ? `使用 1 枚标记 · ${special.map((v) => `${v.label} ${v.left}`).join(" / ")}，落子时选择`
+      : `使用 1 枚${special[0].label} · 储备 ${special[0].left} → ${special[0].left - 1}`
+    : gang > 0
       ? ordinary > 0
         ? `使用 1 枚标记 · 普通 ${ordinary} / 帮派 ${gang}，落子时选择`
         : `使用 1 枚帮派标记 · 储备 ${gang} → ${gang - 1}`

@@ -11,7 +11,10 @@ import {
   ORIPATHY_ENTERPRISE_TEXT,
   oripathyEnterpriseImage,
 } from "../../../../packages/rules/src/oripathy-data.ts";
-import { isFanId } from "../../../../packages/rules/src/fan/index.ts";
+import {
+  isFanId,
+  onFanChange,
+} from "../../../../packages/rules/src/fan/index.ts";
 
 /** 感染者 enterprises use their own board; base ones keep the base board. */
 const baseCompany = (id: string) =>
@@ -23,6 +26,7 @@ export type GuideTopic = {
   category: string;
   keywords: string;
   text: string;
+  /** A picture, or "score" for the score hexagon, which is part of the page. */
   image?: string;
 };
 export const GUIDE_FEATURES: GuideTopic[] = [
@@ -138,7 +142,7 @@ export const GUIDE_FEATURES: GuideTopic[] = [
     category: "操作",
     keywords: "积分 计分 排名 记录 历史",
     text: "地图边缘按玩家颜色与符号显示实时分数；最终得分还会计入区域与剩余资源。终局面板可按明细对照。\n“拓荒日志”位于地图旁，记录资源与行动结算。隐藏信息按玩家身份显示，其他人的秘密手牌与牌库顺序不会出现在公开日志里。",
-    image: "/assets/resource-score.webp",
+    image: "score",
   },
   {
     id: "recover",
@@ -148,7 +152,7 @@ export const GUIDE_FEATURES: GuideTopic[] = [
     text: "每次有效操作都会保存。使用原浏览器、原地址重新打开房间，可恢复自己的席位与待选步骤；请保留该站点的浏览器数据。\n离线玩家保留席位，轮到其行动或需要其确认时等待。同一席位只保留一个活动标签页，在新标签页打开后，旧页会提示席位已转移。",
   },
 ];
-export const GUIDE_TOPICS: GuideTopic[] = [
+const topics = (): GuideTopic[] => [
   ...GUIDE_FEATURES,
   ...ROLES.map((card) => ({
     id: `role:${card.id}`,
@@ -188,6 +192,11 @@ export const GUIDE_TOPICS: GuideTopic[] = [
       image: oripathyEnterpriseImage(id) ?? ENTERPRISE_IMAGES[id],
     })),
 ];
+export const GUIDE_TOPICS: GuideTopic[] = [];
+onFanChange(() => {
+  GUIDE_TOPICS.length = 0;
+  GUIDE_TOPICS.push(...topics());
+});
 
 export const LESSONS = [
   {
@@ -195,7 +204,7 @@ export const LESSONS = [
     kicker: "01 / ASSEMBLY",
     text: "先填写昵称，建房时选择是否启用企业扩展。朋友通过邀请地址或六位房间码入座。",
     tips: [
-      "2–4 人都在线并准备后，由房主开始。",
+      "2–4 人都在线并准备后，由房主开始；自带大地图的剧本最多 6 人。",
       "开局后按提示完成企业、角色与城市入场等准备步骤。",
       "浏览器会保存席位，暂时离开后可从原地址继续。",
     ],

@@ -510,6 +510,26 @@
 .assembly-seats[data-capacity="3"] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+.assembly-seats:is([data-capacity="5"], [data-capacity="6"]) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.assembly-seats:is([data-capacity="5"], [data-capacity="6"])
+  .assembly-seat.seat {
+  height: clamp(210px, 27vh, 300px);
+}
+.assembly-seats:is([data-capacity="5"], [data-capacity="6"])
+  .assembly-portrait
+  > img {
+  top: 0;
+  height: 100%;
+  object-position: center 14%;
+}
+.assembly-seats:is([data-capacity="5"], [data-capacity="6"])
+  .assembly-ready-stamp {
+  bottom: 14px;
+  padding: 5px 8px;
+  font-size: 14px;
+}
 @media (max-width: 620px) {
   .modal.recruiting-window {
     width: calc(100vw - 16px);
@@ -578,7 +598,11 @@
   .public-room-grid {
     grid-template-columns: 1fr;
   }
-  .assembly-seats[data-capacity="3"] {
+  .assembly-seats:is(
+    [data-capacity="3"],
+    [data-capacity="5"],
+    [data-capacity="6"]
+  ) {
     grid-template-columns: 1fr 1fr;
   }
   .recruitment-options {

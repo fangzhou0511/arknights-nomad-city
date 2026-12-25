@@ -5,6 +5,7 @@ const processes = [
   spawn(process.execPath, ["--watch", "apps/server/src/index.ts"], {
     cwd: root,
     stdio: "inherit",
+    env: { AI_DESK: "1", ...process.env },
   }),
   spawn(
     process.execPath,

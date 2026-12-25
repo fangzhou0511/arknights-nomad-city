@@ -1,5 +1,9 @@
 import { useState } from "react";
-import type { PlayerCount } from "../../../../packages/shared/lobby.ts";
+import {
+  seatWords,
+  type PlayerCount,
+} from "../../../../packages/shared/lobby.ts";
+import { seatsOf } from "../../../../packages/rules/src/scenario.ts";
 import type { RoomView } from "../network.ts";
 import { RecruitmentOptions } from "./RecruitmentOptions.tsx";
 import { Modal } from "./Modal.tsx";
@@ -24,6 +28,7 @@ export function RoomRecruitment({
       <RecruitmentOptions
         isPublic={!!room.isPublic}
         players={room.targetPlayers ?? null}
+        seats={seatsOf(room.fanCards)}
         disabled={busy || leaving}
         onPublic={(enabled) => onSettings(enabled, room.targetPlayers ?? null)}
         onPlayers={(players) => onSettings(!!room.isPublic, players)}
@@ -67,7 +72,7 @@ export function RoomRecruitment({
           {(phone || !options || room.targetPlayers) &&
             (room.targetPlayers
               ? ` · ${room.targetPlayers} 人局`
-              : " · 2–4 人")}
+              : ` · ${seatWords(seatsOf(room.fanCards))} 人`)}
         </span>
         {phone && options && (
           <button className="subtle-button" onClick={() => setSettings(true)}>

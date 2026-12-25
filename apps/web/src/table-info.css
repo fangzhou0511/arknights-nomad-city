@@ -1277,6 +1277,11 @@
   background: #e5dcc4;
   border: 1px solid #c7b88f;
 }
+.subsidy-token {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
 .subsidy-lead i {
   font-style: normal;
   margin: 0 3px;

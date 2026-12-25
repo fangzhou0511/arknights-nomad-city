@@ -95,13 +95,22 @@ export function PublicRooms({
             <article className="public-room-ticket" key={room.id}>
               <div className="public-room-serial">
                 <span>NO. {room.id}</span>
-                <span>{room.modded ? "MOD · 需安装模组" : "公开招募"}</span>
+                <span>
+                  {room.modded
+                    ? "MOD · 需安装模组"
+                    : room.scenario
+                      ? "改了规则"
+                      : "公开招募"}
+                </span>
               </div>
               <div className="public-room-title">
                 <img src={assetUrl(`/assets/city-model-${i % 4}.svg`)} alt="" />
                 <div>
                   <h3>{room.hostName}的拓荒邀约</h3>
-                  <p>{MODE_NAMES[room.mode]}</p>
+                  <p>
+                    {MODE_NAMES[room.mode]}
+                    {room.scenario && ` · ${room.scenario}`}
+                  </p>
                 </div>
               </div>
               <div

@@ -1,5 +1,7 @@
 import {
+  AWARD_TEXT,
   ORIPATHY_ENTERPRISE_TEXT,
+  oripathyArt,
   oripathyEnterpriseImage,
 } from "./oripathy-data.ts";
 import {
@@ -9,12 +11,20 @@ import {
   fanCompany,
   companyLimit,
   companyEffect,
+  companyReward,
+  fanStateView,
+  setFanApi,
+  guestActions,
   mainActionSteps,
   attachedExpert,
   blocksCity,
   canRetire,
+  context,
+  FAN_MODULES,
   recallable,
   expertStep,
+  flowSteps,
+  watchSteps,
   fanExpert,
   fanCost,
   fanEntry,
@@ -26,10 +36,71 @@ import {
   fanRoleReactions,
   fanRoleSteps,
   fanSpecial,
+  fanDeclared,
+  fanFacilityUsed,
+  fanKeepsRoles,
+  isExtraRole,
   isFanId,
 } from "./fan/index.ts";
-import type { FanApi, FanEvent } from "./fan/types.ts";
+import { payWays, wayText, type PaySwap, type PayWay } from "./fan/swaps.ts";
+import type { FanApi, FanContext, FanEvent } from "./fan/types.ts";
+import {
+  freePieces,
+  neutralAt,
+  neutralsOn,
+  offeredPieces,
+  pieceAt,
+  pieceFixed,
+  pieceKind,
+  pieceRegion,
+  pieceSafe,
+  pieceSteps,
+  piecesLeft,
+  piecesOf,
+  tollFreeNodes,
+} from "./fan/pieces.ts";
+import {
+  awardPool,
+  changeGood,
+  eventPool,
+  goodsOf,
+  goodsText,
+  isScriptAction,
+  reachedGoal,
+  scenarioIds,
+  scriptAct,
+  scriptActions,
+  scriptAward,
+  scriptAwardCleanup,
+  scriptEnds,
+  scriptEvent,
+  scriptEventOptions,
+  scriptMoment,
+  scriptOver,
+  scriptHarvests,
+  scriptScores,
+  scriptTakeAward,
+  sharesRoads,
+  spares,
+  teamName,
+  teamOf,
+  teamsOf,
+  teamStandings,
+} from "./fan/script.ts";
 import { batchChoice } from "./batch-choices.ts";
+import {
+  barred,
+  companiesShown,
+  inspectRules,
+  RULE_NUMBERS,
+  ruleDifferences,
+  ruleName,
+  rulesFor,
+  boardOf,
+  ownMaps,
+  shortages,
+  tableRules,
+} from "./scenario.ts";
 import { ownedSlotText, slotText } from "./slot-label.ts";
 import { uniqueConflict } from "./unique.ts";
 import { specialLabel } from "./special-label.ts";
@@ -59,11 +130,11 @@ import type { OripathyRuntime } from "./oripathy-effects.ts";
 import {
   BASIC,
   BASE_ROLES,
+  DEFAULT_REGION_POINTS,
   ENTERPRISES,
   ENTERPRISE_NAMES,
   ENTERPRISE_TEXT,
   ENTERPRISE_IMAGES,
-  EVENTS,
   EVENT_BY_ID,
   FACILITIES,
   FACILITY_BY_ID,
@@ -76,8 +147,13 @@ import {
   ROLE_BY_ID,
   RULES_VERSION,
   VERIFIED_ENTERPRISES,
-  boardFor,
+  dilemmaIn,
+  dilemmaRoundOf,
+  dilemmaRounds,
+  lastRound,
+  OFFICIAL_NUMBERS,
   redZoneOpensAt,
+  startAt,
   specialReady,
 } from "./data.ts";
 import { COMPLETE_RHINE_RULES, RHINE_DEPARTMENTS } from "./original-labs.ts";
@@ -98,6 +174,8 @@ import type {
   RegionStanding,
   ScoreLine,
   Step,
+  TableRules,
+  TieBreak,
   Wallet,
 } from "./types.ts";
 
@@ -205,6 +283,7 @@ function log(
     text,
     visibility,
     phase: s.phase,
+    ...(s.stage ? { stage: s.stage.name } : {}),
     ...(s.phase === "actions" ? { lap: s.lap } : {}),
     ...(Object.keys(wallets).length ? { wallets } : {}),
     ...(answer ? { answer } : {}),
@@ -213,9 +292,23 @@ function log(
 function prepend(s: GameState, steps: Step[]) {
   s.queue.unshift(...steps);
 }
+/** The lasting role whose markers may stand in for basic resources. */
+const payingRole = (p: Player) =>
+  p.persistent.find(
+    (v) => v.roleId === "passenger" || !!fanRoleLasting(v.roleId)?.paysBasics,
+  );
+/** How many of those markers one payment may use now. */
+function payingMarkers(p: Player) {
+  const role = payingRole(p);
+  if (!role) return 0;
+  return Math.min(fanRoleLasting(role.roleId)?.paysBasics ?? 2, role.markers);
+}
+/** The lasting role that lets its owner use both sides of the next one. */
+const dualRole = (p: Player) =>
+  p.persistent.find(
+    (v) => v.roleId === "o-amiya" || !!fanRoleLasting(v.roleId)?.dual,
+  )?.roleId;
 function canPay(p: Player, cost: Reward) {
-  const markers =
-    p.persistent.find((v) => v.roleId === "passenger")?.markers ?? 0;
   if (
     !["cash", "prime"].every(
       (r) => p.wallet[r as Resource] >= (cost[r as Resource] ?? 0),
@@ -224,7 +317,7 @@ function canPay(p: Player, cost: Reward) {
     return false;
   return (
     BASIC.reduce((n, r) => n + Math.max(0, (cost[r] ?? 0) - p.wallet[r]), 0) <=
-    Math.min(2, markers)
+    payingMarkers(p)
   );
 }
 function removeInfluence(
@@ -238,6 +331,22 @@ function removeInfluence(
     s.oripathy.security = s.oripathy.security.filter((v) => v !== slot);
     return actor ? fanReactions(s, actor, { kind: "removed" }) : [];
   }
+  const special = s.pieces?.[slot] && pieceAt(s, slot);
+  const leaves = () => {
+    delete s.pieces![slot];
+    return pieceSteps(
+      s,
+      special!,
+      "removed",
+      { slot, actor: actor ?? null },
+      fanRuntime(s),
+    );
+  };
+  if (special?.piece.neutral)
+    return [
+      ...leaves(),
+      ...(actor ? fanReactions(s, actor, { kind: "removed" }) : []),
+    ];
   const owner = s.sites[siteId].slots[index];
   if (!owner) return [];
   if (s.companyDecks && actor && owner !== actor) {
@@ -255,28 +364,44 @@ function removeInfluence(
         task("o:normal-place", owner, { targets: [p.city], city: true }),
       );
   }
+  if (special) steps.push(...leaves());
+  /** Goes back to a supply of its own: no player marker to put elsewhere. */
+  const apart = gang || (!!special && !special.piece.marker);
   const dorothy = p.persistent.find((v) => v.roleId === "dorothy");
   const removed = { slot, by: s.cause?.actor, how: s.cause?.text };
-  if (!gang && p.oripathy?.entrepreneur === "pioneer")
+  const lost = {
+    kind: "lost",
+    slot,
+    actor: actor ?? null,
+    marker: !apart && p.oripathy?.entrepreneur !== "pioneer",
+    how: removalText(s, owner, removed),
+  } as const;
+  const keeps = !apart && !!fanExpert(p.oripathy?.entrepreneur)?.keepsRemoved;
+  if (!apart && p.oripathy?.entrepreneur === "pioneer")
     steps.push(task("o:removed-marker", owner, removed));
-  else if (!gang && dorothy && dorothy.markers < 4)
+  // Where it goes is settled first; a card may only take what went back.
+  else if (keeps)
+    steps.push(task("removed-marker", owner, { ...removed, event: lost }));
+  else if (!apart && dorothy && dorothy.markers < 4)
     steps.push(task("capture-marker", owner, removed));
+  if (!keeps) steps.push(...fanReactions(s, owner, lost));
   if (p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 3, "A"))
     steps.push(task("o:commands", owner, { count: 1 }));
+  steps.push(...expertStep(p, "lost", { slot, ...(actor ? { actor } : {}) }));
   if (actor) steps.push(...fanReactions(s, actor, { kind: "removed" }));
   // Gang pieces still go home; the hook decides whether to take a normal one.
   if (actor)
-    steps.push(...expertStep(player(s, actor), "removed", { owner, gang }));
+    steps.push(
+      ...expertStep(player(s, actor), "removed", { owner, gang: apart }),
+      ...watchSteps(s.players, actor, "removed", { owner }),
+    );
   return steps;
 }
 function paymentOptions(
   p: Player,
   cost: Reward,
 ): { id: string; cost: Reward; markers: number }[] {
-  const available = Math.min(
-    2,
-    p.persistent.find((v) => v.roleId === "passenger")?.markers ?? 0,
-  );
+  const available = payingMarkers(p);
   const options: { id: string; cost: Reward; markers: number }[] = [];
   for (let rock = 0; rock <= Math.min(available, cost.rock ?? 0); rock++)
     for (let ore = 0; ore <= Math.min(available - rock, cost.ore ?? 0); ore++)
@@ -321,7 +446,7 @@ function decide(
     s.decision = { playerId: p, title, options, kind, private: privateInfo };
 }
 function scoreOverride(s: GameState, p: Player) {
-  return fanExpert(p.oripathy?.entrepreneur)?.scoreOverride?.(p, s.round);
+  return fanExpert(p.oripathy?.entrepreneur)?.scoreOverride?.(p, s.round, s);
 }
 function changeScore(s: GameState, p: Player, n: number) {
   if (!n) return;
@@ -358,14 +483,34 @@ function stock(s: GameState, id: string): number {
     ) -
     (p.oripathy?.markers ?? 0) -
     (p.oripathy?.dilemmas.filter((v) => v.marker).length ?? 0) +
-    (p.oripathy?.gangSlots.length ?? 0)
+    (p.oripathy?.gangSlots.length ?? 0) +
+    (s.pieces ? freePieces(s, id) : 0)
   );
 }
-function placementShortage(s: GameState, id: string, normal = false) {
+/** `kind` asks about one kind of special influence alone. */
+function placementShortage(
+  s: GameState,
+  id: string,
+  normal = false,
+  kind?: string,
+) {
   const p = player(s, id);
+  if (kind) {
+    const piece = pieceKind(kind);
+    return !piece || !piecesLeft(s, id, kind)
+      ? `${piece?.label ?? "特殊影响力"}已用完`
+      : piece.marker && stock(s, id) <= 0
+        ? "可用玩家标记不足"
+        : null;
+  }
   if (!normal && p.oripathy?.entrepreneur === "paul") {
     if (p.oripathy.gangSlots.length < 4) return null;
     if (hasDilemma(p, 3)) return "帮派标记已用完";
+  }
+  if (!normal && s.pieceKinds) {
+    const { kinds, only } = offeredPieces(s, p, stock(s, id));
+    if (kinds.length) return null;
+    if (only.length) return `${pieceKind(only[0])!.label}已用完`;
   }
   return stock(s, id) > 0 ? null : "可用玩家标记不足";
 }
@@ -373,9 +518,10 @@ function emptySlots(
   s: GameState,
   id: string,
   targets?: string[],
-  mode: { normal?: boolean; moving?: boolean } = {},
+  mode: { normal?: boolean; moving?: boolean; piece?: string } = {},
 ): string[] {
-  if (!mode.moving && placementShortage(s, id, mode.normal)) return [];
+  if (!mode.moving && placementShortage(s, id, mode.normal, mode.piece))
+    return [];
   return Object.entries(s.sites).flatMap(([siteId, site]) => {
     if (targets && !targets.includes(siteId)) return [];
     const n = s.board.nodes.find((n) => n.id === siteId);
@@ -394,7 +540,9 @@ function emptySlots(
     )
       return [];
     return site.slots.flatMap((owner, i) =>
-      owner === null && !s.oripathy?.security.includes(`${siteId}:${i}`)
+      owner === null &&
+      !s.oripathy?.security.includes(`${siteId}:${i}`) &&
+      !(s.pieces && neutralAt(s, `${siteId}:${i}`))
         ? [`${siteId}:${i}`]
         : [],
     );
@@ -406,13 +554,17 @@ function occupied(
   actor: string,
   targets?: string[],
 ): string[] {
+  const safe = who === "any" || who === "opponent" ? spares(s, actor) : [];
   return Object.entries(s.sites).flatMap(([id, site]) =>
     targets && !targets.includes(id)
       ? []
       : site.slots.flatMap((owner, i) =>
           (owner ||
             ((who === "any" || who === "opponent") &&
-              s.oripathy?.security.includes(`${id}:${i}`))) &&
+              (s.oripathy?.security.includes(`${id}:${i}`) ||
+                (s.pieces && neutralAt(s, `${id}:${i}`))))) &&
+          !(owner && safe.includes(owner)) &&
+          !(s.pieces && pieceSafe(s, `${id}:${i}`, actor)) &&
           (who === "any" ||
             (who === "self"
               ? owner === actor
@@ -594,7 +746,8 @@ function slotParts(slot: string): [string, number] {
 function nodeOpen(s: GameState, id: string) {
   const n = s.board.nodes.find((n) => n.id === id);
   return (
-    !!n && (n.tier !== "red" || s.round >= redZoneOpensAt(s.players.length))
+    !!n &&
+    (n.tier !== "red" || s.round >= redZoneOpensAt(s.players.length, s.rules))
   );
 }
 function roadsFor(s: GameState, node: string) {
@@ -602,7 +755,11 @@ function roadsFor(s: GameState, node: string) {
 }
 function roadCost(s: GameState, id: string, road: string) {
   const site = s.sites[road];
-  return site.publicRoad || site.slots.includes(id) ? 0 : 2;
+  return site.publicRoad ||
+    site.slots.includes(id) ||
+    sharesRoads(s, id).some((v) => site.slots.includes(v))
+    ? 0
+    : (s.rules?.toll ?? OFFICIAL_NUMBERS.toll);
 }
 export function routeTo(
   s: GameState,
@@ -722,7 +879,8 @@ function routeNote(
       ].map((v) => player(s, v).name);
       if (
         !owners.length ||
-        s.oripathy?.security.some((slot) => slot.startsWith(`${r}:`))
+        s.oripathy?.security.some((slot) => slot.startsWith(`${r}:`)) ||
+        neutralsOn(s, r).length
       )
         owners.push("银行");
       return `经 ${r} 付${owners.join("或")}`;
@@ -772,17 +930,20 @@ function pruneHarvestRoads(
   return kept;
 }
 
-function paulTollExemptNodes(s: GameState, id: string): string[] | undefined {
+function tollExemptFor(s: GameState, id: string): string[] | undefined {
   const p = player(s, id);
-  if (p.oripathy?.entrepreneur !== "paul" || !hasDilemma(p, 3, "B")) return;
+  const own = s.pieces ? tollFreeNodes(s, id) : [];
+  if (p.oripathy?.entrepreneur !== "paul" || !hasDilemma(p, 3, "B"))
+    return own.length ? own : undefined;
   return [
-    ...new Set(
-      p.oripathy.gangSlots.flatMap((slot) => {
+    ...new Set([
+      ...p.oripathy.gangSlots.flatMap((slot) => {
         const [node, index] = slotParts(slot);
         const site = s.sites[node];
         return site?.resource && site.slots[index] === id ? [node] : [];
       }),
-    ),
+      ...own,
+    ]),
   ];
 }
 
@@ -795,7 +956,7 @@ function planHarvest(
     free = false,
     region,
   }: Partial<NonNullable<Decision["map"]>> & { region?: string },
-  tollExemptNodes = paulTollExemptNodes(s, id),
+  tollExemptNodes = tollExemptFor(s, id),
 ): Decision {
   const p = player(s, id);
   const payable = selected.filter((n) => !tollExemptNodes?.includes(n));
@@ -809,13 +970,23 @@ function planHarvest(
       `${s.parallel?.kind === "harvest" ? "采集方案" : "完成采集"} · ${selected.length} 个资源点 · ${total} 金券`,
       [
         ...tollSteps(s, id, roads, free),
+        ...selected.flatMap((n) =>
+          s.sites[n].goods
+            ? [task("gain-goods", id, { goods: s.sites[n].goods })]
+            : [],
+        ),
         ...selected.map((n) =>
-          fanExpert(p.oripathy?.entrepreneur)?.tracksHarvest?.(p)
+          fanExpert(p.oripathy?.entrepreneur)?.tracksHarvest?.(p, s)
             ? task("gain", id, {
                 reward: { [s.sites[n].resource!]: s.sites[n].amount },
                 harvest: true,
               })
-            : gain(id, { [s.sites[n].resource!]: s.sites[n].amount }),
+            : watchSteps(s.players, id, "harvested").length
+              ? task("gain", id, {
+                  reward: { [s.sites[n].resource!]: s.sites[n].amount },
+                  harvest: "watched",
+                })
+              : gain(id, { [s.sites[n].resource!]: s.sites[n].amount }),
         ),
       ],
     ),
@@ -914,7 +1085,7 @@ function planHarvest(
     options.push(
       option(
         node,
-        `${node} · ${site.amount} ${RESOURCE_NAMES[site.resource]} · 总路费 ${cost}${exempt ? "（帮派免路费）" : ""}`,
+        `${node} · ${site.amount} ${RESOURCE_NAMES[site.resource]}${site.goods ? `、${goodsText(s, site.goods)}` : ""} · 总路费 ${cost}${exempt ? (p.oripathy?.entrepreneur === "paul" ? "（帮派免路费）" : "（免路费）") : ""}`,
         [
           task("harvest", id, {
             ...(region ? { region } : {}),
@@ -931,6 +1102,9 @@ function planHarvest(
     playerId: id,
     kind: "harvest",
     title:
+      (s.parallel?.kind === "harvest" && s.parallel.title
+        ? `${s.parallel.title} · `
+        : "") +
       (region ? region + " 区 · " : "") +
       "选择采集资源点，共用航道只付一次路费",
     options,
@@ -964,7 +1138,7 @@ function currentDecision(s: GameState, decision: Decision | null) {
   if (decision?.kind !== "harvest" || decision.map?.tollExemptNodes)
     return decision;
   const id = decision.playerId;
-  const exempt = paulTollExemptNodes(s, id);
+  const exempt = tollExemptFor(s, id);
   if (!exempt) return decision;
   // Reprice a legacy plan still being edited. Committed plans and toll choices
   // continue through their saved effects.
@@ -981,7 +1155,8 @@ function currentDecision(s: GameState, decision: Decision | null) {
   };
 }
 function refill(s: GameState) {
-  while (s.market.length < 6 && s.facilityDeck.length)
+  const { supply } = rulesFor(s.rules, s.players.length);
+  while (s.market.length < supply && s.facilityDeck.length)
     s.market.push(s.facilityDeck.shift()!);
 }
 function cellCoords(cell: string): [number, number] {
@@ -1061,6 +1236,8 @@ export function createGame(
     pendingRulings?: boolean;
     /** Chosen fan cards; the ones with rules are shuffled into the pools. */
     fanCards?: string[];
+    /** What this table plays differently; see scenario.ts. */
+    rules?: TableRules;
     seed?: number;
     /**
      * Seat index of the first round's starting player (大总统). Defaults to
@@ -1071,7 +1248,10 @@ export function createGame(
     first?: number;
   } = {},
 ): GameState {
-  ensure(players.length >= 2 && players.length <= 4, "需要 2–4 位玩家");
+  ensure(
+    players.length >= 2 && players.length <= (ownMaps(config.fanCards) ? 6 : 4),
+    "需要 2–4 位玩家",
+  );
   ensure(
     new Set(players.map((p) => p.id)).size === players.length,
     "玩家席位重复",
@@ -1085,11 +1265,28 @@ export function createGame(
   const order = players.map((_, i) => players[(first + i) % players.length]);
   const expansion = !!config.expansion || !!config.oripathy;
   const fan = fanContent(config.fanCards);
-  const board = boardFor(players.length);
+  const [script] = scenarioIds(config.fanCards);
+  if (config.rules) {
+    const [wrong] = inspectRules(config.rules);
+    ensure(
+      !wrong,
+      `规则设置有误，${ruleName(wrong?.at ?? "")}：${wrong?.text}`,
+    );
+  }
+  const changed = tableRules(config.rules, config.fanCards);
+  const [short] = shortages(config.rules, config, players.length);
+  ensure(!short, short);
+  const rules = rulesFor(changed, players.length);
+  const out = barred(changed, fan.replaced);
+  const board = boardOf(players.length, config.fanCards)!;
   const s: GameState = {
     rulesVersion: config.oripathy ? ORIPATHY_RULES_VERSION : RULES_VERSION,
     expansion,
-    ...(fan.roles.some((id) => fanRoleLasting(id)?.cityMove)
+    ...(changed ? { rules: structuredClone(changed) } : {}),
+    ...(script ? { script } : {}),
+    ...(fan.replaced.length ? { replacedCards: fan.replaced } : {}),
+    ...(fan.pieces.length ? { pieceKinds: fan.pieces, pieces: {} } : {}),
+    ...(fan.allRoles.some((id) => fanRoleLasting(id)?.cityMove)
       ? { trackFanCityRemovals: true }
       : {}),
     ...(config.oripathy
@@ -1097,12 +1294,14 @@ export function createGame(
           oripathy: {
             expert: !!config.expert,
             entrepreneurs: [
-              ...ENTREPRENEURS.map((v) => v.id).filter((v) => !isFanId(v)),
+              ...ENTREPRENEURS.map((v) => v.id)
+                .filter((v) => !isFanId(v) && !out(v))
+                .flatMap((v) => fan.swap(v, "expert")),
               ...fan.entrepreneurs,
             ],
             security: [],
             contracts: [],
-            awards: ["1184", "1185", "1186", "1187"],
+            awards: awardPool({ script }),
             flows: FLOW_ROLES.map((v) => v.id),
             lock: null,
             gavial: null,
@@ -1143,8 +1342,10 @@ export function createGame(
           }
         : {}),
       hand: [...BASE_ROLES, ...(config.oripathy ? [AMIYA] : [])]
-        .filter((r) => expansion || !r.expansion)
-        .map((r) => r.id),
+        .filter(
+          (r) => !isFanId(r.id) && !out(r.id) && (expansion || !r.expansion),
+        )
+        .flatMap((r) => fan.swap(r.id, "roles")),
       discard: [],
       selected: null,
       revealed: false,
@@ -1155,7 +1356,7 @@ export function createGame(
       persistent: [],
       removed: [],
       privateRemoved: [],
-      tokenLimit: 29,
+      tokenLimit: rules.tokens,
       roleUsedThisTurn: false,
     })),
     board,
@@ -1183,6 +1384,10 @@ export function createGame(
     finalScores: [],
     winners: [],
   };
+  const goods = goodsOf(s);
+  if (goods.length)
+    for (const p of s.players)
+      p.goods = Object.fromEntries(goods.map((v) => [v.id, v.start]));
   // Fan cards join the official ones, and as many as before stay in the game.
   // The rest go back to the box: nothing records or announces which.
   const blend = (official: string[], added: string[]) =>
@@ -1191,13 +1396,21 @@ export function createGame(
     FACILITIES.filter(
       (f) =>
         !isFanId(f.id) &&
+        !out(f.id) &&
         f.id !== "core" &&
         !f.id.startsWith("extension-") &&
         (s.expansion || !f.expansion) &&
         (s.oripathy || !f.oripathy) &&
         !f.id.startsWith("o-urban-"),
     ).flatMap((f) =>
-      Array.from({ length: f.copies }, (_, i) => `${f.id}@${i}`),
+      fan
+        .swap(f.id, "facilities")
+        .flatMap((id) =>
+          Array.from(
+            { length: FACILITY_BY_ID[id].copies },
+            (_, i) => `${id}@${i}`,
+          ),
+        ),
     ),
     fan.facilities,
   );
@@ -1205,26 +1418,35 @@ export function createGame(
   for (const tier of ["green", "yellow", "red"])
     s.eventDecks[tier] = shuffle(
       s,
-      EVENTS.filter(
-        (e) => e.tier === tier && (players.length === 4 || !e.fourOnly),
-      ).map((e) => e.id),
+      eventPool(
+        s,
+        tier,
+        players.length,
+        board.nodes.filter((n) => n.tier === tier).length,
+      ),
     );
   const patternPool = (level: 1 | 2) =>
     PATTERNS.filter(
-      (p) => p.level === level && !isFanId(p.id) && (s.oripathy || !p.oripathy),
+      (p) =>
+        p.level === level &&
+        !isFanId(p.id) &&
+        !out(p.id) &&
+        (s.oripathy || !p.oripathy),
     )
-      .map((p) => p.id)
+      .flatMap((p) => fan.swap(p.id, "patterns"))
       .concat(fan.patterns.filter((v) => PATTERN_BY_ID[v].level === level));
   s.patterns = s.expansion
     ? [
-        ...shuffle(s, patternPool(1)).slice(0, 4),
-        ...shuffle(s, patternPool(2)).slice(0, 2),
+        ...shuffle(s, patternPool(1)).slice(0, rules.patterns[0]),
+        ...shuffle(s, patternPool(2)).slice(0, rules.patterns[1]),
       ]
-    : PATTERNS.filter((p) => !p.expansion && !isFanId(p.id)).map((p) => p.id);
+    : PATTERNS.filter(
+        (p) => !p.expansion && !isFanId(p.id) && !out(p.id),
+      ).flatMap((p) => fan.swap(p.id, "patterns"));
   if (s.expansion) {
-    if (fan.companies.length)
+    if (fan.allCompanies.length)
       s.companyDecks = Object.fromEntries(
-        fan.companies.map((c) => [
+        fan.allCompanies.map((c) => [
           c,
           Object.fromEntries(
             Object.entries(fanCompany(c)!.decks).map(([l, d]) => [
@@ -1239,36 +1461,57 @@ export function createGame(
       );
     s.enterpriseDeck = shuffle(s, [
       ...fan.companies,
-      ...VERIFIED_ENTERPRISES,
-      ...(s.oripathy ? ["stonehoove", "maylander"] : []),
+      ...[
+        ...VERIFIED_ENTERPRISES,
+        ...(s.oripathy ? ["stonehoove", "maylander"] : []),
+      ]
+        .filter((c) => !out(c))
+        .flatMap((c) => fan.swap(c, "company")),
     ]);
     s.operativeDeck = blend(
-      [...OPERATIVES, ...(s.oripathy ? ORIPATHY_OPERATIVES : [])].map(
-        (r) => r.id,
-      ),
+      [...OPERATIVES, ...(s.oripathy ? ORIPATHY_OPERATIVES : [])]
+        .filter((r) => !out(r.id))
+        .flatMap((r) => fan.swap(r.id, "roles")),
       fan.roles,
     );
     if (s.oripathy?.expert)
       s.queue.push(
         ...[...order].reverse().map((p) => task("o:entrepreneur-draft", p.id)),
       );
+    const shown = companiesShown(players.length, s.enterpriseDeck.length);
     s.queue.push(
       ...order.map((p) =>
-        task("draft-company", p.id, { count: players.length === 2 ? 2 : 1 }),
+        task("draft-company", p.id, {
+          count: players.length === 2 ? 2 : 1,
+          // With too few left in the game, everybody sees fewer.
+          ...(shown < (players.length === 2 ? 4 : 2) ? { shown } : {}),
+        }),
       ),
       task("finalize-companies", order[0].id),
     );
   }
+  // Starting roles that are out already count as put back.
+  const trim = Math.max(
+    0,
+    (s.oripathy ? 3 : 2) - BASE_ROLES.filter((r) => out(r.id)).length,
+  );
   for (const p of order) {
     s.queue.push(task("initial-node", p.id));
     // Founders p.23 §2: the second player may place after their opening event.
     if (players.length === 2 && p === order[1])
       s.queue.push(task("place", p.id, { count: 1, secondSeat: true }));
-    if (s.expansion)
-      s.queue.push(task("trim-hand", p.id, { count: s.oripathy ? 3 : 2 }));
+    if (s.expansion && trim)
+      s.queue.push(task("trim-hand", p.id, { count: trim }));
   }
   s.queue.push(task("start-round", order[0].id));
   log(s, null, "企业家们抵达第 105 号拓荒区。");
+  const differences = ruleDifferences(changed, players.length);
+  if (differences.length)
+    log(
+      s,
+      null,
+      `本局改了规则：${differences.map((v) => `${v.label} ${v.to}`).join("；")}`,
+    );
   advance(s);
   return s;
 }
@@ -1550,6 +1793,7 @@ function enterpriseSteps(
     ...s.players.flatMap((v) =>
       expertStep(v, "triggered", { actor: id, company, level }),
     ),
+    ...watchSteps(s.players, id, "triggered", { company, level }),
     ...(fanHasReactions(player(s, id))
       ? [task("fan-role-event", id, { event: { kind: "triggered" } })]
       : []),
@@ -1755,6 +1999,8 @@ function upgradeReward(
 ): Step[] {
   if (fanCompany(company)?.decks[level])
     return [task("company-draw", id, { company, level })];
+  if (fanCompany(company))
+    return companyReward(s, id, company, level, fanRuntime(s));
   if (s.oripathy && company === "rhodes")
     return level === 4
       ? [task("operative-draw", id, { select: true })]
@@ -1773,7 +2019,7 @@ function upgradeReward(
         : [];
   if (s.oripathy && company === "maylander")
     return level === 4
-      ? [task("o:award-select", id)]
+      ? [task(s.script ? "award-select" : "o:award-select", id)]
       : level === 5
         ? [gain(id, { score: 2 })]
         : [];
@@ -1809,6 +2055,29 @@ function reducedBuildCosts(cost: Reward, count: number): Reward[] {
     }
   return costs;
 }
+/** Other ways to pay for a facility the entrepreneurs at the table offer. */
+const paySwaps = (s: GameState, id: string, facility: string): PaySwap[] =>
+  s.players.flatMap(
+    (v) =>
+      fanExpert(v.oripathy?.entrepreneur)?.swaps?.(v, s, id, facility) ?? [],
+  );
+/** 马丁's 第 5 回合 rule in the same form, for when others offer some too. */
+const subsidyOf = (owner: Player, source: string): PaySwap => ({
+  index: -1,
+  owner: owner.id,
+  source,
+  pay: { cash: 1 },
+  for: { basic: 1 },
+  most: 1,
+});
+/** What a fan entrepreneur's own rules get to work with. */
+const expertContext = (s: GameState, p: Player): FanContext =>
+  context(
+    FAN_MODULES.find((m) => m.expert?.id === p.oripathy?.entrepreneur)!,
+    s,
+    p.id,
+    fanRuntime(s),
+  );
 function extraBuildSiteName(p: Player) {
   return (
     fanExpert(p.oripathy?.entrepreneur)?.presentation?.buildSite?.name ??
@@ -1860,6 +2129,7 @@ function buildOptions(
     )
       continue;
     if ((data.nonWild || data.colouredOnly) && card.color === "wild") continue;
+    const stack = fanExpert(p.oripathy?.entrepreneur)?.stack;
     const stackable =
       p.oripathy?.entrepreneur === "martin" &&
       !data.nonWild &&
@@ -1867,8 +2137,13 @@ function buildOptions(
         ? Object.keys(p.built).filter(
             (cell) => card.points > FACILITY_BY_ID[p.built[cell].cardId].points,
           )
-        : [];
-    const slot = fanExpert(p.oripathy?.entrepreneur)?.buildingSlot?.(p);
+        : stack && !data.nonWild
+          ? Object.keys(p.built).filter((cell) =>
+              stack.allowed(s, p, card, FACILITY_BY_ID[p.built[cell].cardId]),
+            )
+          : [];
+    const slot = fanExpert(p.oripathy?.entrepreneur)?.buildingSlot?.(p, s);
+    const swaps = data.free ? [] : paySwaps(s, id, cardId);
     for (const cell of [
       ...freeCells(p),
       ...stackable,
@@ -1892,6 +2167,14 @@ function buildOptions(
               v.oripathy?.entrepreneur === "martin" &&
               hasDilemma(v, 5),
           ) && mode === "resources";
+        const subsidy =
+          mode === "resources" && !discount
+            ? s.players.find(
+                (v) =>
+                  v.id !== id &&
+                  fanExpert(v.oripathy?.entrepreneur)?.subsidy?.(v, s),
+              )
+            : undefined;
         const altered =
           mode === "cash" && Number(data.cashDiscount) > 0
             ? {
@@ -1903,7 +2186,7 @@ function buildOptions(
           mode === "resources" && Number(data.basicDiscount) > 0
             ? reducedBuildCosts(altered, Number(data.basicDiscount)).flatMap(
                 (cost) =>
-                  discount
+                  discount || subsidy
                     ? discountCosts(p, cost, canPay)
                     : canPay(p, cost)
                       ? [cost]
@@ -1911,9 +2194,46 @@ function buildOptions(
               )
             : null;
         const discounted =
-          discount && !reduced ? discountCosts(p, altered, canPay) : [];
+          (discount || subsidy) && !reduced
+            ? discountCosts(p, altered, canPay)
+            : [];
+        const ways = swaps.length
+          ? (mode === "resources" && Number(data.basicDiscount) > 0
+              ? reducedBuildCosts(altered, Number(data.basicDiscount))
+              : [altered]
+            )
+              .flatMap((v) =>
+                payWays(v, [
+                  ...swaps,
+                  ...(discount
+                    ? [
+                        subsidyOf(
+                          s.players.find(
+                            (o) =>
+                              o.id !== id &&
+                              o.oripathy?.entrepreneur === "martin",
+                          )!,
+                          "马丁",
+                        ),
+                      ]
+                    : subsidy
+                      ? [
+                          subsidyOf(
+                            subsidy,
+                            fanExpert(subsidy.oripathy!.entrepreneur)!.name,
+                          ),
+                        ]
+                      : []),
+                ]),
+              )
+              .filter((v) => canPay(p, v.cost))
+          : null;
         if (
-          reduced ? !reduced.length : !canPay(p, altered) && !discounted.length
+          ways
+            ? !ways.length
+            : reduced
+              ? !reduced.length
+              : !canPay(p, altered) && !discounted.length
         )
           continue;
         const construct = task("construct", id, {
@@ -1923,34 +2243,59 @@ function buildOptions(
             ? "blueprint"
             : (data.source ?? "market"),
           stack: !!p.built[cell],
-          mortgage: !!data.mortgage,
+          mortgage: data.mortgage || false,
         });
         const finish = p.built[cell]
-          ? [task("o:stack-payment", id, { construct })]
+          ? stack
+            ? stack.steps(expertContext(s, p), construct)
+            : [task("o:stack-payment", id, { construct })]
           : [construct];
         options.push(
           option(
             `${instance}:${cell}:${mode}`,
-            `${card.name} → ${cell === "instruction" ? extraBuildSiteName(p) : "城市 " + (Number(cell) + 1)} · ${reduced && reduced.length > 1 ? "选择减免后的付款" : moneyText(reduced?.[0] ?? altered)}${p.built[cell] ? "（叠建另移除自己的一个影响力）" : ""}`,
+            `${card.name} → ${cell === "instruction" ? extraBuildSiteName(p) : "城市 " + (Number(cell) + 1)} · ${reduced && reduced.length > 1 ? "选择减免后的付款" : moneyText(reduced?.[0] ?? altered)}${p.built[cell] ? (stack ? (stack.note ? `（叠建另${stack.note}）` : "（叠建）") : "（叠建另移除自己的一个影响力）") : ""}`,
             [
-              ...(reduced && reduced.length > 1
-                ? [
-                    task("reduced-build-payment", id, {
-                      costs: reduced,
-                      steps: finish,
-                      source: data.note,
-                    }),
-                  ]
-                : reduced
-                  ? [pay(id, reduced[0]), ...finish]
-                  : discount
-                    ? [
-                        task("o:build-payment", id, {
-                          cost: altered,
-                          steps: finish,
-                        }),
-                      ]
-                    : [pay(id, altered), ...finish]),
+              ...(ways
+                ? ways.length > 1 || ways[0].swap
+                  ? [
+                      task("swap-payment", id, {
+                        ways,
+                        facility: cardId,
+                        steps: finish,
+                      }),
+                    ]
+                  : [pay(id, ways[0].cost), ...finish]
+                : reduced && reduced.length > 1
+                  ? [
+                      task("reduced-build-payment", id, {
+                        costs: reduced,
+                        steps: finish,
+                        source:
+                          data.note ??
+                          (subsidy
+                            ? `${fanExpert(subsidy.oripathy!.entrepreneur)!.name}的补贴`
+                            : undefined),
+                      }),
+                    ]
+                  : reduced
+                    ? [pay(id, reduced[0]), ...finish]
+                    : discount
+                      ? [
+                          task("o:build-payment", id, {
+                            cost: altered,
+                            steps: finish,
+                          }),
+                        ]
+                      : subsidy
+                        ? [
+                            task("subsidy-payment", id, {
+                              cost: altered,
+                              source: fanExpert(subsidy.oripathy!.entrepreneur)!
+                                .name,
+                              steps: finish,
+                            }),
+                          ]
+                        : [pay(id, altered), ...finish]),
             ],
             undefined,
             card.image,
@@ -1967,7 +2312,9 @@ function cityOptions(
 ): Option[] {
   const p = player(s, id);
   if (!p.city) return [];
-  const oreCost = Number(data.oreCost ?? 3);
+  const oreCost = Number(
+    data.oreCost ?? rulesFor(s.rules, s.players.length).cityCost,
+  );
   if (!data.free && !canPay(p, { ore: oreCost })) return [];
   return roadsFor(s, p.city).flatMap((r) =>
     r.nodes
@@ -2034,6 +2381,12 @@ function playerOrder(s: GameState) {
   );
 }
 
+const COVERING = [
+  "select-role",
+  "select-role-at",
+  "o:cover-flow",
+  "o:cover-flow-at",
+];
 /** Drain only this seat's planning steps. Payments and rewards wait at the barrier. */
 function advanceParallelChoice(s: GameState, id: string) {
   const phase = s.parallel!;
@@ -2045,15 +2398,34 @@ function advanceParallelChoice(s: GameState, id: string) {
   while (!s.decision && s.queue.length) {
     ensure(++iterations < 10000, "选择步骤超过上限");
     const step = s.queue.shift()!;
-    if (phase.kind === "harvest" && ["pay", "gain"].includes(step.kind)) {
+    if (
+      phase.kind === "harvest" &&
+      ["pay", "gain", "gain-goods"].includes(step.kind)
+    ) {
+      entry.effects.push(step);
+      continue;
+    }
+    if (
+      phase.kind !== "harvest" &&
+      phase.kind !== "together" &&
+      !COVERING.includes(step.kind) &&
+      !step.kind.startsWith("fan:")
+    ) {
+      // A lasting card may do something when a role is covered. What reaches
+      // beyond one's own cards waits until everybody has covered theirs.
       entry.effects.push(step);
       continue;
     }
     ensure(
       (phase.kind === "harvest"
         ? ["harvest", "toll"]
-        : ["select-role", "select-role-at", "o:cover-flow", "o:cover-flow-at"]
-      ).includes(step.kind),
+        : phase.kind === "together"
+          ? ["together-ask", "together-answer"]
+          : COVERING
+      ).includes(step.kind) ||
+        (phase.kind !== "harvest" &&
+          phase.kind !== "together" &&
+          step.kind.startsWith("fan:")),
       "并行阶段出现了不适用的效果",
     );
     execute(s, step);
@@ -2084,6 +2456,28 @@ function syncParallel(s: GameState) {
       phase.order.flatMap((id) => phase.players[id].effects),
     );
   }
+  if (phase.kind !== "harvest" && phase.kind !== "together")
+    prepend(
+      s,
+      phase.order.flatMap((id) => phase.players[id].effects),
+    );
+  if (phase.kind === "together" && phase.then) {
+    const { then } = phase;
+    const answers = Object.fromEntries(
+      phase.order
+        .filter((id) => phase.players[id].answer !== undefined)
+        .map((id) => [id, phase.players[id].answer]),
+    );
+    prepend(s, [
+      {
+        ...then,
+        data: {
+          ...then.data,
+          v: { ...(then.data?.v as object), [phase.as!]: answers },
+        },
+      },
+    ]);
+  }
 }
 
 function beginParallel(
@@ -2091,11 +2485,13 @@ function beginParallel(
   kind: ParallelPhase["kind"],
   steps = playerOrder(s).map((id) => task(kind, id)),
   current?: Decision,
+  more?: Pick<ParallelPhase, "title" | "then" | "as">,
 ) {
   const order = playerOrder(s);
   s.parallel = {
     id: `${s.round}:${kind}:${s.revision}`,
     kind,
+    ...more,
     order,
     players: Object.fromEntries(
       order.map((id) => [
@@ -2282,10 +2678,28 @@ export function getParallelChoiceToken(
     : null;
 }
 
+/** Steps that ask where a removed player marker goes. */
+const SETTLES = ["capture-marker", "removed-marker", "o:removed-marker"];
+/**
+ * Several influences can leave the map at once, and each marker first gets a
+ * place: back to the supply, or on a card. While every marker its owner could
+ * use still waits for that answer, the owner's next step waits too. Otherwise
+ * the step would take a marker that then goes on a card as well.
+ */
+function settleRemovedFirst(s: GameState) {
+  if (s.legacySettle || !s.queue.some((v) => SETTLES.includes(v.kind))) return;
+  const { actor, kind } = s.queue[0];
+  if (SETTLES.includes(kind)) return;
+  const waits = (v: Step) => v.actor === actor && SETTLES.includes(v.kind);
+  const waiting = s.queue.filter(waits);
+  if (waiting.length && stock(s, actor) <= waiting.length)
+    s.queue = [...waiting, ...s.queue.filter((v) => !waits(v))];
+}
 function advance(s: GameState) {
   let iterations = 0;
   while (!s.parallel && !s.decision && s.queue.length) {
     ensure(++iterations < 10000, "效果链超过上限");
+    settleRemovedFirst(s);
     const current = s.queue.shift()!;
     const lasting = s.players.map((p) => p.persistent.map((v) => v.roleId));
     const marks = roleHitMarks(s);
@@ -2351,6 +2765,7 @@ const canDock: FanApi["canDock"] = (state, id, node) =>
   !paulBlocksCityMove(state, node);
 const fanRuntime = (s: GameState): FanApi => ({
   ...runtime(s),
+  lastRound,
   regions: regionStandings,
   destinations: emptySlotsForMoving,
   canRetire,
@@ -2367,13 +2782,21 @@ const fanRuntime = (s: GameState): FanApi => ({
     !!fanRoleLasting(role)?.discardAtZero,
   companies: [
     ...Object.keys(s.companyDecks ?? {}),
-    ...VERIFIED_ENTERPRISES,
-    ...(s.oripathy ? ["stonehoove", "maylander"] : []),
+    ...[
+      ...VERIFIED_ENTERPRISES,
+      ...(s.oripathy ? ["stonehoove", "maylander"] : []),
+    ].filter(
+      (c) => !s.replacedCards?.includes(c) && !s.rules?.banned?.includes(c),
+    ),
   ],
   pattern: (key) => PATTERN_BY_ID[key],
   facility: (key) => FACILITY_BY_ID[key],
   canDeclare: (p, key) => patternMatches(p, key).length > 0,
+  specialReady: (p, key) =>
+    specialReady(PATTERN_BY_ID[key], (cost) => canPay(p, cost)),
   canDock,
+  canExplore: (state, id) => exploreOptions(state, id).length > 0,
+  canMoveCity: (state, id) => cityOptions(state, id, { free: true }).length > 0,
   recallable,
   enterpriseName: (company) => ENTERPRISE_NAMES[company] ?? company,
   roleCard: (id) => ROLE_BY_ID[id],
@@ -2385,7 +2808,14 @@ const fanRuntime = (s: GameState): FanApi => ({
   ownedSlotText,
   slotText,
   canMoveInfluence,
+  officialCompany: (state, id, company, level) =>
+    enterpriseEffectSteps(state, id, company, level),
+  tacticBanned: (p, role) =>
+    !!fanExpert(p.oripathy?.entrepreneur)?.blocksTactic?.(p, role, s),
+  officialReward: (state, id, company, level) =>
+    upgradeReward(state, id, company, level),
 });
+setFanApi(fanRuntime);
 function fanReactions(s: GameState, id: string, event: FanEvent): Step[] {
   return fanHasReactions(player(s, id))
     ? fanRoleReactions(s, id, event, fanRuntime(s))
@@ -2398,7 +2828,30 @@ function execute(s: GameState, step: Step) {
   const data = d as Record<string, any>;
   const count = Number(data.count ?? 1);
   if (step.kind.startsWith("o:")) {
-    executeOripathy(s, step, runtime(s, id));
+    const tools = runtime(s, id);
+    executeOripathy(
+      s,
+      step,
+      // A dilemma takes an ordinary marker back, never a piece of a card.
+      s.pieces && step.kind === "o:dilemma-marker"
+        ? {
+            ...tools,
+            occupied: (...a) =>
+              occupied(...a).filter((slot) => !pieceAt(s, slot)),
+          }
+        : tools,
+    );
+    if (step.kind === "o:entrepreneur-at" && p.oripathy) {
+      const expert = fanExpert(p.oripathy.entrepreneur);
+      const plans = expert?.plans?.(p);
+      if (plans?.length) p.oripathy.blueprint.push(...plans);
+      if (expert?.startMarkers) p.oripathy.markers = expert.startMarkers;
+    }
+    // The security keeps its own list of free slots.
+    if (s.pieces && s.decision && step.kind.startsWith("o:security-"))
+      s.decision.options = s.decision.options.filter(
+        (o) => step.kind === "o:security-shift" || !neutralAt(s, o.id),
+      );
     return;
   }
   if (step.kind.startsWith("fan:")) {
@@ -2435,7 +2888,23 @@ function execute(s: GameState, step: Step) {
       const shown = scoreOverride(s, p) ? { ...reward, score: 0 } : reward;
       if (shown === reward || Object.values(shown).some(Boolean))
         log(s, id, "获得 " + moneyText(shown));
-      if (data.harvest) prepend(s, expertStep(p, "harvested", { reward }));
+      prepend(s, [
+        ...(data.harvest
+          ? [
+              ...(data.harvest === true
+                ? expertStep(p, "harvested", { reward })
+                : []),
+              ...watchSteps(s.players, id, "harvested", { reward }),
+            ]
+          : []),
+        ...flowSteps(s.players, id, shown),
+      ]);
+      return;
+    }
+    case "gain-goods": {
+      const goods = data.goods as Record<string, number>;
+      for (const [key, n] of Object.entries(goods)) changeGood(s, p, key, n);
+      log(s, id, `获得 ${goodsText(s, goods)}`);
       return;
     }
     case "pay": {
@@ -2450,7 +2919,7 @@ function execute(s: GameState, step: Step) {
           options.map((o) =>
             option(
               o.id,
-              `${moneyText(o.cost)}${o.markers ? ` + ${o.markers} 个异客标记` : ""}`,
+              `${moneyText(o.cost)}${o.markers ? ` + ${o.markers} 个${ROLE_BY_ID[payingRole(p)!.roleId].name}标记` : ""}`,
               [
                 task("spend-markers", id, { count: o.markers }),
                 task("pay-plain", id, { cost: o.cost }),
@@ -2475,19 +2944,30 @@ function execute(s: GameState, step: Step) {
       const shown = scoreOverride(s, p) ? { ...cost, score: 0 } : cost;
       if (Object.values(shown).some(Boolean))
         log(s, id, "支付 " + moneyText(shown));
+      prepend(
+        s,
+        flowSteps(
+          s.players,
+          id,
+          Object.fromEntries(
+            Object.entries(shown).map(([r, n]) => [r, -(n ?? 0)]),
+          ),
+        ),
+      );
       return;
     }
     case "spend-markers": {
       if (count === 0) return;
-      const effect = p.persistent.find((v) => v.roleId === "passenger");
-      ensure(
-        effect && effect.markers >= count && count <= 2,
-        "异客标记数量不足",
-      );
+      const effect = payingRole(p);
+      ensure(effect && payingMarkers(p) >= count, "角色牌上的标记数量不足");
       effect.markers -= count;
-      if (effect.markers === 0) {
+      if (
+        effect.markers === 0 &&
+        (effect.roleId === "passenger" ||
+          fanRoleLasting(effect.roleId)?.discardAtZero)
+      ) {
         p.persistent = p.persistent.filter((v) => v !== effect);
-        p.discard.push("passenger");
+        p.discard.push(effect.roleId);
       }
       return;
     }
@@ -2508,16 +2988,50 @@ function execute(s: GameState, step: Step) {
     case "schedule":
       s.scheduled.push({ at: data.at, step: data.step });
       return;
+    case "award-select":
+      decide(
+        s,
+        id,
+        "梅兰德基金会：选择剩余授勋牌",
+        s.oripathy!.awards.map((award) => {
+          const own = scriptAward(s, award);
+          return option(
+            award,
+            own ? `${own.name} · ${own.detail}` : AWARD_TEXT[award],
+            [task(own ? "award-at" : "o:award-at", id, { award })],
+            undefined,
+            own ? own.image : oripathyArt(award),
+          );
+        }),
+        "o:award-select",
+      );
+      return;
+    case "award-at":
+      prepend(s, scriptTakeAward(s, p, data.award));
+      return;
     case "cause":
       s.cause = { actor: id, text: data.text };
       return;
     case "role-side":
-      prepend(s, expertStep(p, "skill"));
+      prepend(s, [
+        ...expertStep(p, "skill", {
+          mode: data.side,
+          role: p.played?.at(-1)?.role ?? null,
+        }),
+        ...watchSteps(s.players, id, "skill", {
+          mode: data.side,
+          role: p.played?.at(-1)?.role ?? null,
+        }),
+      ]);
       if (s.cause) s.cause.side = data.side;
       return;
     case "draft-company": {
       const pool: string[] =
-        data.pool ?? s.enterpriseDeck.splice(0, s.players.length === 2 ? 4 : 2);
+        data.pool ??
+        s.enterpriseDeck.splice(
+          0,
+          data.shown ?? (s.players.length === 2 ? 4 : 2),
+        );
       decide(
         s,
         id,
@@ -2585,7 +3099,7 @@ function execute(s: GameState, step: Step) {
             (n) =>
               n.tier === "green" &&
               !s.players.some((v) => v.city === n.id) &&
-              (s.players.length !== 2 || n.id !== "B-01"),
+              !startAt(s.board, n.id)?.closed?.includes(s.players.length),
           )
           .map((n) =>
             option(
@@ -2598,12 +3112,13 @@ function execute(s: GameState, step: Step) {
         "initial-node",
       );
       return;
-    case "initial-enter":
+    case "initial-enter": {
       p.city = data.node;
-      if (data.node === "B-01")
-        prepend(s, [gain(id, { rock: 2, ore: 2, iron: 2 })]);
+      const bonus = startAt(s.board, data.node)?.gain;
+      if (bonus) prepend(s, [gain(id, { ...bonus })]);
       prepend(s, [task("discover", id, { node: data.node })]);
       return;
+    }
     case "trim-hand":
       decide(
         s,
@@ -2640,6 +3155,24 @@ function execute(s: GameState, step: Step) {
       ensure(!s.sites[n.id].resource, "资源点已经探索");
       const eventId = s.eventDecks[n.tier].shift();
       ensure(eventId, "事件牌堆数量不匹配");
+      prepend(s, watchSteps(s.players, id, "explored", { place: n.id }));
+      const own = scriptEvent(s, eventId);
+      if (own) {
+        s.sites[n.id].resource = own.resource;
+        s.sites[n.id].amount = own.amount;
+        if (own.goods) s.sites[n.id].goods = { ...own.goods };
+        log(s, id, `探索 ${n.id}：${own.name}`);
+        decide(
+          s,
+          id,
+          `${own.name} · 选择事件结果`,
+          scriptEventOptions(s, p, own, n.id, fanRuntime(s)),
+          "event",
+        );
+        if (data.place)
+          s.queue.unshift(task("place", id, { count: 1, targets: [n.id] }));
+        return;
+      }
       const event = EVENT_BY_ID[eventId];
       s.sites[n.id].resource = event.resource;
       s.sites[n.id].amount = event.amount;
@@ -2724,9 +3257,10 @@ function execute(s: GameState, step: Step) {
           s.sites[data.road].slots.filter((v): v is string => !!v && v !== id),
         ),
       ];
-      if (!roadCost(s, id, data.road)) return;
+      const cash = roadCost(s, id, data.road);
+      if (!cash) return;
       if (!owners.length) {
-        prepend(s, [pay(id, { cash: 2 })]);
+        prepend(s, [pay(id, { cash })]);
         return;
       }
       decide(
@@ -2736,15 +3270,19 @@ function execute(s: GameState, step: Step) {
         [
           ...owners.map((owner) =>
             option(owner, player(s, owner).name, [
-              pay(id, { cash: 2 }),
-              gain(owner, { cash: 2 }),
+              pay(id, { cash }),
+              gain(owner, { cash }),
             ]),
           ),
           ...(s.oripathy?.security.some((slot) =>
             slot.startsWith(`${data.road}:`),
           )
-            ? [option("bank", "银行 · 岩蹄安保", [pay(id, { cash: 2 })])]
-            : []),
+            ? [option("bank", "银行 · 岩蹄安保", [pay(id, { cash })])]
+            : neutralsOn(s, data.road)
+                .slice(0, 1)
+                .map((label) =>
+                  option("bank", `银行 · ${label}`, [pay(id, { cash })]),
+                )),
         ],
         "toll",
       );
@@ -2754,12 +3292,17 @@ function execute(s: GameState, step: Step) {
     }
     case "place": {
       if (count <= 0) return;
-      const targets = emptySlots(s, id, data.targets);
+      // Card packs may name the piece: one of theirs, or "" for ordinary only.
+      const mode = {
+        normal: data.piece === "",
+        piece: data.piece || undefined,
+      };
+      const targets = emptySlots(s, id, data.targets, mode);
       if (!targets.length) {
         log(
           s,
           id,
-          `跳过 ${count} 次放置影响力（${placementShortage(s, id) ?? "没有合法位置"}）`,
+          `跳过 ${count} 次放置影响力（${placementShortage(s, id, mode.normal, mode.piece) ?? "没有合法位置"}）`,
         );
         return;
       }
@@ -2768,7 +3311,10 @@ function execute(s: GameState, step: Step) {
           slot,
           slotText(slot),
           [
-            task("place-at", id, { slot }),
+            task("place-at", id, {
+              slot,
+              ...(data.piece === undefined ? {} : { piece: data.piece }),
+            }),
             ...(count > 1
               ? [task("place", id, { ...data, count: count - 1 })]
               : []),
@@ -2782,24 +3328,86 @@ function execute(s: GameState, step: Step) {
         id,
         data.secondSeat
           ? SECOND_SEAT_TITLE
-          : `${data.source ? `${data.source} · ` : ""}放置影响力 · 剩 ${count} 次`,
+          : `${data.source ? `${data.source} · ` : ""}放置${mode.piece ? pieceKind(mode.piece)!.label : "影响力"} · 剩 ${count} 次`,
         options,
         "place",
       );
       return;
     }
     case "place-at": {
-      if (p.oripathy?.entrepreneur === "paul" && !data.markerChoice) {
+      if (
+        p.oripathy?.entrepreneur === "paul" &&
+        !data.markerChoice &&
+        data.piece === undefined
+      ) {
         prepend(s, [task("o:paul-marker", id, data)]);
         return;
       }
+      if (
+        s.pieceKinds &&
+        !data.normal &&
+        !data.markerChoice &&
+        data.piece === undefined
+      ) {
+        const { kinds, only } = offeredPieces(s, p, stock(s, id));
+        const picks = [
+          ...(!only.length && stock(s, id) > 0 ? [""] : []),
+          ...kinds,
+        ];
+        if (kinds.length) {
+          const as = (piece: string) =>
+            task("place-at", id, { ...data, piece });
+          if (picks.length === 1) prepend(s, [as(picks[0])]);
+          else
+            decide(
+              s,
+              id,
+              "选择放置的影响力标记",
+              picks.map((kind) =>
+                option(
+                  kind || "normal",
+                  kind
+                    ? `${pieceKind(kind)!.label} · 剩 ${piecesLeft(s, id, kind)}`
+                    : "普通影响力",
+                  [as(kind)],
+                ),
+              ),
+              "piece",
+            );
+          return;
+        }
+      }
+      const kind: string | undefined = data.piece || undefined;
+      const piece = kind && pieceKind(kind);
       const [site, index] = slotParts(data.slot);
       ensure(
-        emptySlots(s, id, undefined, { normal: !!data.normal }).includes(
-          data.slot,
-        ),
+        emptySlots(s, id, undefined, {
+          normal: !!data.normal || data.piece === "",
+          piece: kind,
+        }).includes(data.slot),
         "该位置无法放置影响力",
       );
+      if (piece) {
+        (s.pieces ??= {})[data.slot] = { kind: kind!, by: id };
+        if (!piece.neutral) s.sites[site].slots[index] = id;
+        log(s, id, `在 ${site} 放置${piece.label}`);
+        prepend(s, [
+          ...(piece.neutral
+            ? []
+            : [
+                ...fanReactions(s, id, { kind: "placed" }),
+                ...watchSteps(s.players, id, "placed", { slot: data.slot }),
+              ]),
+          ...pieceSteps(
+            s,
+            { kind: kind!, by: id },
+            "placed",
+            { slot: data.slot, actor: id },
+            fanRuntime(s),
+          ),
+        ]);
+        return;
+      }
       if (data.gang) {
         ensure(
           p.oripathy?.entrepreneur === "paul" &&
@@ -2810,7 +3418,10 @@ function execute(s: GameState, step: Step) {
       } else ensure(stock(s, id) > 0, "普通玩家标记不足");
       s.sites[site].slots[index] = id;
       log(s, id, `在 ${site} 放置影响力`);
-      prepend(s, fanReactions(s, id, { kind: "placed" }));
+      prepend(s, [
+        ...fanReactions(s, id, { kind: "placed" }),
+        ...watchSteps(s.players, id, "placed", { slot: data.slot }),
+      ]);
       return;
     }
     case "remove": {
@@ -2840,7 +3451,9 @@ function execute(s: GameState, step: Step) {
     case "remove-at": {
       const [site, index] = slotParts(data.slot);
       ensure(
-        s.sites[site].slots[index] || s.oripathy?.security.includes(data.slot),
+        s.sites[site].slots[index] ||
+          s.oripathy?.security.includes(data.slot) ||
+          (s.pieces && neutralAt(s, data.slot)),
         "影响力不存在",
       );
       prepend(s, removeInfluence(s, site, index, id));
@@ -2859,6 +3472,33 @@ function execute(s: GameState, step: Step) {
           option("no", "放回供应堆", []),
         ],
         "capture",
+      );
+      return;
+    }
+    case "removed-marker": {
+      const dorothy = p.persistent.find((v) => v.roleId === "dorothy");
+      const told = (marker: boolean) =>
+        task("fan-role-event", id, { event: { ...data.event, marker } });
+      decide(
+        s,
+        id,
+        `${removalText(s, id, data)}选择被移除玩家标记的去向`,
+        [
+          option("supply", "返回供应堆", [told(true)]),
+          option("expert", "保存在企业家牌上", [
+            task("o:markers-gain", id, { count: 1 }),
+            told(false),
+          ]),
+          ...(dorothy && dorothy.markers < 4
+            ? [
+                option("dorothy", "保存在多萝西牌上", [
+                  task("capture-marker-at", id),
+                  told(false),
+                ]),
+              ]
+            : []),
+        ],
+        "o:removed-marker",
       );
       return;
     }
@@ -2951,6 +3591,8 @@ function execute(s: GameState, step: Step) {
     case "shift-target": {
       const owner = data.owner ?? id;
       const slots = emptySlotsForMoving(s, owner, data.slot);
+      if (!slots.length && s.pieces && pieceFixed(s, data.slot))
+        log(s, id, `${ownedSlotText(s, data.slot)} 不能移动`);
       decide(
         s,
         id,
@@ -2981,19 +3623,48 @@ function execute(s: GameState, step: Step) {
     case "shift-at": {
       const [a, ai] = slotParts(data.from);
       const [b, bi] = slotParts(data.to);
-      ensure(s.sites[a].slots[ai] === data.owner, "源位置不属于指定玩家");
+      const special = s.pieces?.[data.from] && pieceAt(s, data.from);
+      const neutral = special && special.piece.neutral;
+      ensure(
+        neutral || s.sites[a].slots[ai] === data.owner,
+        "源位置不属于指定玩家",
+      );
       ensure(
         emptySlotsForMoving(s, data.owner, data.from).includes(data.to),
         "目标位置无法放置",
       );
-      s.sites[a].slots[ai] = null;
-      s.sites[b].slots[bi] = data.owner;
+      if (!neutral) {
+        s.sites[a].slots[ai] = null;
+        s.sites[b].slots[bi] = data.owner;
+      }
+      if (special) {
+        delete s.pieces![data.from];
+        s.pieces![data.to] = { kind: special.kind, by: special.by };
+        prepend(
+          s,
+          pieceSteps(
+            s,
+            special,
+            "moved",
+            { slot: data.to, from: data.from, actor: id },
+            fanRuntime(s),
+          ),
+        );
+      }
       const moved = player(s, data.owner).oripathy;
       if (moved?.gangSlots.includes(data.from))
         moved.gangSlots = moved.gangSlots.map((slot) =>
           slot === data.from ? data.to : slot,
         );
       log(s, id, `将影响力从 ${a} 移动至 ${b}`);
+      prepend(
+        s,
+        watchSteps(s.players, id, "moved", {
+          from: data.from,
+          to: data.to,
+          owner: neutral ? null : data.owner,
+        }),
+      );
       return;
     }
     case "replace": {
@@ -3073,13 +3744,16 @@ function execute(s: GameState, step: Step) {
       let removed = 0;
       const displaced =
         s.sites[data.to].slots.some((owner) => owner && owner !== id) ||
-        !!s.oripathy?.security.some((slot) => slot.startsWith(`${data.to}:`));
+        !!s.oripathy?.security.some((slot) => slot.startsWith(`${data.to}:`)) ||
+        neutralsOn(s, data.to).length > 0;
       for (const siteId of [data.road, data.to].filter(Boolean))
         s.sites[siteId].slots.forEach((owner, index) => {
           const slot = `${siteId}:${index}`;
           const security = s.oripathy?.security.includes(slot);
-          if ((owner && owner !== id) || security) {
-            if (data.eunectes)
+          const neutral = !!s.pieces && neutralAt(s, slot);
+          if ((owner && owner !== id) || security || neutral) {
+            // What nobody can move is still pushed off by a city.
+            if (data.eunectes && !(s.pieces && pieceFixed(s, slot)))
               next.push(
                 security
                   ? task("o:security-destination", id, { slot })
@@ -3110,6 +3784,16 @@ function execute(s: GameState, step: Step) {
       if (data.gavial && displaced) next.push(task("place", id));
       if (p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 5, "A"))
         next.push(gain(id, { ore: 2 }), task("shift", id));
+      next.push(
+        ...expertStep(p, "cityMoved", {
+          ...(from ? { from } : {}),
+          to: data.to,
+        }),
+        ...watchSteps(s.players, id, "cityMoved", {
+          ...(from ? { from } : {}),
+          to: data.to,
+        }),
+      );
       if (removed && (s.trackFanCityRemovals || fanMainCityMove(p).placeRoad))
         p.fanCityRemovals = (p.fanCityRemovals ?? 0) + removed;
       if (!data.dock) next.push(...fanAfterCityMove(s, id, fanRuntime(s)));
@@ -3141,12 +3825,81 @@ function execute(s: GameState, step: Step) {
         "build-payment",
       );
       return;
+    case "swap-payment": {
+      const ways = data.ways as PayWay[];
+      const from = [...new Set(ways.flatMap((v) => v.swap?.source ?? []))];
+      decide(
+        s,
+        id,
+        `${from.join("、")}：建设的费用可以换一种付法`,
+        ways.map((way, i) => {
+          const { swap, cost } = way;
+          const uses = (way.uses ?? [way]).flatMap(({ swap, times }) => {
+            const owner = swap && s.players.find((v) => v.id === swap.owner);
+            return owner ? [{ swap: swap!, times, owner }] : [];
+          });
+          return option(
+            String(i),
+            `${wayText(way)}${swap && from.length > 1 ? `（${swap.source}）` : ""}`,
+            [
+              pay(id, cost),
+              ...uses.flatMap(({ swap, times, owner }) =>
+                swap.toOwner && owner.id !== id
+                  ? [
+                      gain(
+                        owner.id,
+                        Object.fromEntries(
+                          Object.entries(swap.pay).map(([r, n]) => [
+                            r,
+                            (n ?? 0) * times,
+                          ]),
+                        ),
+                      ),
+                    ]
+                  : [],
+              ),
+              ...data.steps,
+              ...uses.flatMap(({ swap, times, owner }) =>
+                swap.index >= 0
+                  ? expertStep(owner, "swap-used", {
+                      i: swap.index,
+                      actor: id,
+                      count: times,
+                      facility: data.facility,
+                    })
+                  : [],
+              ),
+            ],
+          );
+        }),
+        "o:build-payment",
+      );
+      return;
+    }
+    case "subsidy-payment":
+      decide(
+        s,
+        id,
+        `${data.source}的补贴：可用 1 金券替代 1 个基础资源（每次建设一次）`,
+        discountCosts(p, data.cost, canPay).map((cost, i) => {
+          const swapped = BASIC.find(
+            (r) => (cost[r] ?? 0) < (data.cost[r] ?? 0),
+          );
+          return option(
+            String(i),
+            `${swapped ? `1 金券替代 1 ${RESOURCE_NAMES[swapped]}` : "照常支付"}：${cost.rock ?? 0} 源岩、${cost.ore ?? 0} 源石、${cost.iron ?? 0} 异铁、${cost.cash ?? 0} 金券`,
+            [pay(id, cost), ...data.steps],
+          );
+        }),
+        "o:build-payment",
+      );
+      return;
     case "construct": {
       const cardId = data.instance.split("@")[0];
       const card = FACILITY_BY_ID[cardId];
       const slot =
         data.cell === "instruction"
-          ? fanExpert(p.oripathy?.entrepreneur)?.buildingSlot?.(p)
+          ? fanExpert(p.oripathy?.entrepreneur)?.buildingSlot?.(p, s)
           : undefined;
       const previous = p.built[data.cell];
       ensure(!previous || data.stack, "城市位置已被占用");
@@ -3156,8 +3909,9 @@ function execute(s: GameState, step: Step) {
       );
       if (previous)
         ensure(
-          p.oripathy?.entrepreneur === "martin" &&
-            card.points > FACILITY_BY_ID[previous.cardId].points,
+          fanExpert(p.oripathy?.entrepreneur)?.stack ||
+            (p.oripathy?.entrepreneur === "martin" &&
+              card.points > FACILITY_BY_ID[previous.cardId].points),
           "马丁叠建需要分数严格更高的新设施",
         );
       let pool: string[] =
@@ -3180,11 +3934,14 @@ function execute(s: GameState, step: Step) {
       if (pool === s.market) takeMarket(s, data.instance);
       else pool.splice(pos, 1);
       const completedStash = p.persistent.find(
-        (v) => v.roleId === "closure" && v.stash === pool && !v.stash.length,
+        (v) =>
+          (v.roleId === "closure" || isFanId(v.roleId)) &&
+          v.stash === pool &&
+          !v.stash.length,
       );
       if (completedStash) {
         p.persistent = p.persistent.filter((v) => v !== completedStash);
-        p.discard.push("closure");
+        p.discard.push(completedStash.roleId);
       }
       if (slot && !card.special) slot(cardId, card.color);
       else
@@ -3201,15 +3958,16 @@ function execute(s: GameState, step: Step) {
             : {}),
         };
       if (data.mortgage) {
-        p.persistent = p.persistent.filter((v) => v.roleId !== "o-jessica");
+        const role = data.mortgage === true ? "o-jessica" : data.mortgage;
+        p.persistent = p.persistent.filter((v) => v.roleId !== role);
         p.persistent.push({
-          roleId: "o-jessica",
+          roleId: role,
           markers: 0,
           stash: [],
           cell: data.cell,
           mortgageCardId: cardId,
         });
-        if (p.selected === "o-jessica") p.selected = null;
+        if (p.selected === role) p.selected = null;
       }
       changeScore(s, p, card.points);
       refill(s);
@@ -3224,7 +3982,7 @@ function execute(s: GameState, step: Step) {
       if (card.effect !== "none" && FACILITY_EFFECT_TEXT[card.effect])
         log(s, id, `${card.name} · ${FACILITY_EFFECT_TEXT[card.effect]}`);
       prepend(s, [
-        ...fanReactions(s, id, { kind: "built" }),
+        ...fanReactions(s, id, { kind: "built", cell: data.cell, cardId }),
         ...entrySteps(s, id, cardId, data.cell),
         ...s.players.flatMap((v) =>
           v.id !== id
@@ -3240,6 +3998,19 @@ function execute(s: GameState, step: Step) {
         card.name.includes("城市化区域")
           ? [task("o:share-urban", id, { cardId, cell: data.cell })]
           : []),
+        ...expertStep(p, "built", {
+          facility: cardId,
+          cell: data.cell,
+          stacked: !!previous,
+        }),
+        ...watchSteps(s.players, id, "built", {
+          facility: cardId,
+          cell: data.cell,
+          stacked: !!previous,
+        }),
+        ...(scoreOverride(s, p)
+          ? []
+          : flowSteps(s.players, id, { score: card.points })),
       ]);
       return;
     }
@@ -3280,7 +4051,16 @@ function execute(s: GameState, step: Step) {
       changeScore(s, p, -1);
       s.extensions = s.extensions.filter((v) => v !== data.cardId);
       log(s, id, `建设延伸枢纽，失去 1 分`);
-      prepend(s, fanReactions(s, id, { kind: "built" }));
+      if (!scoreOverride(s, p))
+        prepend(s, flowSteps(s.players, id, { score: -1 }));
+      prepend(
+        s,
+        fanReactions(s, id, {
+          kind: "built",
+          cell: data.cell,
+          cardId: data.cardId,
+        }),
+      );
       return;
     }
     case "copy-entry": {
@@ -3391,6 +4171,7 @@ function execute(s: GameState, step: Step) {
         p.persistent
           .find((v) => v.roleId === data.stash)!
           .stash.push(data.instance);
+      else if (data.plans) p.oripathy?.blueprint.push(data.instance);
       else if (data.bottom) s.facilityDeck.push(data.instance);
       refill(s);
       log(
@@ -3712,7 +4493,7 @@ function execute(s: GameState, step: Step) {
     case "retire-role":
       if (
         !data.lastingEnd &&
-        fanExpert(p.oripathy?.entrepreneur)?.keepOnce?.(p)
+        fanExpert(p.oripathy?.entrepreneur)?.keepOnce?.(p, s)
       ) {
         prepend(s, expertStep(p, "disable", { role: data.role }));
         return;
@@ -3723,6 +4504,11 @@ function execute(s: GameState, step: Step) {
       p.discard = p.discard.filter((r) => r !== data.role);
       if (p.selected === data.role) p.selected = null;
       if (data.role.startsWith("o-flow-")) endSpentMuelsyse(s, p);
+      return;
+    case "end-lasting":
+      if (!p.persistent.some((v) => v.roleId === data.role)) return;
+      p.persistent = p.persistent.filter((v) => v.roleId !== data.role);
+      p.discard.push(data.role);
       return;
     case "finish-extra-role":
       if (
@@ -3807,6 +4593,10 @@ function execute(s: GameState, step: Step) {
             ),
             ...fanReactions(s, v.id, {
               kind: "upgraded",
+              count: v.enterprise[company] - previousLevel,
+            }),
+            ...watchSteps(s.players, v.id, "upgraded", {
+              company,
               count: v.enterprise[company] - previousLevel,
             }),
           );
@@ -4259,6 +5049,18 @@ function execute(s: GameState, step: Step) {
               ? ""
               : "，获得 " + pattern.score + " 分"),
       );
+      prepend(s, [
+        ...(data.extraCash
+          ? []
+          : watchSteps(s.players, id, "declared", { pattern: pattern.id })),
+        ...flowSteps(
+          s.players,
+          id,
+          data.extraCash
+            ? { cash: data.extraCash }
+            : { score: scoreOverride(s, p) ? 0 : pattern.score },
+        ),
+      ]);
       if (!data.extraCash)
         for (const seat of s.players)
           prepend(
@@ -4268,12 +5070,19 @@ function execute(s: GameState, step: Step) {
       for (const cell of data.cells)
         if (p.built[cell]?.cardId === "o-settlement")
           prepend(s, [task("o:settlement-return", id, { cell })]);
+        else if (p.built[cell])
+          prepend(
+            s,
+            fanFacilityUsed(s, id, p.built[cell].cardId, cell, fanRuntime(s)),
+          );
       if (pattern.effect === "o-emerging")
         prepend(s, [task("build", id, { nonWild: true })]);
       if (pattern.effect === "o-management")
         prepend(s, [task("o:management", id)]);
       if (pattern.effect === "relay")
         prepend(s, [gain(id, { rock: 1, ore: 1, iron: 1 })]);
+      if (isFanId(pattern.id))
+        prepend(s, fanDeclared(s, id, pattern.id, fanRuntime(s)));
       return;
     }
     case "special": {
@@ -4294,7 +5103,8 @@ function execute(s: GameState, step: Step) {
       if (
         !data.borrowed &&
         pattern.level === 2 &&
-        pattern.effect !== "command-center"
+        pattern.effect !== "command-center" &&
+        !fanKeepsRoles(pattern.id)
       ) {
         ensure(!p.roleUsedThisTurn, "本轮已使用角色，不能执行此高级样式");
         s.roleBlocked = true;
@@ -4483,12 +5293,7 @@ function execute(s: GameState, step: Step) {
       return;
     case "start-round": {
       if (s.round === 1) {
-        const funds =
-          s.players.length === 4
-            ? [10, 12, 14, 18]
-            : s.players.length === 3
-              ? [10, 12, 18]
-              : [10, 18];
+        const { funds } = rulesFor(s.rules, s.players.length);
         // Funds grow with the place in turn order, counted from the first
         // round's starting player.
         s.players.forEach((v, i) => {
@@ -4520,11 +5325,7 @@ function execute(s: GameState, step: Step) {
               { count: 1 },
             ),
           );
-      if (
-        s.expansion &&
-        s.round ===
-          (s.players.length === 4 ? 4 : s.players.length === 3 ? 5 : 6)
-      )
+      if (s.expansion && s.round === redZoneOpensAt(s.players.length, s.rules))
         for (let i = 0; i < s.players.length; i++)
           steps.push(
             task("upgrade", s.players[(s.first + i) % s.players.length].id),
@@ -4551,43 +5352,152 @@ function execute(s: GameState, step: Step) {
           }
         }
       }
-      if (s.oripathy?.expert && s.round % 2 === 1)
+      const dilemma = dilemmaIn(s.rules, s.round);
+      if (s.oripathy?.expert && dilemma)
         for (const actor of playerOrder(s))
-          steps.push(task("o:dilemma", actor));
+          steps.push(
+            dilemma === s.round
+              ? task("o:dilemma", actor)
+              : task("dilemma-moved", actor, { round: dilemma }),
+          );
       if (s.oripathy?.expert)
         for (const v of s.players)
           // Official p. 5: the first dilemma comes before the covering, so
           // round 1 already gives this command.
           if (
             v.oripathy?.entrepreneur === "agnes" &&
-            (hasDilemma(v, 1) || (s.round === 1 && !s.legacyCards))
+            (hasDilemma(v, 1) ||
+              (s.round === dilemmaRounds(s.rules)[0] && !s.legacyCards))
           )
             steps.push(task("o:commands", v.id, { count: 1 }));
       for (const seat of s.players) steps.push(...expertStep(seat, "round"));
+      steps.push(...scriptMoment(s, id, "round"));
       steps.push(task("parallel-roles", id));
       for (const v of s.players) steps.push(...expertStep(v, "cover"));
+      for (const v of playerOrder(s))
+        steps.push(...watchSteps(s.players, v, "covered"));
+      steps.push(...scriptMoment(s, id, "covered"));
       steps.push(task("begin-actions", id));
       prepend(s, steps);
+      return;
+    }
+    // A dilemma printed for another round than this one; `round` is its own.
+    case "dilemma-moved": {
+      const who = p.oripathy?.entrepreneur;
+      if (!who) return;
+      const round = Number(data.round);
+      const expert = ALL_ENTREPRENEURS.find((v) => v.id === who)!;
+      const face = expert.dilemmas[OFFICIAL_NUMBERS.dilemmas.indexOf(round)];
+      decide(
+        s,
+        id,
+        `第 ${s.round} 回合 · ${expert.name}的抉择（牌面第 ${round} 回合）`,
+        ["A", "B"].map((side) =>
+          option(
+            side,
+            dilemmaDescription(who, round, side),
+            [task("o:dilemma-at", id, { round, side })],
+            undefined,
+            oripathyArt(face + (side === "B" ? "-back" : "")),
+          ),
+        ),
+        "o:dilemma",
+      );
       return;
     }
     case "parallel-roles":
       beginParallel(s, "select-role");
       return;
-    case "parallel-harvest":
-      if (s.oripathy)
+    case "together": {
+      const asked = data.asked as { id: string }[];
+      beginParallel(
+        s,
+        "together",
+        asked.map((v) => task("together-ask", v.id, v)),
+        undefined,
+        { title: data.title, then: data.then, as: data.as },
+      );
+      return;
+    }
+    case "together-ask": {
+      const answers = data.answers as {
+        id: string;
+        label: string;
+        value: unknown;
+        image?: string;
+      }[];
+      if (!answers.length) return;
+      if (answers.length === 1) {
+        s.parallel!.players[id].answer = answers[0].value;
+        return;
+      }
+      decide(
+        s,
+        id,
+        data.title,
+        answers.map((v) =>
+          option(
+            v.id,
+            v.label,
+            [task("together-answer", id, { value: v.value })],
+            undefined,
+            v.image,
+          ),
+        ),
+        data.look ?? "together",
+        true,
+      );
+      return;
+    }
+    case "together-answer":
+      s.parallel!.players[id].answer = data.value;
+      return;
+    case "parallel-harvest": {
+      const turn = Number(data.turn ?? 1);
+      if (s.oripathy && turn === 1)
         for (const v of s.players) {
           for (const role of v.coveredFlows ?? []) {
-            if (role.startsWith("o-flow-")) v.hand.push(role);
+            if (isExtraRole(role)) v.hand.push(role);
             else v.discard.push(role);
           }
           v.coveredFlows = [];
-          if (v.selected?.startsWith("o-flow-")) {
+          if (v.selected && isExtraRole(v.selected)) {
             v.hand.push(v.selected);
             v.selected = null;
           }
         }
-      beginParallel(s, "harvest");
+      // How often each player gathers: a scenario may say so for this round.
+      const { low, high } = RULE_NUMBERS.harvests;
+      const usual = rulesFor(s.rules, s.players.length).harvests;
+      const times: Record<string, number> =
+        data.times ??
+        Object.fromEntries(
+          s.players.map((v) => [
+            v.id,
+            Math.max(
+              low,
+              Math.min(high, Math.floor(scriptHarvests(s, v.id) ?? usual)),
+            ),
+          ]),
+        );
+      const most = Math.max(...Object.values(times));
+      if (!most) {
+        log(s, null, "本回合不采集");
+        return;
+      }
+      if (turn < most)
+        prepend(s, [task("parallel-harvest", id, { times, turn: turn + 1 })]);
+      beginParallel(
+        s,
+        "harvest",
+        playerOrder(s)
+          .filter((v) => times[v] >= turn)
+          .map((v) => task("harvest", v)),
+        undefined,
+        most > 1 ? { title: `第 ${turn} 次采集（共 ${most} 次）` } : undefined,
+      );
       return;
+    }
     case "select-role": {
       if (!p.hand.length) return;
       decide(
@@ -4614,6 +5524,7 @@ function execute(s: GameState, step: Step) {
       p.revealed = false;
       if (p.persistent.some((v) => v.roleId === "o-muelsyse"))
         prepend(s, [task("o:cover-flow", id)]);
+      prepend(s, fanReactions(s, id, { kind: "covered", role: data.role }));
       log(s, id, "盖放了一张角色牌");
       return;
     case "begin-actions":
@@ -4625,10 +5536,11 @@ function execute(s: GameState, step: Step) {
         for (const v of s.players) v.oripathy!.turnBlocked = false;
       for (const v of s.players) v.roleUsedThisTurn = false;
       log(s, null, `第 ${s.round} 回合 · 第 1 轮行动`);
+      prepend(s, watchSteps(s.players, s.players[s.active].id, "turn"));
       return;
     case "cleanup": {
       s.phase = "cleanup";
-      const steps: Step[] = [];
+      const steps: Step[] = scriptMoment(s, id, "cleanup");
       const at = s.scheduled.filter((v) => v.at === "cleanup");
       s.scheduled = s.scheduled.filter((v) => v.at !== "cleanup");
       for (let i = 0; i < s.players.length; i++) {
@@ -4666,11 +5578,12 @@ function execute(s: GameState, step: Step) {
         }
         if (v.oripathy?.awards.includes("1187"))
           effects.push(task("o:award-cleanup", v.id));
+        effects.push(...scriptAwardCleanup(s, v));
         if (v.oripathy?.entrepreneur)
           effects.push(task("o:entrepreneur-cleanup", v.id));
         steps.push(task("cleanup-order", v.id, { effects }));
       }
-      steps.push(task("next-round", id));
+      steps.push(...scriptMoment(s, id, "end"), task("next-round", id));
       prepend(s, steps);
       return;
     }
@@ -4732,15 +5645,59 @@ function execute(s: GameState, step: Step) {
         if (v.removedBy) delete v.removedBy;
         if (v.fanCityRemovals !== undefined) delete v.fanCityRemovals;
         if (v.fanDual && v.fanDual.round <= s.round) delete v.fanDual;
+        scriptOver(s, v, "round");
       }
+      const early = scriptEnds(s);
+      if (early && s.round < lastRound(s)) log(s, null, `提前结束：${early}`);
       s.first = s.firstOverride ?? (s.first + 1) % s.players.length;
       s.firstOverride = null;
-      if (s.round >= 8) {
+      if (early || s.round >= lastRound(s)) {
         s.phase = "finished";
         s.finalScores = scoreGame(s);
+        const teams = teamStandings(s, s.finalScores);
         s.winners = rankedScores(s)
           .filter((line) => line.rank === 1)
           .map((line) => line.playerId);
+        const goal = reachedGoal(s);
+        if (goal) {
+          s.outcome = goal;
+          s.winners = goal.won ? s.players.map((v) => v.id) : [];
+          log(
+            s,
+            null,
+            `拓荒结束：${goal.won ? "合作成功" : "合作失败"}（目标：${goal.text}）`,
+          );
+          return;
+        }
+        if (teams.length) {
+          // Between equal teams the same things decide, added up.
+          const level = (members: string[]) =>
+            members
+              .map((v) =>
+                standing(
+                  s,
+                  s.finalScores.find((x) => x.playerId === v)!,
+                ).slice(1),
+              )
+              .reduce((a, b) => a.map((n, i) => n + b[i]));
+          const top = teams.filter((v) => v.total === teams[0].total);
+          const most = top
+            .map((v) => level(v.members))
+            .reduce((a, b) => {
+              const i = a.findIndex((n, k) => n !== b[k]);
+              return i >= 0 && b[i] > a[i] ? b : a;
+            });
+          const won = top.filter(
+            (v) => String(level(v.members)) === String(most),
+          );
+          s.winners = won.flatMap((v) => v.members);
+          log(
+            s,
+            null,
+            `拓荒结束：${won.map((v) => `${teamName(s, v.team)}（${v.members.map((m) => player(s, m).name).join("、")}）`).join("、")} 获胜，${teams.map((v) => `${teamName(s, v.team)} ${v.total} 分`).join("，")}`,
+          );
+          return;
+        }
         log(
           s,
           null,
@@ -4761,6 +5718,7 @@ function emptySlotsForMoving(
   owner: string,
   from: string,
 ): string[] {
+  if (s.pieces && pieceFixed(s, from)) return [];
   const [site, index] = slotParts(from);
   const copy = structuredClone(s);
   copy.sites[site].slots[index] = null;
@@ -4802,14 +5760,17 @@ function mainOptions(s: GameState, id: string): Option[] {
     options.push(
       option("explore", "探索 · 支付路费并结算事件", [task("explore", id)]),
     );
-  const cityMove = fanMainCityMove(player(s, id));
+  const { cityCost } = rulesFor(s.rules, s.players.length);
+  const cityMove = fanMainCityMove(player(s, id), cityCost);
   if (cityOptions(s, id, cityMove).length)
     options.push(
       option("city", `城市移动 · 支付 ${cityMove.oreCost} 源石`, [
         task(
           "city",
           id,
-          cityMove.oreCost === 3 && !cityMove.placeRoad ? undefined : cityMove,
+          cityMove.oreCost === cityCost && !cityMove.placeRoad
+            ? undefined
+            : cityMove,
         ),
       ]),
     );
@@ -4818,7 +5779,7 @@ function mainOptions(s: GameState, id: string): Option[] {
   return options;
 }
 function convertible(s: GameState, p: Player) {
-  const spec = fanExpert(p.oripathy?.entrepreneur)?.convertSpecial?.(p);
+  const spec = fanExpert(p.oripathy?.entrepreneur)?.convertSpecial?.(p, s);
   if (!spec || p.wallet.prime < spec.required) return [];
   const actor = {
     ...p,
@@ -4842,6 +5803,7 @@ function convertible(s: GameState, p: Player) {
       !specialReady(pattern, (cost) => canPay(actor, cost)) ||
       (pattern.level === 2 &&
         pattern.effect !== "command-center" &&
+        !fanKeepsRoles(pattern.id) &&
         p.roleUsedThisTurn) ||
       options.some((o) => o.id === pattern.id)
     )
@@ -4885,6 +5847,18 @@ function legalActions(
   const actions: LegalAction[] = [
     ...expertActions(s, p, stock(s, id), canPay, canDock),
   ];
+  if (s.oripathy?.expert)
+    for (const v of guestActions(s, p))
+      if (v.timing !== "main" || !(s.mainDone || s.extraOnly))
+        actions.push({
+          id: `expert:guest:${v.owner.seat}:${v.id}`,
+          label: v.label,
+          group: v.timing,
+          command: {
+            type: "ability",
+            action: `guest:${v.owner.seat}:${v.id}`,
+          },
+        });
   if (!s.mainDone) {
     for (const o of mainOptions(s, id))
       actions.push({
@@ -4902,6 +5876,7 @@ function legalActions(
         !specialReady(pattern, (cost) => canPay(p, cost)) ||
         (pattern.level === 2 &&
           pattern.effect !== "command-center" &&
+          !fanKeepsRoles(pattern.id) &&
           p.roleUsedThisTurn)
       )
         continue;
@@ -4914,7 +5889,10 @@ function legalActions(
         });
     }
   }
-  const conversion = fanExpert(p.oripathy?.entrepreneur)?.convertSpecial?.(p);
+  const conversion = fanExpert(p.oripathy?.entrepreneur)?.convertSpecial?.(
+    p,
+    s,
+  );
   const conversions = conversion ? convertible(s, p) : [];
   if (conversion && conversions.length) {
     if (conversion.forced)
@@ -4949,7 +5927,12 @@ function legalActions(
   }
   // Strategy and tactic in a row may come from more than one source; when
   // they overlap, say which, and which of them is spent by using it.
-  const amiya = p.persistent.some((v) => v.roleId === "o-amiya");
+  const holder = dualRole(p);
+  const amiya = !!holder;
+  const amiyaName =
+    !holder || holder === "o-amiya"
+      ? "阿米娅 · 合作协议"
+      : ROLE_BY_ID[holder].name;
   const freeDual = s.active === s.first || !!s.roleDualThisTurn;
   const optionalAmiya = amiya && pendingRulings(s);
   const fanDual = p.fanDual?.round === s.round ? p.fanDual : undefined;
@@ -4957,7 +5940,7 @@ function legalActions(
     ...(amiya
       ? [
           {
-            name: "阿米娅 · 合作协议",
+            name: amiyaName,
             note:
               optionalAmiya && (freeDual || roleGrant)
                 ? "本次保留"
@@ -4988,7 +5971,7 @@ function legalActions(
   // Shown when sources overlap; with 合作协议 optional, its sole use says it
   // spends the card, and a single side says the card stays.
   const singleList: ActionSource[] | undefined = optionalAmiya
-    ? [{ name: "阿米娅 · 合作协议", note: "保留", spent: false }]
+    ? [{ name: amiyaName, note: "保留", spent: false }]
     : undefined;
   const modeNote = (mode: string, roleGrant?: Player["fanDual"]) => {
     const dual = mode.includes("-");
@@ -5018,6 +6001,7 @@ function legalActions(
     for (const mode of fanExpert(p.oripathy?.entrepreneur)?.blocksTactic?.(
       p,
       p.selected,
+      s,
     )
       ? ["strategy"]
       : modes)
@@ -5047,11 +6031,13 @@ function legalActions(
       group: "quick",
       command: { type: "ability", action: "award:1184" },
     });
+  if (s.script) actions.push(...scriptActions(s, p));
   if (!s.roleBlocked)
     for (const role of p.coveredFlows ?? [])
       for (const mode of fanExpert(p.oripathy?.entrepreneur)?.blocksTactic?.(
         p,
         role,
+        s,
       )
         ? ["strategy"]
         : attachedExpert(role) || p.singleCovered?.includes(role)
@@ -5125,11 +6111,23 @@ function applyTrade(original: GameState, id: string, command: Command) {
   let s = original;
   const choosing = () =>
     s.decision?.kind === d.kind && s.decision.playerId === id;
+  // Every deal ends with the step that opens the desk again.
+  const desk = d.options.find((o) => o.id !== "done")?.steps.at(-1);
+  const comesBack = () =>
+    s !== original &&
+    s.queue.some((v) => v.kind === desk?.kind && v.actor === desk.actor);
   for (const [r, n] of entries.sort((a, b) => a[1] - b[1])) {
     const prefix =
       (d.kind === "fan:trade" ? (n < 0 ? "sell:" : "buy:") : "") + r + ":";
     for (let left = Math.abs(n); left > 0;) {
-      ensure(choosing(), "交易环节已结束");
+      // A pack's skill can ask something after a deal. What is dealt stands,
+      // and the desk comes back for the rest once that is answered.
+      if (!choosing()) {
+        ensure(comesBack(), "交易环节已结束");
+        log(s, id, "交易先停在这里，还没成交的可以接着选");
+        s.revision = original.revision + 1;
+        return s;
+      }
       const amount = s.decision!.options.reduce((best, o) => {
         const count = o.id.startsWith(prefix)
           ? Number(o.id.slice(prefix.length))
@@ -5250,7 +6248,7 @@ export function applyCommand(
   const s = structuredClone(withoutRollback(original));
   const p = player(s, id);
   const quickReactions =
-    legalAction.group === "quick" && !command.action?.startsWith("guest:")
+    legalAction.group === "quick" && !/^guest:\d+$/.test(command.action ?? "")
       ? fanReactions(s, id, { kind: "quick-used" })
       : [];
   if (s.parallel) {
@@ -5300,16 +6298,16 @@ export function applyCommand(
       attached &&
       s.players.find((v) => v.oripathy?.entrepreneur === attached.id);
 
+    const holder = dualRole(p);
     const usesFanDual =
       !flow &&
       mode.includes("-") &&
       p.fanDual?.round === s.round &&
       s.active !== s.first &&
       !s.roleDualThisTurn &&
-      (!p.persistent.some((effect) => effect.roleId === "o-amiya") ||
-        pendingRulings(s));
+      (!holder || pendingRulings(s));
     if (usesFanDual) delete p.fanDual;
-    const extraRole = flow && !attached && !role.startsWith("o-flow-");
+    const extraRole = flow && !attached && !isExtraRole(role);
     if (flow) {
       p.coveredFlows = p.coveredFlows!.filter((v) => v !== role);
       if (!extraRole) p.discard.push(role);
@@ -5339,15 +6337,19 @@ export function applyCommand(
         ? expertStep(owner, "flip", { role })
         : []),
       ...(!(attached && flow) &&
-      p.persistent.some((v) => v.roleId === "o-amiya") &&
-      role !== "o-amiya" &&
+      holder &&
+      role !== holder &&
       // Optional 合作协议 is spent only when it is what grants both sides.
       (!pendingRulings(s) ||
         (mode.includes("-") &&
           s.active !== s.first &&
           !s.roleDualThisTurn &&
           !usesFanDual))
-        ? [task("o:consume-amiya", id)]
+        ? [
+            holder === "o-amiya"
+              ? task("o:consume-amiya", id)
+              : task("end-lasting", id, { role: holder }),
+          ]
         : []),
       ...mode
         .split("-")
@@ -5369,8 +6371,22 @@ export function applyCommand(
     ]);
   } else if (command.type === "ability") {
     if (command.action?.startsWith("guest:")) {
-      const owner = s.players[Number(command.action.split(":")[1])];
-      prepend(s, expertStep(owner, "guest", { actor: id }));
+      const [, seat, ...rest] = command.action.split(":");
+      const owner = s.players[Number(seat)];
+      if (!rest.length) prepend(s, expertStep(owner, "guest", { actor: id }));
+      else {
+        const { label, group } = legalAction;
+        s.cause = { actor: id, text: label };
+        log(s, id, `发动 ${owner.name}开放的行动：${label}`);
+        const steps = expertStep(owner, "guest-act", {
+          actor: id,
+          action: rest.join(":"),
+        });
+        if (group === "main") {
+          consumeMain(s, true);
+          queueMain(s, id, "expert", steps);
+        } else prepend(s, steps);
+      }
     } else if (command.action === "convert-special") {
       const options = convertible(s, p);
       if (command.optionId !== undefined) {
@@ -5392,6 +6408,15 @@ export function applyCommand(
     } else if (command.action === "award:1184") {
       s.cause = { actor: id, text: "授勋 · 触发企业特效" };
       prepend(s, [task("o:award-use", id)]);
+    } else if (isScriptAction(command.action)) {
+      const text = legalAction.label;
+      s.cause = { actor: id, text };
+      log(s, id, `剧本 · ${text}`);
+      const { main, steps } = scriptAct(s, p, command.action!);
+      if (main) {
+        consumeMain(s, true);
+        queueMain(s, id, "table", steps);
+      } else prepend(s, steps);
     } else {
       // Say which entrepreneur ability was used and what its dilemma side
       // does; the ability's own steps log their choices after this.
@@ -5404,10 +6429,10 @@ export function applyCommand(
       log(
         s,
         id,
-        `发动 ${used?.label ?? "企业家能力"}${side && p.oripathy?.entrepreneur ? `（第 ${round} 回合抉择 ${dilemmaDescription(p.oripathy.entrepreneur, round, side)}）` : ""}`,
+        `发动 ${used?.label ?? "企业家能力"}${side && p.oripathy?.entrepreneur ? `（第 ${dilemmaRoundOf(s.rules, round)} 回合抉择 ${dilemmaDescription(p.oripathy.entrepreneur, round, side)}）` : ""}`,
       );
       const ability = task("o:ability", id, { action: command.action });
-      if (command.action?.endsWith(":main")) {
+      if (used?.group === "main") {
         consumeMain(s, true);
         queueMain(s, id, "expert", [ability]);
       } else prepend(s, [ability]);
@@ -5430,16 +6455,21 @@ export function applyCommand(
   } else if (command.type === "end") {
     s.cause = null;
     const next = (s.active + 1) % s.players.length;
-    if (next === s.first && s.lap === 2) {
+    const turnOver = scriptMoment(s, id, "turn");
+    scriptOver(s, p, "turn");
+    if (next === s.first && s.lap >= rulesFor(s.rules, s.players.length).laps) {
       s.phase = "harvest";
       prepend(s, [
+        ...turnOver,
         ...s.players.flatMap((v) => expertStep(v, "unused")),
+        ...scriptMoment(s, id, "reap"),
         task("parallel-harvest", id),
+        ...scriptMoment(s, id, "harvest"),
         task("cleanup", id),
       ]);
     } else {
       s.active = next;
-      if (next === s.first) s.lap = 2;
+      if (next === s.first) s.lap++;
       s.mainDone = false;
       s.mainRemaining = 1;
       delete s.ordinaryMainRemaining;
@@ -5453,6 +6483,10 @@ export function applyCommand(
           s.oripathy.lock = null;
         s.players[next].oripathy!.turnBlocked = false;
       }
+      prepend(s, [
+        ...turnOver,
+        ...watchSteps(s.players, s.players[next].id, "turn"),
+      ]);
     }
   }
   s.queue.push(...quickReactions);
@@ -5488,7 +6522,9 @@ export type ResourceRate = {
 export function resourceScoring(
   p: Pick<Player, "wallet" | "oripathy" | "built">,
   players: number,
+  rules?: TableRules,
 ): ResourceRate[] {
+  const usual = rulesFor(rules, players).rates;
   const alternate =
     p.oripathy?.entrepreneur === "paul" && hasDilemma(p, 7, "A");
   const stacks = Object.values(p.built).filter((v) => v.layers?.length).length;
@@ -5501,20 +6537,28 @@ export function resourceScoring(
   ): ResourceRate => ({
     resource,
     have,
-    per,
+    per: per || null,
     points: per ? Math.floor(have / per) : 0,
     toNext: per ? per - (have % per) : null,
   });
   return [
-    rate("rock", p.wallet.rock, alternate ? (players === 3 ? 7 : 6) : 9),
-    rate("ore", p.wallet.ore, alternate ? null : 8),
+    rate(
+      "rock",
+      p.wallet.rock,
+      alternate ? (players === 3 ? 7 : 6) : usual.rock,
+    ),
+    rate("ore", p.wallet.ore, alternate ? null : usual.ore),
     rate(
       "iron",
       p.wallet.iron + ironExtra,
-      alternate ? (players === 3 ? 5 : 4) : 6,
+      alternate ? (players === 3 ? 5 : 4) : usual.iron,
     ),
-    rate("prime", p.wallet.prime, 1),
-    rate("cash", p.wallet.cash, alternate ? (players === 3 ? 30 : 25) : null),
+    rate("prime", p.wallet.prime, alternate ? 1 : usual.prime),
+    rate(
+      "cash",
+      p.wallet.cash,
+      alternate ? (players === 3 ? 30 : 25) : usual.cash,
+    ),
   ];
 }
 /**
@@ -5530,7 +6574,7 @@ export function resourceScoring(
 export function coveredBacks(p: Player): CardBack[] {
   const back = (role: string): CardBack =>
     attachedExpert(role)?.back?.id ??
-    (role.startsWith("o-flow-")
+    (isExtraRole(role)
       ? "flow"
       : ROLE_BY_ID[role]?.operative
         ? "rhodes"
@@ -5540,13 +6584,17 @@ export function coveredBacks(p: Player): CardBack[] {
     ...(p.coveredFlows ?? []).map(back),
   ];
 }
-export type RegionPosition = Pick<GameState, "board" | "sites" | "oripathy"> & {
+export type RegionPosition = Pick<
+  GameState,
+  "board" | "sites" | "oripathy" | "rules" | "script" | "pieces" | "pieceKinds"
+> & {
   players: Pick<Player, "id" | "city" | "oripathy">[];
 };
 export function regionStandings(
   s: RegionPosition,
   deltas: { region: string; playerId: string; count: number }[] = [],
 ): RegionStanding[] {
+  const rules = rulesFor(s.rules, s.players.length);
   const regionIds = [
     ...new Set([...s.board.nodes, ...s.board.roads].map((n) => n.region)),
   ];
@@ -5565,12 +6613,17 @@ export function regionStandings(
     const sites = [...s.board.nodes, ...s.board.roads].filter(
       (n) => n.region === region,
     );
+    const special = pieceRegion(
+      s as GameState,
+      new Set(sites.map((v) => v.id)),
+    );
     const security =
       s.oripathy?.security.filter((slot) =>
         sites.some((site) => slot.startsWith(`${site.id}:`)),
       ).length ?? 0;
     const players = s.players.map((p) => {
       const held: string[] = [];
+      const extra = special.players.get(p.id);
       for (const site of sites)
         s.sites[site.id].slots.forEach((owner, index) => {
           if (owner === p.id) held.push(`${site.id}:${index}`);
@@ -5583,13 +6636,17 @@ export function regionStandings(
         ) +
         deltas
           .filter((d) => d.region === region && d.playerId === p.id)
-          .reduce((sum, d) => sum + d.count, 0);
+          .reduce((sum, d) => sum + d.count, 0) +
+        (extra?.more ?? 0);
       const city =
         s.board.nodes.find((n) => n.id === p.city)?.region === region
           ? 2 +
             (p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 7, "B")
               ? 2
-              : 0)
+              : (fanExpert(p.oripathy?.entrepreneur)?.cityInfluence?.(
+                  p as Player,
+                  s as GameState,
+                ) ?? 0))
           : 0;
       const contract = s.oripathy?.contracts.includes(p.id)
         ? Math.floor(security / 2)
@@ -5600,11 +6657,25 @@ export function regionStandings(
         gangRegions(p).has(region)
           ? 1
           : 0;
-      const other = contract + gangBonus;
+      const other =
+        contract +
+        gangBonus +
+        (extra?.bonuses.reduce((n, v) => n + v.value, 0) ?? 0);
       const bonuses = [
         ...(contract ? [{ name: "岩蹄安保合约", value: contract }] : []),
         ...(gangBonus ? [{ name: "保罗帮派加成", value: gangBonus }] : []),
-        ...(city > 2 ? [{ name: "艾格尼丝城市加成", value: city - 2 }] : []),
+        ...(city && city !== 2
+          ? [
+              {
+                name:
+                  p.oripathy?.entrepreneur === "agnes"
+                    ? "艾格尼丝城市加成"
+                    : "企业家城市加成",
+                value: city - 2,
+              },
+            ]
+          : []),
+        ...(extra?.bonuses ?? []),
       ];
       const gang = p.oripathy?.gangSlots ?? [];
       return {
@@ -5618,58 +6689,112 @@ export function regionStandings(
           gang: held
             .filter((slot) => gang.includes(slot))
             .map((slot) => slot.slice(0, slot.lastIndexOf(":"))),
+          ...(extra ? { pieces: extra.pieces } : {}),
           city: city ? p.city : null,
           bonuses,
         },
       };
     });
-    const max = Math.max(...players.map((v) => v.total));
-    const leaders = players
-      .filter((v) => v.total === max && max > 0)
-      .map((v) => v.playerId);
+    const teams = teamsOf(s);
+    // Partners who count together send whoever of them has most.
+    const sides = teams?.regions
+      ? Array.from({ length: teams.count }, (_, team) =>
+          players.filter((v) => teamOf(s, v.playerId) === team),
+        )
+      : players.map((v) => [v]);
+    const sums = sides.map((side) => side.reduce((n, v) => n + v.total, 0));
+    const max = Math.max(...sums);
+    const leaders = sides
+      .filter((_, i) => sums[i] === max && max > 0)
+      .map(
+        (side) => side.reduce((a, b) => (b.total > a.total ? b : a)).playerId,
+      );
     const agnes = leaders.find((id) => {
       const p = s.players.find((p) => p.id === id)!;
-      return p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 7, "A");
+      return (
+        (p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 7, "A")) ||
+        fanExpert(p.oripathy?.entrepreneur)?.winsTies?.(
+          p as Player,
+          s as GameState,
+        )
+      );
     });
     const winner = leaders.length === 1 ? leaders[0] : (agnes ?? null);
+    const { ties, regionPoints } = rules;
+    const shared = !winner && leaders.length > 1 && ties !== "none";
     const bonus = s.players.some(
       (p) =>
         p.oripathy?.entrepreneur === "paul" &&
         hasDilemma(p, 7, "B") &&
         gangRegions(p).has(region),
     )
-      ? 1
-      : 0;
+      ? 1 + special.points
+      : special.points;
     return {
       region,
       sites: sites.map((v) => v.id),
       players,
       leaders,
       winner,
+      ...(shared ? { shared: leaders } : {}),
       points: winner
-        ? (["E", "F"].includes(region) ? 4 : 3) +
+        ? regionPoint(regionPoints, region) +
           bonus -
           (leaders.length > 1 ? 2 : 0)
-        : 0,
+        : shared
+          ? Math.floor(
+              (regionPoint(regionPoints, region) + bonus) /
+                (ties === "half" ? 2 : 1),
+            )
+          : 0,
     };
   });
 }
+const regionPoint = (points: Record<string, number>, region: string) =>
+  points[region] ?? DEFAULT_REGION_POINTS;
+/** What a player has of the thing that decides between equal totals. */
+function tieBreakValue(s: GameState, p: Player, what: TieBreak): number {
+  switch (what) {
+    case "facilities":
+      return Object.keys(p.built).length;
+    case "claims":
+      return p.claims.length;
+    case "influence":
+      return Object.values(s.sites).reduce(
+        (n, site) => n + site.slots.filter((v) => v === p.id).length,
+        0,
+      );
+    default:
+      return p.wallet[what];
+  }
+}
+/** The total, then what this table compares between equal totals, in order. */
+function standing(s: GameState, line: ScoreLine): number[] {
+  return [
+    line.total,
+    ...rulesFor(s.rules, s.players.length).tieBreak.map((what) =>
+      tieBreakValue(s, player(s, line.playerId), what),
+    ),
+  ];
+}
 export function rankedScores(s: GameState) {
-  const compare = (a: ScoreLine, b: ScoreLine) =>
-    b.total - a.total ||
-    player(s, b.playerId).wallet.cash - player(s, a.playerId).wallet.cash ||
-    player(s, b.playerId).wallet.prime - player(s, a.playerId).wallet.prime;
+  const compare = (a: number[], b: number[]) =>
+    b.map((v, i) => v - a[i]).find((v) => v) ?? 0;
   let rank = 1;
-  return [...s.finalScores].sort(compare).map((line, i, all) => {
-    if (i && compare(all[i - 1], line) !== 0) rank = i + 1;
-    return { ...line, rank };
-  });
+  return s.finalScores
+    .map((line) => ({ line, level: standing(s, line) }))
+    .sort((a, b) => compare(a.level, b.level))
+    .map(({ line, level }, i, all) => {
+      if (i && compare(all[i - 1].level, level)) rank = i + 1;
+      return { ...line, rank };
+    });
 }
 
 export function scoreGame(s: GameState): ScoreLine[] {
   const control: Record<string, Record<string, number>> = {};
   for (const r of regionStandings(s))
-    if (r.winner) (control[r.winner] ??= {})[r.region] = r.points;
+    for (const id of r.winner ? [r.winner] : (r.shared ?? []))
+      (control[id] ??= {})[r.region] = r.points;
   const gangRegions = (p: Player) =>
     new Set(
       (p.oripathy?.gangSlots ?? [])
@@ -5689,7 +6814,7 @@ export function scoreGame(s: GameState): ScoreLine[] {
     const piles = Object.values(p.built),
       stacks = piles.filter((v) => v.layers?.length).length;
     const resources: Reward = Object.fromEntries(
-      resourceScoring(p, s.players.length)
+      resourceScoring(p, s.players.length, s.rules)
         .filter((r) => r.resource !== "cash" || r.per)
         .map((r) => [r.resource, r.points]),
     );
@@ -5723,7 +6848,7 @@ export function scoreGame(s: GameState): ScoreLine[] {
     for (const v of s.players)
       Object.assign(
         expert,
-        fanExpert(v.oripathy?.entrepreneur)?.scoreOther?.(v, p),
+        fanExpert(v.oripathy?.entrepreneur)?.scoreOther?.(v, p, s),
       );
     if (paul && hasDilemma(p, 7, "B")) expert["帮派秩序"] = gangRegions(p).size;
     if (p.oripathy?.entrepreneur === "pioneer" && hasDilemma(p, 7))
@@ -5734,19 +6859,49 @@ export function scoreGame(s: GameState): ScoreLine[] {
       )
         ? Math.floor(p.wallet.prime / 4)
         : Object.keys(regions).length * 2;
+    const script = scriptScores(s, p);
     return {
       playerId: p.id,
       ongoing: p.wallet.score,
       regions,
       resources,
       ...(Object.keys(expert).length ? { expert } : {}),
+      ...(Object.keys(script).length ? { script } : {}),
       total:
         p.wallet.score +
         Object.values(regions).reduce((a, b) => a + b, 0) +
         Object.values(resources).reduce((a, b) => a + b, 0) +
-        Object.values(expert).reduce((a, b) => a + b, 0),
+        Object.values(expert).reduce((a, b) => a + b, 0) +
+        Object.values(script).reduce((a, b) => a + b, 0),
     };
   });
+}
+/** What a seat may place next, for the note beside a placement. */
+function placingPieces(s: GameState, id: string): Pick<PlayerView, "placing"> {
+  const left = stock(s, id);
+  const asked =
+    s.decision?.kind === "place" && s.decision.playerId === id
+      ? (s.decision.options[0]?.steps[0]?.data?.piece as string | undefined)
+      : undefined;
+  if (asked)
+    return {
+      placing: [
+        { label: pieceKind(asked)!.label, left: piecesLeft(s, id, asked) },
+      ],
+    };
+  if (asked === "") return {};
+  const { kinds, only } = offeredPieces(s, player(s, id), left);
+  return kinds.length
+    ? {
+        placing: [
+          ...(only.length ? [] : [{ label: "普通影响力", left }]),
+          ...kinds.map((kind) => ({
+            label: pieceKind(kind)!.label,
+            left: piecesLeft(s, id, kind),
+          })),
+        ],
+      }
+    : {};
 }
 export function projectView(
   s: GameState,
@@ -5809,7 +6964,8 @@ export function projectView(
         {
           ...site,
           slots: site.slots.map((owner, index) =>
-            s.oripathy?.security.includes(`${siteId}:${index}`)
+            s.oripathy?.security.includes(`${siteId}:${index}`) ||
+            (s.pieces && neutralAt(s, `${siteId}:${index}`))
               ? "@stonehoove"
               : owner,
           ),
@@ -5820,6 +6976,7 @@ export function projectView(
       ? {
           id: parallel.id,
           kind: parallel.kind,
+          ...(parallel.title ? { title: parallel.title } : {}),
           participants: parallel.order,
           ready: parallel.order.filter(
             (playerId) => parallel.players[playerId].ready,
@@ -5849,6 +7006,7 @@ export function projectView(
         {},
       ),
       persistent: p.persistent,
+      ...(p.goods ? { goods: p.goods } : {}),
       ...(p.id === id && p.privateRemoved.length
         ? { boxedAtSetup: p.privateRemoved }
         : {}),
@@ -5862,6 +7020,7 @@ export function projectView(
       selected: p.id === id || p.revealed ? p.selected : null,
       coveredFlows: p.id === id ? p.coveredFlows : [],
       ...fanExpert(p.oripathy?.entrepreneur)?.visibleState?.(p, id),
+      ...fanStateView(p, id),
       coveredBacks: coveredBacks(p),
       oripathy: p.oripathy,
     })),
@@ -5929,7 +7088,7 @@ export function projectView(
                               ),
                               ...(s.oripathy?.security.some((slot) =>
                                 slot.startsWith(`${road}:`),
-                              )
+                              ) || neutralsOn(s, road).length
                                 ? ["bank"]
                                 : []),
                             ],
@@ -5955,6 +7114,7 @@ export function projectView(
         }
       : null,
     me: id,
+    ...(s.pieceKinds ? placingPieces(s, id) : {}),
     actions,
     influencePlacements: actions.some(
       (a) => a.command.type === "main" && a.command.action === "deploy",
@@ -6009,7 +7169,14 @@ export function projectView(
     cityDestinations: actions.some(
       (a) => a.command.type === "main" && a.command.action === "city",
     )
-      ? cityOptions(s, id, fanMainCityMove(player(s, id))).map((o) => ({
+      ? cityOptions(
+          s,
+          id,
+          fanMainCityMove(
+            player(s, id),
+            rulesFor(s.rules, s.players.length).cityCost,
+          ),
+        ).map((o) => ({
           target: o.target!,
           road: String(o.steps.find((v) => v.kind === "relocate")!.data!.road),
           optionId: o.id,

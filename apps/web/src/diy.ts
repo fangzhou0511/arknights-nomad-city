@@ -1,4 +1,14 @@
 import { FAN_CARDS, fanSelection } from "../../../packages/shared/fan-cards.ts";
+import {
+  PACK_FORMAT,
+  readPack,
+  type CardPack,
+} from "../../../packages/rules/src/mods/pack.ts";
+import {
+  loadedPack,
+  packsOf,
+} from "../../../packages/rules/src/mods/register.ts";
+import { forgetPack, keepPack, packCards } from "./card-packs.ts";
 export type Pack = { format: "nomad-diy/1"; name: string; cards: string[] };
 export const catalogue: Pack = {
   format: "nomad-diy/1",
@@ -93,18 +103,69 @@ export function saveWorkshop(data: WorkshopData) {
   }
   return next;
 }
+/** The entry of a list that already holds exactly these cards. */
+export const sameCards = (packs: Pack[], cards: string[]) =>
+  packs.find((p) => p.cards.join() === cards.join());
+/** Adds packs; one with the cards of another only points at that one. */
 export function installMany(items: unknown[]) {
   const data = readWorkshop();
   if (!items.length) throw Error("清单为空");
+  const names = new Set<string>();
   for (const item of items) {
     const pack = validatePack(item);
     if (data.packs.some((p) => p.name === pack.name))
       throw Error("模组重名：" + pack.name);
-    data.packs.push(pack);
+    const same = sameCards(data.packs, pack.cards);
+    if (!same) data.packs.push(pack);
+    names.add((same ?? pack).name);
   }
-  data.recent = data.packs.slice(-items.length).map((p) => p.name);
+  data.recent = [...names];
   return saveWorkshop(data);
 }
+/** The card pack an entry of the list stands for, if it came from one. */
+export function cardPackOf(pack: Pack): CardPack | undefined {
+  const [hash, ...more] = packsOf(pack.cards);
+  return hash && !more.length && pack.cards.every((id) => id.includes(hash))
+    ? loadedPack(hash)
+    : undefined;
+}
+export const isCardPack = (value: unknown) =>
+  (value as CardPack | null)?.format === PACK_FORMAT;
+/** Packs no entry uses any more give their room back. */
+export async function dropUnusedPacks(before: Pack[]) {
+  const used = new Set(library().flatMap((p) => packsOf(p.cards)));
+  for (const hash of new Set(before.flatMap((p) => packsOf(p.cards))))
+    if (!used.has(hash)) await forgetPack(hash);
+}
+/** Puts a card pack in the workshop, or a newer one in its old place. */
+export async function installCardPack(value: unknown) {
+  const pack = readPack(value);
+  const data = readWorkshop();
+  const name = pack.name.trim();
+  const at = data.packs.findIndex((p) => p.name === name);
+  if (at >= 0 && !cardPackOf(data.packs[at]))
+    throw Error("模组重名：" + name + "，请给卡包换个名字");
+  const hash = await keepPack(pack);
+  const item: Pack = {
+    format: catalogue.format,
+    name,
+    cards: fanSelection(packCards(pack, hash)),
+  };
+  const before = data.packs;
+  data.packs =
+    at >= 0
+      ? data.packs.map((p, i) => (i === at ? item : p))
+      : [...data.packs, item];
+  data.recent = [name];
+  if (at < 0) data.enabled = [...data.enabled, name];
+  const saved = saveWorkshop(data);
+  await dropUnusedPacks(before);
+  return saved;
+}
+/** Keeps the cards chosen for a room; all of them are the collection. */
 export function install(pack: Pack) {
-  return installMany([pack]).packs;
+  const all =
+    sameCards([catalogue], fanSelection(pack.cards)) &&
+    !library().some((p) => p.name === catalogue.name);
+  return installMany([all ? catalogue : pack]).packs;
 }

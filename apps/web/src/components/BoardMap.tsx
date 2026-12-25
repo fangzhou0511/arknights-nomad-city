@@ -1,3 +1,5 @@
+import { goodsText } from "../../../../packages/rules/src/fan/script.ts";
+import { SiteGoods } from "./ScriptParts.tsx";
 import { assetUrl } from "../resource-media.ts";
 import {
   useEffect,
@@ -14,7 +16,14 @@ import {
 } from "../../../../packages/rules/src/data.ts";
 import { gameAudio } from "../audio.ts";
 import { useQuickActivate } from "../useQuickActivate.ts";
-import { displayBoard, siteLayout } from "../board-layout.ts";
+import {
+  colorOf,
+  displayBoard,
+  drawsSites,
+  mapBounds,
+  ownMap,
+  siteLayout,
+} from "../board-layout.ts";
 import type {
   InfluencePlacement,
   LegalAction,
@@ -32,21 +41,17 @@ import {
   OripathyMapMarkers,
   type MarkerTip,
 } from "./OripathyMapMarkers.tsx";
-import { REGION_COLORS, type RegionFocus } from "./RegionInfluence.tsx";
+import type { RegionFocus } from "./RegionInfluence.tsx";
 import {
   useInfluenceDrag,
   useInfluenceTravel,
   influencePoint,
   type InfluenceTransfer,
 } from "./InfluenceDrag.tsx";
-export function mapBounds(game: PlayerView) {
-  return game.players.length === 4
-    ? { x: 46, y: 58, w: 916, h: 910 }
-    : { x: 46, y: 150, w: 916, h: 818 };
-}
 export function BoardMap({
   game,
   schematic,
+  drawn,
   confirm,
   target,
   placement,
@@ -67,6 +72,8 @@ export function BoardMap({
 }: {
   game: PlayerView;
   schematic?: boolean;
+  /** A picture below already shows what an author's map would draw. */
+  drawn?: boolean;
   confirm: LegalAction | null;
   target: string;
   placement: InfluencePlacement | null;
@@ -94,6 +101,7 @@ export function BoardMap({
   const quick = useQuickActivate();
   const decision = game.decision;
   const bounds = mapBounds(game);
+  const own = ownMap(game);
   const previousCities = useRef(
     Object.fromEntries(game.players.map((p) => [p.id, p.city])),
   );
@@ -279,8 +287,15 @@ export function BoardMap({
         }
         data-region-focus={regionFocus?.region}
       >
-        {schematic && <MapSchematic game={game} />}
-        <OriginiumFog playerCount={game.players.length} round={game.round} />
+        {(schematic || (own && drawsSites(own))) && !drawn && (
+          <MapSchematic game={game} whole={schematic} />
+        )}
+        <OriginiumFog
+          map={own}
+          playerCount={game.players.length}
+          round={game.round}
+          rules={game.rules}
+        />
         <RouteOverlay
           game={game}
           target={target || confirm?.target || ""}
@@ -343,7 +358,7 @@ export function BoardMap({
                   rx="7"
                   style={
                     {
-                      "--region-color": REGION_COLORS[site.region],
+                      "--region-color": colorOf(own, site.region),
                     } as CSSProperties
                   }
                 />
@@ -358,7 +373,7 @@ export function BoardMap({
                 role="button"
                 data-site-id={site.id}
                 tabIndex={0}
-                aria-label={`${site.id}${state.resource ? `，${state.amount} ${RESOURCE_NAMES[state.resource]}` : ""}${city ? `，${city.name}的城市` : ""}${deployable ? "，可放置影响力" : actions.length ? "，可以操作" : ""}`}
+                aria-label={`${site.id}${state.resource ? `，${state.amount} ${RESOURCE_NAMES[state.resource]}${state.goods ? `、${goodsText(game, state.goods)}` : ""}` : ""}${city ? `，${city.name}的城市` : ""}${deployable ? "，可放置影响力" : actions.length ? "，可以操作" : ""}`}
                 onClick={(event) => {
                   if (!quick.quiet(site.id) && event.detail < 2)
                     chooseSite(site.id);
@@ -427,15 +442,19 @@ export function BoardMap({
                   >
                     ×{state.amount}
                   </text>
+                  {state.goods && (
+                    <SiteGoods
+                      game={game}
+                      goods={state.goods}
+                      x={layout.resource!.x + layout.resource!.w / 2}
+                      y={layout.resource!.y - 5}
+                    />
+                  )}
                 </g>
               )}
               {state.slots.map((owner, i) => {
                 if (!owner) return null;
-                const look = influenceLook(
-                  game.players,
-                  owner,
-                  `${site.id}:${i}`,
-                );
+                const look = influenceLook(game, owner, `${site.id}:${i}`);
                 const handle = influence.handle(`${site.id}:${i}`);
                 return (
                   <g
@@ -456,8 +475,7 @@ export function BoardMap({
                   >
                     <TablePiece
                       kind="influence"
-                      seat={look.seat}
-                      variant={look.variant}
+                      {...look}
                       x={influencePoint(game, `${site.id}:${i}`).x}
                       y={influencePoint(game, `${site.id}:${i}`).y}
                     />

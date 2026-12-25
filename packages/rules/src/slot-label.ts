@@ -1,3 +1,4 @@
+import { neutralAt, pieceAt } from "./fan/pieces.ts";
 import type { GameState } from "./types.ts";
 
 /**
@@ -14,9 +15,12 @@ export function slotOwnerText(s: GameState, slot: string) {
   const i = slot.lastIndexOf(":");
   const owner = s.sites[slot.slice(0, i)]?.slots[Number(slot.slice(i + 1))];
   if (s.oripathy?.security.includes(slot)) return "岩蹄安保";
+  const special = pieceAt(s, slot);
+  if (special?.piece.neutral) return special.piece.label;
   if (!owner) return "空位";
   const p = s.players.find((v) => v.id === owner);
   const name = p?.name ?? owner;
+  if (special) return `${name} 的${special.piece.label}`;
   return p?.oripathy?.gangSlots.includes(slot) ? `${name} 的帮派` : name;
 }
 
@@ -24,7 +28,10 @@ export function slotOwnerText(s: GameState, slot: string) {
 export function ownedSlotText(s: GameState, slot: string) {
   const owner = slotOwnerText(s, slot);
   const who =
-    owner === "岩蹄安保" || owner.endsWith("帮派")
+    owner === "岩蹄安保" ||
+    owner.endsWith("帮派") ||
+    neutralAt(s, slot) ||
+    pieceAt(s, slot)
       ? owner
       : `${owner} 的影响力`;
   return `${who} · ${slotText(slot)}`;

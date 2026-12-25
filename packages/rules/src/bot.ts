@@ -15,6 +15,7 @@ import {
   type SearchStats,
 } from "./bot-lookahead.ts";
 import { expectedFind } from "./bot-map.ts";
+import { pace } from "./bot-pace.ts";
 import { explainChoice } from "./bot-teach.ts";
 import {
   blocksLayout,
@@ -391,7 +392,7 @@ export function rankBotActions(
             (layout
               ? w.build_target *
                 Math.min(
-                  view.round >= plan!.fillFrom ? Infinity : 0,
+                  pace(view) >= plan!.fillFrom ? Infinity : 0,
                   layoutFit(layout, plan!.target, card.id, cell),
                 )
               : 0) -
@@ -473,8 +474,8 @@ export function rankBotActions(
     if (action.command.type === "declare")
       return layout &&
         action.command.patternId !== plan!.target &&
-        view.round >= plan!.holdFrom &&
-        view.round < 7 &&
+        pace(view) >= plan!.holdFrom &&
+        pace(view) < 7 &&
         blocksLayout(view, action.command.patternId!, layout)
         ? w.declare_hold
         : w.main_declare +
@@ -506,7 +507,7 @@ export function rankBotActions(
           blend(
             w.main_explore_late,
             w.main_explore_early,
-            w.main_explore_until + (curve.explore ?? 0) + 0.5 - view.round,
+            w.main_explore_until + (curve.explore ?? 0) + 0.5 - pace(view),
           ) + (curve.exploreRank ?? 0),
         deploy:
           blend(
@@ -515,7 +516,7 @@ export function rankBotActions(
             me.availableMarkers -
               (w.main_deploy_markers + (curve.deploy ?? 0)) -
               0.5,
-          ) + (view.round > 3 ? (curve.deployRank ?? 0) : 0),
+          ) + (pace(view) > 3 ? (curve.deployRank ?? 0) : 0),
         city:
           blend(
             w.main_city_poor,

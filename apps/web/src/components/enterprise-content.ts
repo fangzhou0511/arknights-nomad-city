@@ -1,4 +1,7 @@
-import { FAN_COMPANIES } from "../../../../packages/rules/src/fan/index.ts";
+import {
+  FAN_COMPANIES,
+  onFanChange,
+} from "../../../../packages/rules/src/fan/index.ts";
 import { ORIPATHY_ENTERPRISE_TEXT } from "../../../../packages/rules/src/oripathy-data.ts";
 import {
   ENTERPRISE_TEXT,
@@ -32,7 +35,6 @@ export type CardDetail = {
 };
 
 export const ENTERPRISE_COLORS: Record<string, string> = {
-  ...Object.fromEntries(FAN_COMPANIES.map((c) => [c.id, "#595966"])),
   rhodes: "#006b96",
   heide: "#907c47",
   rhine: "#7a952f",
@@ -44,6 +46,9 @@ export const ENTERPRISE_COLORS: Record<string, string> = {
   stonehoove: "#ad8546",
   maylander: "#17749c",
 };
+onFanChange(() => {
+  for (const c of FAN_COMPANIES) ENTERPRISE_COLORS[c.id] ??= "#595966";
+});
 export type EnterpriseLevel = {
   level: number;
   kind: "effect" | "reward" | "lab" | "empty";

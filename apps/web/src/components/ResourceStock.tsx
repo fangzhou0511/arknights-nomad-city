@@ -11,6 +11,7 @@ import type {
 } from "../../../../packages/rules/src/types.ts";
 import { FlipNumber } from "./TableMotion.tsx";
 import { ResourceToken } from "./TablePieces.tsx";
+import { GoodsStrip } from "./ScriptParts.tsx";
 import { MineralCounter } from "./MineralCounter.tsx";
 import { ResourceCaption } from "./ResourceCaption.tsx";
 
@@ -126,11 +127,18 @@ export function PlayerResourceStrip({ wallet }: { wallet: Wallet }) {
  * 「你的资源」 and what you hold, for windows that ask you to buy, pay or
  * sell, so the sidebar need not be in view.
  */
-export function OwnWallet({ wallet }: { wallet: Wallet }) {
+export function OwnWallet({
+  wallet,
+  game,
+}: {
+  wallet: Wallet;
+  game: PlayerView;
+}) {
   return (
     <div className="own-wallet" role="group" aria-label="你的资源">
       <small>你的资源</small>
       <PlayerResourceStrip wallet={wallet} />
+      <GoodsStrip game={game} id={game.me} />
     </div>
   );
 }
@@ -151,6 +159,7 @@ export function HeadingWallet({ game }: { game: PlayerView }) {
           {wallet[type]}
         </span>
       ))}
+      <GoodsStrip game={game} id={game.me} />
     </span>
   );
 }

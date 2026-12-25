@@ -10,6 +10,7 @@ import {
   type FanCard,
   type FanCategory,
 } from "../../../../packages/shared/fan-cards.ts";
+import { isMyPack } from "../card-packs.ts";
 import { assetUrl } from "../resource-media.ts";
 import { Modal } from "./Modal.tsx";
 
@@ -21,7 +22,12 @@ const HINTS: Record<FanCategory, string> = {
   facility:
     "与设施牌混洗，抽回原来的数量。标有「需要企业扩展」的设施会自动开启该扩展。",
   pattern: "放进样式池，按规则随机抽取。选入会自动打开企业扩展。",
+  scenario:
+    "改整局的玩法：地图、规则数值、计分、新阶段、探索事件或授勋。一局只能选一个。",
 };
+
+/** Packs met in other people's rooms are borrowed, not one's own to deal. */
+const mine = () => FAN_CARDS.filter((c) => !c.pack || isMyPack(c.pack.hash));
 
 /** Lets the host pick which fan-made cards join the next table. */
 export function FanCardWindow({
@@ -35,7 +41,7 @@ export function FanCardWindow({
 }) {
   const [category, setCategory] = useState<FanCategory>("entrepreneur");
   const [viewing, setViewing] = useState<FanCard | null>(null);
-  const cards = FAN_CARDS.filter((card) => card.category === category);
+  const cards = mine().filter((card) => card.category === category);
   const current = FAN_CATEGORIES.find((item) => item.id === category)!;
   const ids = cards.map((card) => card.id).filter(fanReady);
   const chosen = ids.filter((id) => selected.includes(id)).length;
@@ -58,7 +64,7 @@ export function FanCardWindow({
       >
         <div className="fan-tabs" role="group" aria-label="同人卡分类">
           {FAN_CATEGORIES.map((item) => {
-            const all = FAN_CARDS.filter(
+            const all = mine().filter(
               (card) => card.category === item.id && fanReady(card.id),
             );
             const count = all.filter((c) => selected.includes(c.id)).length;
@@ -80,13 +86,15 @@ export function FanCardWindow({
         <div className="fan-toolbar">
           <p>{HINTS[category]}</p>
           <div>
-            <button
-              type="button"
-              disabled={chosen === ids.length}
-              onClick={() => set(ids, true)}
-            >
-              全选{current.name}
-            </button>
+            {category !== "scenario" && (
+              <button
+                type="button"
+                disabled={chosen === ids.length}
+                onClick={() => set(ids, true)}
+              >
+                全选{current.name}
+              </button>
+            )}
             <button
               type="button"
               disabled={!chosen}
@@ -123,7 +131,10 @@ export function FanCardWindow({
                 <div>
                   <strong>{card.name}</strong>
                   {card.note && <small>{card.note}</small>}
+                  {card.replaces && <small>替换「{card.replaces}」</small>}
+                  {card.pack && <small>{card.pack.name}</small>}
                   {card.needs === "expansion" && <small>需要企业扩展</small>}
+                  {card.needs === "oripathy" && <small>需要感染者扩展</small>}
                   {!ready && <small className="fan-waiting">未实装</small>}
                 </div>
                 <button

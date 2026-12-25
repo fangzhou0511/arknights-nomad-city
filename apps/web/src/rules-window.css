@@ -1,0 +1,363 @@
+/* 改规则：开房页的入口和窗口，框架沿用应用同人的窗口。 */
+.departure-stage .permit-fan.permit-rules.permit-expansion {
+  border-left-color: #8a5a34;
+}
+.departure-stage .permit-fan.permit-rules.permit-expansion.enabled {
+  background: #d3b48a55;
+}
+.departure-stage
+  .permit-fan.permit-rules.permit-expansion.enabled
+  .permit-expansion-icon {
+  background: #8a5a34;
+  border-color: #8a5a34;
+}
+.permit-rules small {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.modal.fan-window.rules-window {
+  --fan-on: #8a5a34;
+  width: min(940px, calc(100vw - 32px));
+}
+.rules-window .fan-tabs {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.rules-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px 24px 16px;
+}
+.rules-list section {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) auto 150px;
+  align-items: center;
+  gap: 8px 20px;
+  min-height: 60px;
+  padding: 8px 10px;
+  border-bottom: 1px dashed var(--fan-line);
+  border-left: 4px solid transparent;
+}
+.rules-list section.changed {
+  border-left-color: var(--fan-on);
+  background: #f6ead0;
+}
+.rules-list strong {
+  display: block;
+  font-size: 15px;
+}
+.rules-list small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--fan-muted);
+}
+.rules-steppers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+/* Four in a row would leave one over: two and two. */
+@media (min-width: 641px) {
+  section[aria-label="企业家抉择"] > .rules-steppers {
+    max-width: 310px;
+    justify-self: end;
+  }
+}
+.rules-stepper {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--fan-line);
+  background: #faf2de;
+}
+.rules-stepper span {
+  padding: 0 0 0 8px;
+  font-size: 12px;
+  color: var(--fan-muted);
+}
+.rules-stepper button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: transparent;
+  color: var(--fan-ink);
+  font-size: 18px;
+}
+.rules-stepper button:disabled {
+  opacity: 0.3;
+}
+.rules-stepper output {
+  min-width: 26px;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.rules-window .rules-reset,
+.rules-window .rules-actions button,
+.rules-window .rules-save button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--fan-line);
+  border-radius: 0;
+  background: #faf2de;
+  color: var(--fan-ink);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.rules-window .rules-reset:disabled {
+  border-color: transparent;
+  background: transparent;
+  color: var(--fan-muted);
+}
+.rules-window .rules-actions button:disabled,
+.rules-window .rules-save button:disabled {
+  opacity: 0.5;
+}
+.rules-note {
+  margin: 12px 10px 0;
+  font-size: 12px;
+  color: var(--fan-muted);
+}
+.rules-window .rules-kinds {
+  flex: 1;
+  flex-wrap: wrap;
+}
+.rules-window .rules-kinds button[aria-pressed="true"] {
+  background: var(--fan-on);
+  border-color: var(--fan-on);
+  color: #fff;
+}
+.rules-cards {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  align-content: start;
+  align-items: start;
+  gap: 14px 12px;
+  padding: 16px 24px;
+}
+.rules-cards.k-pattern {
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+}
+.rules-cards button {
+  padding: 0;
+  background: transparent;
+  color: var(--fan-ink);
+  text-align: center;
+}
+.rules-cards span {
+  position: relative;
+  display: block;
+}
+/* The height is kept before a picture arrives, so nothing jumps. */
+.rules-cards img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 0.706;
+  object-fit: contain;
+  border-radius: 4px;
+}
+.rules-cards.k-pattern img {
+  aspect-ratio: 1.55;
+}
+.rules-cards.k-company img {
+  aspect-ratio: 0.352;
+}
+.rules-cards [aria-pressed="true"] img {
+  filter: grayscale(1);
+  opacity: 0.4;
+}
+.rules-cards b {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  padding: 3px 12px;
+  border: 2px solid #943a2f;
+  background: #faf2de;
+  color: #943a2f;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.rules-cards strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.rules-cards small {
+  font-size: 11px;
+  color: var(--fan-muted);
+}
+.rules-save {
+  display: flex;
+  gap: 8px;
+  padding: 12px 0;
+}
+.rules-save input:not([hidden]) {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--fan-line);
+  background: #faf2de;
+  color: var(--fan-ink);
+  font-size: 14px;
+}
+.rules-kept section {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.rules-actions {
+  display: flex;
+  gap: 8px;
+}
+.rules-window .fan-footer > div {
+  display: flex;
+  flex: none;
+  gap: 10px;
+}
+.rules-window .fan-footer p {
+  min-width: 0;
+}
+.rules-window .fan-footer strong {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.rules-window .fan-footer .rules-short {
+  color: #943a2f;
+}
+.dossier-rules s {
+  opacity: 0.65;
+}
+.edge-hint-rules {
+  padding: 6px 8px;
+  border-left: 3px solid #b0473a;
+}
+@media (max-width: 640px) {
+  .rules-list {
+    padding: 0 12px 12px;
+  }
+  .rules-list section {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .rules-list:not(.rules-kept) section > div:first-child {
+    grid-column: 1 / -1;
+  }
+  .rules-steppers {
+    justify-content: flex-start;
+  }
+  .rules-cards {
+    padding: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  }
+  .rules-cards.k-pattern {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+}
+@media (max-width: 480px) {
+  .rules-kept section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rules-save {
+    flex-wrap: wrap;
+  }
+  .rules-save input:not([hidden]) {
+    flex-basis: 100%;
+  }
+}
+.rules-window .fan-tabs.four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.rules-steppers select {
+  min-height: 38px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--fan-line);
+  background: #faf2de;
+  color: var(--fan-ink);
+  font-size: 14px;
+}
+.rules-order {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 400px;
+}
+.rules-window .rules-order button {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--fan-line);
+  background: #faf2de;
+  color: var(--fan-ink);
+  font-size: 13px;
+}
+.rules-window .rules-order button[aria-pressed="true"] {
+  background: var(--fan-on);
+  border-color: var(--fan-on);
+  color: #fff;
+}
+.rules-order b {
+  margin-right: 5px;
+}
+.table-notes {
+  display: grid;
+  gap: 3px;
+}
+.table-notes small {
+  display: block;
+  line-height: 1.5;
+}
+.edge-hint-sheet .table-notes {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border-left: 3px solid #8a5a34;
+}
+.edge-hint-regions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 6px 8px;
+}
+.edge-hint-regions strong {
+  width: 100%;
+}
+.edge-hint-regions i {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 4px;
+  border-radius: 3px;
+  color: #fff;
+  font-style: normal;
+  font-weight: bold;
+}
+.award-pile button > .award-blank {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 48px;
+  padding: 2px;
+  border-radius: 3px;
+  background: #933522;
+  color: #fff4dc;
+  font-size: 11px;
+  font-style: normal;
+  line-height: 1.2;
+}
+.award-pile > li.is-taken button > .award-blank {
+  opacity: 0.45;
+}

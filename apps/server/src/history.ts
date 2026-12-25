@@ -41,7 +41,8 @@ export type HistoryCommand = {
     | "v0.32.1-cleanup"
     | "v0.33-cards"
     | "v0.33-fan"
-    | "v0.33.2-fan";
+    | "v0.33.2-fan"
+    | "v0.34-settle";
   /**
    * Journal entries the server added after the command itself, such as a
    * bot's remarks; replayed as they were written.
@@ -67,7 +68,7 @@ export function commandRow(
     body: JSON.stringify({
       playerId,
       command,
-      engine: "v0.33.2-fan",
+      engine: "v0.34-settle",
       ...(notes?.length ? { notes } : {}),
     } satisfies HistoryCommand),
   };
@@ -98,7 +99,8 @@ export function commandRows(
  * different cards, so it has several readings; `rebuild` tries them in turn.
  */
 type Reading = Partial<GameState>;
-const beforeSetup: Reading = { legacySecondSeat: true };
+const beforeSettle: Reading = { legacySettle: true };
+const beforeSetup: Reading = { ...beforeSettle, legacySecondSeat: true };
 const beforeAgnes: Reading = { ...beforeSetup, legacyCards032: true };
 const beforeFan: Reading = {
   ...beforeAgnes,
@@ -112,6 +114,7 @@ const beforeCards: Reading = {
 };
 const beforeCleanup: Reading = { ...beforeCards, listIdleCleanup: true };
 const upstream032: Reading = {
+  ...beforeSettle,
   legacyFan: true,
   legacyCards: true,
   listIdleCleanup: true,
@@ -138,7 +141,8 @@ const READINGS: Record<
   "v0.32.1-cleanup": [beforeCards],
   "v0.33-cards": [beforeFan],
   "v0.33-fan": [{ ...beforeAgnes, settled032: "silverash" }],
-  "v0.33.2-fan": [{}],
+  "v0.33.2-fan": [beforeSettle],
+  "v0.34-settle": [{}],
 };
 
 function applyAsThen(
@@ -147,8 +151,13 @@ function applyAsThen(
   command: Command,
   engine: keyof typeof READINGS,
   reading: number,
+  /** Someone steps back later on, perhaps from a card turned up. */
+  undone: boolean,
 ): GameState {
-  const flags = READINGS[engine][reading] ?? READINGS[engine][0];
+  const flags: Reading = {
+    ...(READINGS[engine][reading] ?? READINGS[engine][0]),
+    ...(undone ? { legacyReveal: true } : {}),
+  };
   const after = {
     ...applyCommand(
       {
@@ -284,11 +293,26 @@ function rebuildAs(
       ) as HistoryCommand;
       try {
         if (engine === undefined)
-          state = applyV024Command(state, playerId, command as ReplayCommand);
+          state = applyV024Command(
+            state as Parameters<typeof applyV024Command>[0],
+            playerId,
+            command as ReplayCommand,
+          );
         else if (engine === "v0.25")
-          state = applyV025Command(state, playerId, command as ReplayCommand);
+          state = applyV025Command(
+            state as Parameters<typeof applyV025Command>[0],
+            playerId,
+            command as ReplayCommand,
+          );
         else if (Object.hasOwn(READINGS, engine))
-          state = applyAsThen(state, playerId, command, engine, reading);
+          state = applyAsThen(
+            state,
+            playerId,
+            command,
+            engine,
+            reading,
+            j <= undone,
+          );
         else break;
       } catch {
         break;

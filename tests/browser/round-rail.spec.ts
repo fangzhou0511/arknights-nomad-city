@@ -82,3 +82,28 @@ test("拓荒结算时点开回合与终局计分，再点一次或点别处都�
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
 });
+
+test("改了规则的局，回合轨、尘雾、提示和供应区都按本局的来", async ({
+  page,
+}, info) => {
+  const { id } = await fixture(page, "actions", 3);
+  await scenario(page, id, (g) => {
+    g.rules = { rounds: 12, supply: 8, redZone: { 3: 9 } };
+    g.round = 7;
+    while (g.market.length < 8) g.market.push(g.facilityDeck.pop()!);
+  });
+  const rail = page.locator(".round-rail");
+  await expect(rail).toHaveAttribute("aria-label", "回合轨：第 7 / 12 回合");
+  await expect(rail.locator("li")).toHaveCount(13);
+  await expect(rail.locator("li.red-start")).toHaveText("9");
+  await expect(page.locator(".originium-fog")).toHaveAttribute(
+    "data-opens-at",
+    "9",
+  );
+  await page.screenshot({ path: info.outputPath("changed-table.png") });
+  await page.getByRole("button", { name: /回合与终局计分/ }).click();
+  await expect(page.locator(".edge-hint-rules")).toContainText(
+    "总回合数 12 回合",
+  );
+  await page.screenshot({ path: info.outputPath("changed-hints.png") });
+});

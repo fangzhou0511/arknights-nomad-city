@@ -1,5 +1,28 @@
 import { test, expect } from "./fixtures/test.ts";
 import { openHomeLobby, clickRoomButton } from "./fixtures/rooms.ts";
+test("内容相同的清单沿用已有的一份", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".entry-bootstrap")).toHaveCount(0);
+  await page.getByRole("button", { name: "模组工坊" }).click();
+  const dialog = page.getByRole("dialog", { name: "模组工坊" });
+  const upload = (name: string, cards: string[]) =>
+    dialog.locator("input[type=file]").setInputFiles({
+      name: "diy.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(
+        JSON.stringify({ format: "nomad-diy/1", name, cards }),
+      ),
+    });
+  await upload("甲", ["role-191"]);
+  await expect(dialog).toContainText("已导入 1 组");
+  await upload("乙", ["role-191"]);
+  await expect(dialog).toContainText("已有内容相同的「甲」，没有重复存");
+  await expect(dialog.getByRole("switch")).toHaveCount(1);
+  const all = dialog.getByRole("button", { name: /安装全部/ });
+  await all.click();
+  await expect(dialog.getByRole("switch")).toHaveCount(2);
+  await expect(all).toHaveCount(0);
+});
 test("票签导入、持久化和本地模组建房选择", async ({ page, browser }, info) => {
   test.setTimeout(100000);
   await page.goto("/");

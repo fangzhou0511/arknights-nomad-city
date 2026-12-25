@@ -1,0 +1,99 @@
+/* A short question on a slip of the expedition's paper. */
+.ask {
+  width: min(430px, calc(100vw - 32px));
+  max-height: calc(100vh - 24px);
+  padding: 0 26px 22px;
+  overflow: auto;
+  background: #f1ebdf;
+  border: 1px solid #3a3027;
+  border-radius: 1px;
+  box-shadow:
+    0 2px 5px #15120e5c,
+    0 16px 38px #15120e88;
+  color: #302c26;
+  font:
+    14px/1.7 "Microsoft YaHei",
+    "Noto Sans SC",
+    sans-serif;
+}
+.ask::before {
+  display: block;
+  height: 9px;
+  margin: 0 -26px 20px;
+  background: repeating-linear-gradient(
+    -55deg,
+    #2b2620 0 11px,
+    #c79a4b 11px 22px
+  );
+  content: "";
+}
+.ask::backdrop {
+  background: #171615b8;
+}
+.ask h2 {
+  margin: 0;
+  font:
+    700 20px/1.45 "Songti SC",
+    SimSun,
+    serif;
+  letter-spacing: 0.03em;
+  overflow-wrap: anywhere;
+}
+.ask p {
+  margin: 8px 0 0;
+  color: #6d5e45;
+  overflow-wrap: anywhere;
+}
+.ask > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+.ask button {
+  min-width: 104px;
+  min-height: 40px;
+  padding: 8px 18px;
+  background: #e5dccb;
+  border: 1px solid #bda987;
+  border-radius: 2px;
+  color: #302c26;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.ask button:hover {
+  background: #d9cdb6;
+}
+.ask .ask-yes {
+  background: #933e30;
+  border-color: #7b3126;
+  color: #fffaf0;
+}
+.ask .ask-yes:hover {
+  background: #7b3126;
+}
+.ask button:focus-visible {
+  outline: 2px solid #c79a4b;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ask[open] {
+    animation: ask-in 170ms ease-out;
+  }
+  .ask[open]::backdrop {
+    animation: ask-dim 170ms ease-out;
+  }
+}
+@keyframes ask-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes ask-dim {
+  from {
+    opacity: 0;
+  }
+}

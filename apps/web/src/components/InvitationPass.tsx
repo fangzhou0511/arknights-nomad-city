@@ -1,3 +1,5 @@
+import { entrepreneurPresentation } from "../entrepreneur.ts";
+import { cityModel } from "../seat-art.ts";
 import { assetUrl } from "../resource-media.ts";
 import { useRef, useState } from "react";
 import type { RoomView } from "../network.ts";
@@ -96,7 +98,7 @@ export function InvitationPass({
               <span key={i} className={room.seats[i] ? "occupied" : ""}>
                 {room.seats[i] ? (
                   <img
-                    src={assetUrl(`/assets/avatar-${i}.webp?v=founders`)}
+                    src={assetUrl(entrepreneurPresentation({ seat: i }).avatar)}
                     alt=""
                   />
                 ) : (
@@ -134,7 +136,9 @@ export function InvitationPass({
                 return (
                   <div className="invitation-bot-seat" key={bot.id}>
                     <img
-                      src={assetUrl(`/assets/avatar-${index}.webp?v=founders`)}
+                      src={assetUrl(
+                        entrepreneurPresentation({ seat: index }).avatar,
+                      )}
                       alt=""
                     />
                     <div>
@@ -192,9 +196,7 @@ export function InvitationPass({
               onClick={() => onAddBot(profile)}
             >
               <img
-                src={assetUrl(
-                  `/assets/city-model-${Math.min(room.seats.length, 3)}.svg`,
-                )}
+                {...cityModel(Math.min(room.seats.length, capacity(room) - 1))}
                 alt=""
               />
               <span>

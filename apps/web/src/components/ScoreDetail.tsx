@@ -135,12 +135,14 @@ export function ScoreDetail({
                 <b className={tone(n ?? 0)}>{signed(n ?? 0)}</b>
               </li>
             ))}
-            {Object.entries(final.expert ?? {}).map(([name, n]) => (
-              <li key={name}>
-                <span>{name}</span>
-                <b className={tone(n)}>{signed(n)}</b>
-              </li>
-            ))}
+            {Object.entries({ ...final.expert, ...final.script }).map(
+              ([name, n]) => (
+                <li key={name}>
+                  <span>{name}</span>
+                  <b className={tone(n)}>{signed(n)}</b>
+                </li>
+              ),
+            )}
             <li className="score-detail-total">
               <span>总分</span>
               <b>{final.total}</b>

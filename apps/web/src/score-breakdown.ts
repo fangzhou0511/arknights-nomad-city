@@ -50,6 +50,8 @@ function cause(
       };
     if (mine && (m = /^(.+?) · 选择事件结果/.exec(text)))
       return { source: `探索事件 ${m[1]}`, group: "探索事件" };
+    if (mine && (m = /^剧本 · (.+)$/.exec(text)))
+      return { source: m[1], group: "剧本" };
     if (mine && (m = /^选择一个已解锁的企业特效 → (.+?)：/.exec(text)))
       return { source: `${m[1]} 企业特效`, group: "合作企业" };
     if (mine && (m = /^(.+?) 合作等级提升至 (\d)/.exec(text)))

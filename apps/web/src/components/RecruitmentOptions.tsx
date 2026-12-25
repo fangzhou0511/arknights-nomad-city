@@ -1,12 +1,19 @@
-import type { PlayerCount } from "../../../../packages/shared/lobby.ts";
+import {
+  SEAT_WORDS,
+  seatWords,
+  type PlayerCount,
+} from "../../../../packages/shared/lobby.ts";
 import { useId } from "react";
 export function RecruitmentOptions({
   isPublic,
   players,
+  seats = [2, 3, 4],
   disabled,
   onPublic,
   onPlayers,
 }: {
+  /** What the chosen scenario leaves open. */
+  seats?: readonly number[];
   isPublic: boolean;
   players: PlayerCount;
   disabled: boolean;
@@ -46,10 +53,15 @@ export function RecruitmentOptions({
             )
           }
         >
-          <option value="">不限（2–4 人）</option>
-          <option value="2">二人局</option>
-          <option value="3">三人局</option>
-          <option value="4">四人局</option>
+          <option value="">不限（{seatWords(seats)} 人）</option>
+          {(players && !seats.includes(players)
+            ? [...seats, players]
+            : seats
+          ).map((n) => (
+            <option key={n} value={n}>
+              {SEAT_WORDS[n - 2]}人局
+            </option>
+          ))}
         </select>
       </label>
       {isPublic && players === null && (

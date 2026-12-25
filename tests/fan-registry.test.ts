@@ -70,6 +70,7 @@ describe("同人插件登记", () => {
         facility: content.facilities,
         pattern: content.patterns,
         entrepreneur: content.entrepreneurs,
+        scenario: [],
       };
       expect(byCategory[entry.category].length).toBeGreaterThan(0);
       for (const v of [

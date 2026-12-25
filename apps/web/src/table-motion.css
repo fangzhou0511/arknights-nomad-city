@@ -146,8 +146,6 @@
   transform: rotate(-9deg);
 }
 .token-score {
-  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
-  object-fit: fill;
   height: 32px;
 }
 .stock-cell .flip-number {

@@ -2,7 +2,15 @@ import { useRef } from "react";
 import { MyGames } from "./MyGames.tsx";
 import { RecruitmentOptions } from "./RecruitmentOptions.tsx";
 import type { PlayerCount } from "../../../../packages/shared/lobby.ts";
-import { fanCounts } from "../../../../packages/shared/fan-cards.ts";
+import {
+  chosenScenario,
+  fanCounts,
+} from "../../../../packages/shared/fan-cards.ts";
+import {
+  ruleDifferences,
+  seatsOf,
+  type Scenario,
+} from "../../../../packages/rules/src/scenario.ts";
 
 export function ExpeditionPermit({
   code,
@@ -15,6 +23,9 @@ export function ExpeditionPermit({
   onPendingRulings,
   fanCards,
   onFanCards,
+  scenario,
+  scenarioProblem,
+  onScenario,
   onOripathy,
   onExpert,
   loading,
@@ -43,6 +54,11 @@ export function ExpeditionPermit({
   /** Ids of the fan-made cards chosen for the new room. */
   fanCards: string[];
   onFanCards: () => void;
+  /** Changed rules for the new room, or none for the printed ones. */
+  scenario: Scenario | null;
+  /** Why no room can be opened with them yet. */
+  scenarioProblem?: string;
+  onScenario: () => void;
   onOripathy: (enabled: boolean) => void;
   onExpert: (enabled: boolean) => void;
   loading: boolean;
@@ -219,13 +235,40 @@ export function ExpeditionPermit({
               <strong>应用同人</strong>
               <small>
                 {fanCards.length
-                  ? fanCounts(fanCards).join(" · ")
-                  : "挑选同人企业家、合作企业、角色、设施与城市样式"}
+                  ? [chosenScenario(fanCards)?.name, ...fanCounts(fanCards)]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : "挑选同人企业家、合作企业、角色、设施、城市样式与剧本"}
               </small>
             </span>
             <b aria-hidden="true">
               {fanCards.length ? `MOD · 已选 ${fanCards.length}` : "挑选"}
             </b>
+          </button>
+        )}
+        {!code && (
+          <button
+            type="button"
+            className={`permit-expansion permit-fan permit-rules ${scenario ? "enabled" : ""}`}
+            aria-haspopup="dialog"
+            onClick={onScenario}
+            disabled={loading}
+          >
+            <span className="permit-expansion-icon" aria-hidden="true">
+              ⚙
+            </span>
+            <span>
+              <strong>改规则</strong>
+              <small>
+                {scenarioProblem ??
+                  (scenario
+                    ? ruleDifferences(scenario.rules, targetPlayers)
+                        .map((v) => `${v.label} ${v.to}`)
+                        .join(" · ")
+                    : "改回合数、金券、计分等数值，禁用官方卡")}
+              </small>
+            </span>
+            <b aria-hidden="true">{scenario ? scenario.name : "官方规则"}</b>
           </button>
         )}
         {!code && (
@@ -244,6 +287,7 @@ export function ExpeditionPermit({
           <RecruitmentOptions
             isPublic={isPublic}
             players={targetPlayers}
+            seats={seatsOf(fanCards)}
             disabled={loading}
             onPublic={onPublic}
             onPlayers={onPlayers}

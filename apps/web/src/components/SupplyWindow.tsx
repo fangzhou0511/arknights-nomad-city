@@ -91,7 +91,7 @@ export function SupplyWindow({
           </button>
         )}
         {/* What you hold, beside the prices, and still there scrolled down. */}
-        {me && <OwnWallet wallet={me.wallet} />}
+        {me && <OwnWallet wallet={me.wallet} game={game} />}
         <span>牌堆 {game.deckCounts.facility} 张</span>
         {me && peek && <CityPeek built={me.built} />}
       </header>
@@ -133,7 +133,7 @@ export function SupplyWindow({
                   </small>
                 )}
                 {blueprint.includes(instance) && (
-                  <small>马丁 · 私有建设图纸，普通建设不能直接建</small>
+                  <small>自己的图纸，普通建设不能直接建</small>
                 )}
                 {holder && (
                   <span className="supply-held-tag">
