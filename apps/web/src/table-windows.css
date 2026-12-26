@@ -426,11 +426,11 @@
 }
 .modal {
   border-radius: 6px;
-  box-shadow: 0 20px 80px #06130e66;
+  box-shadow: 0 20px 80px #180f0866;
   animation: window-arrival 180ms ease-out;
 }
 .modal::backdrop {
-  background: #10201980;
+  background: #1d160e80;
   backdrop-filter: blur(2px);
 }
 .modal-heading {

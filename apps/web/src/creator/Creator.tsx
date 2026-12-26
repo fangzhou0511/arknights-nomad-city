@@ -220,6 +220,13 @@ function Desk({
   const [chosen, setChosen] = useState(
     before && draft.pack.cards[before.card] ? before.card : 0,
   );
+  const indexRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (phone)
+      indexRef.current
+        ?.querySelector('[aria-pressed="true"]')
+        ?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }, [phone, chosen, pack.cards.length, pack.cards[chosen]?.name]);
   const [tab, setTab] = useState<Tab>(before?.tab ?? "face");
   /** A block to show, once its effect is open. */
   const [focus, setFocus] = useState<{ path: string }>();
@@ -996,7 +1003,7 @@ function Desk({
   return (
     <main className={`mk mk-desk ${over ? "mk-over" : ""}`} {...dropping}>
       <header>
-        <button type="button" onClick={onClose}>
+        <button type="button" aria-label="← 草稿" onClick={onClose}>
           ← <span>草稿</span>
         </button>
         <button
@@ -1098,7 +1105,7 @@ function Desk({
           </button>
         </div>
       ) : null}
-      <nav className="mk-tree" aria-label="卡包里的卡">
+      <nav ref={indexRef} className="mk-tree" aria-label="卡包里的卡">
         <div className="mk-tree-tools">
           <button
             type="button"
@@ -1186,6 +1193,7 @@ function Desk({
                   <button
                     type="button"
                     aria-pressed={i === chosen}
+                    title={c.name}
                     onClick={() => choose(i)}
                   >
                     {troubled(i) && <i title="有要改的地方">!</i>}

@@ -105,7 +105,21 @@ export async function fetchPacks(hashes: string[]) {
 }
 /** Hands the chosen cards' packs to the server before the room is made. */
 export async function sharePacks(ids: readonly string[]) {
-  for (const hash of packsOf(ids)) {
+  const hashes = packsOf(ids);
+  if (!hashes.length) return;
+  const check = await fetch("/api/packs/check", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ hashes }),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!check.ok) {
+    const { error } = await check.json().catch(() => ({}));
+    throw Error(error || "卡包核对失败，请稍后重试");
+  }
+  const missing = new Set<string>((await check.json()).missing);
+  for (const hash of hashes) {
+    if (!missing.has(hash)) continue;
     const pack = loadedPack(hash);
     if (!pack) throw new Error("卡包没有载入，请重新打开页面");
     const response = await fetch("/api/packs", {
@@ -116,7 +130,12 @@ export async function sharePacks(ids: readonly string[]) {
     });
     if (!response.ok) {
       const { error } = await response.json().catch(() => ({ error: "" }));
-      throw new Error(error || "卡包上传失败，请重试");
+      throw new Error(
+        error ||
+          (response.status === 413
+            ? "卡包超过上传大小限制"
+            : "卡包上传失败，请重试"),
+      );
     }
   }
 }

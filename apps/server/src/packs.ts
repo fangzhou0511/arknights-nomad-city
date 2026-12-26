@@ -10,10 +10,14 @@ import {
   loadedPack,
   packOf,
   packsOf,
-  registerPack,
+  registerServerPack,
+  releaseServerPacks,
 } from "../../../packages/rules/src/mods/register.ts";
 import { RuleError } from "../../../packages/rules/src/engine.ts";
-import { syncPackCards } from "../../../packages/shared/fan-cards.ts";
+import {
+  FAN_CARDS,
+  syncPackCards,
+} from "../../../packages/shared/fan-cards.ts";
 
 /** Packs kept before unused ones make room for new ones. */
 const SHELF = 200;
@@ -52,9 +56,21 @@ export class PackShelf {
         .prepare("INSERT OR IGNORE INTO packs VALUES(?,?,?)")
         .run(hash, JSON.stringify(pack), Date.now());
     }
-    registerPack(pack);
+    registerServerPack(hash, pack);
     syncPackCards();
     return { hash, pack };
+  }
+  /** Reserve existing packs while their missing companions are being uploaded. */
+  missing(hashes: string[]) {
+    const touch = this.db.prepare(
+      "UPDATE packs SET created_at=? WHERE hash=? AND created_at<?",
+    );
+    const now = Date.now();
+    return hashes.filter((hash) => {
+      if (!this.has(hash)) return true;
+      touch.run(now, hash, now - DAY / 2);
+      return false;
+    });
   }
   has(hash: string) {
     return !!this.db.prepare("SELECT 1 FROM packs WHERE hash=?").get(hash);
@@ -73,15 +89,17 @@ export class PackShelf {
       if (loadedPack(hash)) continue;
       const body = this.body(hash);
       if (!body) continue;
-      registerPack(JSON.parse(body) as CardPack);
+      registerServerPack(hash, JSON.parse(body) as CardPack);
       fresh = true;
     }
     if (fresh) syncPackCards();
   }
   picture(hash: string, key: string) {
-    if (!loadedPack(hash)) this.ready([`mod-${hash}-`]);
-    const images = loadedPack(hash)?.images;
-    const data = images && Object.hasOwn(images, key) ? images[key] : undefined;
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(key)) return;
+    const row = this.db
+      .prepare("SELECT json_extract(body, ?) AS data FROM packs WHERE hash=?")
+      .get("$.images." + key, hash) as { data: string | null } | undefined;
+    const data = row?.data;
     const found = /^data:(image\/(?:webp|png|jpeg));base64,(.+)$/.exec(
       data ?? "",
     );
@@ -95,12 +113,18 @@ export class PackShelf {
       n: number;
     };
     if (n < SHELF) return;
-    this.db
+    const removed = this.db
       .prepare(
         `DELETE FROM packs WHERE created_at<? AND NOT EXISTS
-         (SELECT 1 FROM rooms WHERE instr(rooms.body,'"mod-'||packs.hash||'-')>0)`,
+         (SELECT 1 FROM rooms WHERE instr(rooms.body,'"mod-'||packs.hash||'-')>0) RETURNING hash`,
       )
-      .run(Date.now() - DAY);
+      .all(Date.now() - DAY) as { hash: string }[];
+    if (removed.length) {
+      const expired = new Set(removed.map((row) => row.hash));
+      for (let i = FAN_CARDS.length - 1; i >= 0; i--)
+        if (expired.has(packOf(FAN_CARDS[i].id) ?? "")) FAN_CARDS.splice(i, 1);
+      releaseServerPacks(expired);
+    }
     const left = this.db.prepare("SELECT COUNT(*) AS n FROM packs").get() as {
       n: number;
     };

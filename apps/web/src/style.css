@@ -1044,10 +1044,10 @@ label {
   background: #f7f4e9;
   color: #3c453a;
   border-radius: 3px;
-  box-shadow: 0 30px 100px #0b151455;
+  box-shadow: 0 30px 100px #17110955;
 }
 .modal::backdrop {
-  background: #13201fc2;
+  background: #21190fc2;
   backdrop-filter: blur(3px);
 }
 .modal-heading {
@@ -1734,7 +1734,7 @@ label {
 .action-panel > .section-label {
   flex-shrink: 0;
   padding: 10px 14px;
-  background: #354439;
+  background: #463626;
   color: #fff2d9;
 }
 .action-panel > .section-label span {

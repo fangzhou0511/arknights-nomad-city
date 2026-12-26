@@ -6,7 +6,7 @@
   .entrepreneur-window
 ) {
   --folio-paper: #ede3cc;
-  --folio-cover: #273235;
+  --folio-cover: #302920;
   --folio-rust: #863f31;
   --folio-rule: #b9a784;
   --fibre: url("./art/paper-fibre.svg");
@@ -16,7 +16,7 @@
   border-bottom: 3px double #8e7b58;
   border-radius: 0;
   background:
-    linear-gradient(135deg, transparent 49%, #8a7450 50% 54%, #344043 55%) right
+    linear-gradient(135deg, transparent 49%, #8a7450 50% 54%, #403528 55%) right
       bottom / 24px 24px no-repeat,
     var(--fibre),
     var(--folio-paper);
@@ -100,7 +100,7 @@
   }
   & .modal-heading :is(.modal-back, .icon-button):hover {
     color: #fff5d8;
-    background: #455051;
+    background: #564738;
   }
   & .modal-heading :focus-visible {
     outline: 2px solid #f5d89c;

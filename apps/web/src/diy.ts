@@ -84,7 +84,8 @@ export function library() {
   return readWorkshop().packs;
 }
 export function installed() {
-  return fanSelection(library().flatMap((p) => p.cards));
+  // Each pack is already validated. Only a game selection is limited to one scenario.
+  return [...new Set(library().flatMap((p) => p.cards))];
 }
 export function defaults(state = readWorkshop()) {
   return fanSelection(
@@ -145,6 +146,7 @@ export async function installCardPack(value: unknown) {
   const at = data.packs.findIndex((p) => p.name === name);
   if (at >= 0 && !cardPackOf(data.packs[at]))
     throw Error("模组重名：" + name + "，请给卡包换个名字");
+  if (at < 0 && data.packs.length >= 32) throw Error("最多安装 32 个模组");
   const hash = await keepPack(pack);
   const item: Pack = {
     format: catalogue.format,

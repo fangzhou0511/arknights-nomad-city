@@ -21,6 +21,7 @@ export default defineConfig({
   testIgnore: [],
   testMatch: [
     "diy.spec.ts",
+    "creator-phone.spec.ts",
     "fan-cards.spec.ts",
     "role-skill-reveal.spec.ts",
     "resource-pack.spec.ts",

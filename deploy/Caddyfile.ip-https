@@ -12,7 +12,18 @@
 }
 
 (game_proxy) {
-    request_body {
+    @packUpload {
+        method POST
+        path /api/packs
+    }
+    @other not {
+        method POST
+        path /api/packs
+    }
+    request_body @packUpload {
+        max_size 8388608
+    }
+    request_body @other {
         max_size 16384
     }
     encode zstd gzip

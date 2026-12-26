@@ -871,6 +871,7 @@ export function createGameServer(options: ServerOptions = {}) {
             url.pathname === "/api/matchmaking" ||
             url.pathname === "/api/games" ||
             url.pathname === "/api/feedback" ||
+            url.pathname === "/api/packs/check" ||
             url.pathname === "/api/packs")
         ) {
           const most = url.pathname === "/api/packs" ? PACK_BYTES : 16384;
@@ -902,7 +903,8 @@ export function createGameServer(options: ServerOptions = {}) {
             chunks.push(Buffer.from(part));
           }
           if (url.pathname === "/api/packs") {
-            rate("packs:" + clientAddress(req), 20);
+            // Allow one full workshop per minute. The general HTTP limit still applies.
+            rate("packs:" + clientAddress(req), 32);
             const { hash } = store.packs.add(
               Buffer.concat(chunks).toString("utf8"),
             );
@@ -916,6 +918,21 @@ export function createGameServer(options: ServerOptions = {}) {
               throw new Error("Invalid body");
           } catch {
             json(res, 400, { error: "请求需要有效 JSON" });
+            return;
+          }
+          if (url.pathname === "/api/packs/check") {
+            const { hashes } = input;
+            if (
+              !Array.isArray(hashes) ||
+              hashes.length > 32 ||
+              !hashes.every(
+                (h) => typeof h === "string" && /^[0-9a-f]{16}$/.test(h),
+              )
+            )
+              throw new RuleError("请核对卡包编号，一次最多选择 32 个卡包");
+            json(res, 200, {
+              missing: store.packs.missing([...new Set<string>(hashes)]),
+            });
             return;
           }
           if (url.pathname === "/api/feedback") {
@@ -1056,9 +1073,9 @@ export function createGameServer(options: ServerOptions = {}) {
               const wanted = input.fanCards.filter(
                 (v) => typeof v === "string",
               );
-              store.packs.ready(wanted);
-              if (packsOf(wanted).some((hash) => !loadedPack(hash)))
+              if (packsOf(wanted).some((hash) => !store.packs.has(hash)))
                 throw new RuleError("卡包还没有传到服务器，请重试");
+              store.packs.ready(wanted);
             }
             const fanCards = fanSelection(input.fanCards);
             const mode = fanMode(fanCards, {

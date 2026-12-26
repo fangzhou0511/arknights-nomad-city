@@ -85,12 +85,12 @@
   color: #524632;
 }
 .guide-window .guide-mode-tabs button[aria-pressed="true"] {
-  border-color: #495454;
+  border-color: #90734e;
   color: #fff0d2;
   background:
     repeating-linear-gradient(110deg, transparent 0 5px, #dcc28b33 5px 7px)
       right 10px bottom 7px / 28px 6px no-repeat,
-    #303c3d;
+    #403528;
   box-shadow: inset 4px 0 #c3a063;
 }
 .guide-window :is(.lesson-index, .guide-lookup) {
@@ -107,8 +107,8 @@
 }
 .dossier-window .action-row .action-button:has(.action-emblem)[aria-pressed="true"] {
   color: #fff1d5;
-  border-color: #555d56;
-  background: var(--fibre), #354143;
+  border-color: #90734e;
+  background: var(--fibre), #44382b;
   box-shadow: inset 4px 0 #c6a365;
 }
 .dossier-window

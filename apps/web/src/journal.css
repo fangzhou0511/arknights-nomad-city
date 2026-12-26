@@ -229,12 +229,12 @@
   padding: 8px 0 6px 14px;
   border-bottom: 2px solid #a39270;
   background:
-    linear-gradient(90deg, #273235 24%, transparent 64%),
+    linear-gradient(90deg, #302920 24%, transparent 64%),
     url("./art/folio-engraving.svg") right 50px bottom /
       clamp(0px, 100% - 210px, 251px) auto no-repeat,
     repeating-linear-gradient(90deg, transparent 0 21px, #e2d2ac0d 21px 22px),
     url("./art/paper-fibre.svg"),
-    #273235;
+    #302920;
   color: #f8ebd2;
 }
 .floating-window.journal-window .floating-heading::after {
@@ -269,12 +269,12 @@
   margin: -8px 0 -6px;
   font-size: 25px;
   color: #eadabc;
-  background: #273235;
+  background: #302920;
   border-radius: 0;
 }
 .floating-window.journal-window .floating-heading .icon-button:hover {
   color: #fff5d8;
-  background: #455051;
+  background: #564738;
 }
 .floating-window.journal-window .floating-heading :focus-visible {
   outline: 2px solid #f5d89c;
@@ -584,8 +584,8 @@
   line-height: 26px;
 }
 .journal-filters button[aria-pressed="true"] {
-  border-color: #2f5b3a;
-  background: #2f5b3a;
+  border-color: #654827;
+  background: #654827;
   color: #eff7ee;
   font-weight: 600;
 }

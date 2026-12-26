@@ -128,7 +128,7 @@
   align-items: center;
   gap: 8px;
   padding: 8px 14px;
-  background: #2b3532;
+  background: var(--brass-metal);
   color: #fff2d2;
 }
 .mk > header button {
@@ -555,7 +555,7 @@ details.mk-pane > div > :not(.mk-pane-face) {
   gap: 14px;
   padding: 18px;
   overflow: auto;
-  background: radial-gradient(ellipse, #475550, #1d2929 76%);
+  background: radial-gradient(ellipse, #564939, #27201b 76%);
   color: #fff2d2;
 }
 .mk-preview figure {
@@ -727,7 +727,7 @@ details.mk-pane > div > :not(.mk-pane-face) {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: radial-gradient(ellipse, #475550, #1d2929 76%);
+  background: radial-gradient(ellipse, #564939, #27201b 76%);
 }
 .mk-stage-view {
   display: flex;
@@ -1423,7 +1423,7 @@ details.mk-pane > div > :not(.mk-pane-face) {
   background:
     repeating-linear-gradient(#e2c68d0c 0 1px, transparent 1px 30px),
     repeating-linear-gradient(90deg, #e2c68d0c 0 1px, transparent 1px 30px),
-    #26312f;
+    #2c2621;
 }
 .mk-blocks {
   margin: 0;
@@ -2760,7 +2760,7 @@ details.mk-pane > div > :not(.mk-pane-face) {
   z-index: 50;
   display: grid;
   place-items: center;
-  background: #2b3532d9;
+  background: #302920ed;
   border: 3px dashed #e8c98a;
   color: #fff2d2;
   font:
@@ -4078,4 +4078,151 @@ small.mk-heard {
   color: #e9dfc2;
   background: transparent;
   border: 1px dashed #8a835f;
+}
+
+/* Let the card index slide horizontally on short screens, without shrinking names. */
+.mk > header {
+  border-bottom: 1px solid var(--brass-edge);
+  box-shadow: inset 0 1px #ffdf9a27;
+  color: var(--brass-text);
+}
+.mk-home > header h1::before {
+  display: inline-block;
+  content: "";
+  width: 32px;
+  height: 0.55em;
+  margin-right: 12px;
+  background: repeating-linear-gradient(
+    -55deg,
+    #c59852 0 5px,
+    transparent 5px 10px
+  );
+}
+.mk-desk > header .mk-red:not(:disabled) {
+  color: #302316;
+  border-color: #dba754;
+  background: var(--brass-key);
+}
+@media (max-width: 620px), (max-height: 450px) and (max-width: 1000px) {
+  .mk-desk {
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .mk-desk:has(> .mk-strip) {
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+  }
+  .mk-tree {
+    display: flex;
+    gap: 6px;
+    padding: 4px 7px;
+    align-items: center;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+    border: 0;
+    border-bottom: 1px solid var(--mk-line);
+    background: #ede0c5;
+  }
+  .mk-tree section,
+  .mk-tree-tools {
+    display: flex;
+    align-items: stretch;
+    flex: none;
+    gap: 3px;
+    margin: 0;
+    padding-right: 6px;
+    border-right: 1px solid var(--mk-line);
+  }
+  .mk-tree h3 {
+    padding-left: 3px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .mk .mk-tree-tools button,
+  .mk-tree h3 button,
+  .mk .mk-tabs button {
+    min-width: 34px;
+    min-height: 34px;
+    padding: 4px 7px;
+  }
+  .mk-tree section > span > button:first-child {
+    display: block;
+    white-space: nowrap;
+    max-width: min(48vw, 220px);
+    min-height: 34px;
+    padding: 5px 36px 5px 10px;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .mk-tree section > span > button small {
+    display: none;
+  }
+  .mk .mk-tree .mk-dots {
+    width: 34px;
+    border-left: 1px solid #c59c6559;
+    opacity: 1;
+  }
+  .mk-tabs {
+    scrollbar-width: none;
+    padding-top: 3px;
+  }
+  .mk-desk > header {
+    padding: 4px 6px;
+    gap: 4px;
+  }
+  .mk-desk > header > button {
+    min-height: 34px;
+    min-width: 34px;
+  }
+  .mk-desk > header .mk-name {
+    flex: 1;
+    align-items: center;
+    padding: 0 4px;
+  }
+  .mk-desk > header .mk-name b {
+    font-size: 15px;
+  }
+  .mk-desk > header [role="status"] {
+    position: fixed;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+    max-width: 95vw;
+    padding: 6px 12px;
+    background: #302920f5;
+    border-left: 3px solid var(--brass-light);
+    white-space: normal;
+    box-shadow: 0 2px 9px #1b120b55;
+  }
+  .mk-desk > header [role="status"]:empty {
+    display: none;
+  }
+}
+@media (max-width: 500px) {
+  .mk-desk > header .mk-name {
+    flex: 1 1 calc(100% - 130px);
+  }
+  .mk-desk > header > button:is([aria-label="撤销"], [aria-label="重做"]) {
+    flex: none;
+  }
+  .mk-desk > header > button:not(.mk-name, :first-child) {
+    flex: 1;
+    padding-inline: 4px;
+  }
+  .mk-home > header h1 small {
+    display: none;
+  }
+}
+
+@media (max-width: 500px) and (min-height: 500px) {
+  .mk-tree {
+    order: 0;
+    padding: 4px 6px;
+  }
+  .mk-tree-tools {
+    order: 1;
+    border: 0;
+    padding: 0;
+  }
 }

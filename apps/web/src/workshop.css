@@ -211,7 +211,7 @@
   background:
     repeating-linear-gradient(#e2c68d0c 0 1px, transparent 1px 30px),
     repeating-linear-gradient(90deg, #e2c68d0c 0 1px, transparent 1px 30px),
-    radial-gradient(ellipse, #475550, #1d2929 76%);
+    radial-gradient(ellipse, #544739, #26211c 76%);
   color: #fff2d2;
 }
 .wm-stage {
@@ -227,7 +227,7 @@
 .wm-top input[type="search"] {
   flex: 1;
   min-width: 0;
-  background: #131c1b90;
+  background: #1d140f90;
   border: 1px solid #ad996a66;
   padding: 9px;
   color: #fff2d2;
@@ -236,7 +236,20 @@
 .wm-top input::placeholder {
   color: #ded2b7;
 }
+.wm .wm-top select {
+  appearance: none;
+  border: 1px solid #ae915d;
+  padding: 5px 22px 5px 8px;
+  background:
+    linear-gradient(45deg, transparent 50%, #edce96 50%) right 12px center/5px
+      5px no-repeat,
+    linear-gradient(135deg, #edce96 50%, transparent 50%) right 7px center/5px
+      5px no-repeat,
+    #332a21;
+  color: #f9edcf;
+}
 .wm-top option {
+  background: #f6ead1;
   color: #392f26;
 }
 .wm-sub {
@@ -270,7 +283,7 @@
 .wm-grid article {
   position: relative;
   border: 1px solid #dfbf8455;
-  background: #0f151555;
+  background: #17110d55;
   text-align: center;
   padding: 9px 10px;
 }

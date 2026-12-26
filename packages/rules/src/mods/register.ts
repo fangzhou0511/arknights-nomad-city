@@ -8,8 +8,14 @@ import {
   PATTERN_BY_ID,
   ROLE_BY_ID,
   syncFanCards,
+  removePackCards,
 } from "../data.ts";
-import { addFanModules, FAN_EXPERTS, fanChanged } from "../fan/index.ts";
+import {
+  removeFanModules,
+  addFanModules,
+  FAN_EXPERTS,
+  fanChanged,
+} from "../fan/index.ts";
 import type { FanModule } from "../fan/types.ts";
 import { ALL_ENTREPRENEURS } from "../oripathy-data.ts";
 import { compile, setOfficials, type ModuleDef } from "./compile.ts";
@@ -69,6 +75,30 @@ export function registerCards(hash: string, cards: ModuleDef[]) {
     ),
   );
 }
+/** The server serves media from SQLite. Keep only the rule data in memory. */
+export function registerServerPack(hash: string, pack: CardPack) {
+  if (!loaded.has(hash)) {
+    const { images: _images, sounds: _sounds, ...rules } = pack;
+    loaded.set(hash, { ...rules, images: {} });
+    registerCards(hash, pack.cards);
+  }
+}
+
+export function releaseServerPacks(hashes: Set<string>) {
+  if (!hashes.size) return;
+  for (const hash of hashes) {
+    loaded.delete(hash);
+    registered.delete(hash);
+  }
+  const matches = (id: string) =>
+    hashes.has(/^fan-m([0-9a-f]{16})-/.exec(id)?.[1] ?? "");
+  removeFanModules((id) => hashes.has(packOf(id) ?? ""), matches);
+  removePackCards(matches);
+  for (let i = ALL_ENTREPRENEURS.length - 1; i >= 0; i--)
+    if (matches(ALL_ENTREPRENEURS[i].id)) ALL_ENTREPRENEURS.splice(i, 1);
+  fanChanged();
+}
+
 /** Safe to call again: a pack is known by its contents. */
 export function registerPack(pack: CardPack): string {
   const hash = packHash(pack);

@@ -1,3 +1,4 @@
+import { chooseBotCommand } from "../packages/rules/src/bot.ts";
 import { describe, expect, it } from "vitest";
 import {
   commandRow,
@@ -726,3 +727,25 @@ it("双人局后手以前必须放置影响力，复盘保留当时的提问", (
       ),
     ).toEqual(after);
 });
+
+it.each([false, true])(
+  "旧局跨版本保存后继续人机行动和回放，感染者 %s",
+  (oripathy) => {
+    let state = createGame(seats, { seed: 442, oripathy, expansion: true });
+    const rows: HistoryRow[] = [{ seq: 1, ...snapshotRow("start", state) }];
+    let old = state;
+    for (let i = 0; i < 12; i++) {
+      const player = state.players.find(
+        (p) => getLegalActions(state, p.id).length,
+      )!;
+      const command = chooseBotCommand(projectView(state, player.id))!;
+      state = applyCommand(state, player.id, command);
+      const row = commandRow(state, player.id, command);
+      if (i < 6) row.body = row.body.replace('"v0.34-settle"', '"v0.33.2-fan"');
+      rows.push({ ...row, seq: rows.length + 1 });
+      if (i === 5) old = state = JSON.parse(JSON.stringify(state));
+    }
+    expect(rebuild(rows, state, old.log.length)).toEqual(old);
+    expect(rebuild(rows, state, state.log.length)).toEqual(state);
+  },
+);

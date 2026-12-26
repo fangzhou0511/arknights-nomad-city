@@ -644,6 +644,28 @@ export const ENTERPRISE_IMAGES: Record<string, string> = {
   maylander: "/assets/oripathy/1192.webp",
 };
 /** Brings cards that packs added after the start into the tables above. */
+/** Only used after the last durable room reference to a custom pack is gone. */
+export function removePackCards(matches: (id: string) => boolean) {
+  for (const list of [ROLES, BASE_ROLES, FACILITIES, PATTERNS]) {
+    for (let i = list.length - 1; i >= 0; i--)
+      if (matches(list[i].id)) list.splice(i, 1);
+  }
+  for (const table of [
+    ROLE_BY_ID,
+    FACILITY_BY_ID,
+    PATTERN_BY_ID,
+    ENTERPRISE_TEXT,
+    ENTERPRISE_NAMES,
+    ENTERPRISE_IMAGES,
+    FACILITY_EFFECT_TEXT,
+  ]) {
+    for (const id of Object.keys(table))
+      if (matches(id)) Reflect.deleteProperty(table, id);
+  }
+  for (const effect of NO_SPECIAL)
+    if (matches(effect)) NO_SPECIAL.delete(effect);
+}
+
 export function syncFanCards() {
   for (const f of FAN_FACILITIES)
     if (!FACILITY_BY_ID[f.id]) {

@@ -1,5 +1,5 @@
 /* The board keeps its printed cards. The controls share a brass instrument panel. */
-.playing-table {
+:root {
   --brass-light: #ffce79;
   --brass-text: #f6ebd6;
   --brass-edge: #90734e;
@@ -107,14 +107,14 @@
 .playing-table:not(.phone-layout) .room-toolbar.in-game .room-meta strong {
   font-size: clamp(11px, 0.88vw, 14px);
 }
-.playing-table .modal:not(.event-card-window) {
+:root .modal:not(.event-card-window) {
   --folio-cover: #302920;
   border-color: var(--brass-edge);
 }
-.playing-table .modal:not(.event-card-window)::backdrop {
+:root .modal:not(.event-card-window)::backdrop {
   background: #120e09a6;
 }
-.playing-table .modal:not(.event-card-window) > .modal-heading {
+:root .modal:not(.event-card-window) > .modal-heading {
   color: var(--brass-text);
   background: linear-gradient(#fff1bc09, transparent 45%), var(--brass-metal);
   box-shadow:
@@ -122,32 +122,31 @@
     inset 0 -1px #171511;
   border-bottom: 1px solid var(--brass-edge);
 }
-.playing-table .modal:not(.event-card-window) > .modal-heading::after {
+:root .modal:not(.event-card-window) > .modal-heading::after {
   content: none;
 }
-.playing-table .modal:not(.event-card-window) > .modal-heading h2 {
+:root .modal:not(.event-card-window) > .modal-heading h2 {
   color: var(--brass-text);
   letter-spacing: 0.075em;
   font-family: var(--table-reading, "Microsoft YaHei"), sans-serif;
   font-weight: 700;
 }
-.playing-table:not(.phone-layout)
-  .modal:not(.event-card-window)
-  > .modal-heading
-  h2::before {
-  content: "";
-  display: inline-block;
-  width: clamp(24px, 3vw, 50px);
-  height: 0.55em;
-  vertical-align: 0.08em;
-  margin-right: 14px;
-  background: repeating-linear-gradient(
-    -55deg,
-    #c59852 0 5px,
-    transparent 5px 10px
-  );
+@media (min-width: 961px) and (min-height: 541px) {
+  :root .modal:not(.event-card-window) > .modal-heading h2::before {
+    content: "";
+    display: inline-block;
+    width: clamp(24px, 3vw, 50px);
+    height: 0.55em;
+    vertical-align: 0.08em;
+    margin-right: 14px;
+    background: repeating-linear-gradient(
+      -55deg,
+      #c59852 0 5px,
+      transparent 5px 10px
+    );
+  }
 }
-.playing-table
+:root
   .modal:not(.event-card-window)
   > .modal-heading
   :is(.modal-back, .icon-button) {
@@ -155,7 +154,7 @@
   background: transparent;
   border-color: #ad8d58a6;
 }
-.playing-table
+:root
   .modal:not(.event-card-window)
   > .modal-heading
   :is(.modal-back, .icon-button):hover {

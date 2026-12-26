@@ -12,10 +12,10 @@
 
 .entry-bootstrap.boot-pack:has(.boot-pack-panel) {
   background:
-    radial-gradient(ellipse at 50% 55%, transparent 12%, #141b1c99 100%),
+    radial-gradient(ellipse at 50% 55%, transparent 12%, #1c161299 100%),
     repeating-linear-gradient(90deg, transparent 0 63px, #adbdba09 63px 64px),
     repeating-linear-gradient(0deg, transparent 0 63px, #adbdba09 63px 64px),
-    #242c2c;
+    #2a241e;
 }
 .boot-pack:has(.boot-pack-panel) > .boot-emblem {
   visibility: hidden;
@@ -30,7 +30,7 @@
 }
 
 .boot-pack-panel {
-  --pack-ink: #293438;
+  --pack-ink: #382c21;
   --pack-gold: #c2a36b;
   display: grid;
   grid-template-columns: minmax(150px, 0.7fr) minmax(0, 1.3fr);

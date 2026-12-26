@@ -652,3 +652,18 @@ export function addFanModules(added: FanModule[]) {
   FAN_MODULES.push(...added.filter((m) => !modules.has(m.id)));
   refresh();
 }
+
+/** Drop compiled skills as well as their module entries before rebuilding indexes. */
+export function removeFanModules(
+  moduleMatches: (id: string) => boolean,
+  cardMatches: (id: string) => boolean,
+) {
+  refill(
+    FAN_MODULES,
+    FAN_MODULES.filter((m) => !moduleMatches(m.id)),
+  );
+  for (const table of [FAN_ROLE_SKILLS, FAN_DICE_ROLES, FAN_FACILITY_TEXT])
+    for (const id of Object.keys(table))
+      if (cardMatches(id)) Reflect.deleteProperty(table, id);
+  refresh();
+}
