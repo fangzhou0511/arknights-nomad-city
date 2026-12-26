@@ -26,6 +26,7 @@ export function Modal({
   onClose,
   className = "",
   paged = true,
+  docked = false,
   aside,
   beforeClose,
   onBack,
@@ -35,6 +36,8 @@ export function Modal({
   onClose: () => void;
   className?: string;
   paged?: boolean;
+  /** The main action sheet shares the board instead of trapping input. */
+  docked?: boolean;
   /** Beside the title, for what is worth having in view throughout. */
   aside?: ReactNode;
   beforeClose?: () => Promise<boolean>;
@@ -58,16 +61,47 @@ export function Modal({
       top: parentDialog.scrollTop,
       left: parentDialog.scrollLeft,
     };
-    dialog?.showModal();
+    const outside = (e: PointerEvent) => {
+      if (
+        !(e.target instanceof Element) ||
+        dialog?.contains(e.target) ||
+        document.querySelector("dialog:modal")
+      )
+        return;
+      if (
+        e.target.closest(".table-area, .game-sidebar, .topbar, .room-toolbar")
+      )
+        closeAction.current();
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (
+        e.key !== "Escape" ||
+        e.defaultPrevented ||
+        document.querySelector("dialog:modal") ||
+        (CSS.supports("selector(:popover-open)") &&
+          document.querySelector(":popover-open"))
+      )
+        return;
+      e.preventDefault();
+      closeAction.current();
+    };
+    if (docked) {
+      dialog?.show();
+      document.addEventListener("pointerdown", outside, true);
+      document.addEventListener("keydown", escape);
+    } else dialog?.showModal();
     return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("keydown", escape);
       if (closeTimer.current) clearTimeout(closeTimer.current);
+      const restoreFocus = !docked || dialog?.contains(document.activeElement);
       dialog?.close();
-      if (opener instanceof HTMLElement && opener.isConnected)
+      if (restoreFocus && opener instanceof HTMLElement && opener.isConnected)
         opener.focus({ preventScroll: true });
       if (parentDialog?.isConnected && position)
         parentDialog.scrollTo(position);
     };
-  }, []);
+  }, [docked]);
   const stepBack = () => (onBack ? onBack() : void back());
   async function back() {
     if (closeTimer.current || checkingClose.current) return;
@@ -92,6 +126,7 @@ export function Modal({
       ref={ref}
       className={`modal ${className || "dossier-window"}`}
       aria-labelledby={headingId}
+      data-docked={docked || undefined}
       data-window-motion={closing ? "leave" : "enter"}
       onCancel={(event) => {
         event.preventDefault();

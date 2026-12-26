@@ -71,6 +71,7 @@ images.add("/assets/board-hint-4.webp");
 for (const name of [
   "terrain-margin-v1.webp",
   "nomad-table-backdrop.webp",
+  "nomad-founders-cover.jpg",
   "role-back.webp",
   "board-mask-3.svg",
   "board-mask-4.svg",

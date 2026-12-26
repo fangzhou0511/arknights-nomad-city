@@ -1,0 +1,618 @@
+/* The box is the title screen. Keep play controls in the outer quarter. */
+.app-shell:has(.dusk-entry) {
+  position: relative;
+  display: block;
+}
+.app-shell:has(.dusk-entry) > .staging-header {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: clamp(42px, 6.5dvh, 72px);
+  z-index: 12;
+}
+:root .app-shell:has(.dusk-entry.home-scene-hero) > .staging-header {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  inset: auto auto 11% 3%;
+  width: max-content;
+  max-width: 46%;
+  height: auto;
+  padding: 0;
+  min-height: 0;
+}
+.app-shell:has(.dusk-entry.home-scene-hero)
+  > .staging-header
+  :is(.brand, .topbar-right > *:not(.client-switch, .phone-fullscreen)) {
+  display: none;
+}
+.app-shell:has(.dusk-entry.home-scene-hero) > .staging-header .topbar-right {
+  background: none;
+  border: 0;
+}
+.app-shell:has(.dusk-entry.home-scene-hero)
+  > .staging-header
+  .topbar-right
+  > * {
+  background: #271910df;
+  border: 1px solid var(--dusk-line);
+}
+.app-shell:has(.dusk-entry.home-scene-hero) > .staging-header:before,
+.app-shell:has(.dusk-entry.home-scene-hero) > .staging-header:after {
+  display: none;
+}
+:root .app-shell .dusk-entry.departure-stage {
+  --edge: max(3vw, env(safe-area-inset-left), env(safe-area-inset-right));
+  --foot: max(5%, env(safe-area-inset-bottom));
+  height: var(--app-height, 100dvh);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  color: var(--dusk-cream);
+}
+:root .app-shell .dusk-entry .home-hero {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  background: #21140f;
+}
+:root .app-shell .dusk-entry .home-scene-index {
+  inset: 47% auto auto 0;
+  padding: 3px 0;
+  gap: 0;
+  border: 0;
+  border-radius: 0;
+  background: #1c120cb0;
+  opacity: 0.78;
+  box-shadow: none;
+}
+:root .app-shell .dusk-entry .home-scene-index button {
+  min-width: 28px;
+  min-height: 35px;
+  padding: 6px 3px;
+  justify-content: center;
+  color: #f5dfb7;
+  font-size: 11px;
+}
+:root .app-shell .dusk-entry .home-scene-index button[aria-current] {
+  background: #5d2719;
+  border-left: 2px solid var(--dusk-gold);
+}
+:root .dusk-entry .home-scene-index :is(i, span) {
+  display: none;
+}
+.dusk-cover,
+.cover-camera,
+.dusk-cover:after,
+.sun-strike,
+.sun-dust,
+.desert-wind {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.dusk-cover {
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(
+    ellipse at 30% 20%,
+    #9a6341,
+    #311810 70%,
+    #1e100a
+  );
+}
+.cover-camera {
+  inset: -2%;
+  transition: translate 1.1s cubic-bezier(0.18, 0.67, 0.25, 1);
+  translate: var(--sun-x, 0) var(--sun-y, 0);
+  animation: desert-camera 29s ease-in-out infinite alternate;
+}
+.cover-camera .box-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 37%;
+  filter: saturate(1.13) brightness(1.12);
+}
+.cover-camera .box-art[data-fallback] {
+  object-position: 50% 15%;
+}
+.sun-strike {
+  background:
+    radial-gradient(ellipse 54% 91% at 6% 27%, #ffb54747, transparent 82%),
+    linear-gradient(119deg, #ffbc4921 10%, transparent 46%);
+  mix-blend-mode: screen;
+  animation: desert-glow 8s ease-in-out infinite alternate;
+}
+.desert-wind {
+  inset: 30% -12% -5%;
+  background:
+    radial-gradient(ellipse 34% 8% at 24% 56%, #ffd79b24, transparent),
+    radial-gradient(ellipse 32% 5% at 10% 63%, #ffcb9938, transparent),
+    radial-gradient(ellipse 36% 8% at 54% 74%, #ffc98738, transparent);
+  transform: rotate(-9deg);
+  animation: desert-gust 16s linear infinite;
+}
+.sun-dust {
+  transition: translate 0.65s ease-out;
+  translate: calc(var(--sun-x, 0px) * 2.5) calc(var(--sun-y, 0px) * 2.5);
+}
+.sun-dust i {
+  position: absolute;
+  display: block;
+  background: #ffdb8a;
+  box-shadow: 0 0 5px #ffae46;
+  width: var(--spark);
+  height: var(--spark);
+  opacity: 0;
+  border-radius: 100%;
+  animation: desert-dust linear infinite;
+}
+.dusk-cover:after {
+  content: "";
+  background:
+    linear-gradient(0deg, #1d0f0aac, transparent 25%),
+    linear-gradient(270deg, #190b0780, transparent 25%);
+}
+@keyframes desert-camera {
+  to {
+    scale: 1.022;
+  }
+}
+@keyframes desert-glow {
+  from {
+    opacity: 0.46;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes desert-gust {
+  0% {
+    opacity: 0;
+    translate: -23% 4%;
+  }
+  32%,
+  62% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+    translate: 26% -5%;
+  }
+}
+@keyframes desert-dust {
+  0% {
+    transform: translate(-3vw, 2vh);
+  }
+  24% {
+    opacity: 0.75;
+  }
+  56% {
+    opacity: 0.3;
+    transform: translate(5vw, -4vh);
+  }
+  80% {
+    opacity: 0.64;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(14vw, -9vh);
+  }
+}
+:root .dusk-cover[data-still] *,
+body:has(dialog[open]) .dusk-cover * {
+  animation-play-state: paused;
+}
+.cover-heading {
+  position: absolute;
+  inset: 20% 30% auto;
+  width: 40%;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.dusk-menu,
+.dusk-district,
+.dusk-utilities,
+.dusk-guides {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  color: var(--dusk-cream);
+  font: 600 clamp(14px, 1.08vw, 23px) var(--dusk-heading);
+}
+.dusk-entry :is(.dusk-menu, .dusk-guides, .dusk-utilities) button,
+.dusk-entry button.dusk-district {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  font: inherit;
+  transition:
+    background-color 0.17s,
+    filter 0.16s,
+    translate 0.12s;
+}
+.dusk-district {
+  top: max(3.6%, env(safe-area-inset-top));
+  left: var(--edge);
+  text-align: left;
+  letter-spacing: 0.13em;
+  text-shadow: 0 2px 6px #321608;
+}
+.dusk-district small {
+  display: block;
+  margin-top: 0.5em;
+  letter-spacing: 0.09em;
+  font:
+    500 0.75em "Microsoft YaHei",
+    sans-serif;
+}
+.district-sign {
+  width: clamp(44px, 4.2vw, 88px);
+  display: block;
+  filter: drop-shadow(0 3px 5px #1b0d08a0);
+  color: var(--dusk-cream);
+}
+.dusk-district:hover {
+  filter: brightness(1.2);
+}
+.dusk-utilities {
+  right: var(--edge);
+  top: max(3.6%, env(safe-area-inset-top));
+  background: linear-gradient(95deg, #271710c4, #24150ff5);
+  clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%);
+  padding-inline: 1em 0.55em;
+  border-bottom: 1px solid #bc8952;
+}
+.dusk-guides {
+  left: var(--edge);
+  bottom: var(--foot);
+  text-shadow: 0 2px 4px black;
+  background: linear-gradient(90deg, #1a0d0970, #1a0d094d, transparent);
+}
+.dusk-entry :is(.dusk-guides, .dusk-utilities) button {
+  font:
+    500 clamp(13px, 1vw, 20px) "Microsoft YaHei",
+    sans-serif;
+  padding: 0.86em 0.76em;
+  gap: 0.46em;
+  text-shadow: 0 1px 5px #080300;
+}
+.dusk-entry .dusk-guides button + button:before {
+  content: "";
+  height: 1.1em;
+  border-left: 1px solid #c8aa70;
+  margin: 0 0.85em 0 -0.82em;
+}
+.dusk-entry :is(.dusk-utilities, .dusk-guides, .dusk-menu) .ink-icon {
+  color: var(--dusk-gold);
+}
+.dusk-menu {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: clamp(240px, 21.25vw, 480px);
+  right: var(--edge);
+  bottom: var(--foot);
+  font-size: clamp(18px, 1.38vw, 32px);
+  background: linear-gradient(112deg, #1c120ee6, #301d14f0);
+  box-shadow: 0 10px 34px #1408066b;
+  backdrop-filter: blur(5px);
+}
+.dusk-entry .dusk-menu button {
+  height: clamp(50px, 7.6dvh, 94px);
+  padding: 0 1.27em;
+  letter-spacing: 0.12em;
+  border-left: 1px solid #c39556;
+  border-bottom: 1px solid #d6aa6742;
+}
+.dusk-menu button i {
+  margin-left: auto;
+  font: 1.4em var(--dusk-heading);
+  color: #eac184;
+}
+.dusk-entry .dusk-menu .dusk-launch {
+  position: relative;
+  overflow: hidden;
+  justify-content: space-between;
+  font-size: 1.46em;
+  color: #371e10;
+  padding-inline: 0.9em 0.7em;
+  border: 1px solid #fdcb89;
+  border-left: clamp(6px, 0.58vw, 13px) solid var(--dusk-rust);
+  height: clamp(65px, 10.1dvh, 125px);
+  background: var(--dusk-brass);
+  clip-path: var(--dusk-cut);
+  box-shadow: inset 0 0 0 3px #6c371775;
+  margin: 0 -2px 0.1em -5px;
+}
+.dusk-entry .dusk-launch .ink-icon {
+  color: #472919;
+  width: 1.03em;
+}
+.dusk-launch:before {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  height: 3px;
+  left: 4%;
+  width: 66%;
+  background: repeating-linear-gradient(
+    125deg,
+    #8553308c 0 3px,
+    transparent 3px 7px
+  );
+}
+.dusk-launch:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  translate: -100%;
+  background: linear-gradient(
+    114deg,
+    transparent 30%,
+    #fff6cd70,
+    transparent 68%
+  );
+  transition: translate 0.65s;
+}
+.dusk-launch:hover:after {
+  translate: 100%;
+}
+.dusk-entry :is(.dusk-guides, .dusk-utilities, .dusk-menu) button:hover {
+  background-color: #cc884734;
+  color: #fff7e3;
+}
+.dusk-entry .dusk-menu .dusk-launch:hover {
+  color: #392111;
+  filter: brightness(1.1);
+}
+.dusk-entry :is(.dusk-guides, .dusk-utilities, .dusk-menu) button:active {
+  translate: 0 2px;
+  filter: brightness(0.84);
+}
+.dusk-entry .home-hero[data-motion] .dusk-menu {
+  animation: menu-rise 0.55s ease-out both;
+}
+@keyframes menu-rise {
+  from {
+    opacity: 0;
+    translate: 0 22px;
+  }
+}
+:root .founders-window .poster-founders {
+  position: relative;
+  display: block;
+  inset: auto;
+  margin: 4% auto;
+  width: min(85%, 74vh);
+  height: min(63vh, 60vw);
+  max-width: 700px;
+}
+:root .founders-window .founder-print {
+  animation: none;
+}
+@media (min-aspect-ratio: 19/10) {
+  .cover-camera .box-art {
+    width: min(100%, 180dvh);
+    object-position: 50% 35%;
+    margin-left: max(0px, calc(48% - 94dvh));
+    mask-image: linear-gradient(90deg, transparent, #000 8% 91%, transparent);
+  }
+  .dusk-cover {
+    background: linear-gradient(115deg, #8b5930, #361b0f 57%, #21130e 86%);
+  }
+  .dusk-menu {
+    width: min(23vw, 46dvh);
+    font-size: clamp(15px, 2.6dvh, 26px);
+  }
+}
+@media (max-height: 575px), (max-width: 940px) {
+  .dusk-entry .dusk-menu {
+    width: clamp(175px, 24vw, 260px);
+    font-size: clamp(15px, 1.85vw, 19px);
+  }
+  .dusk-entry .dusk-menu button {
+    height: clamp(40px, 11dvh, 54px);
+    padding-inline: 0.85em;
+  }
+  .dusk-entry .dusk-menu .dusk-launch {
+    height: clamp(48px, 13dvh, 63px);
+    font-size: 1.3em;
+  }
+  .dusk-entry :is(.dusk-guides, .dusk-utilities) button {
+    min-height: 38px;
+    padding: 0.4em 0.62em;
+    font-size: 12px;
+  }
+  .dusk-district {
+    font-size: 13px;
+  }
+  .district-sign {
+    width: 36px;
+  }
+  .dusk-district small {
+    margin-top: 0.25em;
+  }
+  .app-shell:has(.dusk-entry.home-scene-hero) > .staging-header {
+    bottom: 16%;
+  }
+  .sun-dust i:nth-child(even) {
+    display: none;
+  }
+  .cover-camera {
+    animation: none;
+  }
+}
+@media (orientation: portrait) {
+  .dusk-cover {
+    bottom: auto;
+    height: min(56%, 80vw);
+    border-bottom: 2px solid #c49b64;
+  }
+  .dusk-entry .home-hero:after {
+    content: "";
+    position: absolute;
+    inset: min(56%, 80vw) 0 0;
+    z-index: 0;
+    background: radial-gradient(ellipse at top, #644029, #231611 83%);
+  }
+  .dusk-entry .dusk-menu {
+    width: min(84vw, 440px);
+    right: 50%;
+    translate: 50% 0;
+    top: clamp(36%, min(53%, 76vw), 56%);
+    bottom: auto;
+    box-shadow: 0 14px 42px #0f060570;
+  }
+  .dusk-entry .dusk-menu button {
+    height: clamp(41px, 6.7dvh, 68px);
+  }
+  .dusk-entry .dusk-menu .dusk-launch {
+    height: clamp(54px, 8.4dvh, 92px);
+  }
+  .dusk-entry .dusk-guides {
+    bottom: max(1.5%, env(safe-area-inset-bottom));
+    left: 50%;
+    translate: -50%;
+    white-space: nowrap;
+  }
+  .dusk-district {
+    top: 10px;
+    left: 10px;
+  }
+  .dusk-district span {
+    display: none;
+  }
+  .dusk-entry .dusk-utilities {
+    top: 9px;
+    right: 8px;
+    padding-inline: 8px 2px;
+  }
+  .dusk-entry .dusk-utilities button {
+    font-size: 0;
+    min-width: 36px;
+    justify-content: center;
+  }
+  .dusk-entry .dusk-utilities svg {
+    width: 18px;
+    height: 18px;
+  }
+  .app-shell:has(.dusk-entry.home-scene-hero) > .staging-header {
+    bottom: 8%;
+    left: 50%;
+    translate: -50%;
+    max-width: 90%;
+  }
+}
+@media (max-height: 420px) and (orientation: landscape) {
+  :root .app-shell .dusk-entry .home-scene-index {
+    top: 40%;
+  }
+  .dusk-entry .dusk-district small {
+    display: none;
+  }
+}
+/* Keep the title inside the lens even when the viewport is extra wide. */
+@media (min-aspect-ratio: 17/10) and (max-aspect-ratio: 19/10) {
+  .cover-camera .box-art {
+    object-position: 50% 41%;
+  }
+}
+@media (min-aspect-ratio: 19/10) {
+  .cover-camera .box-art {
+    object-position: 50% 42%;
+  }
+}
+.app-shell:has(.dusk-entry) .phone-rotate-hint {
+  display: none;
+}
+:root
+  .app-shell:has(.dusk-entry.home-scene-hero)
+  > .staging-header
+  .topbar-right {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+@media (orientation: portrait) {
+  :root .app-shell:has(.dusk-entry.home-scene-hero) > .staging-header {
+    left: 50%;
+    bottom: 10%;
+    translate: -50%;
+    max-width: 90%;
+  }
+  .dusk-entry .dusk-utilities {
+    top: 8px;
+    right: 6px;
+  }
+  .dusk-entry .dusk-menu {
+    top: clamp(36%, min(49%, 79vw), 50%);
+  }
+  .dusk-entry .dusk-guides {
+    bottom: max(2.6%, env(safe-area-inset-bottom));
+  }
+  .dusk-entry .dusk-menu button {
+    height: clamp(42px, 7.3dvh, 72px);
+  }
+  .dusk-entry .dusk-district {
+    top: 8px;
+  }
+}
+@media (orientation: landscape) and (max-height: 575px) {
+  :root .app-shell:has(.dusk-entry.home-scene-hero) > .staging-header {
+    bottom: calc(var(--foot, 5%) + 46px);
+  }
+}
+@media (min-width: 960px) and (max-aspect-ratio: 16/10) and (orientation: landscape) {
+  .dusk-entry .dusk-menu {
+    width: 21vw;
+    right: 2vw;
+  }
+  .dusk-entry .dusk-menu button {
+    height: clamp(48px, 5vw, 75px);
+  }
+  .dusk-entry .dusk-menu .dusk-launch {
+    height: clamp(62px, 6vw, 96px);
+  }
+}
+:root .dusk-entry :is(.dusk-guides, .dusk-menu) button {
+  min-height: 44px;
+}
+:root .dusk-entry .dusk-menu i {
+  font-style: normal;
+}
+@media (max-width: 640px) and (orientation: landscape) {
+  :root .dusk-entry .dusk-menu button {
+    letter-spacing: 0.05em;
+  }
+  :root .dusk-entry .dusk-menu {
+    width: 165px;
+  }
+  :root .dusk-entry .dusk-utilities {
+    font-size: 12px;
+  }
+  :root .dusk-entry .dusk-utilities button {
+    padding-inline: 6px;
+  }
+}
+@media (min-aspect-ratio: 18/10) and (max-aspect-ratio: 19/10) {
+  .cover-camera .box-art {
+    object-position: 50% 36%;
+  }
+}

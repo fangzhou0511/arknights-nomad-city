@@ -55,9 +55,14 @@ export default function ClientEntry({ children }: { children: ReactNode }) {
       <div className="client-desk">
         <figure>
           <img
-            src="/assets/nomad-table-backdrop.webp"
+            src="/assets/nomad-founders-cover.jpg"
             alt="游城拓荒 · 铸基者"
-            onError={(e) => (e.currentTarget.hidden = true)}
+            onError={(e) => {
+              if (!e.currentTarget.dataset.fallback) {
+                e.currentTarget.dataset.fallback = "true";
+                e.currentTarget.src = "/assets/nomad-table-backdrop.webp";
+              } else e.currentTarget.hidden = true;
+            }}
           />
           <figcaption>
             <span>第 105 号拓荒区</span>

@@ -127,13 +127,21 @@ test("实际资源解码推进加载，选择窗口后播放音乐，双场景�
   await expect(
     page.getByRole("heading", { name: "明日方舟 游城拓荒" }),
   ).toBeVisible();
-  await expect(page.locator(".poster-jitter img")).toHaveCount(8);
+  const painting = page.locator(".cover-camera .box-art");
+  await expect
+    .poll(() => painting.evaluate((el: HTMLImageElement) => el.naturalWidth))
+    .toBe(3659);
+  await expect(page.locator(".sun-dust i").first()).toHaveCSS(
+    "animation-play-state",
+    "running",
+  );
   await expect(page.getByRole("button", { name: "创建新房间" })).toHaveCount(0);
   await fits(page);
   await page.screenshot({
     path: info.outputPath("entry-poster.png"),
     animations: "disabled",
   });
+  await page.getByRole("button", { name: "企业家档案", exact: true }).click();
   const founder = page.getByRole("button", {
     name: "查看企业家 保罗·蒂尔曼",
     exact: true,
@@ -150,6 +158,8 @@ test("实际资源解码推进加载，选择窗口后播放音乐，双场景�
   await expect(founder).toHaveAttribute("aria-pressed", "true");
   await founder.press("Enter");
   await expect(founder).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "关闭弹窗" }).click();
+  await expect(page.locator(".founders-window")).toHaveCount(0);
   await openHomeLobby(page);
   await expect(page.getByLabel("企业家昵称")).toBeFocused();
   await page.getByLabel("企业家昵称").fill("一起拓荒");
@@ -223,11 +233,11 @@ test("首页入场与双向回弹切换完整播放，运动期间锁定表单�
   await expect(page.getByLabel("企业家昵称")).toHaveValue("回弹之后继续拓荒");
 });
 
-test("图片失败可重试或直接进入，矢量标题提供文字替代，刷新不会重复全屏提示", async ({
+test("图片失败可重试或直接进入，高清封面可回退旧宣传画，刷新不会重复全屏提示", async ({
   page,
 }) => {
   const failedArtwork =
-    /\/assets\/(title-glyph-660e\.svg|official-nomad-logo\.webp)$/;
+    /\/assets\/(nomad-founders-cover\.jpg|official-nomad-logo\.webp)$/;
   await page.route(failedArtwork, (route) => route.abort());
   await page.goto("/");
   await expect(page.locator(".boot-resource-error")).toContainText("2 项图片");
@@ -245,7 +255,11 @@ test("图片失败可重试或直接进入，矢量标题提供文字替代，�
   await page.reload();
   await expect(page.locator(".fullscreen-welcome")).toHaveCount(0);
   await page.getByRole("button", { name: "继续进入", exact: false }).click();
-  await expect(page.locator(".poster-fallback").first()).toBeVisible();
+  await expect(page.locator(".cover-camera .box-art")).toHaveAttribute(
+    "src",
+    /nomad-table-backdrop\.webp$/,
+  );
+  await openHomeLobby(page);
   await expect(page.locator(".official-wordmark > span")).toBeVisible();
   await expect(page.locator(".official-wordmark img")).toBeHidden();
   await openHomeLobby(page);
@@ -282,22 +296,17 @@ test("邀请直达大厅，减少动态保留错落构图，横竖屏切换保�
   );
   expect(
     await page
-      .locator(".poster-wave")
+      .locator(".cover-camera")
       .first()
       .evaluate((el) => getComputedStyle(el).animationName),
   ).toBe("none");
   expect(
     await page
-      .locator(".founder-print")
+      .locator(".sun-dust i")
       .first()
       .evaluate((el) => getComputedStyle(el).animationName),
   ).toBe("none");
-  expect(
-    await page
-      .locator(".poster-tile")
-      .first()
-      .evaluate((el) => getComputedStyle(el).transform),
-  ).not.toBe("none");
+  await expect(page.locator(".dusk-menu")).toBeInViewport({ ratio: 0.99 });
   await fits(page);
   await page.getByRole("button", { name: "开始拓荒", exact: true }).dblclick();
   await expect(page.getByLabel("企业家昵称")).toBeFocused();

@@ -36,7 +36,7 @@ for (const size of [
   { width: 1920, height: 1080 },
   { width: 1024, height: 768 },
 ])
-  test(`首页场景切换竖排在右侧，进入联机大厅后「01 启程」仍可见可点（${size.width}×${size.height}）`, async ({
+  test(`首页场景切换竖排在左侧，进入联机大厅后「01 启程」仍可见可点（${size.width}×${size.height}）`, async ({
     page,
   }, info) => {
     await page.setViewportSize(size);

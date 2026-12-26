@@ -1,18 +1,18 @@
 import { test, expect } from "./fixtures/test.ts";
 
-test("演习下方的信箱可投递，断线保留来信，关闭后焦点归位", async ({
+test("首页工具栏的信箱可投递，断线保留来信，关闭后焦点归位", async ({
   page,
 }, info) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const opener = page.getByRole("button", { name: "拓荒信箱" });
   await expect(page.locator(".entry-bootstrap")).toHaveCount(0);
-  const practice = (await page
-    .getByRole("button", { name: "实操演习" })
+  const sound = (await page
+    .getByRole("button", { name: "声音设置" })
     .boundingBox())!;
   const mailbox = (await opener.boundingBox())!;
-  expect(Math.abs(practice.x - mailbox.x)).toBeLessThan(2);
-  expect(mailbox.y).toBeGreaterThanOrEqual(practice.y + practice.height - 1);
+  expect(Math.abs(sound.y - mailbox.y)).toBeLessThan(2);
+  expect(mailbox.x).toBeGreaterThanOrEqual(sound.x + sound.width - 1);
   await expect(opener).toBeInViewport({ ratio: 0.99 });
   await opener.click();
   const dialog = page.getByRole("dialog", { name: "拓荒信箱" });

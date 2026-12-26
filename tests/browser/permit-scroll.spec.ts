@@ -38,7 +38,7 @@ async function dragContent(page: Page, view: Locator, down = false) {
   }
 }
 
-test("拓荒许可可连续滚动，页面保持固定且许可约占半屏", async ({
+test("拓荒许可可连续滚动，横屏与邀约并排，竖屏占用可用高度", async ({
   page,
   isMobile,
 }, info) => {
@@ -48,6 +48,10 @@ test("拓荒许可可连续滚动，页面保持固定且许可约占半屏", as
   await openHomeLobby(page);
   const view = page.locator(".permit-folio .phone-page-viewport");
   await expect(view).toBeVisible();
+  // A tall phone can fit the compact form. Exercise scrolling with expert rules open.
+  await page
+    .getByRole("checkbox", { name: "创建房间时启用感染者扩展" })
+    .check();
   await expect(view).toHaveCSS("touch-action", "pan-y");
   await expect(view).toHaveCSS("overflow-y", "auto");
   await view.evaluate((el) => el.scrollTo(0, 0));
@@ -78,7 +82,9 @@ test("拓荒许可可连续滚动，页面保持固定且许可约占半屏", as
     };
   });
   expect(layout.portion).toBeGreaterThan(0.43);
-  expect(layout.portion).toBeLessThan(0.53);
+  const { width, height } = page.viewportSize()!;
+  if (width > height) expect(layout.portion).toBeLessThan(0.59);
+  else expect(layout.portion).toBeGreaterThan(0.76);
   expect({ x: layout.x, y: layout.y }).toEqual({ x: 0, y: 0 });
   expect(layout.fits).toBe(true);
   await expect(
@@ -99,7 +105,8 @@ async function revealWithGesture(page: Page, target: Locator) {
   for (let step = 0; step < 24; step++) {
     const point = await target.evaluate((el) => {
       const box = el.getBoundingClientRect();
-      const area = el.closest(".phone-page-viewport")!.getBoundingClientRect();
+      const area = (el.closest(".phone-page-viewport") ??
+        el.closest(".join-dock"))!.getBoundingClientRect();
       const x = box.x + box.width / 2,
         y = box.y + box.height / 2;
       const hit = document.elementFromPoint(x, y);

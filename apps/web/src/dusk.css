@@ -1,0 +1,226 @@
+@import "./dusk-entry.css";
+@import "./dusk-permit.css";
+@import "./dusk-table.css";
+
+/* Shared stock, ink and metal finishes. Keep colours on player and region markers. */
+:root {
+  --dusk-ink: #38251a;
+  --dusk-paper: #f8edd5;
+  --dusk-cream: #ffedcf;
+  --dusk-gold: #efbd70;
+  --dusk-muted: #dbcaac;
+  --dusk-line: #d8a96063;
+  --dusk-rust: #a2321e;
+  --dusk-heading:
+    "STZhongsong", "Songti SC", "Noto Serif CJK SC", "SimSun", serif;
+  --dusk-stock:
+    url("./art/paper-fibre.svg"),
+    linear-gradient(111deg, #f8edd5, #f1e2c5 59%, #e6d1af);
+  --dusk-brass: linear-gradient(102deg, #e0a451, #f4d399 50%, #ecb765);
+  --dusk-red: linear-gradient(
+    105deg,
+    #681f14,
+    #a03720 28%,
+    #8b2919 85%,
+    #602014
+  );
+  --dusk-panel: linear-gradient(120deg, #38251af7, #211713fa 75%);
+  --dusk-cut: polygon(
+    0 0,
+    calc(100% - 9px) 0,
+    100% 9px,
+    100% 100%,
+    9px 100%,
+    0 calc(100% - 9px)
+  );
+  --brass-edge: #97734b;
+  --brass-metal: linear-gradient(110deg, #442e1f, #251913 65%, #312118);
+  --brass-key: var(--dusk-brass);
+  --brass-text: var(--dusk-cream);
+  --brass-light: var(--dusk-gold);
+}
+.ink-icon {
+  width: 1.18em;
+  height: 1.18em;
+  flex: none;
+  vertical-align: middle;
+}
+:root .app-shell :focus-visible,
+:root dialog :focus-visible {
+  outline: 2px solid #ffcb70;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px #5b301a;
+}
+:root .app-shell .topbar {
+  background: var(--brass-metal);
+  border-bottom: 1px solid #ae7843;
+  color: var(--dusk-cream);
+}
+:root .app-shell .topbar .subtle-button {
+  color: var(--dusk-cream);
+}
+:root .app-shell .topbar .subtle-button:hover {
+  color: #ffe0a2;
+  background: #fac27a15;
+}
+:root .entry-bootstrap {
+  --entry-ink: #211813;
+  --entry-gold: var(--dusk-gold);
+  --entry-red: #b13d22;
+  background: radial-gradient(ellipse at 50% 47%, #39291e, #1a1310 78%);
+}
+:root .entry-bootstrap .fullscreen-welcome {
+  background: var(--dusk-panel);
+  border-color: #b99766;
+  color: var(--dusk-cream);
+  box-shadow: 0 12px 50px #160a07aa;
+}
+:root .entry-bootstrap .fullscreen-welcome .primary-button,
+:root .app-shell .assembly-actions .primary-button:enabled {
+  background: var(--dusk-brass);
+  color: #3a2416;
+  clip-path: var(--dusk-cut);
+  border: 1px solid #8c5624;
+  border-left: 5px solid var(--dusk-rust);
+}
+:root
+  :is(.app-shell, dialog)
+  :is(.secondary-button, .primary-button):enabled:active {
+  translate: 0 2px;
+  filter: brightness(0.94);
+}
+:root dialog.modal:not(.event-card-window) {
+  --folio-cover: #2b1e16;
+  --folio-accent: #9f351e;
+  border: 1px solid #a57e50;
+  box-shadow:
+    0 18px 66px #130c07ae,
+    0 0 0 3px #2b1d15;
+}
+:root dialog.modal:not(.event-card-window) > .modal-heading,
+:root .playing-table .floating-window .floating-heading {
+  background:
+    url("./art/folio-engraving.svg") right 78px center / auto 99% no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 43px, #ffcd8906 43px 44px),
+    var(--brass-metal);
+  color: var(--dusk-cream);
+  border-bottom: 2px solid #b28750;
+}
+:root dialog.modal:not(.event-card-window) > .modal-heading:after {
+  display: none;
+}
+:root dialog.modal:not(.event-card-window) > .modal-heading h2 {
+  font-family: var(--dusk-heading);
+  color: var(--dusk-cream);
+  letter-spacing: 0.045em;
+  text-shadow: 0 1px 3px #170908;
+}
+:root dialog.modal:not(.event-card-window) > .modal-heading h2:before {
+  background: var(--dusk-rust);
+  border-color: #d06842;
+}
+:root
+  dialog.modal:not(.event-card-window)
+  > .modal-heading
+  :is(.modal-back, .icon-button) {
+  background: #2a1d16cf;
+  color: #f6dfb6;
+  border-color: var(--dusk-line);
+}
+:root
+  dialog.modal:not(.event-card-window)
+  > .modal-heading
+  :is(.modal-back, .icon-button):hover {
+  background: #604029;
+  color: white;
+}
+:root dialog.modal::backdrop {
+  background: #160d08a6;
+  backdrop-filter: blur(3px);
+}
+:root dialog.modal .primary-button:not(:disabled),
+:root .app-shell .permit-submit:enabled {
+  background: var(--dusk-red);
+  color: #fff0d7;
+  border: 1px solid #681f14;
+  box-shadow: inset 0 0 0 2px #ffc77f2e;
+  clip-path: var(--dusk-cut);
+}
+:root dialog.modal .primary-button:enabled:hover,
+:root .permit-submit:enabled:hover {
+  filter: brightness(1.15);
+}
+@media (max-width: 820px), (max-height: 500px) {
+  :root dialog.modal:not(.event-card-window) > .modal-heading {
+    background: var(--brass-metal);
+  }
+  :root dialog.modal::backdrop {
+    backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root .dusk-entry *,
+  :root .dusk-entry *::after,
+  :root .dusk-entry *::before,
+  :root dialog.modal,
+  .app-shell .assembly-lobby * {
+    transition-duration: 0s !important;
+    animation: none !important;
+  }
+}
+/* Use a light reading surface inside the same walnut frame across tools. */
+:root .client-entry .client-desk section {
+  background: var(--dusk-stock);
+  color: var(--dusk-ink);
+  background-blend-mode: multiply;
+}
+:root .client-entry .client-desk figcaption {
+  color: var(--dusk-cream);
+}
+:root .client-entry .client-desk button:enabled {
+  background: var(--dusk-red);
+  color: #fff1d4;
+}
+:root .boot-pack-panel .pack-receipt {
+  background: var(--dusk-stock);
+  background-blend-mode: multiply;
+  color: var(--dusk-ink);
+}
+:root .diy-window .wm > aside small,
+:root
+  .mk.mk-desk
+  .mk-tree
+  :is(h3, h3 small, h3 button, section > button, section > button small) {
+  color: var(--dusk-cream);
+}
+:root .mk.mk-desk .mk-tree section > button:not([aria-pressed="true"]):hover {
+  background: #543720;
+  color: white;
+}
+:root .mk.mk-desk .mk-tree section > button[aria-pressed="true"] {
+  background: var(--dusk-red);
+}
+:root .mk.mk-desk .mk-tree h3 button:hover {
+  color: var(--dusk-ink);
+}
+:root .mk.mk-desk .mk-tree h3 {
+  padding-block: 0.45em;
+  border-bottom: 1px solid var(--dusk-line);
+  color: var(--dusk-gold);
+}
+:root .mk.mk-desk .mk-tabs button[aria-selected="true"],
+:root .diy-window .wm > aside button[aria-pressed="true"] {
+  background: var(--dusk-brass);
+  color: var(--dusk-ink);
+  border-left: 4px solid var(--dusk-rust);
+}
+:root dialog.modal .game-library,
+:root .dossier-window .zone-library,
+:root .city-window .city-inspector {
+  background: var(--dusk-stock);
+  background-blend-mode: multiply;
+  color: var(--dusk-ink);
+}
+:root .client-entry .client-desk figure {
+  rotate: 0deg;
+}

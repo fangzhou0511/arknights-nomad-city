@@ -7,7 +7,7 @@ import {
   projectView,
 } from "../../packages/rules/src/engine.ts";
 import type { GameState } from "../../packages/rules/src/types.ts";
-import { fixture } from "./fixtures/table.ts";
+import { clickHandCard, fixture } from "./fixtures/table.ts";
 import { slotPoint } from "../../apps/web/src/board-layout.ts";
 
 function read(id: string) {
@@ -301,4 +301,30 @@ test("三人地图裁边为完整矩形，补绘、官网背景和立体大总�
     path: `test-results/${info.project.name}-table-fan-3.png`,
     animations: "disabled",
   });
+});
+
+test("平板盖牌只轻抬选牌，技能说明和全部手牌并排可见", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await fixture(page, "select", 4);
+  await clickHandCard(page, page.locator(".hand-card.playable").nth(2));
+  const hand = page.locator(".fan-hand");
+  const note = hand.locator(".fan-confirm");
+  const labels = note.locator(".action-explanation p b");
+  await expect(labels).toHaveText([/^策略/, /^计谋/]);
+  await expect(page.locator("dialog:modal")).toHaveCount(0);
+  await expect(hand.locator(".hand-card").first()).toBeInViewport({
+    ratio: 0.99,
+  });
+  const edge = (await hand.locator(".hand-card").last().boundingBox())!;
+  expect(edge.x + edge.width).toBeLessThan((await note.boundingBox())!.x);
+  const scale = await hand
+    .locator(".hand-slot.is-picked")
+    .evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).a);
+  expect(scale).toBeLessThanOrEqual(1.05);
+  await expect(
+    note.getByRole("button", { name: "确认盖放", exact: true }),
+  ).toBeEnabled();
+  await note.getByRole("button", { name: "取消选择" }).click();
+  await expect(hand.locator(".hand-card.picked")).toHaveCount(0);
 });

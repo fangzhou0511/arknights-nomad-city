@@ -8,7 +8,10 @@ test("驾驶舱保留四人桌选项、选中反馈和键盘取消，窄屏不�
   await expect(page.locator(".room-chat .sticker-toggle")).toHaveCount(0);
   await page.getByRole("button", { name: "进行行动" }).click();
   const panel = page.getByRole("dialog", { name: "行动安排", exact: true });
+  await expect(panel).toHaveAttribute("data-docked", "true");
   await expect(panel.locator(".helm-screen")).toBeVisible();
+  expect(await panel.evaluate((el) => el.matches(":modal"))).toBe(false);
+  await expect(page.locator(".board-surface")).toBeVisible();
   await expect(panel.locator(".helm-location")).toContainText("A-01");
   const build = panel
     .locator(".action-button")

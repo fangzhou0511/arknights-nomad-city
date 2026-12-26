@@ -54,9 +54,9 @@ async function ownGames(): Promise<OwnGame[]> {
  * the room code. The latest unfinished ones are listed here; the window has
  * the rest, the finished games and their save slots.
  */
-export function MyGames({ onResume }: { onResume: (id: string) => void }) {
+export function useOwnGames() {
   const [games, setGames] = useState<OwnGame[]>([]);
-  const [library, setLibrary] = useState(false);
+
   useEffect(() => {
     let active = true;
     ownGames()
@@ -66,6 +66,16 @@ export function MyGames({ onResume }: { onResume: (id: string) => void }) {
       active = false;
     };
   }, []);
+  return games;
+}
+export function MyGames({
+  onResume,
+  games,
+}: {
+  onResume: (id: string) => void;
+  games: OwnGame[];
+}) {
+  const [library, setLibrary] = useState(false);
   if (!games.length) return null;
   const open = games.filter((game) => !isFinished(game));
   const finished = games.length - open.length;

@@ -59,21 +59,21 @@ test("资源包窗口可以选择外部下载来源并返回导入页面", async
     const path = new URL(request.url()).pathname;
     if (
       /^\/audio\//.test(path) ||
-      /^\/assets\/(?!(?:originium-prime|president-sculpture)-)[^/]+\.(webp|svg|png)$/.test(path)
+      /^\/assets\/(?!(?:originium-prime|president-sculpture)-)[^/]+\.(webp|svg|png|jpg)$/.test(
+        path,
+      )
     )
       networkMedia.push(path);
   });
   await page.route("**" + RESOURCE_PACK_MANIFEST, (route) =>
     route.fulfill({ json: latest }),
   );
-  await page
-    .context()
-    .route(downloads.github.url, (route) =>
-      route.fulfill({
-        contentType: "text/plain",
-        body: "GitHub download fixture",
-      }),
-    );
+  await page.context().route(downloads.github.url, (route) =>
+    route.fulfill({
+      contentType: "text/plain",
+      body: "GitHub download fixture",
+    }),
+  );
   await page.goto("/");
   const pack = page.getByRole("heading", { name: "游戏资源包" });
   await expect(pack).toBeFocused();
@@ -125,7 +125,7 @@ test("资源包窗口可以选择外部下载来源并返回导入页面", async
   writeFileSync(originalPath, archive);
   await input.setInputFiles(originalPath);
   await page.getByRole("button", { name: "窗口进入" }).click();
-  const founders = page.locator(".poster-founders img").first();
+  const founders = page.locator(".cover-camera .box-art").first();
   await expect(founders).toHaveAttribute("src", /^blob:/);
   await expect(page.locator("html")).toHaveAttribute(
     "data-test-audio-source",

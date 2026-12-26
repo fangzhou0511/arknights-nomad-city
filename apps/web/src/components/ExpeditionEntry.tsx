@@ -1,7 +1,11 @@
 import { Workshop } from "./Workshop.tsx";
 import type { CSSProperties, ComponentProps } from "react";
 import { ExpeditionPermit } from "./ExpeditionPermit.tsx";
-import { PosterTitle } from "./PosterTitle.tsx";
+import { useState } from "react";
+import { DuskCover, InkIcon, District } from "./DuskCover.tsx";
+import { Modal } from "./Modal.tsx";
+import { useOwnGames } from "./MyGames.tsx";
+import { GameLibrary } from "./GameLibrary.tsx";
 import { useHomeScene } from "../useHomeScene.ts";
 import { ENTRY_MOTION } from "../entry-motion.ts";
 import { ExpeditionShortcuts } from "./ExpeditionShortcuts.tsx";
@@ -23,7 +27,13 @@ export function ExpeditionAtmosphere() {
   );
 }
 
-type Props = ComponentProps<typeof ExpeditionPermit> & {
+type Props = Omit<
+  ComponentProps<typeof ExpeditionPermit>,
+  "games" | "joinDock"
+> & {
+  onLookup: () => void;
+  onSound: () => void;
+  onRules: () => void;
   onDefaults: (ids: string[]) => void;
   onGuide: () => void;
   onPractice: () => void;
@@ -35,6 +45,9 @@ type Props = ComponentProps<typeof ExpeditionPermit> & {
 export function ExpeditionEntry({
   onDefaults,
   onGuide,
+  onLookup,
+  onSound,
+  onRules,
   onPractice,
   paused,
   initialLobby,
@@ -42,9 +55,13 @@ export function ExpeditionEntry({
 }: Props) {
   const { scene, moving, arriving, hidden, start, change, motion, busy } =
     useHomeScene(permit.code, permit.loading, initialLobby);
+  const games = useOwnGames();
+  const [library, setLibrary] = useState(false);
+  const [founders, setFounders] = useState(false);
+  const [joinDock, setJoinDock] = useState<HTMLDivElement | null>(null);
   return (
     <main
-      className={`departure-entry departure-stage home-scene-${scene} ${moving ? "is-changing" : ""} ${arriving ? "is-arriving" : ""}`}
+      className={`departure-entry departure-stage dusk-entry home-scene-${scene} ${moving ? "is-changing" : ""} ${arriving ? "is-arriving" : ""}`}
       data-scene={scene}
       data-paused={paused || hidden || undefined}
       style={
@@ -54,10 +71,6 @@ export function ExpeditionEntry({
         } as CSSProperties
       }
     >
-      <div className="departure-rail" aria-hidden="true">
-        <span>COLUMBIA / DISTRICT 105</span>
-        <span>1099 · 拓荒发展运动</span>
-      </div>
       <section
         className="home-scene home-hero"
         aria-labelledby="departure-title"
@@ -65,35 +78,68 @@ export function ExpeditionEntry({
         aria-hidden={scene !== "hero"}
         data-motion={motion("hero")}
       >
-        <div className="hero-manifesto">
-          <p className="hero-kicker">
-            <span /> 铸基者 <i /> THE FOUNDERS
-          </p>
-          <PosterTitle />
-          <div className="hero-actions">
-            <button
-              ref={start}
-              className="primary-button launch-button"
-              aria-label="开始拓荒"
-              onClick={() => change("lobby")}
-            >
-              <span>开始拓荒</span>
-              <b aria-hidden="true">↗</b>
+        <DuskCover
+          active={
+            scene === "hero" && !paused && !hidden && !library && !founders
+          }
+        />
+        <h1 id="departure-title" className="cover-heading">
+          明日方舟 游城拓荒
+        </h1>
+        <button
+          className="dusk-district"
+          aria-label="企业家档案"
+          aria-haspopup="dialog"
+          onClick={() => setFounders(true)}
+        >
+          <District />
+          <span>
+            哥伦比亚<small>第 105 号拓荒区</small>
+          </span>
+        </button>
+        <nav aria-label="启程" className="dusk-menu">
+          <button
+            ref={start}
+            className="dusk-launch"
+            aria-label="开始拓荒"
+            onClick={() => change("lobby")}
+          >
+            开始拓荒 <InkIcon name="arrow" />
+          </button>
+          {permit.onResumeGame && (
+            <button onClick={() => setLibrary(true)} aria-haspopup="dialog">
+              <InkIcon name="archive" />
+              我的对局<i>›</i>
             </button>
-          </div>
-          <ExpeditionShortcuts onPractice={onPractice} onGuide={onGuide} />
-        </div>
-        <FoundersDisplay />
-        <Workshop onSave={onDefaults} />
-        <div className="hero-spec">
-          <span>
-            <b>02—04</b> 位企业家
-          </span>
-          <i />
-          <span>
-            <b>08</b> 回合拓荒
-          </span>
-        </div>
+          )}
+          <button
+            className="shortcut-practice"
+            aria-label="实操演习"
+            onClick={onPractice}
+          >
+            <InkIcon name="practice" />
+            实操练习<i>›</i>
+          </button>
+          <Workshop onSave={onDefaults} />
+        </nav>
+        <ExpeditionShortcuts {...{ onGuide, onLookup, onSound, onRules }} />
+        {library && permit.onResumeGame && (
+          <GameLibrary
+            games={games}
+            onOpen={permit.onResumeGame}
+            onClose={() => setLibrary(false)}
+          />
+        )}
+        {founders && (
+          <Modal
+            title="企业家档案"
+            className="founders-window"
+            paged={false}
+            onClose={() => setFounders(false)}
+          >
+            <FoundersDisplay />
+          </Modal>
+        )}
       </section>
       <section
         className="home-scene home-lobby"
@@ -103,18 +149,11 @@ export function ExpeditionEntry({
         data-motion={motion("lobby")}
       >
         <div className="lobby-story">
-          <span className="eyebrow">YOUR NEXT FRONTIER</span>
-          <h1>
-            下一座城，
-            <br />
-            <em>由你铸就。</em>
-          </h1>
-          <p>
-            签下你的名字，召集同行的企业家。
-            <br />
-            从这里启程，去往尚未命名的荒野。
-          </p>
+          <div className="district-title">
+            <District />第 105 号拓荒区
+          </div>
           <FrontierPostcard oripathy={permit.oripathy} />
+          {!permit.code && <div ref={setJoinDock} className="join-dock" />}
           <button
             className="subtle-button lobby-return"
             disabled={permit.loading || busy}
@@ -132,7 +171,7 @@ export function ExpeditionEntry({
             label="拓荒许可"
             pageKey={permit.code || "create"}
           >
-            <ExpeditionPermit {...permit} />
+            <ExpeditionPermit {...permit} games={games} joinDock={joinDock} />
           </PhonePages>
         </div>
       </section>

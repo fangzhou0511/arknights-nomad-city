@@ -1,5 +1,5 @@
-import { TITLE_GLYPHS } from "./components/PosterTitle.tsx";
-import { assetUrl } from "./resource-media.ts";
+import { COVER, POSTER } from "./components/DuskCover.tsx";
+import { assetUrl, optionalAssetUrl } from "./resource-media.ts";
 
 export type ArtworkStatus = "pending" | "loaded" | "failed";
 export function entryArtwork(invited: boolean, restoring: boolean): string[] {
@@ -10,11 +10,13 @@ export function entryArtwork(invited: boolean, restoring: boolean): string[] {
   if (restoring) return brand;
   return [
     ...brand,
-    "/assets/nomad-table-backdrop.webp",
+    POSTER,
     ...(invited
       ? []
       : [
-          ...TITLE_GLYPHS,
+          ...(optionalAssetUrl(COVER, POSTER) !== assetUrl(POSTER)
+            ? [COVER]
+            : []),
           ...[0, 1, 2, 3].map((i) => `/assets/entrepreneur-${i}.webp`),
         ]),
   ];

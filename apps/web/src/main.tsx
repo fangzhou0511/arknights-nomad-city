@@ -90,6 +90,7 @@ import "./field-station.css";
 import "./role-skill-reveal.css";
 import "./fan-cards.css";
 import "./brass-console.css";
+import "./dusk.css";
 
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 const ClientEntry = React.lazy(() => import("./components/ClientEntry.tsx"));
@@ -536,6 +537,9 @@ function App() {
           onResumeGame={resumeSaved}
           onHome={home}
           onGuide={() => setGuide("tutorial")}
+          onLookup={() => setGuide("lookup")}
+          onSound={() => setAudioSettings(true)}
+          onRules={() => setHelp(true)}
           onPractice={() => practice.start()}
           paused={!!guide || help || audioSettings || fanWindow || rulesWindow}
         />

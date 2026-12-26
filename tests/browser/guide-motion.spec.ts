@@ -33,9 +33,19 @@ test("手牌悬停放大且离开自动收回，保留选牌并连贯移动到�
         return Math.hypot(m.a, m.b);
       }),
     )
-    .toBeGreaterThan(1.14);
+    .toBeGreaterThan(1.04);
+  const hoverScale = await card.evaluate((el) => {
+    const m = new DOMMatrix(getComputedStyle(el.parentElement!).transform);
+    return Math.hypot(m.a, m.b);
+  });
+  expect(hoverScale).toBeLessThan(1.11);
+  await expect(page.locator(".board-surface")).toBeVisible();
   await card.click();
   await expect(card).toHaveAttribute("aria-pressed", "true");
+  const skills = page.locator(".fan-confirm .action-explanation p");
+  await expect(skills).toContainText("策略");
+  await expect(skills).toContainText("计谋");
+  await expect(page.locator("dialog:modal")).toHaveCount(0);
   const chosen = await card.getAttribute("aria-label");
   await page.screenshot({
     path: info.outputPath("hand-hover-large.png"),
@@ -130,7 +140,7 @@ test("新手教程可独立练习，查询操作和牌面不提交对局指令",
   await page.goto("/");
   await page.getByRole("button", { name: "拓荒指南", exact: false }).click();
   const guide = page.getByRole("dialog", { name: "拓荒指南" });
-  await expect(page.locator(".poster-wave").first()).toHaveCSS(
+  await expect(page.locator(".cover-camera").first()).toHaveCSS(
     "animation-play-state",
     "paused",
   );

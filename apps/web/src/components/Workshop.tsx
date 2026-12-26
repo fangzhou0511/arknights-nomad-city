@@ -1,3 +1,4 @@
+import { InkIcon } from "./DuskCover.tsx";
 import { useState, useRef } from "react";
 import { ask } from "./Ask.tsx";
 import { Modal } from "./Modal.tsx";
@@ -33,31 +34,13 @@ export function Workshop({ onSave }: Props) {
   return (
     <>
       <button
-        className="diy-ticket"
+        className="dusk-workshop"
         aria-label="模组工坊"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        <svg
-          className="badge"
-          aria-hidden="true"
-          viewBox="0 0 64 64"
-          fill="none"
-          stroke="currentColor"
-        >
-          <g strokeWidth="2.3">
-            <path d="M8 18 35 9 49 52 22 60Z" />
-            <path d="M17 10h32v46H17Z" fill="#922f21" />
-            <path d="M25 5h31v45H25Z" fill="#922f21" />
-            <path d="M30 10h21v35H30Z M35 15h11m-11 25h11" />
-            <path d="M33 27h15m-7.5-7.5v15" strokeWidth="3.5" />
-          </g>
-        </svg>
-        <span className="label">
-          模组工坊<small>DIY · MODS</small>
-          <i />
-        </span>
-        <em>↗</em>
+        <InkIcon name="pack" />
+        模组工坊<i>›</i>
       </button>
       {open && <Manager onSave={onSave} close={() => setOpen(false)} />}
     </>

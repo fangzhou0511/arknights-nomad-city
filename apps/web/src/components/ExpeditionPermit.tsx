@@ -1,5 +1,8 @@
 import { useRef } from "react";
-import { MyGames } from "./MyGames.tsx";
+import { createPortal } from "react-dom";
+import { useDisplayMode } from "../display-mode.ts";
+import { assetUrl } from "../resource-media.ts";
+import { MyGames, type OwnGame } from "./MyGames.tsx";
 import { RecruitmentOptions } from "./RecruitmentOptions.tsx";
 import type { PlayerCount } from "../../../../packages/shared/lobby.ts";
 import {
@@ -13,6 +16,8 @@ import {
 } from "../../../../packages/rules/src/scenario.ts";
 
 export function ExpeditionPermit({
+  games,
+  joinDock,
   code,
   name,
   entryCode,
@@ -42,6 +47,8 @@ export function ExpeditionPermit({
   onPlayers,
   onDiscover,
 }: {
+  games: OwnGame[];
+  joinDock: HTMLElement | null;
   code: string;
   name: string;
   entryCode: string;
@@ -77,6 +84,81 @@ export function ExpeditionPermit({
   onDiscover: (tab: "match" | "rooms") => void;
 }) {
   const joinButton = useRef<HTMLButtonElement>(null);
+  const { portrait } = useDisplayMode();
+  const dock = portrait ? null : joinDock;
+  const join = !code && (
+    <section className="dusk-invitation" aria-label="加入房间">
+      <div className="permit-discovery">
+        <button
+          className="secondary-button"
+          type="button"
+          onClick={() => onDiscover("match")}
+          disabled={loading}
+        >
+          <span>
+            <small>FIND FELLOW PIONEERS</small>匹配同行者
+          </span>
+          <b aria-hidden="true">⌖</b>
+        </button>
+        <button
+          className="secondary-button"
+          type="button"
+          onClick={() => onDiscover("rooms")}
+          disabled={loading}
+        >
+          <span>
+            <small>OPEN EXPEDITIONS</small>找房间
+          </span>
+          <b aria-hidden="true">↗</b>
+        </button>
+      </div>
+
+      <div className="permit-join">
+        <div className="join-ticket-heading">
+          <span className="join-ticket-mark" aria-hidden="true">
+            ▥
+          </span>
+          <label htmlFor="room-code">
+            房间码 <small>持邀约入座 / INVITATION PASS</small>
+          </label>
+          <span className="join-ticket-number" aria-hidden="true">
+            06<small>位代码</small>
+          </span>
+        </div>
+        <div className="join-row">
+          <input
+            id="room-code"
+            form="room-form"
+            value={entryCode}
+            onChange={(e) =>
+              onCode(e.target.value.replace(/[^a-z0-9]/gi, "").toUpperCase())
+            }
+            maxLength={6}
+            placeholder="六位房间码"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            disabled={loading}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                if (!joinButton.current?.disabled) joinButton.current?.click();
+              }
+            }}
+          />
+          <button
+            ref={joinButton}
+            className="secondary-button"
+            type="button"
+            onClick={() => void onEnter(true)}
+            disabled={loading || !name.trim() || entryCode.length !== 6}
+          >
+            加入 <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  );
   return (
     <section
       className={`departure-permit ${code ? "is-invited" : ""}`}
@@ -89,9 +171,7 @@ export function ExpeditionPermit({
       <div className="permit-heading">
         <div>
           <span className="eyebrow">拓荒许可申请</span>
-          <h2 id="permit-title">
-            {code ? "赴一场拓荒之约" : "下一座城，由你铸就"}
-          </h2>
+          <h2 id="permit-title">{code ? "赴一场拓荒之约" : "创建房间"}</h2>
         </div>
         <span className="permit-seal" aria-hidden="true">
           <small>PIONEER</small>
@@ -112,11 +192,10 @@ export function ExpeditionPermit({
         </div>
       )}
       <form
+        id="room-form"
         onSubmit={(e) => {
           e.preventDefault();
-          const submitter = (e.nativeEvent as SubmitEvent)
-            .submitter as HTMLButtonElement | null;
-          void onEnter(!!code || submitter?.value === "join");
+          void onEnter(!!code);
         }}
         aria-busy={loading}
       >
@@ -134,24 +213,40 @@ export function ExpeditionPermit({
           disabled={loading}
         />
         {!code && (
+          <button
+            type="button"
+            className={`permit-expansion base-version ${!expansion ? "enabled" : ""}`}
+            onClick={() => onExpansion(false)}
+            aria-pressed={!expansion}
+            disabled={loading}
+          >
+            <img src={assetUrl("/assets/nomad-table-backdrop.webp")} alt="" />
+            <span>
+              <strong>铸基者</strong>
+              <small>基础规则</small>
+            </span>
+            <b aria-hidden="true">{expansion ? "" : "✓"}</b>
+          </button>
+        )}
+        {!code && (
           <label
-            className={`permit-expansion permit-enterprise-slip ${expansion ? "enabled" : ""}`}
+            className={`permit-expansion permit-enterprise-slip ${expansion && !oripathy ? "enabled" : ""}`}
           >
             <input
               type="checkbox"
-              checked={expansion}
-              onChange={(e) => onExpansion(e.target.checked)}
+              checked={expansion && !oripathy}
+              onChange={(e) =>
+                oripathy ? onOripathy(false) : onExpansion(e.target.checked)
+              }
               disabled={loading}
               aria-label="创建房间时启用企业扩展"
             />
-            <span className="permit-expansion-icon" aria-hidden="true">
-              I
-            </span>
+            <img src={assetUrl("/assets/role-1272.webp")} alt="" />
             <span>
-              <strong>携手合作企业</strong>
-              <small>企业扩展 · 八家企业、新角色与城市样式</small>
+              <strong>铸基者 ＋ 企业扩展</strong>
+              <small>八家合作企业、新角色与城市样式</small>
             </span>
-            <b aria-hidden="true">{expansion ? "已启用" : "可选"}</b>
+            <b aria-hidden="true">{expansion && !oripathy ? "✓" : ""}</b>
           </label>
         )}
         {!code && (
@@ -164,14 +259,12 @@ export function ExpeditionPermit({
                 disabled={loading}
                 aria-label="创建房间时启用感染者扩展"
               />
-              <span className="permit-expansion-icon" aria-hidden="true">
-                II
-              </span>
+              <img src={assetUrl("/assets/role-1307.webp")} alt="" />
               <span>
-                <strong>感染者 · 做出你的抉择</strong>
-                <small>自动包含企业扩展 · 新干员、合作企业与城市样式</small>
+                <strong>感染者</strong>
+                <small>包含企业扩展与新的抉择</small>
               </span>
-              <b aria-hidden="true">{oripathy ? "已启用" : "可选"}</b>
+              <b aria-hidden="true">{oripathy ? "✓" : ""}</b>
             </label>
             {oripathy && (
               <label className="permit-expert">
@@ -304,80 +397,7 @@ export function ExpeditionPermit({
           </span>
           <span aria-hidden="true">↗</span>
         </button>
-        {!code && (
-          <div className="permit-discovery">
-            <button
-              className="secondary-button"
-              type="button"
-              onClick={() => onDiscover("match")}
-              disabled={loading}
-            >
-              <span>
-                <small>FIND FELLOW PIONEERS</small>匹配同行者
-              </span>
-              <b aria-hidden="true">⌖</b>
-            </button>
-            <button
-              className="secondary-button"
-              type="button"
-              onClick={() => onDiscover("rooms")}
-              disabled={loading}
-            >
-              <span>
-                <small>OPEN EXPEDITIONS</small>找房间
-              </span>
-              <b aria-hidden="true">↗</b>
-            </button>
-          </div>
-        )}
-        {!code && (
-          <div className="permit-join">
-            <div className="join-ticket-heading">
-              <span className="join-ticket-mark" aria-hidden="true">
-                ▥
-              </span>
-              <label htmlFor="room-code">
-                房间码 <small>持邀约入座 / INVITATION PASS</small>
-              </label>
-              <span className="join-ticket-number" aria-hidden="true">
-                06<small>位代码</small>
-              </span>
-            </div>
-            <div className="join-row">
-              <input
-                id="room-code"
-                value={entryCode}
-                onChange={(e) =>
-                  onCode(
-                    e.target.value.replace(/[^a-z0-9]/gi, "").toUpperCase(),
-                  )
-                }
-                maxLength={6}
-                placeholder="六位房间码"
-                autoComplete="off"
-                autoCapitalize="characters"
-                spellCheck={false}
-                disabled={loading}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    if (!joinButton.current?.disabled)
-                      joinButton.current?.click();
-                  }
-                }}
-              />
-              <button
-                ref={joinButton}
-                className="secondary-button"
-                type="submit"
-                value="join"
-                disabled={loading || !name.trim() || entryCode.length !== 6}
-              >
-                加入 <span aria-hidden="true">→</span>
-              </button>
-            </div>
-          </div>
-        )}
+        {join && (dock ? createPortal(join, dock) : join)}
         {error && (
           <p className="error permit-error" role="alert">
             {error}
@@ -389,7 +409,9 @@ export function ExpeditionPermit({
           ← 返回入口，创建自己的房间
         </button>
       )}
-      {!code && onResumeGame && <MyGames onResume={onResumeGame} />}
+      {!code && onResumeGame && (
+        <MyGames games={games} onResume={onResumeGame} />
+      )}
       <div className="permit-bottom">
         <span aria-hidden="true">◇</span>
         <p>

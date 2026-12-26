@@ -3505,6 +3505,18 @@
     "rights": "Hypergryph original artwork and private friend-play adaptation. Generated terrain is a decorative margin only; no generated rules or map topology."
   },
   {
+    "id": "nomad-founders-cover.jpg",
+    "path": "apps/web/public/assets/nomad-founders-cover.jpg",
+    "sourceUrl": "https://cf.geekdo-images.com/VBfU3fVOmVtnOae5-T7lEg__original/img/zNPXeBRUFY_2mZVfQIXbV-_z7qw=/0x0/filters:format(jpeg)/pic7884870.jpg",
+    "sourceFile": ".data/sources/table-feel/nomad-founders-cover.jpg",
+    "sourceSha256": "97fcae462abaf65aaf9d8e59a8d328aa6f407288efe78eaed459920d8c64b5bc",
+    "sourceKind": "HGboardgame, Cover, BoardGameGeek image 7884870",
+    "processing": "Original 3659 × 2779 JPEG. Responsive framing and atmospheric overlays in CSS.",
+    "sha256": "97fcae462abaf65aaf9d8e59a8d328aa6f407288efe78eaed459920d8c64b5bc",
+    "bytes": 1156822,
+    "rights": "Hypergryph original artwork. Private play. Source image excluded from the public repository."
+  },
+  {
     "id": "nomad-table-backdrop.webp",
     "path": "apps/web/public/assets/nomad-table-backdrop.webp",
     "sourceUrl": "https://web.hycdn.cn/arknights/boardgame_nomadcity/_next/static/media/pv-bg.8156ad94.jpg",

@@ -1,0 +1,848 @@
+/* Top-bound application with a separate invitation ticket. */
+:root .app-shell .dusk-entry .home-lobby {
+  display: grid;
+  grid-template-columns: minmax(0, 1.09fr) minmax(405px, 1fr);
+  align-items: center;
+  gap: 5%;
+  inset: clamp(42px, 6.5dvh, 72px) 0 0;
+  width: min(100%, 1830px);
+  height: auto;
+  padding: 4dvh max(6%, 50px);
+  margin: 0 auto;
+  color: var(--dusk-cream);
+}
+:root
+  .expedition-shell:has(.dusk-entry.home-scene-lobby)
+  .expedition-landscape {
+  opacity: 0.32;
+  filter: blur(8px) saturate(0.85);
+  background-size: cover;
+  background-position: center;
+}
+:root .app-shell .dusk-entry .lobby-story {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  gap: 1.6dvh;
+}
+.district-title {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  font: bold clamp(23px, 2.75vw, 54px) var(--dusk-heading);
+  letter-spacing: 0.1em;
+  text-shadow: 0 2px 6px #1e0d05;
+}
+.district-title svg {
+  width: 1.5em;
+}
+:root .dusk-entry .lobby-story .lobby-return {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 0.65em 1em;
+  color: var(--dusk-cream);
+  background: #211710b0;
+  border: 1px solid var(--dusk-line);
+  font-size: clamp(12px, 0.95vw, 16px);
+}
+.open-box {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  container-type: size;
+  filter: drop-shadow(0 14px 12px #10060087);
+}
+.open-box > * {
+  position: absolute;
+  filter: drop-shadow(1px 5px 4px #17090499);
+}
+.display-lid {
+  height: min(86cqh, 53cqw);
+  aspect-ratio: 1.44;
+  right: 4%;
+  top: 4%;
+  background: #512418;
+  border: 4px solid #5a331d;
+  box-shadow:
+    0 1px 0 #ac7d48,
+    0 1.8cqw #622212,
+    0 2cqw #35130d;
+  rotate: -4deg;
+}
+.display-lid img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+.open-box .deal-card {
+  width: min(19cqw, 34cqh);
+  bottom: 8%;
+  left: 3%;
+  rotate: -17deg;
+  border-radius: 2%;
+  transform-origin: 50% 95%;
+}
+.open-box .deal-1 {
+  left: 12%;
+  bottom: 9%;
+  rotate: -4deg;
+}
+.open-box .deal-2 {
+  left: 21%;
+  bottom: 6%;
+  rotate: 11deg;
+}
+.model-president {
+  right: 4%;
+  bottom: 2%;
+  height: min(44cqh, 29cqw);
+}
+.model-city {
+  width: min(24cqw, 41cqh);
+  bottom: 0;
+  left: 38%;
+  rotate: 10deg;
+}
+.model-cash {
+  width: min(17cqw, 30cqh);
+  bottom: 2%;
+  left: 62%;
+  rotate: 10deg;
+}
+.home-lobby[data-motion="entering"] .open-box > * {
+  animation: unpack-box var(--home-switch-ms) cubic-bezier(0.18, 0.68, 0.22, 1)
+    both;
+}
+.home-lobby[data-motion="entering"] .open-box .deal-card {
+  animation-name: deal-from-box;
+}
+@keyframes unpack-box {
+  0%,
+  39% {
+    opacity: 0;
+    translate: 0 22%;
+    scale: 0.9;
+  }
+  88% {
+    scale: 1.025;
+  }
+}
+@keyframes deal-from-box {
+  0%,
+  46% {
+    opacity: 0;
+    translate: 145% -36%;
+    rotate: 0deg;
+  }
+  90% {
+    translate: -3% 0;
+  }
+}
+:root .app-shell .dusk-entry .permit-folio {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  max-height: 100%;
+  height: auto;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  padding: 0;
+  rotate: 0deg;
+  filter: none;
+  transform: none;
+  box-shadow:
+    7px 7px #78624a,
+    0 22px 32px #120b05a6;
+  background: #edddb8;
+}
+:root .app-shell .dusk-entry .permit-folio:before,
+:root .app-shell .dusk-entry .permit-folio:after,
+.dusk-entry
+  .permit-folio
+  :is(
+    .permit-folder-tab,
+    .permit-serial,
+    .permit-intro,
+    .permit-bottom,
+    .permit-seal,
+    .permit-tear,
+    .permit-heading .eyebrow
+  ),
+.dusk-entry .departure-permit:after,
+.dusk-entry .departure-permit:before {
+  display: none;
+}
+:root .app-shell .dusk-entry .departure-permit {
+  --gutter: clamp(16px, 1.85vw, 36px);
+  --pad: clamp(6px, 1.3dvh, 16px);
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  max-height: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #986c3f transparent;
+  padding: 10px var(--gutter) calc(1.45 * var(--pad));
+  margin: 0;
+  background: var(--dusk-stock);
+  background-blend-mode: multiply;
+  color: var(--dusk-ink);
+  border: 0;
+  box-shadow: none;
+  transform: none;
+  font:
+    clamp(14px, 0.98vw, 19px)/1.38 "Microsoft Yahei",
+    sans-serif;
+}
+:root .dusk-entry .departure-permit .permit-heading {
+  display: flex;
+  margin: 0 calc(10px - var(--gutter)) calc(1.35 * var(--pad));
+  padding: 0.6em calc(var(--gutter) - 10px);
+  background: var(--dusk-red);
+  color: #fff2db;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid #662118;
+}
+:root .dusk-entry .permit-heading h2 {
+  font: 700 clamp(21px, 1.9vw, 40px) var(--dusk-heading);
+  color: inherit;
+  letter-spacing: 0.08em;
+  margin: 0;
+}
+.dusk-entry .permit-heading:after {
+  content: "";
+  width: 3.5em;
+  height: 1.45em;
+  transform: skew(-14deg);
+  background: repeating-linear-gradient(
+    90deg,
+    #3b1810 0 4px,
+    #f7bf7826 4px 6px,
+    transparent 6px 9px
+  );
+}
+:root .dusk-entry .departure-permit form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--pad);
+  padding: 0;
+  margin: 0;
+  align-items: start;
+}
+.dusk-entry .departure-permit form > * {
+  grid-column: 1/-1;
+  min-width: 0;
+}
+:root .dusk-entry .departure-permit form > label[for="nickname"] {
+  margin: 0 0 -0.45em;
+  padding: 0;
+  color: #61452a;
+  display: block;
+  font: inherit;
+  font-size: 0.9em;
+}
+.dusk-entry form > label[for="nickname"] span {
+  display: none;
+}
+:root .dusk-entry .departure-permit #nickname {
+  width: 100%;
+  height: clamp(38px, 5.25dvh, 58px);
+  padding: 0 0.86em;
+  background: #fff7e59c;
+  border: 1px solid #ad845f8a;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--dusk-ink);
+  font-size: 1.06em;
+  margin: 0;
+}
+:root .app-shell .dusk-entry .departure-permit .permit-expansion {
+  position: relative;
+  display: grid;
+  grid-template-columns: 3.2em minmax(0, 1fr) auto;
+  min-height: 0;
+  width: 100%;
+  margin: 0;
+  gap: 0.9em;
+  align-items: center;
+  padding: 0.55em 1em;
+  line-height: 1.25;
+  text-align: left;
+  color: var(--dusk-ink);
+  background: #b8894621;
+  border: 1px solid #986a3b59;
+  border-radius: 0;
+  box-shadow: none;
+  cursor: pointer;
+  font-size: 1em;
+}
+:root .dusk-entry .departure-permit .permit-expansion:before,
+:root .dusk-entry .departure-permit .permit-expansion:after {
+  display: none;
+}
+:root
+  .app-shell
+  .dusk-entry
+  .departure-permit
+  .permit-expansion:is(.enabled, :hover, :focus-within) {
+  background: linear-gradient(103deg, #9e301e21, #fff6dc8c);
+  border-color: #a6402cb3;
+  box-shadow: inset 4px 0 #9e301e;
+}
+.dusk-entry .departure-permit .permit-expansion > input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.dusk-entry .permit-expansion img {
+  height: clamp(37px, 5.95dvh, 72px);
+  max-width: 100%;
+  justify-self: center;
+  object-fit: contain;
+  filter: drop-shadow(1px 3px 2px #2e170755);
+  rotate: -5deg;
+}
+.dusk-entry .permit-expansion.base-version img {
+  object-fit: cover;
+  width: 100%;
+  height: 2.5em;
+}
+:root .dusk-entry .permit-expansion strong {
+  display: block;
+  font: 700 1.13em var(--dusk-heading);
+  color: #342319;
+  letter-spacing: 0.04em;
+}
+:root .dusk-entry .departure-permit .permit-expansion small {
+  display: block;
+  color: #654d36;
+  font:
+    normal 0.82em/1.45 "Microsoft Yahei",
+    sans-serif;
+  margin-top: 0.16em;
+}
+:root .dusk-entry .departure-permit .permit-expansion b {
+  background: none;
+  padding: 0;
+  color: #932e18;
+  border: 0;
+  font: 700 1.1em sans-serif;
+}
+:root .dusk-entry .permit-oripathy {
+  margin: 0;
+  padding: 0;
+}
+:root .dusk-entry .permit-expert {
+  margin: 0;
+  padding: var(--pad) 1em;
+  background: #fbf2d9a1;
+  color: #532c1e;
+}
+:root .app-shell .dusk-entry .departure-permit form .permit-fan {
+  grid-column: span 1;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.45em;
+  padding: 0.65em 0.72em;
+  border-width: 0 0 1px;
+  height: 100%;
+  background: #b5813c13;
+}
+:root
+  .app-shell
+  .dusk-entry
+  .departure-permit
+  form
+  .permit-fan
+  :is(.permit-expansion-icon, small) {
+  display: none;
+}
+:root .app-shell .dusk-entry .departure-permit form .permit-fan strong {
+  font-size: 0.98em;
+}
+:root .app-shell .dusk-entry .departure-permit form .permit-fan b {
+  font-size: 0.85em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 55%;
+}
+:root .dusk-entry .permit-edition {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 0;
+  font-size: 0.88em;
+  color: #6e533b;
+  padding: 0.18em 0;
+}
+:root .dusk-entry .departure-permit .recruitment-options {
+  margin: 0;
+  background: transparent;
+  color: var(--dusk-ink);
+  padding: 0;
+  border: none;
+}
+:root .dusk-entry .departure-permit .permit-submit {
+  height: clamp(42px, 6.3dvh, 66px);
+  display: flex;
+  gap: 1.3em;
+  padding: 0 1.32em;
+  justify-content: center;
+  align-items: center;
+  font: 700 1.16em var(--dusk-heading);
+  margin: 0;
+  letter-spacing: 0.08em;
+}
+:root .dusk-entry .my-games {
+  margin: var(--pad) 0 0;
+}
+:root .dusk-entry .dusk-invitation {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+  margin: 0;
+  min-width: 0;
+  background: linear-gradient(121deg, #432f24eb, #211711e6);
+  border: 1px solid #ac855a8c;
+  color: var(--dusk-cream);
+  padding: 1.15em 1.6em 0.8em;
+  box-shadow: 0 8px 26px #1c0c0754;
+  font:
+    clamp(14px, 1.1vw, 20px) "Microsoft YaHei",
+    sans-serif;
+}
+:root .dusk-entry .dusk-invitation .permit-join {
+  order: -1;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  background: none;
+  color: inherit;
+  border: 0;
+  box-shadow: none;
+}
+:root
+  .dusk-entry
+  .permit-join
+  :is(.join-ticket-number, .join-ticket-mark, small),
+:root .dusk-entry .permit-join:before,
+:root .dusk-entry .permit-join:after {
+  display: none;
+}
+:root .dusk-entry .permit-join .join-ticket-heading {
+  display: block;
+  margin: 0 0 0.52em;
+  padding: 0;
+  border: none;
+}
+:root .dusk-entry .permit-join label {
+  font: inherit;
+  color: #f8e5c5;
+}
+:root .dusk-entry .permit-join .join-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(90px, 30%);
+  gap: 0.8em;
+  padding: 0;
+  margin: 0;
+  align-items: stretch;
+}
+:root .dusk-entry .permit-join #room-code {
+  display: block;
+  width: 100%;
+  height: clamp(40px, 6dvh, 65px);
+  padding: 0 0.8em;
+  font: 600 1.22em monospace;
+  letter-spacing: 0.33em;
+  background: #fff0cb0a;
+  color: #fff2d9;
+  border: 1px solid #e5bc805b;
+  box-shadow: none;
+}
+:root .dusk-entry .permit-join #room-code::placeholder {
+  font: 400 0.77em "Microsoft YaHei";
+  color: #ddc29c;
+  letter-spacing: 0.12em;
+}
+:root .dusk-entry .permit-join button {
+  font: 700 1em var(--dusk-heading);
+  background: var(--dusk-brass);
+  border: 0;
+  border-left: 4px solid #b53e24;
+  color: #301a0d;
+  padding: 0.5em;
+  box-shadow: none;
+  clip-path: var(--dusk-cut);
+}
+:root .dusk-entry .dusk-invitation .permit-discovery {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  margin: 0;
+  padding-top: 0.5em;
+  border-top: 1px dashed var(--dusk-line);
+}
+:root .dusk-entry .permit-discovery button {
+  background: none;
+  color: var(--dusk-cream);
+  font: 600 1em var(--dusk-heading);
+  border: 0;
+  justify-content: center;
+  gap: 1em;
+  box-shadow: none;
+  padding: 0.4em;
+  min-height: 34px;
+}
+:root .dusk-entry .permit-discovery button + button {
+  border-left: 1px solid var(--dusk-line);
+}
+:root .dusk-entry .permit-discovery button:hover {
+  color: white;
+  background: #f9e1a81a;
+}
+:root .dusk-entry .permit-discovery button small {
+  display: none;
+}
+:root .dusk-entry .permit-discovery button b {
+  color: var(--dusk-gold);
+}
+@media (max-width: 1060px), (max-height: 650px) {
+  :root .app-shell .dusk-entry .home-lobby {
+    grid-template-columns: minmax(0, 1fr) minmax(342px, 1.15fr);
+    inset-block: 42px 0;
+    gap: 3%;
+    padding: 3dvh max(3vw, env(safe-area-inset-right)) 3dvh
+      max(38px, env(safe-area-inset-left));
+  }
+  :root .app-shell .dusk-entry .departure-permit {
+    --gutter: 13px;
+    --pad: 7px;
+    font-size: 13px;
+  }
+  :root .app-shell .dusk-entry .lobby-story .lobby-return {
+    font-size: 12px;
+    padding: 0.5em;
+    position: relative;
+    order: -1;
+    align-self: flex-start;
+  }
+  :root .app-shell .dusk-entry .lobby-story {
+    gap: 1dvh;
+  }
+  .dusk-entry .district-title {
+    display: none;
+  }
+  :root .dusk-entry .dusk-invitation {
+    font-size: 13px;
+    padding: 0.8em;
+    gap: 0.4em;
+  }
+  :root .app-shell.phone-layout .dusk-entry .permit-folio {
+    height: 100%;
+  }
+  :root .app-shell.phone-layout .dusk-entry .departure-permit {
+    max-height: none;
+    overflow: visible;
+  }
+  :root .app-shell .dusk-entry .permit-expansion img {
+    height: 32px;
+  }
+  :root .app-shell .dusk-entry .permit-heading h2 {
+    font-size: 18px;
+  }
+}
+@media (orientation: portrait) {
+  :root .app-shell .dusk-entry .home-lobby {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 6px 20px 12px 36px;
+  }
+  :root .app-shell .dusk-entry .lobby-story {
+    flex: 0 0 auto;
+    height: auto;
+  }
+  .dusk-entry .lobby-story :is(.district-title, .open-box) {
+    display: none;
+  }
+  :root .app-shell .dusk-entry .lobby-story .lobby-return {
+    position: static;
+    align-self: flex-start;
+  }
+  :root .app-shell .dusk-entry .permit-folio {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+  }
+  :root .dusk-entry .departure-permit .recruitment-options {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+@media (max-width: 740px) and (orientation: landscape) {
+  :root .app-shell .dusk-entry .home-lobby {
+    grid-template-columns: minmax(0, 1fr) minmax(292px, 1.3fr);
+    padding-inline: 33px 9px;
+    gap: 10px;
+  }
+  :root .dusk-entry .permit-join .join-row {
+    grid-template-columns: 1fr 64px;
+  }
+  :root .dusk-entry .permit-join #room-code {
+    letter-spacing: 0.08em;
+    padding-inline: 4px;
+  }
+  :root .dusk-entry .permit-discovery button {
+    font-size: 12px;
+    gap: 3px;
+    padding: 0;
+  }
+}
+:root .dusk-entry .departure-permit .recruitment-visibility {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 0.62em;
+}
+:root .dusk-entry .departure-permit .recruitment-visibility input {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  accent-color: #a4381d;
+  margin: 0;
+}
+:root .dusk-entry .departure-permit .recruitment-visibility span {
+  flex: 1;
+}
+:root .dusk-entry .departure-permit .recruitment-count {
+  margin-left: auto;
+  white-space: nowrap;
+}
+:root .dusk-entry .departure-permit .recruitment-count select {
+  min-height: 34px;
+}
+:root .dusk-entry .permit-fan.enabled small {
+  max-height: 4em;
+  overflow: auto;
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  :root .app-shell .dusk-entry .departure-permit {
+    --pad: 5px;
+    padding-top: 6px;
+  }
+  :root .app-shell .dusk-entry .departure-permit .permit-heading {
+    padding: 0.35em 0.65em;
+    margin-inline: -7px;
+  }
+  :root .app-shell .dusk-entry .departure-permit form > label[for="nickname"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  :root
+    .app-shell
+    .dusk-entry
+    .departure-permit
+    .permit-expansion:not(.permit-fan) {
+    padding: 0.3em 0.6em;
+    grid-template-columns: 2.2em auto 1.2em;
+    height: auto;
+    min-height: 38px;
+  }
+  :root .app-shell .dusk-entry .permit-expansion:not(.permit-fan) img {
+    height: 28px;
+  }
+  :root .app-shell .dusk-entry .permit-expansion:not(.permit-fan) strong {
+    font-size: 14px;
+  }
+  :root .app-shell .dusk-entry .permit-expansion:not(.permit-fan) small {
+    font-size: 10px;
+    margin: 0;
+    line-height: 1.2;
+  }
+  :root .app-shell .dusk-entry .departure-permit #nickname {
+    height: 37px;
+    min-height: 36px;
+  }
+  :root .app-shell .dusk-entry .departure-permit .recruitment-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  :root .app-shell .dusk-entry .departure-permit .recruitment-visibility {
+    min-height: 38px;
+  }
+  :root .app-shell .dusk-entry .recruitment-count select {
+    width: 105px;
+    font-size: 12px;
+  }
+  :root .app-shell .dusk-entry .permit-submit {
+    min-height: 40px;
+    height: 40px;
+  }
+}
+:root .assembly-lobby .assembly-heading h1 {
+  font-family: var(--dusk-heading);
+  color: var(--dusk-cream);
+  letter-spacing: 0.055em;
+}
+:root .assembly-lobby .assembly-count {
+  color: var(--dusk-gold);
+}
+:root .assembly-lobby .assembly-seat {
+  background: var(--dusk-panel);
+  border-color: #b48e5c85;
+  border-radius: 0;
+  box-shadow: 0 8px 15px #14070452;
+}
+:root .assembly-lobby .assembly-seat.occupied {
+  border-top: 4px solid var(--seat-color);
+  color: #f8ead0;
+}
+:root .assembly-lobby .assembly-seat-top {
+  background: #251911e8;
+  border-bottom: 1px solid #af794e75;
+}
+:root .assembly-lobby .assembly-nameplate {
+  background: var(--dusk-stock);
+  color: var(--dusk-ink);
+  background-blend-mode: multiply;
+}
+:root .assembly-lobby .assembly-nameplate :is(strong, span, small) {
+  color: var(--dusk-ink);
+}
+:root .assembly-lobby .assembly-seat.empty {
+  background: linear-gradient(126deg, #322417da, #1e140eab);
+  border: 1px dashed #dcb57a73;
+}
+:root .assembly-lobby .assembly-open-seat:hover {
+  background: #af6e3221;
+  color: #ffe7be;
+}
+:root .assembly-lobby .assembly-dossier .dossier-heading {
+  background: var(--dusk-red);
+  padding: 0.75em 1em;
+  margin-bottom: 1em;
+  border: none;
+}
+:root .assembly-lobby .dossier-heading :is(h2, .eyebrow) {
+  color: var(--dusk-cream);
+}
+:root .assembly-lobby .dossier-heading:after {
+  color: #f3d299;
+  border-color: #efa47399;
+}
+:root
+  .assembly-lobby
+  .assembly-actions
+  :is(.secondary-button, .primary-button) {
+  border-radius: 0;
+  font-family: var(--dusk-heading);
+  letter-spacing: 0.065em;
+}
+:root .assembly-lobby .assembly-actions .secondary-button:enabled {
+  background: var(--dusk-brass);
+  border: 1px solid #916034;
+  color: #322010;
+  box-shadow: inset 0 0 0 3px #b48248;
+  clip-path: var(--dusk-cut);
+}
+:root .assembly-lobby .assembly-actions .secondary-button.is-ready {
+  color: #eed3a5;
+  background: var(--dusk-panel);
+  box-shadow: none;
+}
+:root .app-shell .assembly-actions .primary-button:enabled {
+  background: var(--dusk-red);
+  color: var(--dusk-cream);
+}
+:root .client-entry {
+  background: radial-gradient(ellipse at 25% 30%, #724225, #271a13 70%);
+  color: var(--dusk-cream);
+}
+:root .client-entry .client-desk figure {
+  rotate: -3deg;
+  border: 5px solid #b79b74;
+  background: #302015;
+  box-shadow: 0 17px 26px #10080699;
+}
+:root .client-entry .client-desk figure img {
+  object-fit: cover;
+  object-position: 50% 35%;
+}
+:root .client-entry .client-desk .client-local {
+  background: var(--dusk-brass);
+  color: var(--dusk-ink);
+  border-left: 5px solid var(--dusk-rust);
+  clip-path: var(--dusk-cut);
+}
+:root .app-shell.phone-layout .dusk-entry .departure-permit #nickname,
+:root .app-shell.phone-layout .dusk-entry .permit-join #room-code {
+  font-size: 16px;
+}
+:root .app-shell .dusk-entry .dusk-invitation .permit-join .join-row button {
+  min-height: 40px;
+  justify-content: center;
+  gap: 0.75em;
+}
+:root .app-shell .dusk-entry .recruitment-visibility input {
+  width: 2.6em;
+  height: 1.5em;
+  appearance: none;
+  position: relative;
+  border-radius: 1em;
+  background: #706048;
+  cursor: pointer;
+  box-shadow: inset 0 1px 3px #3717027a;
+}
+:root .app-shell .dusk-entry .recruitment-visibility input:before {
+  content: "";
+  position: absolute;
+  inset: 0.2em auto auto 0.2em;
+  width: 1.1em;
+  height: 1.1em;
+  transition: translate 0.18s ease-out;
+  border-radius: 50%;
+  background: var(--dusk-brass);
+}
+:root .app-shell .dusk-entry .recruitment-visibility input:checked {
+  background: #932919;
+}
+:root .app-shell .dusk-entry .recruitment-visibility input:checked:before {
+  translate: 1.1em;
+}
+:root
+  .app-shell
+  .dusk-entry
+  .departure-permit:has(.permit-rules.enabled)
+  form
+  .permit-rules
+  small {
+  display: block;
+}
+:root .app-shell .dusk-entry .departure-permit form .permit-rules.enabled b {
+  flex: none;
+}

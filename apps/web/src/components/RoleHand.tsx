@@ -19,6 +19,7 @@ import { CardFace } from "./CardArtwork.tsx";
 import type { CardDetail } from "./ActionComposer.tsx";
 import { useQuickActivate } from "../useQuickActivate.ts";
 import { gameAudio } from "../audio.ts";
+import { ROLE_SKILL_NAMES } from "../role-skills.ts";
 import { roleCardBack } from "../card-backs.ts";
 
 export function RoleHand({
@@ -80,6 +81,7 @@ export function RoleHand({
     picking && selected?.command.type === "choose"
       ? ROLE_BY_ID[selected.command.optionId!]
       : null;
+  const skills = picked && ROLE_SKILL_NAMES[picked.id];
   const previous = useRef(me.selected);
   const [placed, setPlaced] = useState<string | null>(null);
   const hand = useRef<HTMLElement>(null);
@@ -101,7 +103,7 @@ export function RoleHand({
     onExpand(false);
   };
   const scheduleFold = () => {
-    if (!closeTimer.current) closeTimer.current = setTimeout(fold, 280);
+    if (!closeTimer.current) closeTimer.current = setTimeout(fold, 180);
   };
   useEffect(() => {
     if (!expanded) {
@@ -433,17 +435,30 @@ export function RoleHand({
                       : "选一张角色牌"}
             </strong>
             <p>
-              {multi
-                ? multi.selected.length
-                  ? multi.selected.map((id) => ROLE_BY_ID[id].name).join("、")
-                  : `点选 ${multi.count} 张角色牌，再一次确认。`
-                : picked
-                  ? `策略：${picked.strategy}`
-                  : trim
-                    ? game.decision?.title
-                    : coverFlow
-                      ? "点选一张流形再确认，或不额外盖放。"
-                      : "点选预览，再确认盖放。"}
+              {multi ? (
+                multi.selected.length ? (
+                  multi.selected.map((id) => ROLE_BY_ID[id].name).join("、")
+                ) : (
+                  `点选 ${multi.count} 张角色牌，再一次确认。`
+                )
+              ) : picked ? (
+                <>
+                  <span>
+                    <b>策略{skills?.[0] && " · " + skills[0]}</b>{" "}
+                    {picked.strategy}
+                  </span>
+                  <span>
+                    <b>计谋{skills?.[1] && " · " + skills[1]}</b>{" "}
+                    {picked.tactic}
+                  </span>
+                </>
+              ) : trim ? (
+                game.decision?.title
+              ) : coverFlow ? (
+                "点选一张流形再确认，或不额外盖放。"
+              ) : (
+                "点选预览，再确认盖放。"
+              )}
             </p>
             {picked && (
               <button

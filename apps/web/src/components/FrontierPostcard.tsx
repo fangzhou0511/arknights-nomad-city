@@ -1,27 +1,32 @@
+import presidentPiece from "virtual:president-piece";
 import { assetUrl } from "../resource-media.ts";
+import { BoxArt } from "./DuskCover.tsx";
+
 export function FrontierPostcard({ oripathy }: { oripathy: boolean }) {
   return (
-    <figure className="frontier-postcard">
-      <div className="postcard-mount">
+    <figure className="open-box" aria-hidden="true">
+      <div className="display-lid">
+        <BoxArt />
+      </div>
+      {["role-1231", "role-1232", "role-1271"].map((role, i) => (
         <img
-          src={assetUrl("/assets/nomad-table-backdrop.webp")}
-          alt="官方铸基者宣传画：企业家们在夕阳下的拓荒区集结"
-          draggable={false}
+          className={"deal-card deal-" + i}
+          key={role}
+          src={assetUrl("/assets/" + role + ".webp")}
+          alt=""
         />
-        <figcaption>
-          <span>哥伦比亚 · 第 105 号拓荒区</span>
-          <b>1099</b>
-        </figcaption>
-      </div>
-      <span className="postcard-tape" aria-hidden="true" />
-      <div className="postcard-stamp" aria-hidden="true">
-        <span>FRONTIER</span>
-        <b>拓荒启程</b>
-        <span>APPROVED · 105</span>
-      </div>
-      <p className="postcard-note">
-        {oripathy ? "荒野之外，还有新的抉择。" : "把第一枚标记，留在未知之地。"}
-      </p>
+      ))}
+      <img
+        className="model-city"
+        src={assetUrl("/assets/city-model-" + (oripathy ? 0 : 1) + ".svg")}
+        alt=""
+      />
+      <img className="model-president" src={presidentPiece} alt="" />
+      <img
+        className="model-cash"
+        src={assetUrl("/assets/resource-cash.webp")}
+        alt=""
+      />
     </figure>
   );
 }

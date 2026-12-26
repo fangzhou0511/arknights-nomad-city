@@ -174,8 +174,19 @@ export function TurnAnnouncement({ game }: { game: PlayerView }) {
       return;
     }
     setVisible(true);
-    const timer = setTimeout(() => setVisible(false), 2100);
-    return () => clearTimeout(timer);
+    const dismiss = () => {
+      setVisible(false);
+      document.removeEventListener("pointerdown", dismiss, true);
+      document.removeEventListener("keydown", dismiss, true);
+    };
+    const timer = setTimeout(dismiss, 960);
+    document.addEventListener("pointerdown", dismiss, true);
+    document.addEventListener("keydown", dismiss, true);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("pointerdown", dismiss, true);
+      document.removeEventListener("keydown", dismiss, true);
+    };
   }, [key]);
   if (!visible || !actor) return null;
   return (

@@ -2,8 +2,8 @@
 export const ENTRY_MOTION = {
   intro: 1800,
   settle: 300,
-  reveal: 900,
-  scene: 780,
+  reveal: 640,
+  scene: 560,
   reduced: 120,
 } as const;
 

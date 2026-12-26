@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { assetUrl } from "./resource-media.ts";
 import presidentPiece from "virtual:president-piece";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -346,10 +347,16 @@ export default function GameRoom({
       boardViewport.current?.scrollTo(0, 0);
     }
   }, [phone]);
+  const [toolsRail, setToolsRail] = useState<HTMLDivElement | null>(null);
   const [boardSide, setBoardSide] = useState(650);
   const [boardMargin, setBoardMargin] = useState(194);
   // The action dock has a minimum width. The portrait and statue must
   // instead fit in the real space to the left of the round rail.
+  // When the board fills the available width move tools off the artwork,
+  // preserving the same map dimensions, pointer coordinates and player view.
+  const narrowDesk = !phone && !training && boardMargin < 162;
+  const byMap = (control: React.ReactElement) =>
+    narrowDesk && toolsRail ? createPortal(control, toolsRail) : control;
   const mapGutter = Math.max(100, boardMargin - 14);
   const portraitSpace = Math.max(
     0,
@@ -1134,6 +1141,8 @@ export default function GameRoom({
       ) : (
         <main
           className={`game-layout ${reviewing ? "is-reviewing" : ""}`}
+          style={{ "--action-space": `${mapGutter}px` } as React.CSSProperties}
+          data-tools-rail={narrowDesk || undefined}
           ref={table}
         >
           {review && live.game && (
@@ -1235,63 +1244,64 @@ export default function GameRoom({
                 phone={phone}
               />
             )}
-            {!phone && (
-              <div
-                className="board-toolbar"
-                id="phone-camera-controls"
-                popover={phone ? "auto" : undefined}
-              >
-                <div>
-                  <span className="phase-dot" />
-                  <strong>
-                    {game.phase === "finished"
-                      ? "拓荒结束"
-                      : game.parallel
-                        ? parallelReady
-                          ? "已确认，等待全员"
-                          : "所有玩家同时选择"
-                        : waiting
-                          ? game.stage
-                            ? `${game.stage.name} · ${activeName}`
-                            : `${activeName} 正在${phaseNames[game.phase]}`
-                          : "轮到你了"}
-                  </strong>
-                  <span className="muted">
-                    {game.phase === "actions"
-                      ? `第 ${game.lap} 轮主要行动`
-                      : phaseOf(game)}
-                  </span>
-                </div>
-                <div className="zoom-controls">
-                  <button
-                    onClick={() => setZoom(Math.max(1, zoom - 0.25))}
-                    aria-label="缩小棋盘"
-                  >
-                    −
-                  </button>
-                  <span>{Math.round(zoom * 100)}%</span>
-                  <button
-                    onClick={() => setZoom(Math.min(3, zoom + 0.25))}
-                    aria-label="放大棋盘"
-                  >
-                    +
-                  </button>
-                  <button onClick={() => setZoom(1)}>复位</button>
-                  <button
-                    onClick={() =>
-                      void fullscreen().catch(() =>
-                        setDetail({
-                          title: "全屏棋桌",
-                          text: "浏览器未允许全屏，可按 F11 放大游戏窗口。",
-                        }),
-                      )
-                    }
-                  >
-                    {tableFullscreen ? "退出全屏" : "全屏棋桌"}
-                  </button>
-                </div>
-              </div>
-            )}
+            {!phone &&
+              byMap(
+                <div
+                  className="board-toolbar"
+                  id="phone-camera-controls"
+                  popover={phone ? "auto" : undefined}
+                >
+                  <div>
+                    <span className="phase-dot" />
+                    <strong>
+                      {game.phase === "finished"
+                        ? "拓荒结束"
+                        : game.parallel
+                          ? parallelReady
+                            ? "已确认，等待全员"
+                            : "所有玩家同时选择"
+                          : waiting
+                            ? game.stage
+                              ? `${game.stage.name} · ${activeName}`
+                              : `${activeName} 正在${phaseNames[game.phase]}`
+                            : "轮到你了"}
+                    </strong>
+                    <span className="muted">
+                      {game.phase === "actions"
+                        ? `第 ${game.lap} 轮主要行动`
+                        : phaseOf(game)}
+                    </span>
+                  </div>
+                  <div className="zoom-controls">
+                    <button
+                      onClick={() => setZoom(Math.max(1, zoom - 0.25))}
+                      aria-label="缩小棋盘"
+                    >
+                      −
+                    </button>
+                    <span>{Math.round(zoom * 100)}%</span>
+                    <button
+                      onClick={() => setZoom(Math.min(3, zoom + 0.25))}
+                      aria-label="放大棋盘"
+                    >
+                      +
+                    </button>
+                    <button onClick={() => setZoom(1)}>复位</button>
+                    <button
+                      onClick={() =>
+                        void fullscreen().catch(() =>
+                          setDetail({
+                            title: "全屏棋桌",
+                            text: "浏览器未允许全屏，可按 F11 放大游戏窗口。",
+                          }),
+                        )
+                      }
+                    >
+                      {tableFullscreen ? "退出全屏" : "全屏棋桌"}
+                    </button>
+                  </div>
+                </div>,
+              )}
             <div
               className={`board-viewport ${zoom > 1 ? "can-pan" : ""}`}
               ref={boardViewport}
@@ -1464,12 +1474,14 @@ export default function GameRoom({
                 </div>
               </div>
             </div>
-            <RegionInfluencePanel
-              game={game}
-              docked={!phone && zoom === 1 && mapGutter >= 260}
-              focus={regionFocus}
-              onFocus={setRegionFocus}
-            />
+            {byMap(
+              <RegionInfluencePanel
+                game={game}
+                docked={!phone && zoom === 1 && mapGutter >= 260}
+                focus={regionFocus}
+                onFocus={setRegionFocus}
+              />,
+            )}
             {siteMenu && (
               <SiteActionMenu
                 game={game}
@@ -1543,99 +1555,101 @@ export default function GameRoom({
                 onClose={() => setSiteMenu(null)}
               />
             )}
-            <ActiveEntrepreneur game={game} activeId={activeId}>
-              {plannedPlacement && !interaction && (
-                <PlacementPreview
-                  game={game}
-                  selected={plannedPlacement}
-                  disabled={net.busy || net.status !== "online"}
-                  onCancel={() => {
-                    setPlannedPlacement(null);
-                    setConfirm(null);
-                    setTarget("");
-                  }}
-                  onCommit={commit}
-                />
-              )}
-              {!training &&
-                game.phase !== "finished" &&
-                !plannedCity &&
-                !plannedInfluence &&
-                !plannedPlacement &&
-                !(
-                  ["harvest", "explore", "city", "toll"].includes(
-                    decision?.kind ?? "",
-                  ) && decision?.playerId === game.me
-                ) && (
-                  <div
-                    className={`map-prompt ${waiting ? "is-waiting" : ""}`}
-                    aria-live="polite"
-                  >
-                    <div>
-                      <span>
-                        {game.parallel
-                          ? (parallelStatus ??
-                            parallelWords(game.parallel).prompt)
-                          : waiting
-                            ? "等待企业家"
-                            : boardChoice
-                              ? "在地图上选择"
-                              : choosingHand
-                                ? "安排角色"
-                                : "轮到你了"}
-                      </span>
-                      <strong className="map-decision-title">
-                        {game.parallel && parallelReady
-                          ? `等待 ${waitingNames} 完成后继续`
-                          : waiting
-                            ? `${activeName} 正在作出选择`
-                            : decision?.kind === "initial-node"
-                              ? confirm
-                                ? `${confirm.target} · 双击落城，或确认此处`
-                                : "选择高亮资源点 · 双击落城"
-                              : (decision?.title ??
-                                (extraMains(game, room.me)
-                                  ? `还可执行 ${extraMains(game, room.me)} 次主要行动：打开窗口选择${placements.length ? "，或点击地图放置影响力" : ""}`
-                                  : turnHint(game, placements.length > 0)))}
-                      </strong>
-                    </div>
-                    {!waiting && (
-                      <button
-                        disabled={net.busy || net.status !== "online"}
-                        onClick={() => {
-                          if (decision?.kind === "initial-node" && confirm) {
-                            commit();
-                            return;
-                          }
-                          if (boardChoice) {
-                            setTarget("");
-                            setConfirm(null);
-                          }
-                          openAction();
-                        }}
-                      >
-                        {decision?.kind === "initial-node" && confirm
-                          ? "在此落城 ↓"
-                          : boardChoice
-                            ? "目标列表 ↗"
-                            : choosingHand
-                              ? "打开手牌 ↗"
-                              : "打开窗口 ↗"}
-                      </button>
-                    )}
-                    {!phone && skipButton}
-                    {onStepBack && (
-                      <button
-                        className="step-back"
-                        disabled={net.busy || net.status !== "online"}
-                        onClick={onStepBack}
-                      >
-                        ← 返回
-                      </button>
-                    )}
-                  </div>
+            {byMap(
+              <ActiveEntrepreneur game={game} activeId={activeId}>
+                {plannedPlacement && !interaction && (
+                  <PlacementPreview
+                    game={game}
+                    selected={plannedPlacement}
+                    disabled={net.busy || net.status !== "online"}
+                    onCancel={() => {
+                      setPlannedPlacement(null);
+                      setConfirm(null);
+                      setTarget("");
+                    }}
+                    onCommit={commit}
+                  />
                 )}
-            </ActiveEntrepreneur>
+                {!training &&
+                  game.phase !== "finished" &&
+                  !plannedCity &&
+                  !plannedInfluence &&
+                  !plannedPlacement &&
+                  !(
+                    ["harvest", "explore", "city", "toll"].includes(
+                      decision?.kind ?? "",
+                    ) && decision?.playerId === game.me
+                  ) && (
+                    <div
+                      className={`map-prompt ${waiting ? "is-waiting" : ""}`}
+                      aria-live="polite"
+                    >
+                      <div>
+                        <span>
+                          {game.parallel
+                            ? (parallelStatus ??
+                              parallelWords(game.parallel).prompt)
+                            : waiting
+                              ? "等待企业家"
+                              : boardChoice
+                                ? "在地图上选择"
+                                : choosingHand
+                                  ? "安排角色"
+                                  : "轮到你了"}
+                        </span>
+                        <strong className="map-decision-title">
+                          {game.parallel && parallelReady
+                            ? `等待 ${waitingNames} 完成后继续`
+                            : waiting
+                              ? `${activeName} 正在作出选择`
+                              : decision?.kind === "initial-node"
+                                ? confirm
+                                  ? `${confirm.target} · 双击落城，或确认此处`
+                                  : "选择高亮资源点 · 双击落城"
+                                : (decision?.title ??
+                                  (extraMains(game, room.me)
+                                    ? `还可执行 ${extraMains(game, room.me)} 次主要行动：打开窗口选择${placements.length ? "，或点击地图放置影响力" : ""}`
+                                    : turnHint(game, placements.length > 0)))}
+                        </strong>
+                      </div>
+                      {!waiting && (
+                        <button
+                          disabled={net.busy || net.status !== "online"}
+                          onClick={() => {
+                            if (decision?.kind === "initial-node" && confirm) {
+                              commit();
+                              return;
+                            }
+                            if (boardChoice) {
+                              setTarget("");
+                              setConfirm(null);
+                            }
+                            openAction();
+                          }}
+                        >
+                          {decision?.kind === "initial-node" && confirm
+                            ? "在此落城 ↓"
+                            : boardChoice
+                              ? "目标列表 ↗"
+                              : choosingHand
+                                ? "打开手牌 ↗"
+                                : "打开窗口 ↗"}
+                        </button>
+                      )}
+                      {!phone && skipButton}
+                      {onStepBack && (
+                        <button
+                          className="step-back"
+                          disabled={net.busy || net.status !== "online"}
+                          onClick={onStepBack}
+                        >
+                          ← 返回
+                        </button>
+                      )}
+                    </div>
+                  )}
+              </ActiveEntrepreneur>,
+            )}
             {!phone && <BoardEdgeHints game={game} />}
             <RoutePanel
               game={game}
@@ -1707,63 +1721,109 @@ export default function GameRoom({
                   : undefined
               }
             />
-            <nav className="map-dock" aria-label="地图旁操作">
-              <button
-                className={
-                  !waiting && !choosingHand && game.phase !== "finished"
-                    ? "attention"
-                    : ""
-                }
-                disabled={
-                  waiting ||
-                  game.phase === "finished" ||
-                  net.busy ||
-                  net.status !== "online"
-                }
-                onClick={openAction}
-                aria-label={
-                  decision?.kind === "event" ? "处理事件" : "进行行动"
-                }
-                aria-haspopup="dialog"
-              >
-                <span className="dock-icon" aria-hidden="true">
-                  ⌖
-                </span>
-                <strong>{decision?.kind === "event" ? "事件" : "行动"}</strong>
-                <small>
-                  {waiting ? "等待朋友" : decision ? "继续选择" : "安排本轮"}
-                </small>
-              </button>
-              <button
-                onClick={() => setJournalOpen((open) => !open)}
-                aria-haspopup="dialog"
-                aria-expanded={journalOpen}
-              >
-                <span className="dock-icon" aria-hidden="true">
-                  ≡
-                </span>
-                <strong>拓荒日志</strong>
-              </button>
-              {game.oripathy && (
+            {phone && !training && (
+              <nav className="pocket-reference" aria-label="常用配件">
                 <button
-                  onClick={() => setDrawer("oripathy")}
+                  className="pocket-standings"
+                  popoverTarget="phone-dashboard"
+                  aria-label="查看所有企业家"
+                >
+                  {game.players.map((p) => (
+                    <span
+                      key={p.id}
+                      className={p.id === activeId ? "pocket-active" : ""}
+                    >
+                      <EntrepreneurPortrait player={p} />
+                      <span>{p.name}</span>
+                      <b>{p.wallet.score} 分</b>
+                    </span>
+                  ))}
+                </button>
+                <div>
+                  <button
+                    onClick={() => setCityPlayer(game.me)}
+                    aria-haspopup="dialog"
+                  >
+                    移动城市 <span>↗</span>
+                  </button>
+                  <button
+                    onClick={() => setDrawer("supply")}
+                    aria-haspopup="dialog"
+                  >
+                    设施供应 <span>↗</span>
+                  </button>
+                  {game.expansion && (
+                    <button
+                      onClick={() => setDrawer("enterprise")}
+                      aria-haspopup="dialog"
+                    >
+                      企业面板 <span>↗</span>
+                    </button>
+                  )}
+                </div>
+              </nav>
+            )}
+            {byMap(
+              <nav className="map-dock" aria-label="地图旁操作">
+                <button
+                  className={
+                    !waiting && !choosingHand && game.phase !== "finished"
+                      ? "attention"
+                      : ""
+                  }
+                  disabled={
+                    waiting ||
+                    game.phase === "finished" ||
+                    net.busy ||
+                    net.status !== "online"
+                  }
+                  onClick={openAction}
+                  aria-label={
+                    decision?.kind === "event" ? "处理事件" : "进行行动"
+                  }
                   aria-haspopup="dialog"
                 >
                   <span className="dock-icon" aria-hidden="true">
-                    ◇
+                    ⌖
                   </span>
-                  <strong>感染者档案</strong>
+                  <strong>
+                    {decision?.kind === "event" ? "事件" : "行动"}
+                  </strong>
+                  <small>
+                    {waiting ? "等待朋友" : decision ? "继续选择" : "安排本轮"}
+                  </small>
                 </button>
-              )}
-              <RoleZones
-                key={live.id + game.me + reviewing}
-                game={game}
-                quiet={reviewing}
-                selection={batchSelected.join(",") || confirm?.id || ""}
-                phone={phone}
-                onDetail={setDetail}
-              />
-            </nav>
+                <button
+                  onClick={() => setJournalOpen((open) => !open)}
+                  aria-haspopup="dialog"
+                  aria-expanded={journalOpen}
+                >
+                  <span className="dock-icon" aria-hidden="true">
+                    ≡
+                  </span>
+                  <strong>拓荒日志</strong>
+                </button>
+                {game.oripathy && (
+                  <button
+                    onClick={() => setDrawer("oripathy")}
+                    aria-haspopup="dialog"
+                  >
+                    <span className="dock-icon" aria-hidden="true">
+                      ◇
+                    </span>
+                    <strong>感染者档案</strong>
+                  </button>
+                )}
+                <RoleZones
+                  key={live.id + game.me + reviewing}
+                  game={game}
+                  quiet={reviewing}
+                  selection={batchSelected.join(",") || confirm?.id || ""}
+                  phone={phone}
+                  onDetail={setDetail}
+                />
+              </nav>,
+            )}
           </section>
           <aside
             className="game-sidebar"
@@ -1785,6 +1845,7 @@ export default function GameRoom({
                 </button>
               </div>
             )}
+            {narrowDesk && <div ref={setToolsRail} className="tablet-tools" />}
             <PhonePages label="配件盘" pageKey={game.phase}>
               <TableDashboard
                 game={game}
@@ -1859,6 +1920,14 @@ export default function GameRoom({
           </aside>
           {interaction && summaryRound === null && (
             <Modal
+              docked={
+                !phone &&
+                !training &&
+                interaction === "action" &&
+                !decision &&
+                !waiting &&
+                !investing
+              }
               paged={interaction !== "action"}
               className={
                 interaction === "event"
