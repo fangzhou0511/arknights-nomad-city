@@ -229,6 +229,24 @@
   border: 1px solid #ad8d58;
   object-fit: cover;
 }
+/* The full plinth would reduce the face to six pixels in the phase bar. */
+.phone-phase-bar .phone-president {
+  flex: none;
+  display: grid;
+  place-content: start center;
+  width: 22px;
+  height: 23px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at bottom, #a77837, #392b22 75%);
+  border: 1px solid #debc78;
+  border-radius: 50% 50% 3px 3px;
+}
+.phone-phase-bar .phone-president img {
+  width: 32px;
+  height: 46px;
+  max-width: none;
+  border: 0;
+}
 .phone-phase-bar > button {
   min-height: 28px;
   font-size: 10px;

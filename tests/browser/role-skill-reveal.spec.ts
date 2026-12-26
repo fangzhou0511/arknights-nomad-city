@@ -61,12 +61,28 @@ test("公开技能展示半身与技能名，保留焦点和地图交互，刷�
   const marker = page.locator(".active-entrepreneur .president-face");
   await expect(marker).toHaveAttribute("src", /president-sculpture/);
   await expect(marker).toHaveJSProperty("naturalWidth", 360);
+  await expect(marker).toHaveJSProperty("naturalHeight", 520);
+  const statue = (await marker.getAttribute("src"))!;
+  const seat = page.locator(".player-row .president-face");
+  await expect(seat).toHaveCount(1);
+  await expect(seat).toHaveAttribute("src", statue);
   const isPhone =
     info.project.name.startsWith("android") ||
     info.project.name.startsWith("iphone");
-  if (!isPhone) {
+  if (isPhone) {
+    const seal = page.locator(".phone-phase-bar .phone-president");
+    await expect(seal).toBeInViewport({ ratio: 0.99 });
+    await expect(seal.locator("img")).toHaveAttribute("src", statue);
+    await page.screenshot({ path: info.outputPath("president-phone.png") });
+  } else {
     const size = await marker.boundingBox();
     expect(size!.height).toBeGreaterThan(170);
+    const row = page.locator(".player-row").first();
+    const figure = await seat.boundingBox();
+    const score = await row
+      .locator(".entrepreneur-score .flip-number")
+      .boundingBox();
+    expect(figure!.y + figure!.height).toBeLessThanOrEqual(score!.y);
     await page.screenshot({ path: info.outputPath("president-table.png") });
   }
   // An open modal must remain focused while the presentation uses the top layer.

@@ -1,4 +1,5 @@
 import { assetUrl } from "./resource-media.ts";
+import presidentPiece from "virtual:president-piece";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   lastRound,
@@ -1166,7 +1167,12 @@ export default function GameRoom({
                   }
                 />
                 {activeId === game.players[game.first]?.id && (
-                  <img src={assetUrl("/assets/president.webp")} alt="大总统" />
+                  <span
+                    className="phone-president"
+                    title="大总统 · 本回合起始玩家"
+                  >
+                    <img src={presidentPiece} alt="大总统" />
+                  </span>
                 )}
                 第 {game.round}/{lastRound(game)} 回合 ·
                 <span aria-live="polite">

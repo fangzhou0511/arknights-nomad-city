@@ -319,7 +319,8 @@ body:has(.game-layout) {
 }
 .active-entrepreneur > .president-badge {
   position: absolute;
-  right: -5px;
+  /* Offset the transparent margin so the crest clears the portrait. */
+  right: -18px;
   bottom: 39px;
   display: grid;
   justify-items: center;
@@ -340,13 +341,18 @@ body:has(.game-layout) {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  filter: drop-shadow(2px 7px 5px #120d0799);
+  filter: drop-shadow(1px 1px 1px #150d0b99) drop-shadow(2px 6px 5px #120d0780);
 }
 .president-badge > b {
   z-index: 1;
-  padding: 4px 9px;
-  background: #30251bdc;
-  border: 1px solid #bd9c5e;
+  padding: 4px 11px;
+  margin-top: -2px;
+  color: #ffebba;
+  background: linear-gradient(105deg, #292120, #513228 48%, #2a211d);
+  border-block: 1px solid #d4a761;
+  box-shadow: inset 0 0 0 2px #211812;
+  clip-path: polygon(0 0, 100% 0, 92% 50%, 100% 100%, 0 100%, 8% 50%);
+  text-shadow: 0 1px 2px #110c08;
   font-size: 13px;
   letter-spacing: 0.15em;
 }
@@ -362,6 +368,7 @@ body:has(.game-layout) {
 .president-badge.compact .president-face {
   width: 100%;
   height: 100%;
+  filter: drop-shadow(0 2px 1px #251c1770);
 }
 @keyframes president-settle {
   0% {
