@@ -27,7 +27,7 @@
   z-index: 1;
   margin: 14px 0 2px;
   padding: 6px 10px;
-  font-size: 15px;
+  font-size: clamp(1rem, 0.94rem + 0.14vw, 1.125rem);
   font-weight: 700;
   line-height: 1.4;
   letter-spacing: 0.06em;
