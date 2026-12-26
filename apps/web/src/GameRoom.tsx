@@ -347,7 +347,14 @@ export default function GameRoom({
     }
   }, [phone]);
   const [boardSide, setBoardSide] = useState(650);
-  const [mapGutter, setMapGutter] = useState(180);
+  const [boardMargin, setBoardMargin] = useState(194);
+  // The action dock has a minimum width. The portrait and statue must
+  // instead fit in the real space to the left of the round rail.
+  const mapGutter = Math.max(100, boardMargin - 14);
+  const portraitSpace = Math.max(
+    0,
+    boardMargin + (boardSide * (1 - zoom)) / 2 - 6,
+  );
   const [regionFocus, setRegionFocus] = useState<RegionFocus | null>(null);
   // A resource picked in the stock: its sites you can harvest light up.
   const [resourceFocus, setResourceFocus] = useState<Resource | null>(null);
@@ -469,7 +476,7 @@ export default function GameRoom({
       );
       setBoardSide(size);
       const rail = phone ? 0 : ROUND_RAIL_WIDTH;
-      setMapGutter(Math.max(100, (node.clientWidth - size - rail) / 2 - 14));
+      setBoardMargin((node.clientWidth - size - rail) / 2);
     };
     const observer = new ResizeObserver(resize);
     observer.observe(node);
@@ -1212,7 +1219,12 @@ export default function GameRoom({
           )}
           <section
             className="table-area"
-            style={{ "--map-gutter": `${mapGutter}px` } as React.CSSProperties}
+            style={
+              {
+                "--map-gutter": `${mapGutter}px`,
+                "--portrait-space": `${portraitSpace}px`,
+              } as React.CSSProperties
+            }
           >
             {training}
             {!training && (

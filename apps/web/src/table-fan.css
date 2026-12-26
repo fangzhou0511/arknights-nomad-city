@@ -275,8 +275,10 @@ body:has(.game-layout) {
   z-index: 2;
 }
 .entrepreneur-station .active-entrepreneur {
+  container: portrait / size;
   position: relative;
   width: 100%;
+  max-width: var(--portrait-space);
   height: 100%;
   left: auto;
   bottom: auto;
@@ -321,7 +323,7 @@ body:has(.game-layout) {
   position: absolute;
   /* Offset the transparent margin so the crest clears the portrait. */
   right: -18px;
-  bottom: 39px;
+  bottom: 46px;
   display: grid;
   justify-items: center;
   gap: 0;
@@ -369,6 +371,55 @@ body:has(.game-layout) {
   width: 100%;
   height: 100%;
   filter: drop-shadow(0 2px 1px #251c1770);
+}
+/* The two-player board leaves less space beside the map at the same
+   viewport size. Size the figure inside the actual portrait, not the page. */
+@container portrait (width < 150px) or (height < 262px) {
+  .active-entrepreneur > .president-badge {
+    right: -9px;
+    bottom: 44px;
+  }
+  .active-entrepreneur .president-model {
+    width: auto;
+    height: clamp(82px, 100cqh - 96px, 146px);
+    aspect-ratio: 9 / 13;
+  }
+  .active-entrepreneur .president-badge > b {
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+  .active-entrepreneur .active-entrepreneur-caption {
+    left: 4px;
+    right: 4px;
+  }
+  .active-entrepreneur .active-entrepreneur-caption > strong {
+    font-size: 12px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+@container portrait (width < 96px) {
+  .active-entrepreneur > .president-badge {
+    right: 0;
+    width: 100%;
+    bottom: 24px;
+  }
+  .active-entrepreneur .president-model {
+    height: 72px;
+  }
+  .active-entrepreneur .entrepreneur-bust {
+    height: 72%;
+  }
+  .active-entrepreneur .active-entrepreneur-caption > small {
+    display: none;
+  }
+}
+/* When the map fills the viewport the full marker remains in the seat list. */
+@container portrait (width < 56px) {
+  .active-entrepreneur > * {
+    visibility: hidden;
+  }
 }
 @keyframes president-settle {
   0% {

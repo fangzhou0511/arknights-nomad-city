@@ -116,6 +116,38 @@ test("公开技能展示半身与技能名，保留焦点和地图交互，刷�
   expect(errors).toEqual([]);
 });
 
+test("双人地图为大总统、玩家名与回合轨道留出独立空间", async ({
+  page,
+}, info) => {
+  test.skip(info.project.use.isMobile === true, "手机使用回合栏头像");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await fixture(page, "actions", 2, (game) => {
+    game.active = game.first = 0;
+    return game;
+  });
+  const badge = page.locator(".active-entrepreneur .president-badge");
+  await expect(badge).toBeVisible();
+  await expect
+    .poll(async () => {
+      const marker = (await badge.boundingBox())!;
+      const rail = (await page.locator(".round-rail").boundingBox())!;
+      const caption = (await page
+        .locator(".active-entrepreneur-caption")
+        .boundingBox())!;
+      return (
+        marker.x + marker.width <= rail.x &&
+        marker.y + marker.height <= caption.y
+      );
+    })
+    .toBe(true);
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await expect(badge).toBeHidden();
+  await expect(page.locator(".player-row .president-face")).toBeVisible();
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await expect(badge).toBeVisible();
+});
+
 test("弃牌沿弧线落叠，点击弃牌区查看角色", async ({ page }) => {
   await prepare(page);
   const send = async (command: object) =>
