@@ -1,5 +1,11 @@
 游城拓荒：独立 Windows 运行包
 
+电脑客户端
+安装下方要求的 Node.js 后，双击 start-demo.cmd，打开 http://127.0.0.1:3000/client。
+“本地游玩”使用电脑存档。“本机联调”连接 3001 端口的独立测试平台，另存到 .data/demo。
+配置好 NOMAD_PLATFORM_URL 环境变量后用 start-client.cmd 连接相同版本的 HTTPS 平台。
+未配置地址时 start-client.cmd 只启用本地游玩。原版网页启动方法见下文。
+
 1. 在服务器电脑安装 Node.js 24.14 或更新的 24.x。
    官方下载：https://nodejs.org/en/download
    安装完成后重新打开终端；node --version 应显示 v24.x。

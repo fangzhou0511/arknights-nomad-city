@@ -7,7 +7,13 @@ import { ResourcePackGate } from "./ResourcePackGate.tsx";
 import { assetUrl } from "../resource-media.ts";
 import "../resource-pack.css";
 
-export function EntryBootstrap({ children }: { children: ReactNode }) {
+export function EntryBootstrap({
+  children,
+  defer = false,
+}: {
+  children: ReactNode;
+  defer?: boolean;
+}) {
   const display = useDisplayMode();
   const {
     phase,
@@ -27,7 +33,7 @@ export function EntryBootstrap({ children }: { children: ReactNode }) {
   } = useEntryBoot();
   return (
     <>
-      {(phase === "revealing" || phase === "ready") && (
+      {((phase === "revealing" && !defer) || phase === "ready") && (
         <div
           className={`entry-content entry-content-${phase}`}
           inert={phase !== "ready"}

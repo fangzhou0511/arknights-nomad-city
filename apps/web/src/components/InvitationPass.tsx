@@ -3,6 +3,7 @@ import { cityModel } from "../seat-art.ts";
 import { assetUrl } from "../resource-media.ts";
 import { useRef, useState } from "react";
 import type { RoomView } from "../network.ts";
+import { shareAddress } from "../transport.ts";
 import { capacity } from "../../../../packages/shared/lobby.ts";
 import {
   BOT_DIFFICULTIES,
@@ -51,7 +52,7 @@ export function InvitationPass({
   const canArrange = room.me === room.hostId && !room.game;
   const arranging = mode === "bots" && canArrange;
   const bots = room.seats.filter((s) => s.bot);
-  const address = `${location.origin}/room/${room.id}`;
+  const address = shareAddress(room.id);
   const field = useRef<HTMLInputElement>(null);
   const [copied, setCopied] = useState<"idle" | "done" | "manual">("idle");
   const copy = async () => {

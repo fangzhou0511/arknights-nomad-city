@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { readCredential, savedRooms, type RoomView } from "../network.ts";
 import { GameLibrary } from "./GameLibrary.tsx";
+import { gameFetch } from "../transport.ts";
 
 export type OwnGame = Pick<
   RoomView,
@@ -35,7 +36,7 @@ async function ownGames(): Promise<OwnGame[]> {
   const seats = savedRooms().map((id) => ({ id, token: readCredential(id) }));
   const games: OwnGame[] = [];
   for (let i = 0; i < seats.length; i += BATCH) {
-    const response = await fetch("/api/games", {
+    const response = await gameFetch("/api/games", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ seats: seats.slice(i, i + BATCH) }),

@@ -1,5 +1,7 @@
 import { dirname, join, resolve } from "node:path";
 import { createGameServer } from "./server.ts";
+import { platformBuild } from "./platform-build.ts";
+import { desktopClient } from "./desktop.ts";
 const port = Number(process.env.PORT ?? 3000);
 function integer(name: string, fallback: number) {
   const value = Number(process.env[name] ?? fallback);
@@ -9,7 +11,15 @@ function integer(name: string, fallback: number) {
 }
 const database =
   process.env.DATABASE_PATH ?? resolve(".data/state/nomad-city.sqlite");
+const platform = platformBuild(resolve("apps/web/dist"));
+const desktop =
+  process.env.NOMAD_DESKTOP === "1" && process.env.HOST === "127.0.0.1"
+    ? desktopClient(process.env.NOMAD_PLATFORM_URL, platform)
+    : undefined;
 const app = createGameServer({
+  platform,
+  desktop,
+  resourcePackCheck: !desktop || !platform.resources,
   database,
   backupDirectory: process.env.BACKUP_DIR ?? resolve("backups"),
   allowedOrigins: process.env.ALLOWED_ORIGINS?.split(",").filter(Boolean),

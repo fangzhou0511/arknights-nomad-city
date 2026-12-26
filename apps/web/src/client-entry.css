@@ -1,0 +1,263 @@
+.client-entry {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  color: #302316;
+  background:
+    linear-gradient(110deg, #21190fde, #1b130ff0),
+    url("/assets/terrain-margin-v1.webp") center/cover #241c16;
+  padding: clamp(18px, 4vw, 80px);
+  font-family: "Microsoft YaHei", sans-serif;
+}
+.client-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1.76fr) minmax(350px, 1fr);
+  align-items: center;
+  width: min(1130px, 93vw);
+  isolation: isolate;
+}
+.client-desk figure {
+  position: relative;
+  margin: 0 -6% 0 0;
+  transform: rotate(-4deg);
+  padding: 2%;
+  background: #ccba90;
+  color: #493821;
+  box-shadow:
+    0 12px 38px #000a,
+    inset 0 0 26px #6849265e;
+}
+.client-desk figure:after {
+  content: "";
+  position: absolute;
+  top: -2%;
+  left: 5%;
+  width: 27%;
+  height: 8%;
+  background: #e5d4a799;
+  transform: rotate(-9deg);
+  box-shadow: 0 2px 5px #2716043d;
+}
+.client-desk figure img {
+  width: 100%;
+  vertical-align: top;
+}
+.client-desk figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2% 10% 0 2%;
+  font: 600 clamp(14px, 1.3vw, 17px) var(--print-serif);
+  letter-spacing: 0.14em;
+}
+.client-desk figcaption i {
+  font:
+    italic 24px Georgia,
+    serif;
+}
+.client-desk section {
+  --paper: #f1e4c7;
+  position: relative;
+  padding: clamp(24px, 3.1vw, 46px);
+  background:
+    repeating-linear-gradient(0deg, #82642406 0 1px, transparent 1px 4px),
+    linear-gradient(125deg, #fff7e0a1, transparent 60%), var(--paper);
+  border-top: 7px solid #a03b26;
+  outline: 1px solid #8b603f6b;
+  outline-offset: -12px;
+  box-shadow:
+    0 18px 62px #100b09c9,
+    inset 0 0 40px #6c42152b;
+}
+.client-desk header,
+.client-desk label,
+.client-checks li,
+.client-desk .client-local {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.client-desk header {
+  padding-bottom: 12px;
+  border-bottom: 1px solid #9c795885;
+  color: #654829;
+  font-size: 14px;
+}
+.client-desk h1 {
+  margin: 22px 0 26px;
+  font: bold clamp(31px, 3.2vw, 44px)/1.2 var(--print-serif);
+  letter-spacing: 0.065em;
+}
+.client-desk a {
+  text-decoration: none;
+  color: inherit;
+}
+.client-desk .client-local,
+.client-desk button {
+  font-size: 18px;
+  font-weight: 700;
+  padding: 15px 19px;
+  border-radius: 0;
+  transition:
+    background 0.15s,
+    transform 0.15s;
+  cursor: pointer;
+}
+.client-desk .client-local {
+  border: 1px solid #775a36;
+  background-color: #decaa4ad;
+}
+.client-desk .client-local:hover {
+  background: #dbc18d;
+}
+.client-desk .client-create {
+  display: block;
+  width: fit-content;
+  margin: 14px auto 0;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.client-desk .client-local span {
+  font-size: 13px;
+  font-weight: 400;
+}
+.client-tear {
+  border-top: 1px dashed #90674099;
+  position: relative;
+  margin: 29px 0 23px;
+}
+.client-desk label {
+  font-size: 16px;
+  font-weight: 700;
+}
+.client-desk label span {
+  font-size: 13px;
+  color: #934226;
+  border: 1px solid currentColor;
+  padding: 2px 6px;
+  transform: rotate(3deg);
+}
+.client-desk input {
+  box-sizing: border-box;
+  margin: 12px 0;
+  padding: 12px 15px;
+  width: 100%;
+  font-size: 18px;
+  letter-spacing: 0.12em;
+  color: #332716;
+  background: #fff9e578;
+  border: 1px solid #a28256;
+  border-radius: 0;
+}
+.client-desk input::placeholder {
+  font-size: 15px;
+  color: #776446;
+  letter-spacing: 0.05em;
+}
+.client-desk button {
+  width: 100%;
+  background: #913620;
+  color: #fff7e7;
+  border: 1px solid #6b2618;
+}
+.client-desk button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.client-desk button:enabled:hover {
+  background: #aa4028;
+}
+.client-desk :is(button, a):active {
+  transform: translateY(2px);
+}
+.client-desk :focus-visible {
+  outline: 3px solid #854b18;
+  outline-offset: 3px;
+}
+.client-desk p {
+  line-height: 1.55;
+  font-size: 15px;
+}
+.client-desk [role="alert"] {
+  color: #8d2e1b;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.client-checks ol {
+  padding: 0;
+  margin: 16px 0 25px;
+}
+.client-checks li {
+  border-bottom: 1px dotted #8d6b41;
+  padding: 11px 0;
+}
+.client-checks li span {
+  font-size: 14px;
+  color: #756342;
+}
+.client-checks .failed span {
+  color: #a1261c;
+}
+.client-checks .done span {
+  color: #366042;
+}
+.client-checks a {
+  display: block;
+  text-align: center;
+  padding-top: 17px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 740px) {
+  .client-desk {
+    width: min(424px, 90vw);
+    display: block;
+  }
+  .client-desk figure {
+    margin: 0 10px -14%;
+    transform: rotate(-3deg);
+  }
+  .client-desk h1 {
+    font-size: 29px;
+    margin: 16px 0;
+  }
+}
+@media (max-height: 565px) and (orientation: landscape) {
+  .client-desk {
+    grid-template-columns: 1.4fr 1fr;
+    display: grid;
+    width: 94vw;
+  }
+  .client-entry {
+    padding: 12px;
+  }
+  .client-desk section {
+    padding: 18px 22px;
+  }
+  .client-desk h1 {
+    font-size: 24px;
+    margin: 10px 0;
+  }
+  .client-desk figure {
+    margin: 0 -6% 0 0;
+  }
+  .client-tear {
+    margin: 13px 0;
+  }
+  .client-desk button,
+  .client-desk .client-local,
+  .client-desk input,
+  .client-checks li {
+    font-size: 15px;
+    padding: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .client-desk button,
+  .client-desk .client-local {
+    transition: none;
+  }
+}

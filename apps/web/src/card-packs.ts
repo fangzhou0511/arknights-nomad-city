@@ -10,6 +10,7 @@ import {
   registerPack,
 } from "../../../packages/rules/src/mods/register.ts";
 import { syncPackCards } from "../../../packages/shared/fan-cards.ts";
+import { gameFetch } from "./transport.ts";
 
 /**
  * Card packs in this browser. The pictures make them too big for
@@ -92,10 +93,10 @@ export async function forgetPack(hash: string) {
 export const missingPacks = (ids: readonly string[] | undefined) =>
   packsOf(ids ?? []).filter((hash) => !loadedPack(hash));
 /** Fetches the packs a room uses before its table is shown. */
-export async function fetchPacks(hashes: string[]) {
+export async function fetchPacks(hashes: string[], signal?: AbortSignal) {
   for (const hash of hashes) {
-    const response = await fetch(`/api/packs/${hash}`, {
-      signal: AbortSignal.timeout(60_000),
+    const response = await gameFetch(`/api/packs/${hash}`, {
+      signal: signal ?? AbortSignal.timeout(60_000),
     });
     if (!response.ok) throw new Error("这个房间的卡包没有找到");
     const pack = readPack(await response.text());
@@ -107,7 +108,7 @@ export async function fetchPacks(hashes: string[]) {
 export async function sharePacks(ids: readonly string[]) {
   const hashes = packsOf(ids);
   if (!hashes.length) return;
-  const check = await fetch("/api/packs/check", {
+  const check = await gameFetch("/api/packs/check", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ hashes }),
@@ -122,7 +123,7 @@ export async function sharePacks(ids: readonly string[]) {
     if (!missing.has(hash)) continue;
     const pack = loadedPack(hash);
     if (!pack) throw new Error("卡包没有载入，请重新打开页面");
-    const response = await fetch("/api/packs", {
+    const response = await gameFetch("/api/packs", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(pack),

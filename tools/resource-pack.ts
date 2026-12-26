@@ -49,6 +49,10 @@ export function createResourcePack(publicDir: string) {
     throw new Error("素材包超过浏览器导入上限。");
   const version = createHash("sha256").update(archive).digest("hex");
   return {
+    contents: paths.map((path) => [
+      path,
+      createHash("sha256").update(files[path]).digest("hex"),
+    ]),
     version,
     bytes: archive.byteLength,
     filename: `nomad-city-${version}.zip`,
@@ -59,9 +63,11 @@ export function createResourcePack(publicDir: string) {
 export function resourcePackPlugin(downloads: ResourcePackDownloads): Plugin {
   let publicDir: string;
   let manifest: ResourcePack | null | undefined;
+  let contents: string[][] = [];
   function current() {
     if (manifest !== undefined) return manifest;
     const pack = createResourcePack(publicDir);
+    contents = pack?.contents ?? [];
     if (!pack) return (manifest = null);
     const github =
       downloads.github ??
@@ -95,6 +101,13 @@ export function resourcePackPlugin(downloads: ResourcePackDownloads): Plugin {
       });
     },
     generateBundle() {
+      current();
+      // The desktop launcher checks the unpacked files. They are not a second zip.
+      this.emitFile({
+        type: "asset",
+        fileName: "resource-packs/contents.json",
+        source: JSON.stringify(contents),
+      });
       this.emitFile({
         type: "asset",
         fileName: RESOURCE_PACK_MANIFEST.slice(1),

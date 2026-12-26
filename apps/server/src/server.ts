@@ -1,4 +1,6 @@
 import { ORIPATHY_RULES_VERSION } from "../../../packages/rules/src/oripathy-data.ts";
+import type { PlatformBuild } from "../../../packages/shared/platform.ts";
+import type { DesktopClient } from "./desktop.ts";
 import { createServer } from "node:http";
 import type { IncomingMessage } from "node:http";
 import { setTimeout as waitForTurn } from "node:timers/promises";
@@ -138,6 +140,8 @@ type Client = {
   state?: StateSender;
 };
 export type ServerOptions = {
+  platform?: PlatformBuild;
+  desktop?: DesktopClient;
   resourcePackCheck?: boolean;
   database?: string;
   webRoot?: string;
@@ -161,6 +165,13 @@ export type ServerOptions = {
 };
 
 export function createGameServer(options: ServerOptions = {}) {
+  const { platform, desktop } = options;
+  const compatible = (req: IncomingMessage) => {
+    const id = req.headers["x-nomad-client"];
+    return (
+      id === undefined || (!!platform?.resources && id === platform.fingerprint)
+    );
+  };
   const gate = new SecurityGate(options.securityLimits);
   if (
     options.backupRetention !== undefined &&
@@ -318,7 +329,8 @@ export function createGameServer(options: ServerOptions = {}) {
   });
   function requireMods(ids: string[] | undefined, value: unknown) {
     if (!ids?.length) return;
-    const have = new Set(fanSelection(value));
+    // This is an inventory, not a selection for one game. It may contain multiple scenarios.
+    const have = new Set(Array.isArray(value) ? value : []);
     // Cards from a pack travel with the room, so nobody installs them first.
     const missing = ids.filter((id) => !have.has(id) && !packOf(id));
     if (missing.length)
@@ -794,8 +806,54 @@ export function createGameServer(options: ServerOptions = {}) {
           req.url ?? "/",
           `http://${req.headers.host ?? "localhost"}`,
         );
+        if (
+          desktop &&
+          url.pathname.startsWith("/online/") &&
+          url.pathname.includes("/api/")
+        ) {
+          desktop.http(req, res, url);
+          return;
+        }
         if (url.pathname.startsWith("/api/"))
           rate("api:" + clientAddress(req), gate.limits.apiPerMinute);
+        if (url.pathname.startsWith("/api/") && !compatible(req)) {
+          json(res, 409, { error: "平台已更新，请返回客户端入口重新校验。" });
+          return;
+        }
+        if (
+          req.method === "GET" &&
+          url.pathname === "/api/client" &&
+          desktop?.local(req)
+        ) {
+          json(res, 200, desktop.settings);
+          return;
+        }
+        const profile = /^\/api\/platform(?:\/rooms\/([A-Z0-9]{6}))?$/.exec(
+          url.pathname,
+        );
+        if (req.method === "GET" && platform && profile) {
+          if (!profile[1]) {
+            json(res, 200, { build: platform });
+            return;
+          }
+          const room = store.get(profile[1]);
+          if (!room) {
+            json(res, 404, { error: "房间不存在，请核对房间码。" });
+            return;
+          }
+          json(res, 200, {
+            build: platform,
+            room: {
+              id: room.id,
+              oripathy: !!room.oripathy,
+              rulesVersion:
+                room.game?.rulesVersion ??
+                (room.oripathy ? ORIPATHY_RULES_VERSION : RULES_VERSION),
+              fanCards: room.fanCards ?? [],
+            },
+          });
+          return;
+        }
         if (url.pathname === "/api/health") {
           json(res, 200, {
             status: "ok",
@@ -1266,6 +1324,12 @@ export function createGameServer(options: ServerOptions = {}) {
         }
         if (!existsSync(path) || !statSync(path).isFile()) {
           if (
+            !(
+              desktop?.local(req) &&
+              /^\/(?:client|(?:local|online\/[a-f0-9]{16})(?:\/|\/room\/[a-zA-Z0-9]{6})?)$/.test(
+                url.pathname,
+              )
+            ) &&
             url.pathname !== "/" &&
             !/^\/room\/[A-Z0-9]{6}$/i.test(url.pathname)
           ) {
@@ -1370,7 +1434,12 @@ export function createGameServer(options: ServerOptions = {}) {
   http.maxConnections = 256;
   http.on("upgrade", (req, socket, head) => {
     try {
+      if (desktop && req.url?.startsWith("/online/")) {
+        desktop.upgrade(req, socket, head);
+        return;
+      }
       if (
+        !compatible(req) ||
         new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`)
           .pathname !== "/ws" ||
         !originAllowed(req.headers.origin, req.headers.host)

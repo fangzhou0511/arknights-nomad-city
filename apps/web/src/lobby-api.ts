@@ -1,3 +1,4 @@
+import { gameFetch } from "./transport.ts";
 import type {
   LobbyFilters,
   PublicRoom,
@@ -13,7 +14,7 @@ export async function lobbyRequest<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<T> {
-  const response = await fetch(path, {
+  const response = await gameFetch(path, {
     ...init,
     signal: init.signal ?? AbortSignal.timeout(10_000),
   });

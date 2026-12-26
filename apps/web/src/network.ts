@@ -1,5 +1,6 @@
 import { fetchPacks, missingPacks } from "./card-packs.ts";
-import { installed } from "./diy.ts";
+import { prefix, storageKey } from "./transport.ts";
+import { verifyRoom, roomInventory } from "./platform-check.ts";
 import { useEffect, useRef, useState } from "react";
 import type {
   PlayerView,
@@ -79,13 +80,13 @@ export type SaveSummary = {
 };
 export function readCredential(room: string) {
   try {
-    return localStorage.getItem(`nomad:seat:${room}`) ?? "";
+    return localStorage.getItem(storageKey(`nomad:seat:${room}`)) ?? "";
   } catch {
     return "";
   }
 }
 export function saveCredential(room: string, token: string) {
-  localStorage.setItem(`nomad:seat:${room}`, token);
+  localStorage.setItem(storageKey(`nomad:seat:${room}`), token);
 }
 /** Rooms this browser holds a seat in, newest credential last. */
 export function savedRooms() {
@@ -93,8 +94,12 @@ export function savedRooms() {
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i) ?? "";
-      const id = /^nomad:seat:([A-Z0-9]{6})$/.exec(key)?.[1];
-      if (id) rooms.push(id);
+      const start = storageKey("nomad:seat:");
+      if (
+        key.startsWith(start) &&
+        /^[A-Z0-9]{6}$/.test(key.slice(start.length))
+      )
+        rooms.push(key.slice(start.length));
     }
   } catch {
     /* Storage blocked: nothing to list. */
@@ -156,7 +161,7 @@ export function useRoom(roomId: string, token: string) {
     receiptRevision.current = null;
     try {
       pending.current = JSON.parse(
-        localStorage.getItem(`nomad:pending:${roomId}`) ?? "null",
+        localStorage.getItem(storageKey(`nomad:pending:${roomId}`)) ?? "null",
       );
     } catch {
       pending.current = null;
@@ -168,7 +173,7 @@ export function useRoom(roomId: string, token: string) {
       receiptRevision.current = null;
       clearTimeout(deadline);
       attempts = 0;
-      localStorage.removeItem(`nomad:pending:${roomId}`);
+      localStorage.removeItem(storageKey(`nomad:pending:${roomId}`));
       setBusy(false);
     };
     const recover = (ws: WebSocket) => {
@@ -179,10 +184,24 @@ export function useRoom(roomId: string, token: string) {
       setStatus("offline");
       timeout = setTimeout(connect, Math.min(1000 * 2 ** attempts++, 10000));
     };
-    const connect = () => {
+    const connect = async () => {
+      if (prefix) {
+        try {
+          await verifyRoom(roomId);
+        } catch (error) {
+          if (disposed) return;
+          setStatus("offline");
+          setError(error instanceof Error ? error.message : "房间核验失败");
+          timeout = setTimeout(
+            connect,
+            Math.min(2000 * 2 ** attempts++, 30000),
+          );
+          return;
+        }
+      }
       if (disposed) return;
       const ws = new WebSocket(
-        `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`,
+        `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${prefix}/ws`,
       );
       socket.current = ws;
       setStatus("connecting");
@@ -205,7 +224,7 @@ export function useRoom(roomId: string, token: string) {
           ws.send(
             JSON.stringify({
               type: "hello",
-              installed: installed(),
+              installed: roomInventory(roomId),
               roomId,
               token,
               stateSync: STATE_SYNC_VERSION,
@@ -384,7 +403,10 @@ export function useRoom(roomId: string, token: string) {
         : {}),
     };
     pending.current = message;
-    localStorage.setItem(`nomad:pending:${roomId}`, JSON.stringify(message));
+    localStorage.setItem(
+      storageKey(`nomad:pending:${roomId}`),
+      JSON.stringify(message),
+    );
     setBusy(true);
     setError("");
     socket.current.send(JSON.stringify(message));

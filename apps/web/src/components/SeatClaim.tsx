@@ -1,4 +1,5 @@
-import { installed } from "../diy.ts";
+import { gameFetch, storageKey as scoped } from "../transport.ts";
+import { roomInventory, verifyRoom } from "../platform-check.ts";
 import { useEffect, useRef, useState } from "react";
 import type { RoomView, SeatClaimRequest } from "../network.ts";
 import { Modal } from "./Modal.tsx";
@@ -13,7 +14,7 @@ type Reply = {
 };
 type Pending = { seatId: string; token: string };
 
-const storageKey = (roomId: string) => `nomad:claim:${roomId}`;
+const storageKey = (roomId: string) => scoped(`nomad:claim:${roomId}`);
 function remembered(roomId: string): Pending | null {
   try {
     return JSON.parse(sessionStorage.getItem(storageKey(roomId)) ?? "null");
@@ -42,14 +43,15 @@ async function call(
   method: "POST" | "GET" | "DELETE",
   body?: unknown,
 ) {
-  const response = await fetch(`/api/rooms/${roomId}/claim`, {
+  if (method === "POST") await verifyRoom(roomId);
+  const response = await gameFetch(`/api/rooms/${roomId}/claim`, {
     method,
     headers: {
       Authorization: `Bearer ${token}`,
       ...(body ? { "Content-Type": "application/json" } : {}),
     },
     body: body
-      ? JSON.stringify({ ...body, installed: installed() })
+      ? JSON.stringify({ ...body, installed: roomInventory(roomId) })
       : undefined,
     signal: AbortSignal.timeout(10_000),
   });

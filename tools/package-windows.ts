@@ -64,6 +64,8 @@ for (const name of ["react", "react-dom"]) {
 for (const name of [
   "launcher.mjs",
   "start-game.cmd",
+  "start-client.cmd",
+  "start-demo.cmd",
   "backup-game.cmd",
   "start-tunnel.cmd",
   "check-pc.ps1",

@@ -1,6 +1,6 @@
 {
   "name": "nomad-city-friends",
-  "version": "0.35.0",
+  "version": "0.36.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,6 +9,9 @@
   "packageManager": "pnpm@11.25.0",
   "scripts": {
     "dev": "node tools/dev.mjs",
+    "client": "node deploy/windows/launcher.mjs --source --client",
+    "client:demo": "node deploy/windows/launcher.mjs --source --client --demo",
+    "client:manifest": "node tools/client-manifest.ts",
     "build": "tsc --noEmit && vite build --config apps/web/vite.config.ts",
     "start": "node apps/server/src/index.ts",
     "test": "vitest run",

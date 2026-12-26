@@ -5,7 +5,8 @@ import type {
 } from "../../../packages/shared/lobby.ts";
 import { lobbyRequest, LobbyError } from "./lobby-api.ts";
 type Ticket = { token: string; name: string; filters: LobbyFilters };
-const KEY = "nomad:match:v1";
+import { storageKey } from "./transport.ts";
+const KEY = storageKey("nomad:match:v1");
 function saved(): Ticket | null {
   try {
     const t = JSON.parse(sessionStorage.getItem(KEY) ?? "null");

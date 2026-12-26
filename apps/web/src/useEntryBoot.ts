@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { prepareTaskForce } from "./resource-media.ts";
 import { gameAudio } from "./audio.ts";
 import { readCredential } from "./network.ts";
+import { roomCode } from "./transport.ts";
 import {
   decodeArtwork,
   entryArtwork,
@@ -18,9 +19,7 @@ type Phase =
 
 export function useEntryBoot() {
   const [route] = useState(() => {
-    const code =
-      /^\/room\/([A-Z0-9]{6})$/i.exec(location.pathname)?.[1].toUpperCase() ??
-      "";
+    const code = roomCode();
     const restoring = !!code && !!readCredential(code);
     return {
       assets: entryArtwork(!!code, restoring),

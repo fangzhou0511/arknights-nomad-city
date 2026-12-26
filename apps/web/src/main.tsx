@@ -1,4 +1,14 @@
 import { defaults, installed, install } from "./diy.ts";
+import {
+  clientRoot,
+  online,
+  gameFetch,
+  roomCode as currentCode,
+  homePath,
+  storageKey,
+} from "./transport.ts";
+import { roomInventory, verifyRoom } from "./platform-check.ts";
+
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { readCredential, saveCredential, useRoom } from "./network.ts";
@@ -82,6 +92,7 @@ import "./fan-cards.css";
 import "./brass-console.css";
 
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
+const ClientEntry = React.lazy(() => import("./components/ClientEntry.tsx"));
 const GameRoom = React.lazy(() => import("./GameRoom.tsx"));
 const PracticeTable = React.lazy(() => import("./PracticeTable.tsx"));
 const Creator = React.lazy(() => import("./creator/Creator.tsx"));
@@ -96,11 +107,6 @@ function TableLoading() {
     <main className="connection-screen" role="status">
       正在展开棋桌…
     </main>
-  );
-}
-function currentCode() {
-  return (
-    /^\/room\/([A-Z0-9]{6})$/i.exec(location.pathname)?.[1].toUpperCase() ?? ""
   );
 }
 function App() {
@@ -152,7 +158,9 @@ function App() {
     if (targetPlayers && !seatsOf(fanCards).includes(targetPlayers))
       setPlayers(null);
   }, [fanCards]);
-  const [discovery, setDiscovery] = useState<"match" | "rooms" | null>(null);
+  const [discovery, setDiscovery] = useState<"match" | "rooms" | null>(() =>
+    startInLobby ? "rooms" : null,
+  );
   const [entryError, setEntryError] = useState("");
   // A started game this browser has no seat in: offer to take one back.
   const [claimTarget, setClaimTarget] = useState<{
@@ -176,7 +184,7 @@ function App() {
   function takeSeat(id: string, credential: string) {
     saveCredential(id, credential);
     localStorage.setItem("nomad:nickname", name.trim());
-    history.pushState({}, "", `/room/${id}`);
+    history.pushState({}, "", homePath(`/room/${id}`));
     setDiscovery(null);
     setCode(id);
     setToken(credential);
@@ -187,6 +195,7 @@ function App() {
     if (matching.active && !code) setDiscovery("match");
   }, [matching.active, code, token]);
   async function joinPublic(id: string, filters: LobbyFilters) {
+    await verifyRoom(id);
     const saved = readCredential(id);
     const result = await lobbyRequest<{ room: RoomView; token: string }>(
       `/api/rooms/${id}/join`,
@@ -198,7 +207,7 @@ function App() {
         },
         body: JSON.stringify({
           name,
-          installed: installed(),
+          installed: roomInventory(id),
           publicJoin: true,
           ...filters,
         }),
@@ -215,9 +224,9 @@ function App() {
       },
       body: "{}",
     });
-    localStorage.removeItem(`nomad:seat:${code}`);
-    localStorage.removeItem(`nomad:pending:${code}`);
-    history.pushState({}, "", "/?view=lobby");
+    localStorage.removeItem(storageKey(`nomad:seat:${code}`));
+    localStorage.removeItem(storageKey(`nomad:pending:${code}`));
+    history.pushState({}, "", homePath("/?view=lobby"));
     setCode("");
     setToken("");
     setEntryCode("");
@@ -255,9 +264,10 @@ function App() {
       const id = entryCode.trim().toUpperCase();
       if (join && !/^[A-Z0-9]{6}$/.test(id))
         throw new Error("房间码需要 6 位字母或数字");
+      if (join) await verifyRoom(id);
       const saved = join ? readCredential(id) : "";
       if (saved) {
-        history.pushState({}, "", `/room/${id}`);
+        history.pushState({}, "", homePath(`/room/${id}`));
         setRoomOverview(false);
         setCode(id);
         setToken(saved);
@@ -272,7 +282,7 @@ function App() {
           cards: fanCards,
         });
       if (!join) await sharePacks(fanCards);
-      const response = await fetch(
+      const response = await gameFetch(
         join ? `/api/rooms/${id}/join` : "/api/rooms",
         {
           method: "POST",
@@ -283,8 +293,8 @@ function App() {
             oripathy,
             expert,
             pendingRulings,
-            installed: installed(),
-            fanCards,
+            installed: join ? roomInventory(id) : undefined,
+            fanCards: join ? undefined : fanCards,
             ...(scenario && !join ? { scenario } : {}),
             isPublic,
             targetPlayers,
@@ -304,7 +314,7 @@ function App() {
       if (!response.ok) throw new Error(result.error);
       saveCredential(result.room.id, result.token);
       localStorage.setItem("nomad:nickname", name.trim());
-      history.pushState({}, "", `/room/${result.room.id}`);
+      history.pushState({}, "", homePath(`/room/${result.room.id}`));
       setCode(result.room.id);
       setRoomOverview(false);
       setToken(result.token);
@@ -316,7 +326,7 @@ function App() {
   }
   function home() {
     practice.exit();
-    history.pushState({}, "", "/");
+    history.pushState({}, "", homePath("/"));
     setCode("");
     setToken("");
     setEntryCode("");
@@ -324,10 +334,10 @@ function App() {
   }
   function roomBack() {
     if (activeRoom?.game && !roomOverview) {
-      history.pushState({}, "", `/room/${code}?view=lobby`);
+      history.pushState({}, "", homePath(`/room/${code}?view=lobby`));
       setRoomOverview(true);
     } else {
-      history.pushState({}, "", "/?view=lobby");
+      history.pushState({}, "", homePath("/?view=lobby"));
       setEntryCode(code);
       setCode("");
       setToken("");
@@ -336,14 +346,14 @@ function App() {
   }
   /** Opens a saved game from the entry page with its stored seat. */
   function resumeSaved(id: string) {
-    history.pushState({}, "", `/room/${id}`);
+    history.pushState({}, "", homePath(`/room/${id}`));
     setRoomOverview(false);
     setEntryCode(id);
     setCode(id);
     setToken(readCredential(id));
   }
   function resumeGame() {
-    history.pushState({}, "", `/room/${code}`);
+    history.pushState({}, "", homePath(`/room/${code}`));
     setRoomOverview(false);
   }
   return (
@@ -370,6 +380,11 @@ function App() {
           <GameBrand />
         </button>
         <div className="topbar-right">
+          {clientRoot && !code && !maker.active && !practice.active && (
+            <a className="subtle-button client-switch" href="/client">
+              {online ? "网络游戏" : "本地游玩"} · 切换
+            </a>
+          )}
           <span className="edition">
             第 105 号拓荒区 · v{import.meta.env.VITE_APP_VERSION}
           </span>
@@ -688,13 +703,26 @@ function App() {
     </div>
   );
 }
+const startInLobby =
+  online &&
+  !currentCode() &&
+  new URLSearchParams(location.search).get("find") === "rooms";
+const game = (
+  <EntryBootstrap defer={startInLobby}>
+    <App />
+  </EntryBootstrap>
+);
 const start = () =>
   createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
       <ErrorBoundary label="游戏界面">
-        <EntryBootstrap>
-          <App />
-        </EntryBootstrap>
+        {location.pathname === "/client" || online ? (
+          <React.Suspense fallback={<TableLoading />}>
+            <ClientEntry>{game}</ClientEntry>
+          </React.Suspense>
+        ) : (
+          game
+        )}
       </ErrorBoundary>
     </React.StrictMode>,
   );
