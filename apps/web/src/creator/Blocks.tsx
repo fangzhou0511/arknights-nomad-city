@@ -804,6 +804,11 @@ export function EffectEditor({
   });
   useEffect(() => {
     if (!focus) return;
+    const parts = focus.path.split(".");
+    const closed = parts
+      .map((_, i) => parts.slice(0, i + 1).join("."))
+      .filter((p) => at(def, p)?.fold);
+    if (closed.length) change(mark(def, closed, "fold", false), true);
     pick([focus.path]);
     follow.current = true;
   }, [focus]);
@@ -1469,14 +1474,26 @@ function BlockSettings({
   const known = BLOCKS[block.do];
   const [more, setMore] = useState(false);
   if (!known) return <p className="mk-bad">这块积木不认识，请删掉。</p>;
+  const zone = block.do === "variable" ? def.zones?.[block.name] : undefined;
+  const variable = zone?.variable;
   const fields = Object.entries(known.fields).filter(
-    ([, f]) => f.type !== "blocks" && f.type !== "choices",
+    ([key, f]) =>
+      f.type !== "blocks" &&
+      f.type !== "choices" &&
+      !(block.do === "variable" && key === "to" && block.op === "reset") &&
+      !(
+        variable &&
+        key === "who" &&
+        !block.who &&
+        (variable.scope === "table" || zone.see === "self")
+      ),
   );
   // With somebody else taking part, whose doing it is comes first.
   const plainly = ([key, f]: (typeof fields)[number]) =>
     !f.optional ||
     block[key] !== undefined ||
     key === "count" ||
+    (block.do === "variable" && key === "to") ||
     (key === "who" && f.type === "who" && names.includes("actor"));
   const [shown, hidden] = [
     fields.filter(plainly),
@@ -1489,8 +1506,31 @@ function BlockSettings({
       hint={f.hint}
       path={`${path}.${key}`}
     >
+      {variable?.type === "bool" && key === "to" && (
+        <div className="mk-goto">
+          {[true, false].map((value) => (
+            <button
+              type="button"
+              key={String(value)}
+              aria-pressed={block.to === value}
+              onClick={() => set(path + ".to", value)}
+            >
+              {value ? "设为是" : "设为否"}
+            </button>
+          ))}
+        </div>
+      )}
       <BlockField
-        def={f}
+        def={
+          variable?.type === "bool" && key === "op"
+            ? {
+                ...f,
+                options: f.options?.filter(
+                  ([op]) => op === "set" || op === "reset",
+                ),
+              }
+            : f
+        }
         name={key}
         names={names}
         value={block[key]}
@@ -1499,7 +1539,14 @@ function BlockSettings({
             ? speaking(voiceAt(def, path), () => questionWords(def, block))
             : undefined
         }
-        onChange={(v) => set(`${path}.${key}`, v)}
+        onChange={(v) => {
+          if (block.do === "variable" && key === "op" && v === "reset") {
+            const { to: _, ...rest } = block;
+            set(path, { ...rest, op: v });
+            return;
+          }
+          set(`${path}.${key}`, v);
+        }}
       />
     </Row>
   );

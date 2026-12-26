@@ -10,7 +10,11 @@ import { adopt } from "./model.ts";
 import type { SkillData } from "./skills.ts";
 
 type Files = { images: Record<string, string>; sounds: Record<string, string> };
+import { resolveVariables } from "./variable-clip.ts";
+import type { Preset } from "./mechanisms.ts";
 export type BlockClip = {
+  /** Optional editing defaults for the palette, with playable blocks for older versions. */
+  mechanism?: Preset;
   kind: "blocks";
   blocks: Block[];
   sounds: Record<string, string>;
@@ -192,7 +196,8 @@ export function placeCards(pack: CardPack, clip: CardClip): CardPack {
   return { ...next, cards };
 }
 /** The blocks ready for a card, with what the card and pack still lack. */
-export function placeBlocks(pack: CardPack, def: ModuleDef, clip: BlockClip) {
+export function placeBlocks(pack: CardPack, def: ModuleDef, raw: BlockClip) {
+  const clip = resolveVariables(def, raw);
   const sounds = merge(pack.sounds ?? {}, clip.sounds, 16);
   const card = { ...def };
   const brought: string[] = [];

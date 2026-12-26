@@ -118,6 +118,7 @@ export function VersionWindow({
               <small>
                 {v.at ? when(v.at) : "其他人开房用的就是它"} ·{" "}
                 {v.pack.cards.length} 项
+                {!!v.tests?.length && ` · ${v.tests.length} 个测试`}
               </small>
             </button>
           ))}
@@ -150,8 +151,10 @@ export function VersionWindow({
               )}
             </div>
             <p>
-              从「{chosen.name}」到现在：{summary(changes) || "一样"}。
+              从「{chosen.name}」到现在：{summary(changes) || "卡包内容一样"}。
               {changes.length > 0 && "回去以前，会先把现在的样子记下来。"}
+              {!!chosen.at &&
+                "回到旧版会保留现在的测试。要带上当时的测试，请另开一份草稿。"}
             </p>
             {changes.length > 0 && (
               <ChangeList
@@ -170,7 +173,7 @@ export function VersionWindow({
   );
 }
 
-/** Asked only when the workshop holds a pack of the same name from elsewhere. */
+/** Show what will be replaced, including updates from this draft. */
 export function PublishWindow({
   old,
   next,
@@ -195,8 +198,8 @@ export function PublishWindow({
       <div className="mk-setup-body">
         <p>
           工坊里的「{old.name}」{old.author ? `（作者 ${old.author}）` : ""}
-          不是从这份草稿放进去的。换掉以后，就变成这样：
-          {summary(changes) || "内容一样"}。
+          将被替换，{summary(changes) || "卡包内容有变化"}
+          。保留启用状态、收藏和预设。
         </p>
         <div className="mk-bar">
           <button type="button" className="mk-red" onClick={onSwap}>

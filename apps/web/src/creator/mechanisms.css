@@ -1,0 +1,58 @@
+.modal.mk-window.mk-recipe {
+  width: min(560px, 94vw);
+}
+.mk-recipe .mk-setup-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mk-recipe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
+  gap: 10px;
+}
+.mk-recipe label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.mk-recipe :is(select, input) {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.mk-recipe pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 23vh;
+  overflow: auto;
+}
+.mk-recipe .mk-card-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.mk-recipe ol {
+  padding-left: 22px;
+  margin: 6px 0;
+}
+.mk-recipe summary {
+  cursor: pointer;
+  color: var(--mk-red);
+}
+.mk-recipe-save {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mk-recipe-save input {
+  flex: 1 1 140px;
+}
+.mk-suggest {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.mk-window .mk-pick-list .mk-suggest button {
+  flex: 0 1 auto;
+  border-left: 0;
+}

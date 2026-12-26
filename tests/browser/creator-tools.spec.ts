@@ -350,6 +350,34 @@ test("查找替换、表格、CSV、卡片排序、快捷键一览", async ({ pa
   expect(errors).toEqual([]);
 });
 
+test("同一份草稿再次发布，内容不变直接沿用，有改动时也能取消", async ({
+  page,
+}) => {
+  await openCreator(page);
+  await newPack(page);
+  const publish = page.getByRole("button", { name: "放进工坊" });
+  const library = () =>
+    page.evaluate(() => localStorage.getItem("nomad:diy:1"));
+  await publish.click();
+  await expect(status(page)).toContainText("已放进工坊并启用");
+  await saved(page);
+  const before = await library();
+  await publish.click();
+  await expect(status(page)).toContainText("内容和工坊里的一样");
+  await page.getByLabel("名字", { exact: true }).fill("改过的角色");
+  await publish.click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "工坊里已经有同名的卡包",
+  );
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(await library()).toEqual(before);
+  await publish.click();
+  await page.getByRole("button", { name: "换掉它" }).click();
+  await expect(status(page)).toContainText("换掉了旧的");
+  expect(await library()).not.toEqual(before);
+});
+
 test("别的卡包里的卡：从草稿拿、复制粘贴、拖文件；工坊同名先问；卡图；接着试玩", async ({
   page,
 }, info) => {

@@ -3,6 +3,7 @@
  * `filter(others, p => p.city)`. They are read into a tree and worked out
  * here; nothing in a pack is ever run as program code.
  */
+import { comparison } from "./trace.ts";
 export type Ast =
   | ["lit", unknown]
   | ["id", string]
@@ -360,6 +361,8 @@ export function evaluate<Env extends { fuel: Fuel }>(
         if (op === "&&") return a && run(node[3], vars);
         if (op === "||") return a || run(node[3], vars);
         const b = run(node[3], vars);
+        if (["==", "!=", "<", "<=", ">", ">=", "in"].includes(op))
+          comparison(a, op, b);
         switch (op) {
           case "+":
             if (Array.isArray(a)) return a.concat(b);

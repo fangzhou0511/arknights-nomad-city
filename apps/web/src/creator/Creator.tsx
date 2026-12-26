@@ -25,7 +25,7 @@ import { gameAudio } from "../audio.ts";
 import { shelf, usePack } from "../card-packs.ts";
 import { ErrorBoundary } from "../components/ErrorBoundary.tsx";
 import { Modal } from "../components/Modal.tsx";
-import { cardPackOf, installCardPack, library } from "../diy.ts";
+import { cardPackOf, planInstall, library } from "../diy.ts";
 import { assetUrl } from "../resource-media.ts";
 import { AddWindow } from "./AddWindow.tsx";
 import { AiWindow } from "./AiWindow.tsx";
@@ -135,6 +135,8 @@ import {
 import { saveFile } from "./save-file.ts";
 import { Shelf, useDrop } from "./Shelf.tsx";
 import { TableWindow } from "./TableWindow.tsx";
+import { useDraftSave } from "./useDraftSave.ts";
+import { advice as logicAdvice, sourcePath } from "./inspector.ts";
 import { keepVersion } from "./versions.ts";
 import { nameCompanies, nameGoods, nameParts, plain } from "./words.ts";
 import "../workshop.css";
@@ -236,14 +238,21 @@ function Desk({
   /** The window that tells an AI what to change. */
   const [telling, setTelling] = useState(false);
   const [about, setAbout] = useState(false);
-  const [playing, setPlaying] = useState<{ def: ModuleDef; hash: string }>();
+  const [playing, setPlaying] = useState<{
+    def: ModuleDef;
+    hash: string;
+    source: ModuleDef;
+  }>();
   const [status, setStatus] = useState("");
   const [offer, setOffer] = useState<{ label: string; run: () => void }>();
-  const [saved, setSaved] = useState(true);
   const [tool, setTool] = useState<
     "versions" | "find" | "table" | "keys" | null
   >(null);
-  const [same, setSame] = useState<{ old: CardPack; next: CardPack }>();
+  const [same, setSame] = useState<{
+    old: CardPack;
+    next: CardPack;
+    plan: ReturnType<typeof planInstall>;
+  }>();
   const [brought, setBrought] = useState<Brought[]>([]);
   const [asking, setAsking] = useState<Question | null>(null);
   const [menu, openMenu] = useMenu();
@@ -259,8 +268,6 @@ function Desk({
   const def = pack.cards[chosen] as ModuleDef | undefined;
   const base = `cards.${chosen}`;
 
-  const keep = useRef({ pack, tests, released, ai });
-  keep.current = { pack, tests, released, ai };
   useEffect(() => {
     steps.set(draft.id, { past, future });
     // Pictures make many steps heavy; only the last few drafts keep theirs.
@@ -288,60 +295,30 @@ function Desk({
     seen.current = { pack, tests };
     changedAt.current = Date.now();
   }
+  const snapshot = useMemo(
+    () => ({
+      id: draft.id,
+      pack,
+      tests,
+      released,
+      ai,
+      updated: changedAt.current,
+    }),
+    [draft.id, pack, tests, released, ai],
+  );
+  const keep = useRef(snapshot);
+  keep.current = snapshot;
+  const { saveStatus, store, leave } = useDraftSave(keep);
   const version = (name: string, auto = false, what = keep.current) =>
     what.pack.cards.length
       ? keepVersion(draft.id, name, what.pack, what.tests, auto)
       : Promise.resolve(false);
-  const store = () => {
-    const what = keep.current;
-    return (
-      shelf
-        .put("drafts", draft.id, {
-          id: draft.id,
-          ...what,
-          updated: changedAt.current,
-        } satisfies Draft)
-        // Something newer may have come up while this was being written.
-        .then(() => {
-          const now = keep.current;
-          if (
-            now.pack === what.pack &&
-            now.tests === what.tests &&
-            now.released === what.released &&
-            now.ai === what.ai
-          )
-            setSaved(true);
-        })
-        .catch(() => setStatus("草稿没有存下来，请先导出"))
-    );
-  };
-  const touched =
-    pack !== draft.pack ||
-    tests !== (draft.tests ?? tests) ||
-    released !== draft.released ||
-    ai !== draft.ai;
-  useEffect(() => {
-    if (!touched) return;
-    setSaved(false);
-    const timer = setTimeout(store, 500);
-    return () => clearTimeout(timer);
-  }, [pack, tests, released, ai]);
-  const leaving = useRef(touched);
-  leaving.current = touched && !saved;
-  useEffect(() => {
-    const now = () => void (leaving.current && store());
-    window.addEventListener("pagehide", now);
-    return () => {
-      window.removeEventListener("pagehide", now);
-      now();
-    };
-  }, []);
 
   function edit(wanted: CardPack, path: string, quiet = false) {
     const next = keepNames(pack, wanted);
     if (quiet) return setPack(next);
     const at = Date.now();
-    if (at - lastKept.current > TEN_MINUTES) {
+    if (pack.cards.length && at - lastKept.current > TEN_MINUTES) {
       // The state before this change, to come back to.
       void version(lastKept.current ? "自动记的" : "打开时的样子", true).catch(
         () => {},
@@ -553,7 +530,7 @@ function Desk({
     };
   });
   async function keepNow() {
-    await store();
+    if (!(await store())) return;
     const done = await version("自己记的").catch(() => null);
     tell(
       done === null
@@ -747,29 +724,27 @@ function Desk({
     const ready = await finished({ ...pack, cards: [def] });
     if (!ready) return;
     const hash = usePack(ready);
-    setPlaying({ def: ready.cards[0], hash });
+    setPlaying({ def: ready.cards[0], hash, source: def });
     onTable(true);
   }
-  /** `swap`: the pack of that name may go, whoever made it. */
-  async function toWorkshop(swap = false) {
-    const next = await finished();
+  async function toWorkshop(approved?: typeof same) {
+    const next = approved?.next ?? (await finished());
     if (!next) return;
-    const hash = packHash(next);
-    const known = library().find((p) => p.name === next.name.trim());
-    const old = known && cardPackOf(known);
-    const oldHash = known && packsOf(known.cards)[0];
-    if (old && !swap && oldHash !== hash && oldHash !== released?.hash)
-      return setSame({ old, next });
     setSame(undefined);
     try {
-      await installCardPack(next);
-      setReleased({ hash, at: Date.now() });
+      const plan = approved?.plan ?? planInstall([next]);
+      const old = plan.updates[0]?.old;
+      if (old && !approved) return setSame({ old, next, plan });
+      await plan.commit();
+      setReleased({ hash: packHash(next), at: Date.now() });
       void version("放进工坊").catch(() => {});
       const what = old ? summary(comparePacks(old, next)) : "";
       tell(
         old
           ? `已放进工坊，换掉了旧的${what && `：${what}`}`
-          : "已放进工坊并启用，回首页创建房间就能用",
+          : plan.existing.length
+            ? "已放进工坊，内容和工坊里的一样"
+            : "已放进工坊并启用，回首页创建房间就能用",
       );
     } catch (e) {
       tell(e instanceof Error ? e.message : "放不进工坊");
@@ -809,6 +784,8 @@ function Desk({
       tell("有一张图画不出来，拼版没有存");
     }
   }
+  const exportDraft = () =>
+    tell(saveFile(`${pack.name}-草稿.json`, draftFile([{ pack, tests }])));
   const exports = (): MenuItem[] => [
     {
       label: "卡包",
@@ -823,8 +800,7 @@ function Desk({
     {
       label: "草稿",
       hint: "没改完也能存，带着测试和备注，换台设备接着改",
-      run: () =>
-        tell(saveFile(`${pack.name}-草稿.json`, draftFile([{ pack, tests }]))),
+      run: exportDraft,
     },
     {
       label: "卡图",
@@ -908,6 +884,14 @@ function Desk({
         >
           <Bench
             {...playing}
+            draftId={draft.id}
+            onLocate={(path) => {
+              const where = def === playing.source && sourcePath(def, path);
+              setPlaying(undefined);
+              onTable(false);
+              if (where) goTo(base + "." + where);
+              else tell("原积木已变化，请重新试玩");
+            }}
             memory={`${draft.id}/${playing.def.id}`}
             onTried={(what) => lastTry.set(draft.id, what)}
             onAi={
@@ -996,7 +980,7 @@ function Desk({
   return (
     <main className={`mk mk-desk ${over ? "mk-over" : ""}`} {...dropping}>
       <header>
-        <button type="button" onClick={onClose}>
+        <button type="button" onClick={() => void leave(onClose)}>
           ← <span>草稿</span>
         </button>
         <button
@@ -1006,7 +990,7 @@ function Desk({
           title="改卡包的名字和说明"
         >
           <b>{pack.name}</b>
-          <small>{saved ? "已保存" : "保存中…"} ✎</small>
+          <small>{saveStatus} ✎</small>
         </button>
         <span role="status">
           {status}
@@ -1070,7 +1054,17 @@ function Desk({
           ▶ 试玩
         </button>
       </header>
-      {clash ? (
+      {saveStatus === "保存失败" ? (
+        <div className="mk-strip" role="alert">
+          <span>草稿没有存下来，改动还在这个页面。</span>
+          <button type="button" onClick={() => void store()}>
+            重试保存
+          </button>
+          <button type="button" onClick={exportDraft}>
+            导出草稿
+          </button>
+        </div>
+      ) : clash ? (
         <div className="mk-strip" role="alert">
           <span>
             {clash.by === "ai" ? "AI " : "另一个窗口"}和你都改了这份卡包
@@ -1424,7 +1418,7 @@ function Desk({
               </div>
             ) : notes ? (
               <div className="mk-forms">
-                <Notes go={go} />
+                <Notes go={go} onLocate={(path) => goTo(base + "." + path)} />
               </div>
             ) : (
               <div className={`mk-one ${pane && roomy ? "two" : ""}`}>
@@ -1633,7 +1627,7 @@ function Desk({
             };
             shelf
               .put("drafts", copy.id, copy)
-              .then(() => onOpen(copy))
+              .then(() => leave(() => onOpen(copy)))
               .catch(() => tell("另一份草稿没有存下来"));
           }}
           onClose={() => setTool(null)}
@@ -1641,8 +1635,9 @@ function Desk({
       )}
       {same && (
         <PublishWindow
-          {...same}
-          onSwap={() => void toWorkshop(true)}
+          old={same.old}
+          next={same.next}
+          onSwap={() => void toWorkshop(same)}
           onRename={() => {
             setSame(undefined);
             setAbout(true);
@@ -1694,7 +1689,11 @@ function Desk({
                 onChange={(next) => edit(next, "sounds")}
               />
             )}
-            <button type="button" className="mk-link" onClick={onLeave}>
+            <button
+              type="button"
+              className="mk-link"
+              onClick={() => void leave(onLeave)}
+            >
               离开创作台，回到首页
             </button>
           </div>
@@ -2071,7 +2070,17 @@ function CheckWindow({
   useEffect(() => {
     let here = true;
     void adviceFor(pack)
-      .then((list) => here && setAdvice(list))
+      .then(
+        (list) =>
+          here &&
+          setAdvice([
+            ...logicAdvice(pack.cards).map((p) => ({
+              ...p,
+              name: placeWords(pack, p.at),
+            })),
+            ...list,
+          ]),
+      )
       .catch(() => {});
     return () => void (here = false);
   }, [pack]);

@@ -1539,8 +1539,12 @@ export function BlockField({
       const known =
         field.label === "哪一段"
           ? Object.keys(def.parts ?? {})
-          : field.label === "哪个记录"
-            ? Object.keys(def.zones ?? {})
+          : field.label === "哪个记录" || field.label === "哪个变量"
+            ? Object.keys(def.zones ?? {}).filter(
+                (name) =>
+                  !!def.zones?.[name]?.variable ===
+                  (field.label === "哪个变量"),
+              )
             : null;
       if (!known)
         return (
@@ -1559,13 +1563,21 @@ export function BlockField({
         >
           <option value="">（没有选）</option>
           {known.map((v) => (
-            <option key={v}>{v}</option>
+            <option key={v} value={v}>
+              {field.label === "哪个变量" && def.zones?.[v]?.label
+                ? def.zones[v].label + " · " + v
+                : v}
+            </option>
           ))}
         </select>
       ) : (
         <small>
           先到「记录和段落」里
-          {field.label === "哪一段" ? "写一段" : "加一个记录"}
+          {field.label === "哪一段"
+            ? "写一段"
+            : field.label === "哪个变量"
+              ? "加一个变量"
+              : "加一个记录"}
         </small>
       );
     }

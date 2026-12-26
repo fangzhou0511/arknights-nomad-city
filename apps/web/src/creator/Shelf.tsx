@@ -17,6 +17,7 @@ import {
   draftFile,
   fileDate,
   looseDraft,
+  MAX_BACKUP_BYTES,
   readBrought,
   type Reading,
 } from "./draft-file.ts";
@@ -25,7 +26,12 @@ import { MapPicture } from "./MapEditor.tsx";
 import { emptyPack, newId, packSize, type Draft } from "./model.ts";
 import { withFaces, withoutDrawn } from "./pictures.ts";
 import { saveFile } from "./save-file.ts";
-import { dropVersions } from "./versions.ts";
+import {
+  dropVersions,
+  historyOf,
+  restoreHistory,
+  type DraftHistory,
+} from "./versions.ts";
 
 type Binned = Draft & { gone: number };
 const DAY = 24 * 60 * 60 * 1000;
@@ -119,6 +125,8 @@ export function Shelf({
   const [bin, setBin] = useState<Binned[]>([]);
   const [showBin, setShowBin] = useState(false);
   const [status, setStatus] = useState("");
+  const [history, setHistory] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState<"time" | "name">("time");
   const [asking, setAsking] = useState<Question | null>(null);
@@ -176,10 +184,46 @@ export function Shelf({
   });
   const put = (draft: Draft) => shelf.put("drafts", draft.id, draft);
 
+  async function backup() {
+    if (!drafts?.length || saving) return;
+    setSaving(true);
+    setStatus("正在整理草稿…");
+    try {
+      await favourites.load();
+      const all = [];
+      for (const { id, pack, tests } of drafts)
+        all.push({
+          pack,
+          tests,
+          history: history ? await historyOf(id) : undefined,
+        });
+      const data = draftFile(all, favourites.get());
+      if (new Blob([data]).size > MAX_BACKUP_BYTES)
+        throw Error(
+          "备份超过 200 MB，未生成文件。请取消勾选历史版本或逐份存成文件",
+        );
+      setStatus(
+        saveFile(
+          `创作台备份${history ? "-含历史版本" : ""}-${fileDate()}.json`,
+          data,
+        ),
+      );
+    } catch (e) {
+      fail(
+        e instanceof RangeError
+          ? Error("备份太大，未生成文件。请逐份存成文件")
+          : e,
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
   /** One pack opens at once; more of them are put on the shelf. */
   async function bring(texts: { name: string; text: () => Promise<string> }[]) {
     const wrong: string[] = [];
     const made: Draft[] = [];
+    const histories = new Map<string, DraftHistory>();
     let blocks = 0;
     for (const item of texts)
       try {
@@ -197,8 +241,11 @@ export function Shelf({
           continue;
         }
         wrong.push(...got.wrong);
-        for (const { pack, tests } of got.packs)
-          made.push(fresh(pack, tests.length ? { tests } : {}));
+        for (const { pack, tests, history } of got.packs) {
+          const draft = fresh(pack, tests.length ? { tests } : {});
+          made.push(draft);
+          if (history) histories.set(draft.id, history);
+        }
         if (got.clip?.kind === "cards")
           made.push(fresh(placeCards(emptyPack(), got.clip)));
         else if (got.clip) {
@@ -211,17 +258,32 @@ export function Shelf({
           `${item.name}：${e instanceof Error ? e.message : "打不开"}`,
         );
       }
-    try {
-      for (const draft of made) await put(draft);
-    } catch {
-      wrong.push("地方不够，有几份没有存下来");
+    let count = 0;
+    let versions = 0;
+    for (const draft of made) {
+      const past = histories.get(draft.id);
+      try {
+        if (past?.versions.length) await restoreHistory(draft.id, past);
+        try {
+          await put(draft);
+        } catch (e) {
+          if (past?.versions.length) await dropVersions(draft.id);
+          throw e;
+        }
+        count++;
+        versions += past?.versions.length ?? 0;
+      } catch {
+        wrong.push(`「${draft.pack.name}」没有存下来，请检查浏览器空间后重试`);
+      }
     }
-    if (made.length === 1 && !wrong.length && !blocks) return onOpen(made[0]);
+    if (count === 1 && !histories.size && !wrong.length && !blocks)
+      return onOpen(made[0]);
     await load();
     if (made.length || wrong.length || blocks)
       setStatus(
         [
-          made.length && `放进来 ${made.length} 份草稿`,
+          count && `放进来 ${count} 份草稿`,
+          versions && `恢复了 ${versions} 个历史版本`,
           blocks && `${blocks} 个自己存的组合`,
           ...wrong,
         ]
@@ -231,7 +293,13 @@ export function Shelf({
   }
   const files = (list: Iterable<File>) =>
     void bring(
-      [...list].map((f) => ({ name: f.name, text: () => f.text() })),
+      [...list].map((f) => ({
+        name: f.name,
+        text: async () => {
+          if (f.size > MAX_BACKUP_BYTES) throw Error("文件太大，最多 200 MB");
+          return f.text();
+        },
+      })),
     ).catch(fail);
   const [over, dropping] = useDrop(files);
   useEffect(() => {
@@ -325,20 +393,23 @@ export function Shelf({
           <small>
             卡包、草稿和备份都能打开，一次可以选好几个，也可以直接拖进来。
           </small>
+          <label className="mk-tick">
+            <input
+              type="checkbox"
+              checked={history}
+              disabled={saving}
+              onChange={(e) => setHistory(e.target.checked)}
+            />
+            备份时带上历史版本
+          </label>
           <button
             type="button"
-            disabled={!drafts?.length}
-            onClick={() =>
-              setStatus(
-                saveFile(
-                  `创作台备份-${fileDate()}.json`,
-                  draftFile(drafts!, favourites.get()),
-                ),
-              )
-            }
+            disabled={!drafts?.length || saving}
+            onClick={() => void backup()}
           >
             备份全部草稿
           </button>
+          <small>含测试和收藏。打开备份会新建草稿，原稿保留。</small>
           <p role="status">{status}</p>
           <ol>
             <li>选一种卡，从空白、示例或官方卡开始。</li>

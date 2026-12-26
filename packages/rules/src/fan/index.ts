@@ -1,4 +1,5 @@
 /** Shared hooks for modules in registry.ts. Only selected modules join a game. */
+import { readVariable } from "../mods/variables.ts";
 import { FAN_MODULES } from "./registry.ts";
 import type {
   Facility,
@@ -497,10 +498,20 @@ export function fanApiFor(s: GameState): FanApi {
   return runtime(s);
 }
 
+/** An extra stage can interrupt and then return to the same printed phase. */
+export function clearPhaseVariables(s: GameState) {
+  for (const p of s.players)
+    for (const [id, notes] of Object.entries(p.fanState ?? {})) {
+      const zones = modules.get(id)?.zones;
+      for (const name of Object.keys(notes))
+        if (zones?.[name]?.variable?.life === "phase") delete notes[name];
+    }
+}
 /** What `viewer` may see of the notes card packs keep on a player. */
 export function fanStateView(
   p: Pick<Player, "id" | "fanState">,
   viewer: string,
+  state?: GameState,
 ): Pick<Player, "fanState"> {
   if (!p.fanState) return {};
   return {
@@ -508,12 +519,16 @@ export function fanStateView(
       Object.entries(p.fanState).map(([id, notes]) => [
         id,
         Object.fromEntries(
-          Object.entries(notes).map(([name, value]) => [
-            name,
-            modules.get(id)?.zones?.[name]?.see === "self" && p.id !== viewer
-              ? { hidden: Array.isArray(value) ? value.length : 1 }
-              : value,
-          ]),
+          Object.entries(notes).flatMap(([name, value]) => {
+            const zone = modules.get(id)?.zones?.[name];
+            if (zone?.see === "self" && p.id !== viewer)
+              return zone.variable
+                ? []
+                : [[name, { hidden: Array.isArray(value) ? value.length : 1 }]];
+            return [
+              [name, zone?.variable ? readVariable(state, zone, value) : value],
+            ];
+          }),
         ),
       ]),
     ),
@@ -537,7 +552,11 @@ export function fanNotes(p: { fanState?: Player["fanState"] }) {
     );
     const zones = Object.entries(module?.zones ?? {});
     const kept = zones.flatMap(([name, zone]) => {
-      const value = notes[name];
+      const raw = notes[name];
+      const value =
+        zone.variable && raw && typeof raw === "object" && "value" in raw
+          ? raw.value
+          : raw;
       if (!zone.label || value === undefined || value === null) return [];
       const hidden =
         typeof value === "object" && !Array.isArray(value) && "hidden" in value;
@@ -547,14 +566,20 @@ export function fanNotes(p: { fanState?: Player["fanState"] }) {
           ? `${value.length}`
           : value === true
             ? "是"
-            : String(value);
+            : value === false
+              ? "否"
+              : String(value);
       const nothing =
-        value === false || (Array.isArray(value) && !value.length);
+        (!zone.variable && value === false) ||
+        (Array.isArray(value) && !value.length);
       return nothing
         ? []
         : [
             {
-              label: zone.label,
+              label:
+                zone.variable?.scope === "table"
+                  ? "全桌 · " + zone.label
+                  : zone.label,
               value: text,
               note: zone.note ?? "",
               items: Array.isArray(value) ? (value as unknown[]) : [],

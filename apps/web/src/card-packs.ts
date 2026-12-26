@@ -78,11 +78,44 @@ export async function loadMyPacks() {
     }
   }
 }
-export async function keepPack(pack: CardPack) {
-  const hash = packHash(pack);
-  await shelf.put("packs", hash, pack);
-  mine.add(usePack(pack));
-  return hash;
+/** The catalogue lives in localStorage. Publish it only after all the
+ * bodies are durable, and only claim ownership after both writes succeed. */
+export async function storePacks<T>(
+  packs: Map<string, CardPack>,
+  publish: () => T,
+  inUse: () => Set<string>,
+) {
+  if (!packs.size) return publish();
+  const db = await open();
+  const added: string[] = [];
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("packs", "readwrite");
+    const store = tx.objectStore("packs");
+    const keys = store.getAllKeys();
+    keys.onsuccess = () => {
+      try {
+        for (const [hash, pack] of packs) {
+          if (keys.result.includes(hash)) continue;
+          store.add(pack, hash);
+          added.push(hash);
+        }
+      } catch {
+        tx.abort();
+      }
+    };
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(Error("卡包没有存下来，请检查浏览器存储空间"));
+  });
+  try {
+    const result = publish();
+    for (const hash of packs.keys()) mine.add(hash);
+    return result;
+  } catch (error) {
+    const used = inUse();
+    for (const hash of added)
+      if (!used.has(hash)) await shelf.drop("packs", hash).catch(() => {});
+    throw error;
+  }
 }
 export async function forgetPack(hash: string) {
   await shelf.drop("packs", hash);

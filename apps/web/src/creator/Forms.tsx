@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Variables } from "./Variables.tsx";
 import { ask } from "../components/Ask.tsx";
 import type { Block } from "../../../../packages/rules/src/mods/blocks.ts";
 import type {
@@ -1136,13 +1137,19 @@ const startType = (v: unknown) =>
             ? "keep"
             : "num";
 /** Things a card remembers, formulas with a name, and pieces to use again. */
-export function Notes({ go }: { go: (slot: string) => void }) {
+export function Notes({
+  go,
+  onLocate,
+}: {
+  go: (slot: string) => void;
+  onLocate: (path: string) => void;
+}) {
   const { def, set } = useEditing();
   const f = useField();
   const [zone, setZone] = useState("");
   const [formula, setFormula] = useState("");
   const [part, setPart] = useState("");
-  const zones = Object.entries(def.zones ?? {});
+  const zones = Object.entries(def.zones ?? {}).filter(([, z]) => !z?.variable);
   const free = (name: string, table?: object) =>
     /^[^.\s'"]{1,24}$/.test(name) && !Object.hasOwn(table ?? {}, name);
   const drop = async (table: "zones" | "formulas" | "parts", name: string) => {
@@ -1160,6 +1167,9 @@ export function Notes({ go }: { go: (slot: string) => void }) {
   };
   return (
     <>
+      <Section title="变量" hint="有上下限的整数、开关，可按玩家或全桌记录">
+        <Variables onLocate={onLocate} />
+      </Section>
       <Section title="记录" hint="这张卡自己记住的数或东西，每名玩家各有一份">
         {zones.map(([name, z]) => {
           const base = `zones.${name}`;

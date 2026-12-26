@@ -1,0 +1,67 @@
+.wm-review {
+  flex: 0 1 auto;
+  max-height: 30vh;
+  overflow: auto;
+  padding: 6px 10px;
+  color: #702c1b;
+  background: #ffecd1;
+  border-left: 4px solid #b04d31;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.wm-review summary,
+.wm-pack-info summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.wm-review p,
+.wm-pack-info p {
+  margin: 6px 0;
+  line-height: 1.55;
+}
+.wm-share,
+.wm-sheet > .wm-presets {
+  overflow: auto;
+}
+.wm-sheet .wm-share label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+}
+.wm-share input[type="checkbox"] {
+  flex: none;
+  accent-color: #953827;
+  width: 20px;
+  height: 20px;
+}
+.wm-pack-info {
+  grid-column: 1/-1;
+  overflow-wrap: anywhere;
+  padding: 10px 14px;
+  border-top: 1px solid #d5bd8c70;
+  background: #151c194d;
+}
+.wm-pack-info button {
+  margin: 6px 8px 0 0;
+  border: 1px solid #be9b63;
+  background: #ead6b4;
+  color: #3e2b15;
+  padding: 7px 10px;
+}
+.wm-pack-info details {
+  margin: 8px 0;
+}
+.wm-pack-info summary {
+  color: #ffd999;
+}
+.wm-sheet .wm-presets > div {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wm-sheet .wm-presets > div > span {
+  min-width: min(160px, 100%);
+}
+.wm-detail figure details {
+  cursor: pointer;
+}

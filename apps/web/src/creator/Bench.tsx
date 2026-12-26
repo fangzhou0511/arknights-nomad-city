@@ -17,6 +17,13 @@ import type {
   GameState,
 } from "../../../../packages/rules/src/types.ts";
 import type { ModuleDef } from "../../../../packages/rules/src/mods/compile.ts";
+import {
+  observing,
+  choiceTrace,
+  type Entry,
+} from "../../../../packages/rules/src/mods/trace.ts";
+import { BLOCKS } from "../../../../packages/rules/src/mods/blocks.ts";
+import { Comparison } from "./Comparison.tsx";
 import GameRoom from "../GameRoom.tsx";
 import type { RoomView } from "../network.ts";
 import { Modal } from "../components/Modal.tsx";
@@ -41,7 +48,7 @@ const SELF = "@pack@";
 /** The table a card was last tried at, to go on there after a change. */
 const lastTime = new Map<string, { setup: Setup; moves: SavedTest["moves"] }>();
 type Trail = { before: Trail; id: string; command: Command } | null;
-type Step = { game: GameState; seat: string; trail: Trail };
+type Step = { trace?: Entry[]; game: GameState; seat: string; trail: Trail };
 const movesOf = (trail: Trail) => {
   const out: SavedTest["moves"] = [];
   for (let t = trail; t; t = t.before)
@@ -61,7 +68,9 @@ export function Bench({
   def,
   hash,
   memory,
+  draftId,
   phone,
+  onLocate,
   onExit,
   onTest,
   onTried,
@@ -71,12 +80,14 @@ export function Bench({
   hash: string;
   /** What this card is remembered by between two tries. */
   memory: string;
+  draftId: string;
   phone: boolean;
   onTest: (test: SavedTest) => void;
   /** What came of it, told anew after every step. */
   onTried: (what: LastTry) => void;
   /** Leaves the table to tell an AI what to change. */
   onAi?: () => void;
+  onLocate: (path: string) => void;
   onExit: () => void;
 }) {
   const [before] = useState(() => lastTime.get(memory));
@@ -86,6 +97,8 @@ export function Bench({
   const [error, setError] = useState("");
   const [open, setOpen] = useState(!phone);
   const [asking, setAsking] = useState(false);
+  const [reading, read] = useState(false);
+  const [filter, show] = useState("全部");
   const [testing, setTesting] = useState(false);
   const [auto, setAuto] = useState(true);
   const [kept, setKept] = useState(false);
@@ -96,12 +109,15 @@ export function Bench({
   function begin(next: Setup) {
     troubles.current.clear();
     try {
+      const trace: Entry[] = [];
       const game = listening(
-        () => createBench(def, hash, next),
+        () => observing(trace, () => createBench(def, hash, next)),
         troubles.current,
       );
       start.current = game.log.length;
-      setStack([{ game, seat: game.players[game.active].id, trail: null }]);
+      setStack([
+        { trace, game, seat: game.players[game.active].id, trail: null },
+      ]);
       setKept(false);
       setError("");
     } catch (e) {
@@ -143,15 +159,19 @@ export function Bench({
     ) as SavedTest["moves"];
     try {
       const steps: Step[] = [];
-      let game = createBench(def, hash, setup);
+      const initial: Entry[] = [];
+      let game = observing(initial, () => createBench(def, hash, setup));
       let trail: Trail = null;
       const seat = game.players[game.active].id;
-      steps.push({ game, seat, trail });
+      steps.push({ game, seat, trail, trace: initial });
       let stopped = "";
       for (const [i, { id, command }] of all.entries()) {
+        const trace = choiceTrace(
+          game.decision?.options.find((v) => v.id === command.optionId),
+        );
         try {
           game = listening(
-            () => applyCommand(game, id, command),
+            () => observing(trace, () => applyCommand(game, id, command)),
             troubles.current,
           );
         } catch (e) {
@@ -159,7 +179,7 @@ export function Bench({
           break;
         }
         trail = { before: trail, id, command };
-        steps.push({ game, seat, trail });
+        steps.push({ game, seat, trail, trace });
       }
       seatRef.current = steps.at(-1);
       setStack(steps.slice(-300));
@@ -175,11 +195,15 @@ export function Bench({
     const from = seatRef.current;
     if (!from) return false;
     try {
+      const trace = choiceTrace(
+        from.game.decision?.options.find((v) => v.id === command.optionId),
+      );
       const game = listening(
-        () => applyCommand(from.game, id, command),
+        () => observing(trace, () => applyCommand(from.game, id, command)),
         troubles.current,
       );
       const next = {
+        trace,
         game,
         seat: from.seat,
         trail: { before: from.trail, id, command },
@@ -303,6 +327,9 @@ export function Bench({
               自动试玩
             </button>
           </div>
+          <button type="button" className="mk-keep" onClick={() => read(true)}>
+            触发记录
+          </button>
           {!!before?.moves.length && !now?.trail && (
             <button type="button" className="mk-keep" onClick={again}>
               重走上次的 {before.moves.length} 步
@@ -430,6 +457,130 @@ export function Bench({
           </button>
         </main>
       )}
+      {reading && (
+        <Modal
+          title="触发记录"
+          className="dossier-window mk-window mk-check"
+          paged={false}
+          onClose={() => read(false)}
+        >
+          <div className="mk-setup-body">
+            <div className="mk-bench-row">
+              {["全部", "本卡", "未触发", "异常"].map((v) => (
+                <button
+                  type="button"
+                  key={v}
+                  aria-pressed={filter === v}
+                  className={filter === v ? "mk-red" : ""}
+                  onClick={() => show(v)}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+            <p>
+              每步最多显示 200 块。点积木回到编辑器。行动净变化包含其他效果。
+            </p>
+            {stack
+              .slice(-50)
+              .reverse()
+              .map((s, i) => {
+                const rows =
+                  s.trace?.filter(
+                    (v) =>
+                      filter === "全部" ||
+                      (filter === "本卡"
+                        ? v.card === def.name
+                        : filter === "异常"
+                          ? v.failed
+                          : v.skipped),
+                  ) ?? [];
+                const prev = stack[stack.length - i - 2];
+                if (!rows.length && filter !== "全部") return null;
+                return (
+                  <details key={i} open={rows.length > 0 && i < 3}>
+                    <summary>
+                      第 {s.game.round} 回合 ·{" "}
+                      {prev?.game.decision?.options.find(
+                        (v) => v.id === s.trail?.command.optionId,
+                      )?.label ??
+                        (s.trail &&
+                          (
+                            {
+                              role: "使用角色",
+                              special: "特殊行动",
+                              choose: "选择",
+                              ability: "技能",
+                              build: "建设",
+                              declare: "宣告",
+                              pass: "结束行动",
+                            } as Record<string, string>
+                          )[s.trail.command.type]) ??
+                        s.trail?.command.type ??
+                        "开局"}{" "}
+                      · {rows.length} 条{" "}
+                      {prev && change(prev.game, s.game, s.seat)}
+                    </summary>
+                    {!rows.length && (
+                      <p>本步没有进入技能积木，请核对时机和触发对象。</p>
+                    )}
+                    <ul>
+                      {rows.map((v, j) => (
+                        <li key={j}>
+                          <button
+                            type="button"
+                            disabled={v.card !== def.name}
+                            onClick={() => onLocate(v.path)}
+                          >
+                            <b>
+                              {v.actor} · {v.card} ·{" "}
+                              {BLOCKS[v.block]?.label ?? v.block}
+                            </b>
+                            <span>
+                              第 {v.round} 回合 ·{" "}
+                              {(
+                                {
+                                  actions: "行动",
+                                  setup: "准备",
+                                  select: "选牌",
+                                  harvest: "采集",
+                                  cleanup: "收尾",
+                                  finished: "终局",
+                                } as Record<string, string>
+                              )[v.phase] ?? v.phase}{" "}
+                              · {v.path} · {v.comparisons?.join("，")} {v.note}{" "}
+                              {RESOURCES.filter((r) => v.direct?.[r])
+                                .map(
+                                  (r) =>
+                                    RESOURCE_NAMES[r] +
+                                    " " +
+                                    (v.direct![r] > 0 ? "+" : "") +
+                                    v.direct![r],
+                                )
+                                .join("，")}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                );
+              })}
+            {filter !== "全部" &&
+              !stack
+                .slice(-50)
+                .some((s) =>
+                  s.trace?.some((v) =>
+                    filter === "本卡"
+                      ? v.card === def.name
+                      : filter === "异常"
+                        ? v.failed
+                        : v.skipped,
+                  ),
+                ) && <p>没有符合条件的记录。</p>}
+          </div>
+        </Modal>
+      )}
       {asking && (
         <SetupWindow
           def={def}
@@ -443,13 +594,14 @@ export function Bench({
       )}
       {testing && (
         <AutoWindow
+          draftId={draftId}
           def={def}
           hash={hash}
           setup={setup}
           onClose={() => setTesting(false)}
           onSeed={(seed) => {
             setTesting(false);
-            begin({ ...setup, seed });
+            begin({ ...setup, seed, round: 1, rich: false });
           }}
         />
       )}
@@ -591,6 +743,7 @@ function SetupWindow({
 }
 const GAMES = [5, 20, 50] as const;
 function AutoWindow({
+  draftId,
   def,
   hash,
   setup,
@@ -600,10 +753,12 @@ function AutoWindow({
   def: ModuleDef;
   hash: string;
   setup: Setup;
+  draftId: string;
   onSeed: (seed: number) => void;
   onClose: () => void;
 }) {
   const [report, setReport] = useState<Report | null>(null);
+  const [comparing, compare] = useState(false);
   const [goal, setGoal] = useState(0);
   const running = useRef(0);
   useEffect(() => () => void running.current++, []);
@@ -648,107 +803,130 @@ function AutoWindow({
           人机带着{def.kind === "scenario" ? "这个剧本" : "这张卡"}
           打完整局，偶尔随机选一次，用来找出卡住、报错和收益离谱的地方。
         </p>
-        <div className="mk-bench-row">
-          {GAMES.map((n) => (
-            <button
-              type="button"
-              key={n}
-              className="mk-red"
-              disabled={busy}
-              onClick={() => void start(n)}
-            >
-              打 {n} 局
-            </button>
-          ))}
-          {busy && (
-            <button
-              type="button"
-              onClick={() => {
-                running.current++;
-                setGoal(0);
-              }}
-            >
-              停下
-            </button>
-          )}
-        </div>
-        {report && (
-          <div aria-live="polite">
-            <p>
-              <b>
-                打完 {report.finished}
-                {busy ? ` / ${goal}` : ` / ${report.games}`} 局
-              </b>
-              ，共 {report.steps} 步。
-              {!busy &&
-                (report.stuck.length || report.troubles.size
-                  ? "有问题，见下面。"
-                  : "没有卡住，也没有报错。")}
-            </p>
-            {[...report.troubles].map(([text, n]) => (
-              <p key={text} className="mk-bad">
-                {text} ×{n}
-              </p>
-            ))}
-            {report.stuck.map((text) => (
-              <p key={text} className="mk-bad">
-                {text}{" "}
+        <button
+          type="button"
+          className="mk-keep"
+          style={{ minHeight: 34 }}
+          disabled={busy}
+          aria-expanded={comparing}
+          onClick={() => compare(!comparing)}
+        >
+          {comparing ? "返回普通试玩" : "对比历史版本"}
+        </button>
+        {comparing ? (
+          <Comparison
+            draftId={draftId}
+            def={def}
+            hash={hash}
+            setup={setup}
+            onSeed={onSeed}
+          />
+        ) : (
+          <>
+            <div className="mk-bench-row">
+              {GAMES.map((n) => (
                 <button
                   type="button"
-                  className="mk-link"
-                  onClick={() =>
-                    onSeed(Number(/种子 (\d+)/.exec(text)?.[1] ?? 1))
-                  }
+                  key={n}
+                  className="mk-red"
+                  disabled={busy}
+                  onClick={() => void start(n)}
                 >
-                  打开这一局
+                  打 {n} 局
                 </button>
-              </p>
-            ))}
-            {uses.length > 0 ? (
-              <table>
-                <thead>
-                  <tr>
-                    <th>用到</th>
-                    <th>次数</th>
-                    <th>平均每次的变化</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {uses.map((u) => (
-                    <tr key={u.label}>
-                      <td>{u.label}</td>
-                      <td>{u.count}</td>
-                      <td>
-                        {u.measured
-                          ? [
-                              ...RESOURCES.map(
-                                (r) => [RESOURCE_NAMES[r], u.sum[r]] as const,
-                              ),
-                              ["影响力", u.influence] as const,
-                            ]
-                              .map(
-                                ([name, sum]) =>
-                                  [name, sum / u.measured] as const,
-                              )
-                              .filter(([, v]) => Math.abs(v) >= 0.05)
-                              .map(
-                                ([name, v]) =>
-                                  `${name} ${v > 0 ? "+" : ""}${Number(v.toFixed(1))}`,
-                              )
-                              .join("，") || "没有变化"
-                          : "—"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              !busy &&
-              def.kind !== "scenario" && (
-                <p>这几局里没有用到这张卡，多打几局试试。</p>
-              )
+              ))}
+              {busy && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    running.current++;
+                    setGoal(0);
+                  }}
+                >
+                  停下
+                </button>
+              )}
+            </div>
+            {report && (
+              <div aria-live="polite">
+                <p>
+                  <b>
+                    打完 {report.finished}
+                    {busy ? ` / ${goal}` : ` / ${report.games}`} 局
+                  </b>
+                  ，共 {report.steps} 步。
+                  {!busy &&
+                    (report.stuck.length || report.troubles.size
+                      ? "有问题，见下面。"
+                      : "没有卡住，也没有报错。")}
+                </p>
+                {[...report.troubles].map(([text, n]) => (
+                  <p key={text} className="mk-bad">
+                    {text} ×{n}
+                  </p>
+                ))}
+                {report.stuck.map((text) => (
+                  <p key={text} className="mk-bad">
+                    {text}{" "}
+                    <button
+                      type="button"
+                      className="mk-link"
+                      onClick={() =>
+                        onSeed(Number(/种子 (\d+)/.exec(text)?.[1] ?? 1))
+                      }
+                    >
+                      打开这一局
+                    </button>
+                  </p>
+                ))}
+                {uses.length > 0 ? (
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>用到</th>
+                        <th>次数</th>
+                        <th>平均每次的变化</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {uses.map((u) => (
+                        <tr key={u.label}>
+                          <td>{u.label}</td>
+                          <td>{u.count}</td>
+                          <td>
+                            {u.measured
+                              ? [
+                                  ...RESOURCES.map(
+                                    (r) =>
+                                      [RESOURCE_NAMES[r], u.sum[r]] as const,
+                                  ),
+                                  ["影响力", u.influence] as const,
+                                ]
+                                  .map(
+                                    ([name, sum]) =>
+                                      [name, sum / u.measured] as const,
+                                  )
+                                  .filter(([, v]) => Math.abs(v) >= 0.05)
+                                  .map(
+                                    ([name, v]) =>
+                                      `${name} ${v > 0 ? "+" : ""}${Number(v.toFixed(1))}`,
+                                  )
+                                  .join("，") || "没有变化"
+                              : "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  !busy &&
+                  def.kind !== "scenario" && (
+                    <p>这几局里没有用到这张卡，多打几局试试。</p>
+                  )
+                )}
+              </div>
             )}
-          </div>
+          </>
         )}
       </div>
     </Modal>

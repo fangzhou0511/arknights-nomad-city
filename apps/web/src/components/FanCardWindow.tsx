@@ -1,3 +1,4 @@
+import { checkSelection } from "../workshop-check.ts";
 import { library } from "../diy.ts";
 import { useState } from "react";
 import {
@@ -42,6 +43,7 @@ export function FanCardWindow({
   const [category, setCategory] = useState<FanCategory>("entrepreneur");
   const [viewing, setViewing] = useState<FanCard | null>(null);
   const cards = mine().filter((card) => card.category === category);
+  const review = checkSelection([{ name: "", cards: selected }]);
   const current = FAN_CATEGORIES.find((item) => item.id === category)!;
   const ids = cards.map((card) => card.id).filter(fanReady);
   const chosen = ids.filter((id) => selected.includes(id)).length;
@@ -179,6 +181,9 @@ export function FanCardWindow({
             {waiting > 0 && (
               <small>本类有 {waiting} 项未实装，仅可查看牌面。</small>
             )}
+            {review.notes.map((note) => (
+              <small key={note}>{note}</small>
+            ))}
           </p>
           <button type="button" className="primary-button" onClick={onClose}>
             选好了

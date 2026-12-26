@@ -18,6 +18,7 @@ import {
   type ScenarioDef,
 } from "./compile.ts";
 import { formula, PackError, template, walk, type Ast } from "./formula.ts";
+import { variableError, valueError } from "./variables.ts";
 import { FUNCS, LATER, PROPS, VALUES } from "./library.ts";
 
 export const PACK_FORMAT = "nomad-diy/2";
@@ -477,6 +478,41 @@ export function inspect(value: unknown): Problem[] {
         if (!block.name) return;
         if (block.do === "call" && !Object.hasOwn(parts, String(block.name)))
           say(`${here}.name`, `没有叫「${block.name}」的一段`);
+        const zone = zones[String(block.name)];
+        if (block.do === "note" && zone?.variable)
+          say(here, "请用「改变变量」修改变量");
+        if (block.do === "variable") {
+          const v = zone?.variable;
+          if (!v)
+            return say(here + ".name", "没有叫「" + block.name + "」的变量");
+          if (v.scope === "table" && block.who)
+            say(here + ".who", "全桌共用的变量不用选玩家");
+          if (v.type === "bool" && ["add", "sub"].includes(block.op))
+            say(here + ".op", "开关不能增减");
+          if (block.op !== "reset") {
+            if (
+              block.to === undefined ||
+              block.to === null ||
+              String(block.to).trim() === ""
+            )
+              say(here + ".to", "还没有填写变量的值");
+            else
+              attempt(here + ".to", () => {
+                const ast =
+                  typeof block.to === "string"
+                    ? formula(block.to)
+                    : ["lit", block.to];
+                if (ast[0] !== "lit") return;
+                const error =
+                  block.op === "set"
+                    ? valueError(v, ast[1])
+                    : Number.isSafeInteger(ast[1])
+                      ? ""
+                      : "增减变量需要整数";
+                if (error) say(here + ".to", error);
+              });
+          }
+        }
         if (block.do === "note" && !Object.hasOwn(zones, String(block.name)))
           say(`${here}.name`, `没有叫「${block.name}」的记录`);
       });
@@ -970,7 +1006,21 @@ export function inspect(value: unknown): Problem[] {
         "facilities",
         "round",
         "note",
+        "variable",
       ]);
+      if (zone.variable !== undefined) {
+        if (!/^[\p{L}\p{N}_-]{1,24}$/u.test(name))
+          say(at, "变量编号只能用文字、数字、下划线和短横线");
+        if (isRecord(zone.variable))
+          keys(zone.variable, at + ".variable", [
+            "type",
+            "scope",
+            "life",
+            ...(zone.variable.type === "int" ? ["min", "max"] : []),
+          ]);
+        const error = variableError(zone);
+        if (error) say(at, error);
+      }
       text(zone.label, `${at}.label`, 16);
       text(zone.note, `${at}.note`, 120);
       if (JSON.stringify(zone.start ?? 0).length > 2000)
@@ -1445,6 +1495,7 @@ export function inspect(value: unknown): Problem[] {
             when: "field",
             zone: (x, h) => {
               if (!Object.hasOwn(zones, x)) say(h, `没有叫「${x}」的记录`);
+              else if (zones[x]?.variable) say(h, "变量不能存放影响力");
             },
             name: "text",
             label: "text",

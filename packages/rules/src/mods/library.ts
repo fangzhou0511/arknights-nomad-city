@@ -16,7 +16,10 @@ import {
   type Library,
 } from "./formula.ts";
 
+import { holder, readVariable, type Variable } from "./variables.ts";
+import { hideComparison } from "./trace.ts";
 export type ZoneDef = {
+  variable?: Variable;
   /** Shown on the owner's card; without it the note is only kept, not shown. */
   label?: string;
   start?: unknown;
@@ -90,7 +93,16 @@ export const unlockedLevels = (env: Env, p: Player, company: string) =>
   ).filter((level) => env.api.unlocked(company, level));
 export const zoneValue = (env: Env, p: Player, name: string): any => {
   const def = env.zones[name];
-  if (!def) throw new PackError(`没有叫「${name}」的记录`);
+  if (!def || !Object.hasOwn(env.zones, name))
+    throw new PackError(`没有叫「${name}」的记录`);
+  if (def.variable) {
+    if (def.see === "self") {
+      hideComparison();
+      if (p.id !== env.id) throw new PackError("只能读取自己的私密变量");
+    }
+    const target = holder(env.s, p, def.variable);
+    return readVariable(env.s, def, target.fanState?.[env.module]?.[name]);
+  }
   const kept = p.fanState?.[env.module]?.[name];
   if (kept !== undefined) return kept;
   return def.start === undefined ? 0 : def.start;

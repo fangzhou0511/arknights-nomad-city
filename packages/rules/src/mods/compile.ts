@@ -2,8 +2,9 @@
  * Turns one module of a card pack, which is only data, into the same kind of
  * module the cards written in code are. The engine cannot tell them apart.
  */
+import { watchBlock, noteFailure, tracing, tag } from "./trace.ts";
 import { startGain } from "../board-map.ts";
-import { fanApiFor } from "../fan/index.ts";
+import { fanApiFor, clearPhaseVariables } from "../fan/index.ts";
 import type {
   FanApi,
   FanContext,
@@ -755,6 +756,7 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
       go(ctx, setting, vars, data);
     } catch (error) {
       const why = trouble(error, data);
+      noteFailure(why);
       ctx.api.log(
         ctx.state,
         ctx.id,
@@ -787,7 +789,21 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
         continue;
       }
       runner.frames = frames;
+      const row = tracing()
+        ? watchBlock(
+            def.name,
+            frame.p + "." + frame.i,
+            block.do,
+            state.round,
+            state.phase,
+            ctx.player.name,
+          )
+        : undefined;
       if (!runner.yes(block.when)) {
+        if (row) {
+          row.note = "前置条件不符";
+          row.skipped = true;
+        }
         frames = runner.after();
         continue;
       }
@@ -800,11 +816,34 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
           const side = runner.yes(block.if) ? "then" : "else";
           const every =
             side === "then" && block.every ? runner.num(block.every, 1) : 1;
+          if (row) {
+            row.note =
+              side === "then"
+                ? "条件成立"
+                : block.else?.length
+                  ? "条件不符，执行否则"
+                  : "条件不符";
+            row.skipped = side === "else";
+          }
           if (every > 1) {
             const notes = ((ctx.player.fanState ??= {})[options.module] ??= {});
             const key = countKey(`${frame.p}.${frame.i}`);
             const n = Number(notes[key] ?? 0) + 1;
             notes[key] = n >= every ? 0 : n;
+            if (row) {
+              row.threshold = every;
+              row.hit = n >= every;
+              row.progress = n >= every ? 0 : n;
+              row.skipped = !row.hit;
+              row.note =
+                "累计 " +
+                (n - 1) +
+                " → " +
+                row.progress +
+                " / " +
+                every +
+                (row.hit ? "，触发一次" : "，次数不足");
+            }
             if (n < every) {
               frames = runner.after();
               continue;
@@ -825,6 +864,10 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
                   (_, i) => i + 1,
                 );
           const as = String(block.as || "time");
+          if (row) {
+            row.note = "循环 " + items.length + " 次";
+            row.skipped = !items.length;
+          }
           if (!items.length) {
             frames = runner.after();
             continue;
@@ -879,7 +922,16 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
           );
           return;
         case "choose":
-          if (ask(runner, block)) return;
+          if (ask(runner, block)) {
+            if (row) row.note = "等待选择";
+            return;
+          }
+          if (row) {
+            row.note = block.none?.length
+              ? "没有可用选项，执行备选效果"
+              : "没有可用选项";
+            row.skipped = true;
+          }
           frames = block.none?.length ? loop("none", {}) : runner.after();
           continue;
       }
@@ -888,7 +940,13 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
         : undefined;
       if (!found?.run) throw new PackError(`没有叫「${block.do}」的积木`);
       const outcome = found.run(runner, block);
-      if (outcome === "stop") return;
+      if (outcome === "stop") {
+        if (row) {
+          row.skipped = true;
+          row.note = block.do === "pay" ? "资源不足" : "停止后续效果";
+        }
+        return;
+      }
       if (outcome === "break") {
         const i = frames.findIndex((f) => f.each || f.while);
         frames = i < 0 ? [] : frames.slice(i + 1);
@@ -896,6 +954,9 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
       }
       frames = runner.after();
       if (!outcome || (Array.isArray(outcome) && !outcome.length)) continue;
+      if (row)
+        for (const step of Array.isArray(outcome) ? outcome : [outcome])
+          if (typeof step === "object") tag(step, row);
       const more = pending(frames) ? [runner.resume(frames)] : [];
       api.prepend(state, [...(Array.isArray(outcome) ? outcome : []), ...more]);
       return;
@@ -1514,6 +1575,7 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
       const phase = phases[i];
       if (!phase || !yes(phase.when, ctx)) return;
       const { name, note } = phase;
+      clearPhaseVariables(state);
       state.stage = { name, ...(note ? { note } : {}), lap: 1, passed: [] };
       api.log(state, null, `进入「${name}」${note ? `：${note}` : ""}`);
       api.prepend(state, [
@@ -1578,6 +1640,7 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
       state.stage?.passed.push(id);
     };
     steps["stage-over"] = ({ state }) => {
+      clearPhaseVariables(state);
       delete state.stage;
     };
     const { events, awards } = e;

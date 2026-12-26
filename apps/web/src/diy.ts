@@ -1,21 +1,24 @@
+import { checkSelection } from "./workshop-check.ts";
 import { FAN_CARDS, fanSelection } from "../../../packages/shared/fan-cards.ts";
 import {
   PACK_FORMAT,
+  packHash,
   readPack,
   type CardPack,
 } from "../../../packages/rules/src/mods/pack.ts";
 import {
   loadedPack,
+  moduleId,
   packsOf,
 } from "../../../packages/rules/src/mods/register.ts";
-import { forgetPack, keepPack, packCards } from "./card-packs.ts";
+import { forgetPack, packCards, storePacks, usePack } from "./card-packs.ts";
 export type Pack = { format: "nomad-diy/1"; name: string; cards: string[] };
 export const catalogue: Pack = {
   format: "nomad-diy/1",
   name: "拓荒同人合集",
   cards: fanSelection(FAN_CARDS.map((c) => c.id)),
 };
-export function validatePack(v: unknown): Pack {
+function readList(v: unknown): Pack {
   const p = v as Pack;
   if (
     !p ||
@@ -29,17 +32,28 @@ export function validatePack(v: unknown): Pack {
     !p.cards.length
   )
     throw Error("无效的模组清单，请参考示例 JSON");
+  return { format: p.format, name: p.name.trim(), cards: p.cards };
+}
+export function validatePack(v: unknown): Pack {
+  const p = readList(v);
   const cards = fanSelection(p.cards);
   if (cards.length !== p.cards.length)
     throw Error("有重复或未支持的卡牌，请核对编号");
-  return { format: p.format, name: p.name.trim(), cards };
+  return { ...p, cards };
 }
 const key = "nomad:diy:1";
 
+export type Preset = {
+  name: string;
+  enabled: string[];
+  version?: string;
+  changes?: string;
+  tags?: string;
+};
 export type Settings = {
   enabled: string[];
   stars: string[];
-  presets: { name: string; enabled: string[] }[];
+  presets: Preset[];
 };
 export type WorkshopData = Settings & { packs: Pack[]; recent: string[] };
 export function normalize(value: unknown): WorkshopData {
@@ -63,7 +77,19 @@ export function normalize(value: unknown): WorkshopData {
   const presets = Array.isArray(v.presets)
     ? v.presets
         .filter((p) => typeof p?.name === "string" && p.name.trim())
-        .map((p) => ({ name: p.name, enabled: ids(p.enabled) }))
+        .map((p) => ({
+          name: p.name,
+          enabled: ids(p.enabled),
+          ...(typeof p.version === "string" && p.version
+            ? { version: p.version.slice(0, 24) }
+            : {}),
+          ...(typeof p.changes === "string" && p.changes
+            ? { changes: p.changes.slice(0, 300) }
+            : {}),
+          ...(typeof p.tags === "string" && p.tags
+            ? { tags: p.tags.slice(0, 64) }
+            : {}),
+        }))
     : [];
   return {
     packs,
@@ -108,25 +134,47 @@ export const sameCards = (packs: Pack[], cards: string[]) =>
   packs.find((p) => p.cards.join() === cards.join());
 /** Adds packs; one with the cards of another only points at that one. */
 export function installMany(items: unknown[]) {
-  const data = readWorkshop();
   if (!items.length) throw Error("清单为空");
-  const names = new Set<string>();
+  const data = readWorkshop();
+  data.recent = [];
+  addLists(data, items);
+  return saveWorkshop(data);
+}
+function addLists(
+  data: WorkshopData,
+  items: unknown[],
+  before = data.packs,
+  pending = new Map<string, CardPack>(),
+) {
+  const names = new Set(data.recent);
+  const taken = new Set(data.packs.map((p) => p.name));
+  const local = new Set(before.flatMap((p) => packsOf(p.cards)));
   for (const item of items) {
-    const pack = validatePack(item);
-    if (data.packs.some((p) => p.name === pack.name))
-      throw Error("模组重名：" + pack.name);
+    const list = readList(item);
+    if (taken.has(list.name)) throw Error("模组重名：" + list.name);
+    taken.add(list.name);
+    // A preview or a pack borrowed in another room won't survive a reload.
+    for (const hash of packsOf(list.cards)) {
+      if (local.has(hash)) continue;
+      const pack = pending.get(hash);
+      if (!pack) throw Error("清单缺少对应的卡包，请一起导入");
+      usePack(pack);
+      local.add(hash);
+    }
+    const pack = validatePack(list);
     const same = sameCards(data.packs, pack.cards);
     if (!same) data.packs.push(pack);
     names.add((same ?? pack).name);
   }
   data.recent = [...names];
-  return saveWorkshop(data);
 }
 /** The card pack an entry of the list stands for, if it came from one. */
 export function cardPackOf(pack: Pack): CardPack | undefined {
   const [hash, ...more] = packsOf(pack.cards);
-  return hash && !more.length && pack.cards.every((id) => id.includes(hash))
-    ? loadedPack(hash)
+  const source = hash && !more.length ? loadedPack(hash) : undefined;
+  if (source?.name.trim() !== pack.name) return;
+  return sameCards([pack], fanSelection(packCards(source, hash)))
+    ? source
     : undefined;
 }
 export const isCardPack = (value: unknown) =>
@@ -137,30 +185,131 @@ export async function dropUnusedPacks(before: Pack[]) {
   for (const hash of new Set(before.flatMap((p) => packsOf(p.cards))))
     if (!used.has(hash)) await forgetPack(hash);
 }
-/** Puts a card pack in the workshop, or a newer one in its old place. */
-export async function installCardPack(value: unknown) {
-  const pack = readPack(value);
-  const data = readWorkshop();
-  const name = pack.name.trim();
-  const at = data.packs.findIndex((p) => p.name === name);
-  if (at >= 0 && !cardPackOf(data.packs[at]))
-    throw Error("模组重名：" + name + "，请给卡包换个名字");
-  const hash = await keepPack(pack);
-  const item: Pack = {
-    format: catalogue.format,
-    name,
-    cards: fanSelection(packCards(pack, hash)),
+const changed = "本地库已更新，请刷新页面后再试";
+/** Keep the exact selection shown for confirmation, including the old
+ * catalogue. A second tab may write while the dialog or IndexedDB waits. */
+export function planInstall(
+  items: unknown[],
+  expected?: WorkshopData,
+  preset?: Preset,
+) {
+  if (!items.length && !preset) throw Error("清单为空");
+  const snapshot = localStorage.getItem(key);
+  const raw = JSON.parse(snapshot ?? "[]");
+  const data = normalize(raw);
+  // A newer pack installed in another tab may not be registered here yet.
+  if (
+    (Array.isArray(raw) ? raw : raw?.packs)?.length !== data.packs.length ||
+    (expected && JSON.stringify(data) !== JSON.stringify(expected))
+  )
+    throw Error(changed);
+  const check = () => {
+    if (localStorage.getItem(key) !== snapshot) throw Error(changed);
   };
-  const before = data.packs;
-  data.packs =
-    at >= 0
-      ? data.packs.map((p, i) => (i === at ? item : p))
-      : [...data.packs, item];
-  data.recent = [name];
-  if (at < 0) data.enabled = [...data.enabled, name];
-  const saved = saveWorkshop(data);
-  await dropUnusedPacks(before);
-  return saved;
+  const before = [...data.packs];
+  const packs = new Map<string, CardPack>();
+  const updates: { old: CardPack; next: CardPack }[] = [];
+  const fresh: string[] = [];
+  data.recent = [];
+  for (const value of items.filter(isCardPack)) {
+    const next = readPack(value);
+    const name = next.name.trim();
+    if (data.recent.includes(name))
+      throw Error("同一批里有重名的卡包：" + name);
+    data.recent.push(name);
+    const at = data.packs.findIndex((p) => p.name === name);
+    const hash = packHash(next);
+    if (at >= 0) {
+      const current = data.packs[at];
+      const old = cardPackOf(current);
+      if (!old) throw Error("模组重名：" + name + "，请给卡包换个名字");
+      if (packsOf(current.cards)[0] === hash) continue;
+      updates.push({ old, next });
+    } else {
+      fresh.push(name);
+      data.enabled.push(name);
+    }
+    packs.set(hash, next);
+    data.packs[at < 0 ? data.packs.length : at] = readList({
+      format: catalogue.format,
+      name,
+      cards: packCards(next, hash),
+    });
+  }
+  if (data.packs.length > 32) throw Error("最多安装 32 个模组");
+  addLists(
+    data,
+    items.filter((v) => !isCardPack(v)),
+    before,
+    packs,
+  );
+  if (data.packs.length > 32) throw Error("最多安装 32 个模组");
+  const paused: string[] = [];
+  if (preset) {
+    if (
+      !preset.enabled.length ||
+      preset.enabled.some((name) => !data.packs.some((p) => p.name === name))
+    )
+      throw Error("整合包预设缺少模组");
+    data.presets = [
+      ...data.presets.filter((p) => p.name !== preset.name),
+      preset,
+    ];
+    if (data.presets.length > 32) throw Error("最多保存 32 个预设");
+    data.enabled = preset.enabled;
+    data.recent = [...new Set([...data.recent, ...preset.enabled])];
+  } else {
+    const scripts = new Set(
+      FAN_CARDS.filter((c) => c.category === "scenario").map((c) => c.id),
+    );
+    for (const [hash, pack] of packs)
+      for (const card of pack.cards)
+        if (card.kind === "scenario") scripts.add(moduleId(hash, card.id));
+    const scenario = (p: Pack) => p.cards.findLast((id) => scripts.has(id));
+    const enabled = data.packs.filter(
+      (p) => data.enabled.includes(p.name) && scenario(p),
+    );
+    const keep = enabled.find((p) => !fresh.includes(p.name)) ?? enabled[0];
+    for (const p of enabled)
+      if (scenario(p) !== scenario(keep) && fresh.includes(p.name))
+        paused.push(p.name);
+    data.enabled = data.enabled.filter((name) => !paused.includes(name));
+  }
+  const existing = data.recent.filter(
+    (name) =>
+      before.some((p) => p.name === name) &&
+      !updates.some(({ next }) => next.name.trim() === name),
+  );
+  return {
+    updates,
+    paused,
+    fresh,
+    existing,
+    async commit() {
+      check();
+      for (const pack of packs.values()) usePack(pack);
+      for (const p of data.packs) {
+        if (!data.recent.includes(p.name)) continue;
+        p.cards = fanSelection(p.cards);
+        validatePack(p);
+      }
+      const blocked = checkSelection(
+        data.packs.filter((p) => data.enabled.includes(p.name)),
+      ).blocked;
+      if (blocked.length) throw Error(blocked.join("。"));
+      const saved = await storePacks(
+        packs,
+        () => {
+          check();
+          return saveWorkshop(data);
+        },
+        () => new Set(library().flatMap((p) => packsOf(p.cards))),
+      );
+      // A failed cleanup must not turn an installed batch into a reported failure.
+      if (updates.length) await dropUnusedPacks(before).catch(() => {});
+      return saved;
+    },
+  };
 }
 /** Keeps the cards chosen for a room; all of them are the collection. */
 export function install(pack: Pack) {

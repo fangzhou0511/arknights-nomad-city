@@ -26,6 +26,16 @@ import { useEditing } from "./fields.tsx";
 import { AskWindow, useMenu, type MenuItem, type Question } from "./Menu.tsx";
 import { DESK_BLOCKS, forRoles, newBlock, ofRole } from "./model.ts";
 import type { PinId, PinKind } from "./pins.ts";
+import { ComboFieldsWindow } from "./ComboFieldsWindow.tsx";
+import { comboFields } from "./combo-fields.ts";
+import { MechanismWindow } from "./MechanismWindow.tsx";
+import {
+  mechanisms,
+  recommendations,
+  defaults,
+  validPreset,
+  type Preset,
+} from "./mechanisms.ts";
 import { sayBlock } from "./words.ts";
 
 const LAYERS = ["", "", "进阶", "高级"];
@@ -76,6 +86,11 @@ export function Palette({
   const { def, phone } = useEditing();
   const own = useSyncExternalStore(favourites.watch, favourites.get);
   const layout = useSyncExternalStore(combos.watch, combos.get);
+  const [edited, setEdited] = useState<BlockClip | null>(null);
+  const [recipe, setRecipe] = useState<Preset | null>(null);
+  const suggested = recommendations(def, path);
+  const useBlocks = (clip: BlockClip) =>
+    validPreset(clip.mechanism) ? setRecipe(clip.mechanism) : onClip(clip);
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("");
   const [open, setOpen] = useState(false);
@@ -89,6 +104,11 @@ export function Palette({
   const match = (text: string) =>
     !wanted || text.toLowerCase().includes(wanted);
 
+  const suggestions = wanted
+    ? (Object.keys(mechanisms) as Preset["id"][]).filter((id) =>
+        match(mechanisms[id]),
+      )
+    : suggested.ids;
   const role = ofRole(path);
   const here = { role, expert: !!onSkill, offers };
   const placed = zones(layout, own);
@@ -105,7 +125,7 @@ export function Palette({
     if (v.pin) onPin(v.pin.id);
     else if (v.blocks) onPick(v.blocks);
     else if (v.own!.clip.kind === "skill") onSkill!(v.own!.clip);
-    else onClip(v.own!.clip);
+    else useBlocks(v.own!.clip);
   };
   /** Everything needed to carry a card and to drop another one on it. */
   const carried = (v: Held, drop: (id: string) => void) => {
@@ -166,6 +186,7 @@ export function Palette({
     const ids = lists[zone].map((x) => x.id);
     const i = ids.indexOf(v.id);
     const mine = v.own;
+    const ownBlocks = mine?.clip.kind === "blocks" ? mine.clip : null;
     return [
       zone === "main"
         ? {
@@ -191,6 +212,11 @@ export function Palette({
       ...(mine
         ? [
             null,
+            ...(ownBlocks &&
+            !validPreset(ownBlocks.mechanism) &&
+            comboFields(ownBlocks).length
+              ? [{ label: "调整组合参数…", run: () => setEdited(ownBlocks) }]
+              : []),
             {
               label: "改名…",
               run: () =>
@@ -357,7 +383,9 @@ export function Palette({
       paged={false}
       onClose={onClose}
       // Opened together, both windows hear the same Escape.
-      onBack={open ? () => setOpen(false) : undefined}
+      onBack={
+        recipe ? () => setRecipe(null) : open ? () => setOpen(false) : undefined
+      }
     >
       <div className="mk-pick">
         <div className="mk-pick-top">
@@ -383,11 +411,32 @@ export function Palette({
           </div>
         </div>
         <div className="mk-pick-list">
+          {!group && !!suggestions.length && (
+            <div className="mk-suggest">
+              <button
+                type="button"
+                className="mk-red"
+                onClick={() => setRecipe(defaults("trade"))}
+              >
+                机制模板
+              </button>
+              {!wanted && <small>{suggested.label}推荐</small>}
+              {suggestions.map((id) => (
+                <button
+                  type="button"
+                  key={id}
+                  onClick={() => setRecipe(defaults(id))}
+                >
+                  {mechanisms[id]}
+                </button>
+              ))}
+            </div>
+          )}
           {!group && (
             <section className="mk-combos" {...landing("main", "main")}>
               <h4>常用组合</h4>
-              {clip && match("粘贴") && (
-                <button type="button" onClick={() => onClip(clip)}>
+              {!!clip?.blocks.length && match("粘贴") && (
+                <button type="button" onClick={() => useBlocks(clip)}>
                   <b>
                     粘贴复制的
                     {clip.blocks.length > 1
@@ -494,6 +543,25 @@ export function Palette({
           {menu}
           {naming && <AskWindow {...naming} onClose={() => setNaming(null)} />}
         </Modal>
+      )}
+      {edited && (
+        <ComboFieldsWindow
+          path={path}
+          initial={edited}
+          onInsert={onClip}
+          onClose={() => setEdited(null)}
+        />
+      )}
+      {recipe && (
+        <MechanismWindow
+          path={path}
+          initial={recipe}
+          cut={
+            offers.some((v) => v.id === "cut") ? () => onPin("cut") : undefined
+          }
+          onInsert={onClip}
+          onClose={() => setRecipe(null)}
+        />
       )}
       {!open && menu}
       {!open && naming && (

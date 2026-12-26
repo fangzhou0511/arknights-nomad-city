@@ -429,6 +429,17 @@ export function fieldWords(block: Block, key: string): string {
 export function sayBlock(block: Block): string {
   const def = BLOCKS[block.do];
   if (!def) return `没有「${block.do}」这种积木`;
+  if (block.do === "variable") {
+    const who = block.who ? fieldWords(block, "who") + "的" : "";
+    return (
+      who +
+      "变量「" +
+      (block.name || "未选") +
+      "」" +
+      fieldWords(block, "op") +
+      (block.op === "reset" ? "" : " " + fieldWords(block, "to"))
+    );
+  }
   if (block.do === "set")
     return `记下「${GIVEN_WORDS[String(block.name)] ?? block.name}」＝${explainField(block.to)}`;
   if (block.do === "log") return `写进对局记录：${plain(block.text)}`;
