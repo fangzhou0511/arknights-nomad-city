@@ -64,6 +64,7 @@ export function comboProblem(
 ) {
   try {
     const placed = placeBlocks(pack, def, clip);
+    if (placed.problem) return placed.problem;
     const prev = at(def, path);
     const target = put(placed.def, path, [
       ...(Array.isArray(prev) ? prev : []),

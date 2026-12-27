@@ -1,3 +1,10 @@
+import { buildingBonus } from "./mods/terrain.ts";
+import { orderRules, override, substitute } from "./mods/overrides.ts";
+import { commandOptions, useCommand, resumeCommand, commandIssues } from "./mods/commands.ts";
+import { entityView, entityRound } from "./mods/entities.ts";
+import { statusRound } from "./mods/status.ts";
+import { economyRound, economyStart, economyBuild, commitEconomy } from "./mods/economy.ts";
+import { intercept } from "./mods/reactions.ts";
 import { track, tag, actual } from "./mods/trace.ts";
 import {
   AWARD_TEXT,
@@ -534,6 +541,8 @@ function emptySlots(
       if (at?.region === region) return [];
     }
     if (
+      site.modLocked ||
+      site.modClosed ||
       site.publicRoad ||
       (n &&
         (!site.resource ||
@@ -747,12 +756,12 @@ function slotParts(slot: string): [string, number] {
 function nodeOpen(s: GameState, id: string) {
   const n = s.board.nodes.find((n) => n.id === id);
   return (
-    !!n &&
+    !!n && !s.sites[id]?.modLocked &&
     (n.tier !== "red" || s.round >= redZoneOpensAt(s.players.length, s.rules))
   );
 }
 function roadsFor(s: GameState, node: string) {
-  return s.board.roads.filter((r) => r.nodes.includes(node));
+  return s.board.roads.filter((r) => !s.sites[r.id]?.modClosed && r.nodes.includes(node));
 }
 function roadCost(s: GameState, id: string, road: string) {
   const site = s.sites[road];
@@ -768,6 +777,31 @@ export function routeTo(
   target: string,
   paidRoads: string[] = [],
 ): { roads: string[]; cost: number } {
+  return shortestRoute(s, id, target, paidRoads, routeIndex(s));
+}
+
+// One stationary board per query. Keep board order for equal-cost paths and
+// discard the index whenever a road could close or change hands.
+function routeIndex(s: GameState) {
+  const byNode = new Map<string, GameState["board"]["roads"]>();
+  for (const road of s.board.roads) {
+    if (s.sites[road.id]?.modClosed) continue;
+    for (const node of road.nodes) {
+      const links = byNode.get(node);
+      if (!links) byNode.set(node, [road]);
+      else if (links.at(-1) !== road) links.push(road);
+    }
+  }
+  return byNode;
+}
+
+function shortestRoute(
+  s: GameState,
+  id: string,
+  target: string,
+  paidRoads: string[],
+  links: ReturnType<typeof routeIndex>,
+) {
   const start = player(s, id).city;
   ensure(start, "城市尚未入场");
   const dist = new Map<string, { cost: number; roads: string[] }>([
@@ -787,7 +821,7 @@ export function routeTo(
     const [key, path] = entry;
     if (key === target) return path;
     done.add(key);
-    for (const road of roadsFor(s, key))
+    for (const road of links.get(key) ?? [])
       for (const next of road.nodes) {
         if (done.has(next)) continue;
         const candidate = {
@@ -819,7 +853,11 @@ export function cheapestRoutes(
   target: string,
   paidRoads: string[] = [],
 ): { roads: string[]; cost: number }[] {
-  const best = routeTo(s, id, target, paidRoads);
+  const links = routeIndex(s);
+  const best = shortestRoute(s, id, target, paidRoads, links);
+  // With no toll every cheapest path has the same empty set of payees.
+  if (best.cost === 0 && (s.rules?.toll ?? OFFICIAL_NUMBERS.toll) >= 0)
+    return [best];
   const cost = (road: string) =>
     paidRoads.includes(road) ? 0 : roadCost(s, id, road);
   const tolled = (roads: string[]) =>
@@ -842,7 +880,7 @@ export function cheapestRoutes(
         found.set(key, { roads, cost: spent });
       return;
     }
-    for (const road of roadsFor(s, node))
+    for (const road of links.get(node) ?? [])
       for (const next of road.nodes)
         if (!seen.includes(next))
           walk(next, [...roads, road.id], spent + cost(road.id), [
@@ -976,6 +1014,7 @@ function planHarvest(
             ? [task("gain-goods", id, { goods: s.sites[n].goods })]
             : [],
         ),
+        ...selected.flatMap((n) => buildingBonus(s, id, n)),
         ...selected.map((n) =>
           fanExpert(p.oripathy?.entrepreneur)?.tracksHarvest?.(p, s)
             ? task("gain", id, {
@@ -1063,7 +1102,7 @@ function planHarvest(
   for (const { id: node, region: area } of s.board.nodes) {
     if (region && region !== area) continue;
     const site = s.sites[node];
-    if (!site.resource || selected.includes(node)) continue;
+    if (!site.resource || site.modLocked || selected.includes(node)) continue;
     const byContract =
       s.phase === "harvest" &&
       s.oripathy?.contracts.includes(id) &&
@@ -1248,6 +1287,8 @@ export function createGame(
      */
     first?: number;
   } = {},
+  /** Local campaign inheritance after dealing, before any opening decisions. */
+  beforeOpening?: (state: GameState) => void,
 ): GameState {
   ensure(
     players.length >= 2 && players.length <= (ownMaps(config.fanCards) ? 6 : 4),
@@ -1285,6 +1326,13 @@ export function createGame(
     expansion,
     ...(changed ? { rules: structuredClone(changed) } : {}),
     ...(script ? { script } : {}),
+    ...(fan.modRules.length ? { modRules: orderRules(fan.modRules) } : {}),
+    ...(fan.commandSources.length ? {commandSources:fan.commandSources} : {}),
+    ...(fan.entitySources.length ? {entitySources:fan.entitySources} : {}),
+    ...(fan.statusSources.length ? {statusSources:fan.statusSources} : {}),
+    ...(fan.economies.length ? {economies:fan.economies} : {}),
+    ...(fan.modReactions.length ? {modReactions:fan.modReactions} : {}),
+    ...(fan.modLinks.length ? { modLinks: fan.modLinks } : {}),
     ...(fan.replaced.length ? { replacedCards: fan.replaced } : {}),
     ...(fan.pieces.length ? { pieceKinds: fan.pieces, pieces: {} } : {}),
     ...(fan.allRoles.some((id) => fanRoleLasting(id)?.cityMove)
@@ -1389,6 +1437,7 @@ export function createGame(
   if (goods.length)
     for (const p of s.players)
       p.goods = Object.fromEntries(goods.map((v) => [v.id, v.start]));
+  if (s.economies) economyStart(s);
   // Fan cards join the official ones, and as many as before stay in the game.
   // The rest go back to the box: nothing records or announces which.
   const blend = (official: string[], added: string[]) =>
@@ -1513,6 +1562,7 @@ export function createGame(
       null,
       `本局改了规则：${differences.map((v) => `${v.label} ${v.to}`).join("；")}`,
     );
+  beforeOpening?.(s);
   advance(s);
   return s;
 }
@@ -2111,6 +2161,12 @@ function buildOptions(
   ];
   const options: Option[] = [];
   const city = allBuilt(p).map((v) => FACILITY_BY_ID[v.cardId]);
+  const priceLimit = override(s, "price", Infinity, id);
+  const capacity = override(s, "capacity", 12, id);
+  const availableCells = freeCells(p).filter((cell) => Number(cell) < capacity);
+  const cashCut = override(s, "cut", 0, id);
+  const cashDiscount = (Number(data.cashDiscount) > 0 ? Number(data.cashDiscount) : 0) + cashCut;
+  const substitutes = !data.free && s.modRules ? substitute(s, id) : [];
   for (const instance of [...new Set(pool)]) {
     const cardId = instance.split("@")[0];
     const card = FACILITY_BY_ID[cardId];
@@ -2129,7 +2185,10 @@ function buildOptions(
           .some((id) => FACILITY_BY_ID[id].name === card.name))
     )
       continue;
+    if (card.cashCost > priceLimit) continue;
     if ((data.nonWild || data.colouredOnly) && card.color === "wild") continue;
+    const charge = data.free ? undefined : economyBuild(s, p, cardId);
+    if (charge && !charge.open) continue;
     const stack = fanExpert(p.oripathy?.entrepreneur)?.stack;
     const stackable =
       p.oripathy?.entrepreneur === "martin" &&
@@ -2145,8 +2204,9 @@ function buildOptions(
           : [];
     const slot = fanExpert(p.oripathy?.entrepreneur)?.buildingSlot?.(p, s);
     const swaps = data.free ? [] : paySwaps(s, id, cardId);
+    if (substitutes.length) swaps.push(...substitutes);
     for (const cell of [
-      ...freeCells(p),
+      ...availableCells,
       ...stackable,
       ...(slot && !card.special ? ["instruction"] : []),
     ])
@@ -2177,10 +2237,10 @@ function buildOptions(
               )
             : undefined;
         const altered =
-          mode === "cash" && Number(data.cashDiscount) > 0
+          mode === "cash" && cashDiscount > 0
             ? {
                 ...cost,
-                cash: Math.max(0, (cost.cash ?? 0) - Number(data.cashDiscount)),
+                cash: Math.max(0, (cost.cash ?? 0) - cashDiscount),
               }
             : cost;
         const reduced =
@@ -2227,6 +2287,9 @@ function buildOptions(
                       : []),
                 ]),
               )
+              .map(way => mode === "resources" && cashCut && way.swap?.index === -2
+                ? { ...way, cost: { ...way.cost, cash: Math.max(0, (way.cost.cash ?? 0) - cashCut) } }
+                : way)
               .filter((v) => canPay(p, v.cost))
           : null;
         if (
@@ -2237,6 +2300,14 @@ function buildOptions(
               : !canPay(p, altered) && !discounted.length
         )
           continue;
+        const paymentLabel = s.modRules && ways
+          ? ways.length === 1
+            ? moneyText(ways[0].cost)
+            : "选择付款 · " + ways.slice(0, 3).map(v => moneyText(v.cost)).join(" / ") +
+              (ways.length > 3 ? " 等" : "")
+          : reduced && reduced.length > 1
+            ? "选择减免后的付款"
+            : moneyText(reduced?.[0] ?? altered);
         const construct = task("construct", id, {
           instance,
           cell,
@@ -2254,8 +2325,9 @@ function buildOptions(
         options.push(
           option(
             `${instance}:${cell}:${mode}`,
-            `${card.name} → ${cell === "instruction" ? extraBuildSiteName(p) : "城市 " + (Number(cell) + 1)} · ${reduced && reduced.length > 1 ? "选择减免后的付款" : moneyText(reduced?.[0] ?? altered)}${p.built[cell] ? (stack ? (stack.note ? `（叠建另${stack.note}）` : "（叠建）") : "（叠建另移除自己的一个影响力）") : ""}`,
+            `${card.name} → ${cell === "instruction" ? extraBuildSiteName(p) : "城市 " + (Number(cell) + 1)} · ${paymentLabel}${charge ? " + " + charge.text : ""}${p.built[cell] ? (stack ? (stack.note ? `（叠建另${stack.note}）` : "（叠建）") : "（叠建另移除自己的一个影响力）") : ""}`,
             [
+              ...(charge ? [task("economy-payment", id, charge.charge)] : []),
               ...(ways
                 ? ways.length > 1 || ways[0].swap
                   ? [
@@ -2410,7 +2482,7 @@ function advanceParallelChoice(s: GameState, id: string) {
       phase.kind !== "harvest" &&
       phase.kind !== "together" &&
       !COVERING.includes(step.kind) &&
-      !step.kind.startsWith("fan:")
+      (!step.kind.startsWith("fan:") || step.data?.deferCovered === true)
     ) {
       // A lasting card may do something when a role is covered. What reaches
       // beyond one's own cards waits until everybody has covered theirs.
@@ -2823,6 +2895,7 @@ function fanReactions(s: GameState, id: string, event: FanEvent): Step[] {
     : [];
 }
 function execute(s: GameState, step: Step) {
+  if (s.modReactions?.length && intercept(s, step, log)) return;
   const id = step.actor;
   const p = player(s, id);
   const d = step.data ?? ({} as Record<string, any>);
@@ -2890,7 +2963,10 @@ function execute(s: GameState, step: Step) {
       changeScore(s, p, reward.score ?? 0);
       if (source && before) actual(source, before, p.wallet);
       const shown = scoreOverride(s, p) ? { ...reward, score: 0 } : reward;
-      if (shown === reward || Object.values(shown).some(Boolean))
+      if (
+        !data.modEmptyHarvest &&
+        (shown === reward || Object.values(shown).some(Boolean))
+      )
         log(s, id, "获得 " + moneyText(shown));
       prepend(s, [
         ...(data.harvest
@@ -2940,6 +3016,7 @@ function execute(s: GameState, step: Step) {
       prepend(s, [payment]);
       return;
     }
+    case "economy-payment":
     case "pay-plain": {
       const source = track(step);
       const before = source ? { ...p.wallet } : undefined;
@@ -2948,6 +3025,11 @@ function execute(s: GameState, step: Step) {
         RESOURCES.every((r) => r === "score" || p.wallet[r] >= (cost[r] ?? 0)),
         "资源不足",
       );
+      if (step.kind === "economy-payment") {
+        const extra = commitEconomy(s, p, { cost, goods: data.goods });
+        if (extra) log(s, id, "支付 " + extra);
+        if (!Object.keys(cost).length) return;
+      }
       for (const r of RESOURCES) if (r !== "score") p.wallet[r] -= cost[r] ?? 0;
       changeScore(s, p, -(cost.score ?? 0));
       if (source && before) actual(source, before, p.wallet);
@@ -3446,7 +3528,7 @@ function execute(s: GameState, step: Step) {
             slot,
             ownedSlotText(s, slot),
             [
-              task("remove-at", id, { slot }),
+              task("remove-at", id, { slot, ...(s.modReactions?.length ? {modProtectable:true} : {}) }),
               ...(count > 1
                 ? [task("remove", id, { ...data, count: count - 1 })]
                 : []),
@@ -3913,6 +3995,10 @@ function execute(s: GameState, step: Step) {
           : undefined;
       const previous = p.built[data.cell];
       ensure(!previous || data.stack, "城市位置已被占用");
+      if (s.modRules) {
+        ensure(card.cashCost <= override(s, "price", Infinity, id), "标价超出建设限制");
+        ensure(slot || previous || Number(data.cell) < override(s, "capacity", 12, id), "超出城市容量");
+      }
       ensure(
         slot || previous || freeCells(p).includes(data.cell),
         "城市位置不存在",
@@ -5315,7 +5401,7 @@ function execute(s: GameState, step: Step) {
       s.phase = "select";
       s.lap = 1;
       s.mainDone = false;
-      s.mainRemaining = 1;
+      s.mainRemaining = override(s, "main", 1, s.players[s.first].id);
       delete s.ordinaryMainRemaining;
       s.extraOnly = false;
       s.roleBlocked = false;
@@ -5362,6 +5448,22 @@ function execute(s: GameState, step: Step) {
           }
         }
       }
+      if (s.modRules) {
+        for (const seat of s.players) {
+          const cap = override(s, "hand", Infinity, seat.id);
+          if (seat.hand.length <= cap) continue;
+          const excess: string[] = [];
+          let kept = 0;
+          seat.hand = seat.hand.filter((role) => {
+            if (attachedExpert(role) || isExtraRole(role) || ++kept <= cap) return true;
+            excess.push(role);
+            return false;
+          });
+          if (!excess.length) continue;
+          seat.discard.push(...excess);
+          log(s, seat.id, "回合初手牌超限，按原顺序将末尾 " + excess.length + " 张普通角色牌弃置");
+        }
+      }
       const dilemma = dilemmaIn(s.rules, s.round);
       if (s.oripathy?.expert && dilemma)
         for (const actor of playerOrder(s))
@@ -5381,6 +5483,10 @@ function execute(s: GameState, step: Step) {
           )
             steps.push(task("o:commands", v.id, { count: 1 }));
       for (const seat of s.players) steps.push(...expertStep(seat, "round"));
+      if (s.entitySources) steps.push(...entityRound(s));
+      if (s.statusSources) steps.push(...statusRound(s));
+      if (s.round > 1 && s.economies) steps.push(...economyRound(s));
+      if (s.modDelayed?.length) steps.push(...s.modDelayed.splice(0));
       steps.push(...scriptMoment(s, id, "round"));
       steps.push(task("parallel-roles", id));
       for (const v of s.players) steps.push(...expertStep(v, "cover"));
@@ -5431,6 +5537,7 @@ function execute(s: GameState, step: Step) {
     }
     case "together-ask": {
       const answers = data.answers as {
+        workshopOrder?: Option["workshopOrder"];
         id: string;
         label: string;
         value: unknown;
@@ -5445,15 +5552,16 @@ function execute(s: GameState, step: Step) {
         s,
         id,
         data.title,
-        answers.map((v) =>
-          option(
+        answers.map((v) => ({
+          ...option(
             v.id,
             v.label,
             [task("together-answer", id, { value: v.value })],
             undefined,
             v.image,
           ),
-        ),
+          ...(v.workshopOrder ? { workshopOrder: v.workshopOrder } : {}),
+        })),
         data.look ?? "together",
         true,
       );
@@ -5486,7 +5594,7 @@ function execute(s: GameState, step: Step) {
             v.id,
             Math.max(
               low,
-              Math.min(high, Math.floor(scriptHarvests(s, v.id) ?? usual)),
+              Math.min(high, override(s, "harvest", Math.floor(scriptHarvests(s, v.id) ?? usual), v.id)),
             ),
           ]),
         );
@@ -5657,7 +5765,9 @@ function execute(s: GameState, step: Step) {
         if (v.fanDual && v.fanDual.round <= s.round) delete v.fanDual;
         scriptOver(s, v, "round");
       }
-      const early = scriptEnds(s);
+      const threshold = override(s, "finish", 0);
+      const early = scriptEnds(s) || (threshold && s.players.some(v => v.wallet.score >= threshold)
+        ? "即时分达到 " + threshold + "，按原有终局规则结算" : undefined);
       if (early && s.round < lastRound(s)) log(s, null, `提前结束：${early}`);
       s.first = s.firstOverride ?? (s.first + 1) % s.players.length;
       s.firstOverride = null;
@@ -5771,7 +5881,7 @@ function mainOptions(s: GameState, id: string): Option[] {
       option("explore", "探索 · 支付路费并结算事件", [task("explore", id)]),
     );
   const { cityCost } = rulesFor(s.rules, s.players.length);
-  const cityMove = fanMainCityMove(player(s, id), cityCost);
+  const cityMove = fanMainCityMove(player(s, id), override(s, "move", cityCost, id));
   if (cityOptions(s, id, cityMove).length)
     options.push(
       option("city", `城市移动 · 支付 ${cityMove.oreCost} 源石`, [
@@ -5849,6 +5959,7 @@ function legalActions(
           group: "choice",
           command: { type: "choose", optionId: o.id },
           target: o.target,
+          ...(o.workshopOrder ? { workshopOrder: o.workshopOrder } : {}),
         }))
       : [];
   if (s.parallel) return [];
@@ -6042,6 +6153,7 @@ function legalActions(
       command: { type: "ability", action: "award:1184" },
     });
   if (s.script) actions.push(...scriptActions(s, p));
+  if (s.commandSources) actions.push(...commandOptions(s, id));
   if (!s.roleBlocked)
     for (const role of p.coveredFlows ?? [])
       for (const mode of fanExpert(p.oripathy?.entrepreneur)?.blocksTactic?.(
@@ -6258,9 +6370,27 @@ export function applyCommand(
   const s = structuredClone(withoutRollback(original));
   const p = player(s, id);
   const quickReactions =
-    legalAction.group === "quick" && !/^guest:\d+$/.test(command.action ?? "")
+    legalAction.group === "quick" &&
+    !command.action?.startsWith("mod-command:") &&
+    !/^guest:\d+$/.test(command.action ?? "")
       ? fanReactions(s, id, { kind: "quick-used" })
       : [];
+  function settleCommand(result: ReturnType<typeof useCommand>) {
+    if (!result) return;
+    const { steps, stage, timing, label } = result;
+    if (stage) {
+      prepend(s, steps);
+      return;
+    }
+    s.cause = { actor: id, text: label };
+    log(s, id, label);
+    if (timing === "main") {
+      consumeMain(s, true);
+      queueMain(s, id, "table", steps);
+    } else prepend(s, steps);
+    if (timing === "quick")
+      quickReactions.push(...fanReactions(s, id, { kind: "quick-used" }));
+  }
   if (s.parallel) {
     const entry = s.parallel.players[id];
     const decision = currentDecision(s, entry.decision)!;
@@ -6277,7 +6407,12 @@ export function applyCommand(
     const choice = choiceText(decision.title, selected.label);
     log(s, id, choice.text, decision.private ? [id] : undefined, choice.answer);
     s.decision = null;
-    if (decision.kind === "o:extra-action") {
+    if (decision.kind === "mod-target") {
+      const result = resumeCommand(s, id, selected.steps[0]);
+      if (!result && !s.decision && selected.id !== "skip")
+        log(s, id, "行动来源、目标或费用已变化，本次未扣费", [id]);
+      settleCommand(result);
+    } else if (decision.kind === "o:extra-action") {
       // The option id is the action, expert action id, or pattern id.
       const key = selected.id;
       queueMain(
@@ -6418,6 +6553,8 @@ export function applyCommand(
     } else if (command.action === "award:1184") {
       s.cause = { actor: id, text: "授勋 · 触发企业特效" };
       prepend(s, [task("o:award-use", id)]);
+    } else if (command.action?.startsWith("mod-command:")) {
+      settleCommand(useCommand(s, id, command.action));
     } else if (isScriptAction(command.action)) {
       const text = legalAction.label;
       s.cause = { actor: id, text };
@@ -6481,7 +6618,7 @@ export function applyCommand(
       s.active = next;
       if (next === s.first) s.lap++;
       s.mainDone = false;
-      s.mainRemaining = 1;
+      s.mainRemaining = override(s, "main", 1, s.players[next].id);
       delete s.ordinaryMainRemaining;
       s.extraOnly = false;
       s.roleBlocked = false;
@@ -6596,8 +6733,9 @@ export function coveredBacks(p: Player): CardBack[] {
 }
 export type RegionPosition = Pick<
   GameState,
-  "board" | "sites" | "oripathy" | "rules" | "script" | "pieces" | "pieceKinds"
+  "board" | "sites" | "oripathy" | "rules" | "script" | "pieces" | "pieceKinds" | "modRules" | "modEntities"
 > & {
+  round?: number;
   players: Pick<Player, "id" | "city" | "oripathy">[];
 };
 export function regionStandings(
@@ -6648,9 +6786,10 @@ export function regionStandings(
           .filter((d) => d.region === region && d.playerId === p.id)
           .reduce((sum, d) => sum + d.count, 0) +
         (extra?.more ?? 0);
-      const city =
-        s.board.nodes.find((n) => n.id === p.city)?.region === region
-          ? 2 +
+      const home = s.board.nodes.find((n) => n.id === p.city)?.region === region;
+      const cityBase = home ? override(s, "control", 2, p.id) : 2;
+      const city = home
+          ? cityBase +
             (p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 7, "B")
               ? 2
               : (fanExpert(p.oripathy?.entrepreneur)?.cityInfluence?.(
@@ -6674,14 +6813,15 @@ export function regionStandings(
       const bonuses = [
         ...(contract ? [{ name: "岩蹄安保合约", value: contract }] : []),
         ...(gangBonus ? [{ name: "保罗帮派加成", value: gangBonus }] : []),
-        ...(city && city !== 2
+        ...(home && cityBase !== 2 ? [{name:"工坊城市控制力", value:cityBase - 2}] : []),
+        ...(home && city !== cityBase
           ? [
               {
                 name:
                   p.oripathy?.entrepreneur === "agnes"
                     ? "艾格尼丝城市加成"
                     : "企业家城市加成",
-                value: city - 2,
+                value: city - cityBase,
               },
             ]
           : []),
@@ -6931,6 +7071,10 @@ export function projectView(
     operativeDeck,
     decision: representativeDecision,
     parallel,
+    entitySources: _entitySources,
+    modEntitySerial: _modEntitySerial,
+    modEntities: _modEntities,
+    modDelayed: _modDelayed,
     players,
     ...publicState
   } = structuredClone(withoutRollback(s));
@@ -6950,6 +7094,9 @@ export function projectView(
   }
   return {
     ...publicState,
+    ...(s.commandSources && !historical && actions.length && !decision && !parallel
+      ? {commandIssues:commandIssues(s,id)} : {}),
+    ...(s.modEntities ? { modEntities: structuredClone(entityView(s, id)) } : {}),
     undo:
       !historical && s.rollback?.actor === id
         ? { label: s.rollback.label }
@@ -7017,6 +7164,8 @@ export function projectView(
       ),
       persistent: p.persistent,
       ...(p.goods ? { goods: p.goods } : {}),
+      ...(p.economyCaps ? { economyCaps: p.economyCaps } : {}),
+      ...(p.economyDebt ? { economyDebt: p.economyDebt } : {}),
       ...(p.id === id && p.privateRemoved.length
         ? { boxedAtSetup: p.privateRemoved }
         : {}),
@@ -7184,7 +7333,7 @@ export function projectView(
           id,
           fanMainCityMove(
             player(s, id),
-            rulesFor(s.rules, s.players.length).cityCost,
+            override(s, "move", rulesFor(s.rules, s.players.length).cityCost, id),
           ),
         ).map((o) => ({
           target: o.target!,

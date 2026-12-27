@@ -217,6 +217,51 @@ ${table(
     ],
     ["`zones`", "自己的记录，见「记录」"],
     [
+      "`components`",
+      "以本卡 parts 的段落名为键，最多 32 项。每项写 summary、version，可用 args 声明输入，output 写 type 和 value。",
+    ],
+    [
+      "`signals`",
+      "声明本包事件。每项写全包唯一的 name，可加 args。private 为 true 时仅本卡可用。",
+    ],
+    [
+      "`triggers`",
+      "响应已声明的事件。event 是事件名，part 是本卡段落名，phase 选 before 或 after。可用 when、priority、limit 约束响应。",
+    ],
+    [
+      "`overrides`",
+      "调整公开规则。每项写 key、priority、mode、value。比如 key 为 control、mode 为 add、value 为 1 时，城市基础控制力增加 1。",
+    ],
+    [
+      "`commands`",
+      "自定义行动列表。写 id、label、timing（main、quick 或 free）、limit、per（turn、round 或 game）和本卡段落名 part。可用 cost、cooldown 限制使用。",
+    ],
+    [
+      "`entities`",
+      "地图实体模板。每项写 id、name、kind（unit、convoy、boss 或 building）、cap 和 hp。可用 onCreate、onMove、onHit、onDestroy、onRound 指定本卡段落。",
+    ],
+    ["`listen`", "同包的监听名数组，每个事件要有同名 parts 段落。"],
+    [
+      "`statuses`",
+      '本卡状态列表，例如 [{"name":"护盾","duration":2,"cap":3,"mode":"both"}]。可选 gain、tick、lost 为本卡段落名。用 stacks(\'护盾\') 读取。',
+    ],
+    [
+      "`reactions`",
+      '结算前规则列表。例如 [{"name":"抵挡","event":"remove","op":"cancel","status":"护盾","consume":true,"priority":1,"resource":"cash","amount":0}]。不填 status 时对全桌生效。',
+    ],
+    [
+      "`decks`",
+      "牌堆列表。每堆含 id、name、scope（table/player）、see（all/self/hidden）、order（top/random/weighted）、cards。每张牌含 id、name、copies，可指定 draw、use、discard 段落。",
+    ],
+    [
+      "`economy`",
+      "goods 数组的元素需有 id、name、min、max、start。可加 growth、yield、rate、credit、interest。组合费用为 baskets 数组，每组含 name 和 choices 费用表数组。",
+    ],
+    [
+      "`panel`",
+      "对局面板含 name 和 items，类型 text、counter、meter、cards 或 action。行动按钮只能引用已有合法行动。",
+    ],
+    [
       "`parts`",
       '几处共用的一段效果，`{"收信": [积木…]}`，用 `{"do":"call","name":"收信"}` 执行',
     ],
@@ -336,7 +381,9 @@ ${table(
 \`\`\`
 
 - 用 \`note('research') >= 3\` 比较。写入用 \`{"do":"variable","name":"research","op":"add","to":1,"when":"note('research') < 30"}\`。操作有 \`set\`、\`add\`、\`sub\`、\`reset\`，恢复初值省略 \`to\`。开关用 \`true\` 和 \`false\`，不能增减。越界会中止该效果。
-- \`scope\` 选 \`player\` 每人一份或 \`table\` 全桌公开共用。后者省略 \`who\`。\`life\` 选 \`game\` 整局、\`round\` 本回合或 \`phase\` 本阶段，进入和退出额外阶段也重置。私密变量只读写自己的，勿将其放进公开文字。`;
+- \`scope\` 选 \`player\` 每人一份或 \`table\` 全桌公开共用。后者省略 \`who\`。\`life\` 选 \`game\` 整局、\`round\` 本回合或 \`phase\` 本阶段，进入和退出额外阶段也重置。私密变量只读写自己的，勿将其放进公开文字。
+- \`variable.shared: true\` 只在同包已启用且显式声明该编号的卡之间共享，必须公开。复制完整定义，保持初值、类型、作用域、上下限、保留方式、倒计时和进度条一致。\`meter: true\` 需要上下限不同的整数。整局整数可以用 \`countdown: true\`，下限和初值均为 0，写入后每过一回合减一，到 0 停。
+- \`{"do":"call","name":"奖励","argument":2}\` 在本卡段落里用 \`param\` 读取整数。跨卡时发送 \`{"do":"signal","name":"研究完成","argument":2}\`，接收卡声明 \`"listen":["研究完成"]\` 并在 \`parts\` 写同名段落。只通知同包已启用的监听者，以发起玩家身份执行。事件省略参数传 0，接收中不可再次派发。单卡试玩不能验证多卡联动。`;
 
 const rules = `## 游戏里的词和数值
 
@@ -935,8 +982,12 @@ ${table(
   [
     ["`rules`", "改数值，见下"],
     [
+      "`quests`",
+      "最多 24 项任务，含 id、name、text、scope（player 或 table）、when。可选 from、until、failWhen、after、via（done 或 failed）、group。reward、penalty 为本卡段落名。全桌可加 ending、defeat。",
+    ],
+    [
       "`phases`",
-      `自己起名的新阶段，最多 ${LIMITS.phases} 个：\`name\`（10 字）、\`note\` 副标题（20 字，跟在名字后面，直说这个阶段做什么）、\`text\`、\`at\` 放在哪里（${listed(PHASE_TIMES)}）、\`when\` 这回合有没有、\`do\` 效果。\`how\` 是 \`turns\`（从起始玩家开始轮流，「我」是轮到的人，\`lap\` 是第几轮）或 \`once\`（只做一次，「我」是起始玩家，要大家同时选就在里面用 \`together\`）。轮流时：\`laps\` 每人几轮（1–${PHASE_LAPS}），\`pass\` 为 \`true\` 时先问要不要行动、停手的不再问，\`join\` 什么人才轮到`,
+      `自己起名的新阶段，最多 ${LIMITS.phases} 个：\`name\`（10 字）、\`note\` 副标题（20 字，跟在名字后面，直说这个阶段做什么）、\`text\`、\`at\` 放在哪里（${listed(PHASE_TIMES)}）、\`when\` 这回合有没有、\`do\` 效果。\`how\` 选 \`turns\` 轮流、\`once\` 只做一次或 \`together\` 同时选择。\`enter\` 和 \`exit\` 填进入和退出阶段时执行的本卡段落名。轮流时 \`laps\` 限制轮数（1–${PHASE_LAPS}），\`lap\` 表示当前轮次，\`pass\` 允许停手，\`join\` 限定参与者，\`until\` 在轮次交界处判断是否结束。\`choices\` 可列出 label、part 和可选的 when。\`commands\` 为 true 时可选择符合条件的快速或自由行动。`,
     ],
     [
       "`harvest`",
@@ -963,7 +1014,7 @@ ${table(
     ],
     [
       "`goods`",
-      `自己的资源，最多 ${LIMITS.goods} 种：\`id\`、\`name\`（6 字）、\`color\`、\`image\`、\`start\` 开局几个、\`max\` 最多几个、\`rate\` 终局几个换 1 分（0 不计分）。用积木 \`gainGood\`、\`payGood\`，式子 \`goods('编号')\``,
+      `自己的资源，最多 ${LIMITS.goods} 种：\`id\`、\`name\`（6 字）、\`color\`、\`image\`、\`icon\`（一到两个可见字符）、\`start\` 开局几个、\`max\` 最多几个、\`rate\` 终局几个换 1 分（0 不计分）。用积木 \`gainGood\`、\`payGood\`，式子 \`goods('编号')\``,
     ],
     [
       "`maps`",

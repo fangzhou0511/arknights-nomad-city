@@ -98,6 +98,26 @@ export function capabilities(pack: CardPack) {
     pack.cards.some((c) => Object.values(c.zones ?? {}).some((z) => z.variable))
   )
     features.push("自定义变量");
+  if (/"do":"signal"|"listen":\[|"shared":true/.test(cards))
+    features.push("跨卡联动");
+  if (/"countdown":true|"meter":true/.test(cards))
+    features.push("倒计时或进度条");
+  if (/"do":"call"/.test(cards) && /"argument":/.test(cards))
+    features.push("段落传参");
+  if (pack.cards.some((c) => c.decks?.length)) features.push("自定义牌堆");
+  if (pack.cards.some((c) => c.economy)) features.push("自定义经济");
+  if (pack.cards.some((c) => c.statuses?.length || c.reactions?.length))
+    features.push("状态或结算前规则");
+  if (pack.cards.some((c) => c.scenario?.quests?.length))
+    features.push("剧情任务");
+  if (pack.cards.some((c) => c.panel)) features.push("对局面板");
+  if (
+    /"do":"(?:routeGate|regionGate|siteBuilding|siteYield|regionGrant)"/.test(
+      cards,
+    )
+  )
+    features.push("动态地图");
+  if (/"layout":\{/.test(cards)) features.push("自由牌面");
   if (pack.sounds && Object.keys(pack.sounds).length) features.push("音效");
   return features;
 }

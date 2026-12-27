@@ -4,7 +4,7 @@ import type {
   FaceStyle,
 } from "../../../../../packages/rules/src/mods/compile.ts";
 import { bareFace } from "../../../../../packages/shared/face-text.ts";
-import { badge, drawIcon, entrySign, ICONS, NUMERALS } from "./icons.ts";
+import { badge, drawIcon, entrySign, ICONS, NUMERALS, star } from "./icons.ts";
 import {
   canvas,
   cover,
@@ -25,6 +25,8 @@ import {
   type Spot,
 } from "./kit.ts";
 import {
+  bodyFonts,
+  FACES,
   crowded,
   heightOf,
   labelsOf,
@@ -46,7 +48,11 @@ import {
   type Track,
 } from "./skill-text.ts";
 
+import { paintLayout } from "./layout.ts";
 type Common = {
+  logo?: string;
+  backdrop?: string;
+  frames?: (string | undefined)[];
   name: string;
   /** Decides which plain figure stands in for a missing illustration. */
   seed: string;
@@ -340,8 +346,9 @@ function backdrop(g: G, p: Painting, h: number) {
   if (name === "desk") return desk(g, h, "");
   const own =
     picture(p.scene) ?? texture(name?.startsWith("view-") ? name : "");
-  g.fillStyle = "#3b3b3b";
+  g.fillStyle = p.style.design?.background ?? "#3b3b3b";
   g.fillRect(0, 0, 1200, h);
+  if (!own && p.style.design?.background && !name) return;
   if (!own) {
     const papers = texture("dossier");
     // Hung from the band at the top, where the printed ones have them.
@@ -1910,13 +1917,56 @@ export function paint(p: Painting, scale?: number): HTMLCanvasElement {
   for (const v of lent) ICONS[v.name] = { w: 1, draw: goodSign(v), lent: true };
   spot = places = undefined;
   const tight = watchWords();
+  const design = p.style.design;
+  if (design?.font && !p.style.layout)
+    bodyFonts.set(
+      g,
+      design.font === "serif"
+        ? FACES.song
+        : design.font === "mono"
+          ? "monospace," + SANS
+          : SANS,
+    );
   try {
-    side(g, p, tint);
+    if (p.style.layout) paintLayout(g, p, p.style.layout, w, h);
+    else side(g, p, tint);
+    if (design) decorateFace(g, p, w, h);
   } finally {
     for (const v of lent) delete ICONS[v.name];
   }
   looks.set(el, { spot, tight, places });
   return el;
+}
+function decorateFace(g: G, p: Painting, w: number, h: number) {
+  const design = p.style.design!;
+  const unit = Math.min(w, h) / 1000;
+  g.save();
+  if (design.frame && design.frame !== "none") {
+    g.strokeStyle = design.border ?? design.accent ?? "#ccb584";
+    g.lineWidth = 5 * unit;
+    g.strokeRect(unit * 6, unit * 6, w - 12 * unit, h - 12 * unit);
+    if (design.frame === "double") {
+      g.lineWidth = 2 * unit;
+      g.strokeRect(unit * 14, unit * 14, w - 28 * unit, h - 28 * unit);
+    }
+  }
+  if (!p.style.layout && design.rarity) {
+    const color = design.accent ?? "#f4ca77";
+    for (let i = 0; i < design.rarity; i++)
+      star(g, w - (33 + i * 35) * unit, 36 * unit, 16 * unit, color);
+  }
+  const icon = picture(p.logo);
+  if (icon) {
+    const k = (50 * unit) / Math.max(1, icon.naturalWidth, icon.naturalHeight);
+    g.drawImage(
+      icon,
+      17 * unit,
+      17 * unit,
+      icon.naturalWidth * k,
+      icon.naturalHeight * k,
+    );
+  }
+  g.restore();
 }
 function side(g: G, p: Painting, tint: string) {
   switch (p.kind) {

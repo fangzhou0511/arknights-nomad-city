@@ -1,3 +1,11 @@
+import {
+  archive,
+  knownActivity,
+  pastHashes,
+  pruneHistory,
+  trackChanges,
+  type Activity,
+} from "./workshop-history.ts";
 import { checkSelection } from "./workshop-check.ts";
 import { FAN_CARDS, fanSelection } from "../../../packages/shared/fan-cards.ts";
 import {
@@ -55,7 +63,11 @@ export type Settings = {
   stars: string[];
   presets: Preset[];
 };
-export type WorkshopData = Settings & { packs: Pack[]; recent: string[] };
+export type WorkshopData = Settings & {
+  packs: Pack[];
+  recent: string[];
+  activity?: Activity[];
+};
 export function normalize(value: unknown): WorkshopData {
   const v = (
     Array.isArray(value) ? { packs: value } : (value ?? {})
@@ -91,7 +103,9 @@ export function normalize(value: unknown): WorkshopData {
             : {}),
         }))
     : [];
+  const activity = knownActivity(v, new Set(packs.map((p) => p.name)));
   return {
+    ...(activity.length ? { activity } : {}),
     packs,
     recent: ids(v.recent),
     enabled: ids(v.enabled),
@@ -104,6 +118,40 @@ export function readWorkshop() {
     return normalize(JSON.parse(localStorage.getItem(key) ?? "[]"));
   } catch {
     return normalize([]);
+  }
+}
+const changed = "本地库已更新，请刷新页面后再试";
+/** A tab may not have registered packs installed elsewhere since startup.
+ * A partial catalogue is fine for display, never for writing or pruning. */
+export function workshopSnapshot(expected?: WorkshopData) {
+  const snapshot = localStorage.getItem(key);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(snapshot ?? "[]");
+  } catch {
+    throw Error("本地库清单无法读取，未改动本地内容");
+  }
+  const packs = Array.isArray(raw) ? raw : (raw as WorkshopData | null)?.packs;
+  const data = normalize(raw);
+  if (
+    !Array.isArray(packs) ||
+    packs.length !== data.packs.length ||
+    (expected && JSON.stringify(data) !== JSON.stringify(expected))
+  )
+    throw Error(changed);
+  const check = () => {
+    if (localStorage.getItem(key) !== snapshot) throw Error(changed);
+  };
+  return { data, check };
+}
+export const currentWorkshop = () => workshopSnapshot().data;
+/** On a failed publish it is safer to leave a body behind than to remove
+ * one claimed by another tab whose catalogue we cannot yet read. */
+export function usedPacks(candidates: Map<string, CardPack>) {
+  try {
+    return new Set(currentWorkshop().packs.flatMap((p) => packsOf(p.cards)));
+  } catch {
+    return new Set(candidates.keys());
   }
 }
 export function library() {
@@ -120,9 +168,25 @@ export function defaults(state = readWorkshop()) {
       .flatMap((p) => p.cards),
   );
 }
-export function saveWorkshop(data: WorkshopData) {
+export function saveWorkshop(data: WorkshopData, expected?: WorkshopData) {
   if (data.packs.length > 32) throw Error("最多安装 32 个模组");
-  const next = normalize(data);
+  const { data: previous, check } = workshopSnapshot(expected);
+  const normalized = normalize(data);
+  if (normalized.packs.length !== data.packs.length) throw Error(changed);
+  const seen = new Set(normalized.activity?.map((r) => r.name));
+  trackChanges(
+    normalized,
+    normalized.packs
+      .filter(
+        (p) =>
+          !seen.has(p.name) &&
+          !previous.packs.some((old) => old.name === p.name),
+      )
+      .map((p) => p.name),
+    [],
+  );
+  const next = normalize(normalized);
+  check();
   try {
     localStorage.setItem(key, JSON.stringify(next));
   } catch {
@@ -134,11 +198,12 @@ export function saveWorkshop(data: WorkshopData) {
 export const sameCards = (packs: Pack[], cards: string[]) =>
   packs.find((p) => p.cards.join() === cards.join());
 /** Adds packs; one with the cards of another only points at that one. */
-export function installMany(items: unknown[]) {
+export function installMany(items: unknown[], expected?: WorkshopData) {
   if (!items.length) throw Error("清单为空");
-  const data = readWorkshop();
+  const { data, check } = workshopSnapshot(expected);
   data.recent = [];
   addLists(data, items);
+  check();
   return saveWorkshop(data);
 }
 function addLists(
@@ -182,11 +247,13 @@ export const isCardPack = (value: unknown) =>
   (value as CardPack | null)?.format === PACK_FORMAT;
 /** Packs no entry uses any more give their room back. */
 export async function dropUnusedPacks(before: Pack[]) {
-  const used = new Set(library().flatMap((p) => packsOf(p.cards)));
-  for (const hash of new Set(before.flatMap((p) => packsOf(p.cards))))
+  const { data, check } = workshopSnapshot();
+  const used = new Set(data.packs.flatMap((p) => packsOf(p.cards)));
+  for (const hash of new Set(before.flatMap((p) => packsOf(p.cards)))) {
+    check();
     if (!used.has(hash)) await forgetPack(hash);
+  }
 }
-const changed = "本地库已更新，请刷新页面后再试";
 /** Keep the exact selection shown for confirmation, including the old
  * catalogue. A second tab may write while the dialog or IndexedDB waits. */
 export function planInstall(
@@ -195,18 +262,8 @@ export function planInstall(
   preset?: Preset,
 ) {
   if (!items.length && !preset) throw Error("清单为空");
-  const snapshot = localStorage.getItem(key);
-  const raw = JSON.parse(snapshot ?? "[]");
-  const data = normalize(raw);
-  // A newer pack installed in another tab may not be registered here yet.
-  if (
-    (Array.isArray(raw) ? raw : raw?.packs)?.length !== data.packs.length ||
-    (expected && JSON.stringify(data) !== JSON.stringify(expected))
-  )
-    throw Error(changed);
-  const check = () => {
-    if (localStorage.getItem(key) !== snapshot) throw Error(changed);
-  };
+  const { data, check } = workshopSnapshot(expected);
+  const previousHistory = pastHashes(data);
   const before = [...data.packs];
   const packs = new Map<string, CardPack>();
   const updates: { old: CardPack; next: CardPack }[] = [];
@@ -298,14 +355,26 @@ export function planInstall(
         data.packs.filter((p) => data.enabled.includes(p.name)),
       ).blocked;
       if (blocked.length) throw Error(blocked.join("。"));
-      const saved = await storePacks(
-        packs,
-        () => {
-          check();
-          return saveWorkshop(data);
-        },
-        () => new Set(library().flatMap((p) => packsOf(p.cards))),
-      );
+      trackChanges(data, [], updates);
+      await archive(updates.map((v) => v.old));
+      let saved: WorkshopData;
+      try {
+        saved = await storePacks(
+          packs,
+          () => {
+            check();
+            return saveWorkshop(data);
+          },
+          () => usedPacks(packs),
+        );
+      } catch (error) {
+        await pruneHistory(
+          updates.map((v) => packHash(v.old)),
+          currentWorkshop,
+        ).catch(() => {});
+        throw error;
+      }
+      await pruneHistory(previousHistory, currentWorkshop).catch(() => {});
       // A failed cleanup must not turn an installed batch into a reported failure.
       if (updates.length) await dropUnusedPacks(before).catch(() => {});
       return saved;

@@ -53,7 +53,12 @@ const refs = (v: Stored) => [
 /** One at a time: clearing up must not meet a version half written. */
 let line: Promise<unknown> = Promise.resolve();
 function inLine<T>(work: () => Promise<T>): Promise<T> {
-  const next = line.then(work, work);
+  const serial = async (): Promise<T> => {
+    if (typeof navigator !== "undefined" && navigator.locks)
+      return await navigator.locks.request("nomad:creator-history", work);
+    return await work();
+  };
+  const next = line.then(serial, serial);
   line = next.catch(() => {});
   return next;
 }
@@ -90,21 +95,31 @@ async function keep(
     await trim(draft);
     return true;
   }
-  const have = new Set(await box.keys("pictures"));
+  const media: Record<string, string> = {};
   for (const data of [
     ...Object.values(pack.images),
     ...Object.values(pack.sounds ?? {}),
   ])
-    if (!have.has(mark(data))) await box.put("pictures", mark(data), data);
+    media[mark(data)] = data;
   const at = Math.max(Date.now(), (last?.at ?? 0) + 1);
-  await box.put("versions", key(draft, at), {
-    draft,
-    at,
-    name,
-    ...(auto ? { auto } : {}),
-    tests,
-    pack: small,
-  } satisfies Stored);
+  // Add the version and its media atomically. A concurrent version at the
+  // same timestamp may fail, but it can no longer overwrite the first.
+  await addHistory(
+    [
+      [
+        key(draft, at),
+        {
+          draft,
+          at,
+          name,
+          ...(auto ? { auto } : {}),
+          tests,
+          pack: small,
+        } satisfies Stored,
+      ],
+    ],
+    media,
+  );
   await trim(draft);
   return true;
 }

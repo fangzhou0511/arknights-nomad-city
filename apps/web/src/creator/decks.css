@@ -1,0 +1,31 @@
+.mk-piles {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mk-piles summary {
+  cursor: pointer;
+  padding: 0.6em 0;
+}
+.mk-piles .mk-pile-row {
+  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+.mk-piles .mk-goto {
+  display: flex;
+  gap: 0.35em;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.mk-piles .mk-goto select {
+  max-width: 100%;
+  width: auto;
+  min-width: 0;
+  flex: 1 1 9em;
+}
+.mk-piles .mk-picture {
+  width: min(100%, 8rem);
+}
+.mk-piles small {
+  display: block;
+  margin-bottom: 0.5em;
+  line-height: 1.45;
+}

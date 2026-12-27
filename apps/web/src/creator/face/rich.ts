@@ -158,6 +158,8 @@ type Piece =
   | (Styled & { kind: "tag"; name: string })
   | ({ kind: "break" } & Setting);
 export { SANS };
+/** A preset face can opt into a different body font without changing icons or explicit rich spans. */
+export const bodyFonts = new WeakMap<G, string>();
 export const FACES: Record<Font, string> = {
   song: 'SimSun,"Songti SC","Noto Serif CJK SC","Noto Serif SC",serif',
   kai: 'KaiTi,"Kaiti SC",STKaiti,serif',
@@ -169,6 +171,8 @@ export const isSign = (name: string) =>
   (Object.hasOwn(ICONS, name) && name !== "分") ||
   Object.hasOwn(TAGS, name);
 export type TextStyle = {
+  family?: string;
+  outline?: { color: string; width: number };
   size: number;
   least?: number;
   color?: string;
@@ -295,7 +299,7 @@ function pieces(g: G, source: Words, base: number, s: TextStyle): Piece[] {
       }
       continue;
     }
-    const face = look.font && FACES[look.font];
+    const face = look.font ? FACES[look.font] : (s.family ?? bodyFonts.get(g));
     for (const [part] of run.text!.matchAll(
       /\d+|[A-Za-z][A-Za-z.'-]*| +|./gsu,
     )) {
@@ -677,11 +681,18 @@ function put(
     if (p.kind === "text") {
       g.font = p.font;
       g.fillStyle = p.look.color ?? ink;
-      g.fillText(
-        p.text,
-        at + (/^\d/.test(p.text) && !s.plain && !p.look.font ? size * 0.07 : 0),
-        centre + size * 0.36,
-      );
+      const x =
+        at +
+        (/^\d/.test(p.text) && !s.plain && !p.look.font && !s.family
+          ? size * 0.07
+          : 0);
+      if (s.outline) {
+        g.lineJoin = "round";
+        g.strokeStyle = s.outline.color;
+        g.lineWidth = s.outline.width;
+        g.strokeText(p.text, x, centre + size * 0.36);
+      }
+      g.fillText(p.text, x, centre + size * 0.36);
       at += p.w;
     } else if (p.kind === "icon") {
       const tall =

@@ -207,6 +207,7 @@ export default function GameRoom({
   net,
   training,
   bench = false,
+  campaign = false,
   phone = false,
   overview = false,
   onBack,
@@ -218,6 +219,7 @@ export default function GameRoom({
   training?: React.ReactNode;
   /** The card workshop's test table rather than a lesson. */
   bench?: boolean;
+  campaign?: boolean;
   phone?: boolean;
   overview?: boolean;
   onBack: () => void;
@@ -967,20 +969,32 @@ export default function GameRoom({
             aria-label={
               bench
                 ? "返回创作台"
-                : training
-                  ? "返回练习前页面"
-                  : game && !overview
-                    ? "返回房间大厅"
-                    : "返回联机大厅"
+                : campaign
+                  ? "返回战役档案"
+                  : training
+                    ? "返回练习前页面"
+                    : game && !overview
+                      ? "返回房间大厅"
+                      : "返回联机大厅"
             }
           >
             ←{" "}
             <span>
-              {bench ? "创作台" : game && !overview ? "房间大厅" : "返回"}
+              {bench
+                ? "创作台"
+                : campaign
+                  ? "战役档案"
+                  : game && !overview
+                    ? "房间大厅"
+                    : "返回"}
             </span>
           </button>
           <span className="eyebrow">
-            {room.isPublic ? "PUBLIC EXPEDITION" : "PRIVATE EXPEDITION"}
+            {campaign
+              ? "CAMPAIGN"
+              : room.isPublic
+                ? "PUBLIC EXPEDITION"
+                : "PRIVATE EXPEDITION"}
           </span>
           {!bench && <span className="room-code">{room.id}</span>}
           {!training && (
@@ -995,7 +1009,7 @@ export default function GameRoom({
           )}
           {training && (
             <span className="practice-room-note">
-              {bench ? "试玩台" : "独立练习桌"}
+              {bench ? "试玩台" : campaign ? "本地战役" : "独立练习桌"}
             </span>
           )}
           {tableOpen && (

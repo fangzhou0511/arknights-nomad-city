@@ -745,6 +745,7 @@ function pairSkills(items: LegalAction[]) {
   );
 }
 function actionKind(a: LegalAction): ActionKind {
+  if (a.group === "free" && a.id.startsWith("mod-command:")) return "quick";
   if (a.id.startsWith("expert:")) return "expert";
   return a.group === "main" || a.group === "quick" || a.group === "end"
     ? a.group
@@ -1078,6 +1079,16 @@ export function ActionComposer({
               >
                 ← 重选位置 · {target}
               </button>
+            )}
+            {!decision && !!game.commandIssues?.length && (
+              <details className="mod-command-issues">
+                <summary>暂不可用的行动 · {game.commandIssues.length}</summary>
+                {game.commandIssues.map((v) => (
+                  <p key={v.module + ":" + v.id}>
+                    {v.label} · {v.reason}
+                  </p>
+                ))}
+              </details>
             )}
             {actions.length > 12 && (
               <input

@@ -6,7 +6,7 @@ const saved = (page: Page) =>
   expect(page.locator(".mk-name")).toContainText("已保存");
 const name = (page: Page) => page.getByLabel("名字", { exact: true });
 const back = (page: Page) =>
-  page.getByRole("button", { name: /← 草稿/ }).click();
+  page.getByRole("button", { name: "返回草稿", exact: true }).click();
 async function reopen(page: Page) {
   await page.reload();
   await page.locator(".mk-drafts article > button").first().click();

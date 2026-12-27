@@ -1,3 +1,4 @@
+import { TerrainMoment } from "./TerrainMoment.tsx";
 import {
   Fragment,
   useEffect,
@@ -9,6 +10,8 @@ import {
   type ReactNode,
 } from "react";
 import { ask } from "../components/Ask.tsx";
+import { Modal } from "../components/Modal.tsx";
+import "./touch-map.css";
 import {
   EDGES,
   GROUNDS,
@@ -582,7 +585,7 @@ function MapDesk({
   tabs: React.ReactNode;
   onRemove: () => void;
 }) {
-  const { def, set, base, problems, pack, addPicture, change, say } =
+  const { def, set, base, problems, pack, addPicture, change, say, phone } =
     useEditing();
   const path = `scenario.maps.${index}`;
   const first = () => {
@@ -625,6 +628,11 @@ function MapDesk({
     map: MapDef;
     moved: boolean;
   } | null>(null);
+  const [details, showDetails] = useState(false);
+  const [scale, zoom] = useState(1);
+  const [pan, moveView] = useState<{ x: number; y: number }>();
+  const [moving, move] = useState(false);
+  const [bend, aimBend] = useState<(Bend & { fresh: boolean }) | null>(null);
   const svg = useRef<SVGSVGElement>(null);
   const shown = drag?.map ?? carry?.map ?? pull?.map ?? map;
   const view = viewOf(map);
@@ -647,7 +655,12 @@ function MapDesk({
     const { x, y } = p.matrixTransform(svg.current!.getScreenCTM()!.inverse());
     return { x, y };
   }
+  function clearMove() {
+    move(false);
+    aimBend(null);
+  }
   function choose(next: Tool) {
+    clearMove();
     setTool(next);
     setPropAt(-1);
     setHeld(null);
@@ -656,7 +669,8 @@ function MapDesk({
     setPointer(null);
   }
   function press(e: PointerEvent, id: string) {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || (phone && !e.isPrimary)) return;
+    clearMove();
     e.stopPropagation();
     const at = siteOf(map, id)!;
     setPropAt(-1);
@@ -682,7 +696,7 @@ function MapDesk({
     }
     setPicked(id);
     if (tool !== "move") return choose("move");
-    if (isFixed(map, id)) return;
+    if (phone || isFixed(map, id)) return;
     const p = spot(e);
     svg.current!.setPointerCapture(e.pointerId);
     setDrag({
@@ -694,7 +708,7 @@ function MapDesk({
   }
   /** Takes hold of a road's line, at a bend or where one is to be. */
   function pressWay(e: PointerEvent, road: string, node: string, at?: number) {
-    if (e.button !== 0 || tool !== "move") return;
+    if ((phone && !e.isPrimary) || e.button !== 0 || tool !== "move") return;
     e.stopPropagation();
     const from = spot(e);
     const way = wayOf(map, siteOf(map, road) as MapRoad, node);
@@ -703,6 +717,11 @@ function MapDesk({
     setPropAt(-1);
     setPicked(road);
     setHeld(fresh ? null : { road, node, index });
+    if (phone) {
+      move(false);
+      aimBend({ road, node, index, fresh });
+      return;
+    }
     setPull({ road, node, index, fresh, from, map, moved: false });
   }
   function dropBend({ road, node, index }: Bend) {
@@ -739,18 +758,60 @@ function MapDesk({
     }
   }
   function pressProp(e: PointerEvent, index: number) {
-    if (e.button !== 0 || (tool !== "prop" && tool !== "move")) return;
+    if (
+      (phone && !e.isPrimary) ||
+      e.button !== 0 ||
+      (tool !== "prop" && tool !== "move")
+    )
+      return;
+    clearMove();
     e.stopPropagation();
     setPicked("");
     setHeld(null);
     setPropAt(index);
+    if (phone) return;
     const [p, at] = [spot(e), map.props![index]];
     svg.current!.setPointerCapture(e.pointerId);
     setCarry({ grip: { x: at.x - p.x, y: at.y - p.y }, map, moved: false });
   }
   function ground(e: PointerEvent) {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || (phone && !e.isPrimary)) return;
     svg.current?.focus({ preventScroll: true });
+    if (phone) {
+      const p = spot(e);
+      if (
+        p.x < camera.x ||
+        p.x > camera.x + camera.w ||
+        p.y < camera.y ||
+        p.y > camera.y + camera.h
+      )
+        return;
+      if (bend) {
+        const road = siteOf(map, bend.road);
+        if (road && isRoad(road) && road.nodes.includes(bend.node)) {
+          const points = [...bendsOf(map, road, bend.node)];
+          points.splice(bend.index, bend.fresh ? 0 : 1, [p.x, p.y]);
+          save(setBends(map, bend.road, bend.node, points));
+        }
+        clearMove();
+        setHeld(null);
+        return;
+      }
+      if (moving) {
+        if (chosen) save(setProp(map, prop, p));
+        else if (site && !isFixed(map, site.id)) {
+          const old = center(site);
+          save(
+            moveSite(map, site.id, {
+              x: site.x + p.x - old.x,
+              y: site.y + p.y - old.y,
+            }),
+          );
+        }
+        clearMove();
+        return;
+      }
+    }
     if (tool === "road") return setFrom("");
     if (tool === "prop") {
       const next = addProp(map, {
@@ -780,6 +841,7 @@ function MapDesk({
     setPicked(id);
   }
   function glide(e: PointerEvent) {
+    if (phone) return;
     if (tool === "road" && from) setPointer(spot(e));
     if (carry) {
       const p = spot(e);
@@ -895,13 +957,46 @@ function MapDesk({
     window.addEventListener("keydown", press);
     return () => window.removeEventListener("keydown", press);
   }, []);
+  useEffect(() => {
+    if (phone) {
+      clearMove();
+      setHeld(null);
+    }
+  }, [phone, map]);
   const linking = tool === "road" ? siteOf(shown, from) : undefined;
   const center = (s: MapNode | MapRoad) => {
     const f = shapeOf(s).frame;
     return { x: f.x + f.w / 2, y: f.y + f.h / 2 };
   };
+  const w = view.w / scale,
+    h = view.h / scale;
+  const camera = {
+    x: Math.max(
+      view.x,
+      Math.min(view.x + view.w - w, (pan?.x ?? view.x + view.w / 2) - w / 2),
+    ),
+    y: Math.max(
+      view.y,
+      Math.min(view.y + view.h - h, (pan?.y ?? view.y + view.h / 2) - h / 2),
+    ),
+    w,
+    h,
+  };
+  const panBy = (dx: number, dy: number) =>
+    moveView({ x: camera.x + w * (0.5 + dx), y: camera.y + h * (0.5 + dy) });
+  const detailName = site
+    ? site.id + " 属性"
+    : chosen || tool === "prop"
+      ? "元素设置"
+      : "地图设置";
+  function done() {
+    setPicked("");
+    setPropAt(-1);
+    clearMove();
+    showDetails(false);
+  }
   return (
-    <div className="mk-map">
+    <div className={phone ? "mk-map mk-touch-map" : "mk-map"}>
       <div className="mk-map-main">
         <div className="mk-seg mk-map-tabs">{tabs}</div>
         <div className="mk-seg" role="group" aria-label="画地图的工具">
@@ -918,19 +1013,109 @@ function MapDesk({
           ))}
           <Tick label="看尘雾" value={dust} onChange={setDust} />
         </div>
+        {phone && (
+          <div
+            className="mk-touch-tools"
+            role="group"
+            aria-label="地图视图与点选"
+          >
+            <button
+              type="button"
+              className="mk-red"
+              onClick={() => {
+                clearMove();
+                showDetails(true);
+              }}
+            >
+              {detailName}
+              {here.length ? " · " + here.length + " 处提示" : ""}
+            </button>
+            {moving || bend ? (
+              <button type="button" onClick={clearMove}>
+                取消移动
+              </button>
+            ) : (
+              (chosen ||
+                (site && !isFixed(map, site.id) && tool !== "road")) && (
+                <button type="button" onClick={() => move(true)}>
+                  移到…
+                </button>
+              )
+            )}
+            {bend && !bend.fresh && (
+              <button
+                type="button"
+                onClick={() => {
+                  dropBend(bend);
+                  clearMove();
+                }}
+              >
+                删弯点
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="放大地图"
+              disabled={scale >= 4}
+              onClick={() => {
+                if (site || chosen) moveView(site ? center(site) : chosen);
+                zoom(scale + 1);
+              }}
+            >
+              ＋
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                zoom(1);
+                moveView(undefined);
+              }}
+              title="查看全图"
+            >
+              {scale}× 全图
+            </button>
+            <button
+              type="button"
+              aria-label="缩小地图"
+              disabled={scale === 1}
+              onClick={() => zoom(scale - 1)}
+            >
+              －
+            </button>
+            {scale > 1 &&
+              (["左", "上", "下", "右"] as const).map((label, i) => (
+                <button
+                  type="button"
+                  key={label}
+                  aria-label={"向" + label + "看"}
+                  onClick={() =>
+                    panBy([-0.4, 0, 0, 0.4][i], [0, -0.4, 0.4, 0][i])
+                  }
+                >
+                  {["←", "↑", "↓", "→"][i]}
+                </button>
+              ))}
+          </div>
+        )}
         <p className="mk-map-hint">
-          {linking
-            ? isRoad(linking)
-              ? `${linking.id} 连着 ${linking.nodes.join("、")}。再点一个资源点加上或拿掉，点空白处结束。`
-              : `从 ${linking.id} 出发，点另一个资源点。`
-            : TOOLS.find(([id]) => id === tool)![2]}
+          {phone && (moving || bend)
+            ? "点空白处放下" + (bend ? "航道弯点" : chosen ? "元素" : "选中项")
+            : phone && tool === "move"
+              ? "点选位置或元素后点「移到…」，点航道线可调整弯点。"
+              : phone && tool === "prop"
+                ? "点「元素设置」选图，点空白处放下。"
+                : linking
+                  ? isRoad(linking)
+                    ? `${linking.id} 连着 ${linking.nodes.join("、")}。再点一个资源点加上或拿掉，点空白处结束。`
+                    : `从 ${linking.id} 出发，点另一个资源点。`
+                  : TOOLS.find(([id]) => id === tool)![2]}
         </p>
         <div className="mk-map-stage">
           <svg
             ref={svg}
             tabIndex={-1}
             className={`tool-${tool}`}
-            viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+            viewBox={`${camera.x} ${camera.y} ${camera.w} ${camera.h}`}
             role="group"
             aria-label="正在编辑的地图"
             onPointerDown={ground}
@@ -1048,122 +1233,169 @@ function MapDesk({
                     cy={y}
                     r="8"
                     onPointerDown={(e) => pressWay(e, site.id, node, index)}
-                    onDoubleClick={() =>
-                      dropBend({ road: site.id, node, index })
+                    onDoubleClick={
+                      phone
+                        ? undefined
+                        : () => dropBend({ road: site.id, node, index })
                     }
                   >
-                    <title>拖动改弧度，双击去掉</title>
+                    <title>
+                      {phone ? "点选后再点新位置" : "拖动改弧度，双击去掉"}
+                    </title>
                   </circle>
                 )),
               )}
           </svg>
         </div>
       </div>
-      <aside className="mk-map-side">
-        {here.length > 0 && (
-          <ul className="mk-map-bad" aria-label="地图要改的地方">
-            {here.slice(0, 6).map((p, i) => (
-              <li key={i}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const found = /\.(nodes|roads)\.(\d+)/.exec(p.at);
-                    const list = found && map[found[1] as "nodes" | "roads"];
-                    setPicked(list?.[Number(found![2])]?.id ?? "");
-                  }}
-                >
-                  {p.text}
+      <MapPanel
+        phone={phone}
+        open={details}
+        title={detailName}
+        close={() => showDetails(false)}
+      >
+        <aside className="mk-map-side">
+          {here.length > 0 && (
+            <ul className="mk-map-bad" aria-label="地图要改的地方">
+              {here.slice(0, 6).map((p, i) => (
+                <li key={i}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const found = /\.(nodes|roads)\.(\d+)/.exec(p.at);
+                      const list = found && map[found[1] as "nodes" | "roads"];
+                      const item = list?.[Number(found![2])];
+                      choose("move");
+                      setPicked(item?.id ?? "");
+                      if (phone && item) {
+                        showDetails(false);
+                        moveView(center(item));
+                      }
+                    }}
+                  >
+                    {p.text}
+                  </button>
+                </li>
+              ))}
+              {here.length > 6 && <li>还有 {here.length - 6} 处</li>}
+            </ul>
+          )}
+          {tool === "prop" || chosen ? (
+            <PropForm
+              map={map}
+              brush={chosen ?? brush}
+              prop={chosen}
+              onPick={(next) => {
+                setBrush(next);
+                if (!chosen) return;
+                save(
+                  setProp(map, prop, {
+                    image: undefined,
+                    look: 0,
+                    ...next,
+                    // Only one's own can be as large as that.
+                    size: isOwn(next)
+                      ? chosen.size
+                      : Math.min(250, chosen.size ?? 100),
+                  }),
+                );
+              }}
+              onForget={(image) => {
+                const { [image]: _, ...images } = pack.images;
+                const left = JSON.parse(JSON.stringify(pack.cards), (_, v) =>
+                  Array.isArray(v)
+                    ? v.filter(
+                        (p) => !(p?.kind === OWN_PROP && p.image === image),
+                      )
+                    : v,
+                );
+                setPropAt(-1);
+                setBrush({ kind: "crystal", look: 0 });
+                change(
+                  { ...pack, images, cards: left },
+                  "删元素",
+                  "删了一种元素",
+                );
+              }}
+              onChange={(v) => save(setProp(map, prop, v))}
+              onRemove={dropProp}
+              onCopy={copyProp}
+              mixed={mixed}
+              onMixed={setMixed}
+              onDone={() => {
+                choose("move");
+                showDetails(false);
+              }}
+            />
+          ) : site && isPrinted(map, site) ? (
+            <div className="mk-map-form">
+              <h3>
+                {isRoad(site) ? "航道" : "资源点"} {site.id}
+                <button type="button" onClick={done}>
+                  完成
                 </button>
-              </li>
-            ))}
-            {here.length > 6 && <li>还有 {here.length - 6} 处</li>}
-          </ul>
-        )}
-        {tool === "prop" || chosen ? (
-          <PropForm
-            map={map}
-            brush={chosen ?? brush}
-            prop={chosen}
-            onPick={(next) => {
-              setBrush(next);
-              if (!chosen) return;
-              save(
-                setProp(map, prop, {
-                  image: undefined,
-                  look: 0,
-                  ...next,
-                  // Only one's own can be as large as that.
-                  size: isOwn(next)
-                    ? chosen.size
-                    : Math.min(250, chosen.size ?? 100),
-                }),
-              );
-            }}
-            onForget={(image) => {
-              const { [image]: _, ...images } = pack.images;
-              const left = JSON.parse(JSON.stringify(pack.cards), (_, v) =>
-                Array.isArray(v)
-                  ? v.filter(
-                      (p) => !(p?.kind === OWN_PROP && p.image === image),
-                    )
-                  : v,
-              );
-              setPropAt(-1);
-              setBrush({ kind: "crystal", look: 0 });
-              change(
-                { ...pack, images, cards: left },
-                "删元素",
-                "删了一种元素",
-              );
-            }}
-            onChange={(v) => save(setProp(map, prop, v))}
-            onRemove={dropProp}
-            onCopy={copyProp}
-            mixed={mixed}
-            onMixed={setMixed}
-            onDone={() => choose("move")}
-          />
-        ) : site && isPrinted(map, site) ? (
-          <div className="mk-map-form">
-            <h3>
-              {isRoad(site) ? "航道" : "资源点"} {site.id}
-              <button type="button" onClick={() => setPicked("")}>
-                完成
-              </button>
-            </h3>
-            <p>
-              这是官方图上印好的，位置和内容都不能改。用「连航道」可以从资源点连到新放的点。
-            </p>
-          </div>
-        ) : site ? (
-          <SiteForm
-            key={site.id}
-            map={map}
-            site={site}
-            onChange={save}
-            onRename={(id) => {
-              save(renameSite(map, site.id, id));
-              setPicked(id);
-              setRegion(regionOf(id));
-            }}
-            onRemove={() => remove(site.id)}
-            onDone={() => setPicked("")}
-          />
-        ) : (
-          <MapForm
-            path={path}
-            map={map}
-            region={region}
-            onRegion={setRegion}
-            points={def.scenario!.rules?.regionPoints}
-            onRemove={async () => {
-              if (await ask({ title: "删除这张地图？", yes: "删除" }))
-                onRemove();
-            }}
-          />
-        )}
-      </aside>
+              </h3>
+              <p>
+                这是官方图上印好的，位置和内容都不能改。用「连航道」可以从资源点连到新放的点。
+              </p>
+            </div>
+          ) : site ? (
+            <SiteForm
+              key={site.id}
+              map={map}
+              site={site}
+              onChange={save}
+              onRename={(id) => {
+                save(renameSite(map, site.id, id));
+                setPicked(id);
+                setRegion(regionOf(id));
+              }}
+              onRemove={() => remove(site.id)}
+              onDone={done}
+            />
+          ) : (
+            <MapForm
+              path={path}
+              map={map}
+              region={region}
+              onRegion={setRegion}
+              points={def.scenario!.rules?.regionPoints}
+              onRemove={async () => {
+                if (await ask({ title: "删除这张地图？", yes: "删除" }))
+                  onRemove();
+              }}
+            />
+          )}
+        </aside>
+      </MapPanel>
     </div>
+  );
+}
+
+function MapPanel({
+  phone,
+  open,
+  title,
+  children,
+  close,
+}: {
+  phone: boolean;
+  open: boolean;
+  title: string;
+  children: ReactNode;
+  close: () => void;
+}) {
+  if (!phone) return <>{children}</>;
+  if (!open) return null;
+  return (
+    <Modal
+      title={title}
+      className="dossier-window mk-window mk-touch-settings"
+      paged={false}
+      onClose={close}
+    >
+      {children}
+    </Modal>
   );
 }
 
@@ -1204,6 +1436,7 @@ function SiteForm({
           完成
         </button>
       </h3>
+      <TerrainMoment key={site.id} map={map} site={site} />
       <Row label="属于哪个区块">
         <span className="mk-seg">
           {[

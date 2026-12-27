@@ -1,3 +1,6 @@
+import { createPortal } from "react-dom";
+import { UnitRoutes } from "./UnitRoutes.tsx";
+import { entityKinds } from "../../../../packages/rules/src/mods/entities.ts";
 import { goodsText } from "../../../../packages/rules/src/fan/script.ts";
 import { SiteGoods } from "./ScriptParts.tsx";
 import { assetUrl } from "../resource-media.ts";
@@ -105,6 +108,7 @@ export function BoardMap({
   const previousCities = useRef(
     Object.fromEntries(game.players.map((p) => [p.id, p.city])),
   );
+  const [unitSite, showUnits] = useState<string>();
   const [markerTip, setMarkerTip] = useState<MarkerTip | null>(null);
   const [landings, setLandings] = useState<
     Record<
@@ -318,6 +322,7 @@ export function BoardMap({
           const explorable =
             !disabled &&
             game.explorationTargets?.some((p) => p.target === site.id);
+          const units = game.modEntities?.filter((e) => e.site === site.id);
           const city = game.players.find((p) => p.city === site.id);
           const layout = siteLayout(game, site.id),
             frame = layout.frame;
@@ -326,6 +331,7 @@ export function BoardMap({
           const harvestFocus =
             !!resourceFocus &&
             isNode &&
+            !state.modLocked &&
             state.resource === resourceFocus &&
             (state.slots.includes(game.me) || me?.city === site.id);
           const previewSlot =
@@ -513,6 +519,105 @@ export function BoardMap({
                     className="board-resource"
                   >
                     公路 ▰
+                  </text>
+                </g>
+              )}
+              {(state.modClosed || state.modLocked || state.modBuilding) && (
+                <g
+                  pointerEvents="none"
+                  transform={`translate(${site.x},${frame.y - 6})`}
+                >
+                  <rect
+                    x="-38"
+                    y="-13"
+                    width="76"
+                    height="15"
+                    rx="3"
+                    fill={
+                      state.modClosed || state.modLocked ? "#8d3024" : "#23564e"
+                    }
+                  />
+                  <text
+                    x="0"
+                    y="-2"
+                    textAnchor="middle"
+                    fontSize={10}
+                    fill="white"
+                  >
+                    {state.modClosed
+                      ? "航道关闭"
+                      : state.modLocked
+                        ? "区块关闭"
+                        : state.modBuilding?.name.slice(0, 6)}
+                  </text>
+                  {state.modBuilding && !state.modLocked && (
+                    <text
+                      y="-16"
+                      textAnchor="middle"
+                      fontSize={10}
+                      fill="#ffedbf"
+                      stroke="#1f3233"
+                      strokeWidth={2}
+                      paintOrder="stroke"
+                    >
+                      {RESOURCE_NAMES[state.modBuilding.resource]} +
+                      {state.modBuilding.count}
+                    </text>
+                  )}
+                </g>
+              )}
+              {!!units?.length && (
+                <g
+                  role="button"
+                  tabIndex={0}
+                  style={{ cursor: "pointer" }}
+                  aria-label={site.id + " · 查看 " + units.length + " 个实体"}
+                  transform={`translate(${frame.x + frame.w - 8},${frame.y + frame.h + 8})`}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    showUnits(site.id);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.stopPropagation();
+                      e.preventDefault();
+                      showUnits(site.id);
+                    }
+                  }}
+                >
+                  <title>
+                    {units
+                      .map((v) => v.name + " · 耐久 " + v.stats.hp)
+                      .join(" / ")}
+                  </title>
+                  <rect
+                    x="-20"
+                    y="-10"
+                    rx="8"
+                    width="40"
+                    height="20"
+                    fill="#152327"
+                    stroke={units[0].color ?? "#edc981"}
+                    strokeWidth={2}
+                  />
+                  <text
+                    x="-8"
+                    y="4"
+                    fontSize={11}
+                    textAnchor="middle"
+                    fill="white"
+                  >
+                    {Array.from(units[0].icon || "◆")[0]}
+                  </text>
+                  <text
+                    x="8"
+                    y="4"
+                    fontSize={10}
+                    textAnchor="middle"
+                    fill="#ffdc91"
+                  >
+                    {units.length > 1 ? "×" + units.length : units[0].stats.hp}
                   </text>
                 </g>
               )}
@@ -747,6 +852,103 @@ export function BoardMap({
         <ScoreTrack game={game} bounds={bounds} />
       </svg>
       <OripathyMarkerTip game={game} tip={markerTip} />
+      {unitSite && (
+        <EntityList
+          game={game}
+          site={unitSite}
+          close={() => showUnits(undefined)}
+        />
+      )}
     </>
+  );
+}
+function EntityList({
+  game,
+  site,
+  close,
+}: {
+  game: PlayerView;
+  site: string;
+  close: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const node = ref.current!;
+    node.showModal();
+    return () => node.close();
+  }, []);
+  const units = game.modEntities?.filter((e) => e.site === site);
+  return createPortal(
+    <dialog
+      className="ask"
+      ref={ref}
+      aria-label={"地点 " + site + " 的实体"}
+      style={{ width: "min(440px,92vw)" }}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+    >
+      <h2>{site} · 地图实体</h2>
+      <section
+        style={{
+          maxHeight: "56dvh",
+          overflowY: "auto",
+          overflowWrap: "anywhere",
+        }}
+      >
+        {!units?.length && <p>当前地点已无实体</p>}
+        {units?.map((e) => {
+          const owner = game.players.find((p) => p.id === e.owner);
+          return (
+            <article
+              key={e.id}
+              style={{
+                borderLeft: "4px solid " + (e.color ?? "#65a2b1"),
+                paddingLeft: 12,
+                marginBottom: 16,
+              }}
+            >
+              <strong>
+                {e.icon || "◆"} {e.name} · {e.id}
+              </strong>
+              <br />
+              <small>
+                {[
+                  entityKinds[e.kind],
+                  e.faction,
+                  owner?.name ?? "中立",
+                  e.module,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </small>
+              <div>
+                {Object.entries(e.stats)
+                  .map(([k, v]) => (k === "hp" ? "耐久" : k) + " " + v)
+                  .join(" · ")}
+              </div>
+              {e.profile && <UnitRoutes game={game} unit={e} />}
+              {!!e.capacity && (
+                <div>
+                  货舱 ·{" "}
+                  {Object.entries(e.cargo ?? {})
+                    .filter(([, v]) => v)
+                    .map(([k, v]) => RESOURCE_NAMES[k as Resource] + " " + v)
+                    .join("、") || "空"}{" "}
+                  / {e.capacity}
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </section>
+      <div>
+        <button type="button" onClick={close}>
+          返回地图
+        </button>
+      </div>
+    </dialog>,
+    document.body,
   );
 }

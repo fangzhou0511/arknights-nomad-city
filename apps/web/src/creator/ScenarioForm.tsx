@@ -21,6 +21,8 @@ import type { TableRules } from "../../../../packages/rules/src/types.ts";
 import { RulesWindow } from "../components/RulesWindow.tsx";
 import { Picture, Row, Stepper, Text, Tick, useEditing } from "./fields.tsx";
 import { FaceCard } from "./FaceEditor.tsx";
+import { Quests } from "./Quests.tsx";
+import { StageOptions } from "./StageOptions.tsx";
 import { Plan, Section, useField } from "./Forms.tsx";
 import { at, freeId, idsOf, removeAt } from "./model.ts";
 
@@ -202,6 +204,7 @@ export function ScenarioForm({ go }: { go: Go }) {
       <Goods goods={e.goods} />
       <Phases go={go} list={e.phases} />
       <Moments go={go} list={e.moments} />
+      <Quests go={go} />
       <Section
         title="采集次数"
         hint="按回合或按玩家变；每回合都一样的在「数值」里改"
@@ -394,6 +397,7 @@ function Goods({ goods }: { goods: ScenarioDef["goods"] }) {
   const taken = new Set(goods?.map((v) => v.id));
   return (
     <Section
+      anchor="goods"
       title="自定资源"
       hint={goods?.map((v) => v.name).join("、") || "例如 粮食、情报"}
       start={!!goods?.length}
@@ -417,6 +421,24 @@ function Goods({ goods }: { goods: ScenarioDef["goods"] }) {
                 aria-label={`${v.name}的颜色`}
                 value={v.color ?? GOOD_COLORS[0]}
                 onChange={(x) => f.must(`${base}.color`)(x.target.value)}
+              />
+            </Row>
+            <Row
+              label="文字符号图标"
+              path={`${base}.icon`}
+              hint="选填 1～2 个字或符号。上传了图片时优先用图片。"
+            >
+              <Text
+                label="自定资源文字符号图标"
+                value={v.icon}
+                max={8}
+                placeholder="例如 粮、★"
+                onChange={(text) => {
+                  const icon = [...text.replace(/[\p{Cc}\p{Cf}\s]/gu, "")]
+                    .slice(0, 2)
+                    .join("");
+                  set(`${base}.icon`, icon || undefined);
+                }}
               />
             </Row>
             <Picture
@@ -518,6 +540,7 @@ function Phases({ go, list }: { go: Go; list: ScenarioDef["phases"] }) {
     );
   return (
     <Section
+      anchor="phases"
       title="新阶段"
       hint="在一回合里插进自己起名的阶段"
       start={!!list?.length}
@@ -589,15 +612,16 @@ function Phases({ go, list }: { go: Go; list: ScenarioDef["phases"] }) {
               label="怎么进行"
               options={[
                 ["turns", "从起始玩家开始，每人轮流"],
+                ["together", "同时密选，按起始玩家顺序结算"],
                 ["once", "只做一次，「我」是起始玩家"],
               ]}
               hint={
                 v.how === "once"
-                  ? "要大家同时选，就在效果里放「同时选择」。"
+                  ? "只执行默认积木和进出段落。参与及方案设置保留，切回多人模式后生效。"
                   : undefined
               }
             />
-            {v.how === "turns" && (
+            {v.how !== "once" && (
               <Row
                 label={v.pass ? "最多几轮" : "每人几轮"}
                 path={`${base}.laps`}
@@ -614,9 +638,9 @@ function Phases({ go, list }: { go: Go; list: ScenarioDef["phases"] }) {
             <Plan
               base={base}
               rows={[
-                ...(v.how === "turns"
+                ...(v.how !== "once"
                   ? [
-                      ["pass", "先问要不要行动，停手的不再问", "flag"] as const,
+                      ["pass", "允许停手，本阶段后续轮次不再参加", "flag"] as const,
                       ["join", "什么人才轮到", "cond"] as const,
                     ]
                   : []),
@@ -627,10 +651,11 @@ function Phases({ go, list }: { go: Go; list: ScenarioDef["phases"] }) {
             <div className="mk-goto">
               <EffectButton
                 path={`${base}.do`}
-                label={v.how === "turns" ? "轮到时做什么" : "做什么"}
+                label={v.how === "once" ? "做什么" : "默认方案"}
                 go={go}
               />
             </div>
+            <StageOptions base={base} phase={v} go={go} />
           </div>
         );
       })}
@@ -641,6 +666,7 @@ function Moments({ go, list }: { go: Go; list: ScenarioDef["moments"] }) {
   const { set } = useEditing();
   return (
     <Section
+      anchor="moments"
       title="到时候发生什么"
       hint="同一时机的从上往下做"
       start={!!list?.length}
@@ -697,6 +723,7 @@ function Actions({ go, list }: { go: Go; list: ScenarioDef["actions"] }) {
   const f = useField();
   return (
     <Section
+      anchor="actions"
       title="人人可用的行动"
       hint="每名玩家的回合里都多一个按钮"
       start={!!list?.length}

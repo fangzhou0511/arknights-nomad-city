@@ -3,12 +3,13 @@ import {
   RESOURCES,
   RESOURCE_NAMES,
 } from "../../../../packages/rules/src/data.ts";
-import { usePack } from "../card-packs.ts";
-import { finishDraft } from "./draft-file.ts";
+import { trialSubject } from "./trial-scope.ts";
+
 import { versionsOf, type Version } from "./versions.ts";
 import { saveFile } from "./save-file.ts";
 import {
-  trial,
+  anomaly,
+  rememberBalance,
   stats,
   excluded,
   divergence,
@@ -16,7 +17,22 @@ import {
   type Pair,
   type Sample,
 } from "./balance.ts";
+import {
+  BatchOptions,
+  defaultSelection,
+  schedule,
+  useBatch,
+} from "./BatchOptions.tsx";
+import { KeyFigures, PairReplay } from "./TrialReview.tsx";
 import type { Setup } from "./bench.ts";
+// Results are immutable as each pair arrives. Avoid rescanning the same action
+// log on every progress update, especially for identical versions.
+const splitSteps = new WeakMap<Pair, number>();
+function splitStep(pair: Pair) {
+  const step = splitSteps.get(pair) ?? divergence(pair);
+  splitSteps.set(pair, step);
+  return step;
+}
 const fmt = (n: number) => String(Number(n.toFixed(2)));
 const metrics: [string, (v: Sample) => number][] = [
   ["触发次数", (s) => s.triggers],
@@ -35,7 +51,7 @@ export function Comparison({
 }: Subject & {
   draftId: string;
   setup: Setup;
-  onSeed: (seed: number) => void;
+  onSeed: (seed: number, options: Setup) => void;
 }) {
   const [versions, list] = useState<Version[]>([]),
     [selected, pick] = useState(0),
@@ -43,7 +59,12 @@ export function Comparison({
     [busy, setBusy] = useState(false),
     [message, say] = useState(""),
     [label, setLabel] = useState("");
-  const token = useRef(0);
+  const token = useRef(0),
+    task = useBatch();
+  const [options, configure] = useState(() => defaultSelection(setup));
+  const [replaying, replay] = useState<number>();
+  const jobs = useRef<Setup[]>([]);
+  const [only, filter] = useState(false);
   useEffect(() => {
     let live = true;
     versionsOf(draftId)
@@ -63,7 +84,9 @@ export function Comparison({
       token.current++;
     };
   }, [def, draftId]);
-  async function run(count: number, first = setup.seed) {
+  async function run(count: number, retry?: Setup) {
+    replay(undefined);
+    filter(false);
     const id = ++token.current;
     setBusy(true);
     put([]);
@@ -75,46 +98,43 @@ export function Comparison({
         const card = version.pack.cards.find((c) => c.id === def.id)!;
         if (setup.role && !card.roles?.some((r) => r.id === setup.role))
           throw Error("旧版缺少选定的角色，请重新摆局面");
-        const ready = await finishDraft({ ...version.pack, cards: [card] });
+        const ready = await trialSubject(version.pack, card.id, setup.scope);
         if (id !== token.current) return;
-        other = { def: ready.cards[0], hash: usePack(ready) };
+        other = { def: ready.def, hash: ready.hash };
       }
       setLabel(
         version
           ? version.name + " · " + new Date(version.at).toLocaleString()
           : "当前版本",
       );
-      for (let i = 0; i < count; i++) {
-        const seed = first + i;
-        const batch: Sample[] = [];
-        for (const target of [other, { def, hash }]) {
-          say(
-            "第 " +
-              (i + 1) +
-              " / " +
-              count +
-              " 组 · 种子 " +
-              seed +
-              (batch.length ? " · 当前" : " · 对照"),
-          );
-          const gen = trial(target, { ...setup, seed });
-          let start = performance.now();
-          while (true) {
-            if (id !== token.current) return;
-            const next = gen.next();
-            if (next.done) {
-              batch.push(next.value);
-              break;
-            }
-            if (performance.now() - start > 30) {
-              await new Promise((r) => setTimeout(r, 0));
-              start = performance.now();
-            }
+      const current = { def, hash };
+      const batch = retry ? [retry] : schedule(current, options, count);
+      jobs.current = batch;
+      const finished: Pair[] = [];
+      await task.run(
+        { current, other, jobs: batch },
+        ({ index, setup: job, note, pair }) => {
+          if (id !== token.current) return;
+          if (note)
+            say(
+              "第 " +
+                index +
+                " / " +
+                count +
+                " 组 · 种子 " +
+                job.seed +
+                " · " +
+                note,
+            );
+          if (pair) {
+            finished.push(pair);
+            put([...finished]);
           }
-        }
-        put((prev) => [...prev, { a: batch[0], b: batch[1] }]);
-      }
-      say("已完成 " + count + " 组");
+        },
+      );
+      if (id !== token.current) return;
+      if (finished.length) rememberBalance(draftId, def, finished);
+      say("已完成 " + finished.length + " 组");
     } catch (e) {
       if (id === token.current)
         say(e instanceof Error ? e.message : "对比失败");
@@ -131,6 +151,17 @@ export function Comparison({
     valid.filter((p) => !p[side].triggers).length;
   return (
     <div style={{ display: "grid", gap: 10, minWidth: 0 }}>
+      <BatchOptions
+        value={options}
+        subject={{ def, hash }}
+        disabled={busy}
+        onChange={(value) => {
+          configure(value);
+          put([]);
+          replay(undefined);
+          say("");
+        }}
+      />
       <label>
         对照版本{" "}
         <select
@@ -154,15 +185,22 @@ export function Comparison({
       </label>
       {!versions.length && (
         <small>
-          这张卡暂无历史版本。回到创作台按 Ctrl+S 记下当前版本，修改后再来对比。
+          这张卡暂无历史版本。回到创作台，点「版本 →
+          给现在记一个版本」，修改后再来对比。
         </small>
       )}
       <p>
         从种子 {setup.seed}{" "}
         起，按相同设置各跑一次。人机不一定会用自制技能，结果仅供排查。
       </p>
-      <div className="mk-bench-row">
-        {[1, 5, 20].map((n) => (
+      {busy && <small>{task.paused ? "已暂停" : task.mode}</small>}
+      <div className="mk-bench-row" style={{ flexWrap: "wrap" }}>
+        {busy && (
+          <button onClick={task.toggle}>
+            {task.paused ? "继续对比" : "暂停对比"}
+          </button>
+        )}
+        {[1, 5, 20, 50, 100].map((n) => (
           <button
             key={n}
             className="mk-red"
@@ -176,6 +214,7 @@ export function Comparison({
           <button
             onClick={() => {
               token.current++;
+              task.cancel();
               setBusy(false);
               say("已停止，仅保留跑完的组");
             }}
@@ -214,23 +253,29 @@ export function Comparison({
                     </tr>
                   </thead>
                   <tbody>
-                    {metrics.map(([name, get]) => {
-                      const a = stats(valid.map((v) => get(v.a)))!,
-                        b = stats(valid.map((v) => get(v.b)))!,
-                        d = stats(valid.map((v) => get(v.b) - get(v.a)))!;
-                      return (
-                        <tr key={name}>
-                          <td>{name}</td>
-                          <td>{fmt(a.mean)}</td>
-                          <td>{fmt(b.mean)}</td>
-                          <td>{fmt(d.mean)}</td>
-                          <td>
-                            {fmt(d.low)} 至 {fmt(d.high)}
-                          </td>
-                          <td>{fmt(d.sd)}</td>
-                        </tr>
-                      );
-                    })}
+                    {metrics
+                      .filter(
+                        ([name]) =>
+                          name !== "首座终局分" ||
+                          !valid.some((p) => p.a.partial || p.b.partial),
+                      )
+                      .map(([name, get]) => {
+                        const a = stats(valid.map((v) => get(v.a)))!,
+                          b = stats(valid.map((v) => get(v.b)))!,
+                          d = stats(valid.map((v) => get(v.b) - get(v.a)))!;
+                        return (
+                          <tr key={name}>
+                            <td>{name}</td>
+                            <td>{fmt(a.mean)}</td>
+                            <td>{fmt(b.mean)}</td>
+                            <td>{fmt(d.mean)}</td>
+                            <td>
+                              {fmt(d.low)} 至 {fmt(d.high)}
+                            </td>
+                            <td>{fmt(d.sd)}</td>
+                          </tr>
+                        );
+                      })}
                   </tbody>
                 </table>
               </div>
@@ -245,27 +290,70 @@ export function Comparison({
           <small>
             统计整桌测试卡直接获得和支付的净变化。触发按技能入口首块命中计，嵌套积木不重复算。首座终局分包含其他卡的影响。
           </small>
+          {!!valid.length && <KeyFigures valid={valid} />}
+          {valid.some((p) => p.a.partial) && (
+            <small>仅跑到指定回合的对局不计终局分。</small>
+          )}
+          <label>
+            <input
+              type="checkbox"
+              checked={only}
+              onChange={(e) => filter(e.target.checked)}
+            />{" "}
+            只看异常组 · 排除组、同版分歧、触发消失，或同人数座位至少 5
+            组时差值偏离均值超过 2 个标准差
+          </label>
+          {only && !pairs.some((p) => anomaly(p, valid, splitStep(p))) && (
+            <small>暂未发现上述异常</small>
+          )}
           {pairs.map((pair, i) => {
+            const flag = anomaly(pair, valid, splitStep(pair));
+            if (only && !flag) return null;
+            const job = jobs.current[i];
             const { a, b } = pair;
-            const step = divergence(pair);
+            const step = splitStep(pair);
             return (
-              <details key={i}>
+              <details
+                key={i}
+                onToggle={(e) => {
+                  if (!e.currentTarget.open && replaying === i)
+                    replay(undefined);
+                }}
+              >
                 <summary>
-                  种子 {a.seed} · {excluded(pair) || "有效"} ·{" "}
+                  种子 {a.seed} · {flag ? "关注 · " + flag : "有效"} ·{" "}
                   {step ? "第 " + step + " 步分叉" : "行动相同"}
                 </summary>
                 {[a, b].map((s, j) => (
                   <p key={j}>
                     {j ? "当前" : "对照"} · {s.players} 人 · {s.moves.length} 步
                     · {s.status} {s.reason} · 触发 {s.triggers} 次 · 直接得分{" "}
-                    {s.net.score ?? 0} · 首座 {s.score} 分
+                    {s.net.score ?? 0} ·{" "}
+                    {s.partial
+                      ? "达到测试回合"
+                      : s.status === "完成"
+                        ? "首座 " + s.score + " 分"
+                        : "无终局分"}
                   </p>
                 ))}
-                <div className="mk-bench-row">
-                  <button disabled={busy} onClick={() => void run(1, a.seed)}>
+                {replaying === i && (
+                  <PairReplay pair={pair} card={def.id} setup={job} />
+                )}
+                <div className="mk-bench-row" style={{ flexWrap: "wrap" }}>
+                  <button
+                    disabled={busy}
+                    onClick={() => replay(replaying === i ? undefined : i)}
+                  >
+                    {replaying === i
+                      ? "收起重演"
+                      : step
+                        ? "重演到分叉"
+                        : "重演行动"}
+                  </button>
+                  <button disabled={busy} onClick={() => void run(1, job)}>
                     重跑此组
                   </button>
-                  <button disabled={busy} onClick={() => onSeed(a.seed)}>
+                  <button disabled={busy} onClick={() => onSeed(a.seed, job)}>
                     打开当前版开局
                   </button>
                 </div>
@@ -283,7 +371,8 @@ export function Comparison({
                       version: 1,
                       card: def.id,
                       baseline: label,
-                      setup: { ...setup, round: 1, rich: false },
+                      setup: jobs.current[0],
+                      settings: jobs.current.slice(0, pairs.length),
                       pairs,
                     }),
                   ),

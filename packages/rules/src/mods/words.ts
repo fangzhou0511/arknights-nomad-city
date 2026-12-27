@@ -96,6 +96,29 @@ export const literal = (v: unknown) =>
             `「${v}」`)
           : String(v);
 export const GIVEN_WORDS: Record<string, string> = {
+  entity: "实体实例编号",
+  entityOwner: "实体所有者",
+  entitySite: "实体所在地",
+  entityAmount: "此次变动数量",
+  args: "组件参数",
+  eventData: "事件参数",
+  eventSource: "发送事件的模块",
+  eventName: "事件名",
+  eventActor: "发送事件的玩家",
+  eventEffect: "事件处理方式",
+  commandTarget: "行动目标编号",
+  commandTargets: "全部目标编号",
+  commandOwner: "目标所属玩家",
+  commandOwners: "各目标所属玩家",
+  commandSite: "目标位置",
+  commandSites: "各目标位置",
+  commandKind: "目标类型",
+  commandCard: "目标卡牌",
+  commandCards: "各目标卡牌",
+  commandTargetHost: "目标状态宿主",
+  commandHosts: "各目标状态宿主",
+  commandHost: "行动来源编号",
+  commandId: "自定义行动编号",
   marks: "牌上的标记",
   markers: "自己在样式上的标记",
   cell: "建在的城市格",
@@ -137,6 +160,10 @@ export const GIVEN_WORDS: Record<string, string> = {
 /** Given names that stand for something else than a number. */
 const THINGS = new Set(
   (
+    "args eventData eventSource eventName eventActor eventEffect " +
+    "entity entityOwner entitySite commandHost commandId commandTarget " +
+    "commandTargets commandOwner commandOwners commandSite commandSites " +
+    "commandKind commandCard commandCards commandTargetHost commandHosts " +
     "cell company role actor action reward place pattern facility old gained " +
     "side built owner mode answers winner slot from stacked above below rival"
   ).split(" "),

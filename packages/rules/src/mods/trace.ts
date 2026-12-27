@@ -1,3 +1,4 @@
+import type { GameState } from "../types.ts";
 /** Synchronous, scoped to one local bench action. Never attached to game state. */
 export type Entry = {
   card: string;
@@ -14,6 +15,8 @@ export type Entry = {
   hit?: boolean;
   comparisons?: string[];
   direct?: Record<string, number>;
+  module?: string;
+  stack?: string[];
 };
 const declined = new WeakMap<object, Entry>();
 export function idleOption(option: object) {
@@ -25,6 +28,7 @@ export function choiceTrace(option?: object): Entry[] {
     ? [
         {
           card: from.card,
+          ...(from.module ? { module: from.module } : {}),
           actor: from.actor,
           round: from.round,
           phase: from.phase,
@@ -54,7 +58,15 @@ export function actual(
 }
 let sink: Entry[] | undefined;
 let active: Entry | undefined;
-export function observing<T>(list: Entry[], work: () => T) {
+type Inspect = (row: Entry, game: GameState) => void;
+let inspect: Inspect | undefined;
+export function observing<T>(
+  list: Entry[],
+  work: () => T,
+  beforeBlock?: Inspect,
+) {
+  const previousInspector = inspect;
+  inspect = beforeBlock;
   const old = sink,
     previous = active;
   sink = list;
@@ -64,6 +76,7 @@ export function observing<T>(list: Entry[], work: () => T) {
   } finally {
     sink = old;
     active = previous;
+    inspect = previousInspector;
   }
 }
 export function watchBlock(
@@ -73,11 +86,21 @@ export function watchBlock(
   round: number,
   phase: string,
   actor: string,
+  game?: GameState,
+  module?: string,
+  frames?: readonly { p: string }[],
 ) {
   active = undefined;
   if (!sink || sink.length >= 200) return;
   const row: Entry = { card, path, block, round, phase, actor, note: "执行" };
+  if (module) row.module = module;
+  if (frames && inspect)
+    row.stack = frames
+      .slice(0, 60)
+      .map((f) => f.p)
+      .reverse();
   sink.push(row);
+  if (game && inspect) inspect(row, game);
   return (active = row);
 }
 const hidden = new WeakSet<Entry>();

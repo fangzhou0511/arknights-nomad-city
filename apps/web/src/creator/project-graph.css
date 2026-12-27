@@ -1,0 +1,300 @@
+.modal.mk-window.mk-graph {
+  width: min(1200px, 96vw);
+  height: min(860px, 94dvh);
+  max-height: 94dvh;
+  display: flex;
+  flex-direction: column;
+  --pg-deep: #203734;
+  --pg-mild: #476b61;
+  --pg-line: #d4c6a9;
+  --pg-gold: #c5a261;
+}
+.mk-graph-main,
+.mk-graph-view,
+.mk-graph-index {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+.mk-graph-main {
+  padding: 12px;
+  overflow: auto;
+  background: #f6f1e4;
+  color: #263732;
+  flex: 1;
+}
+.mk-graph-main > * {
+  flex: none;
+}
+.mk-graph-main strong,
+.mk-graph-main p[role="alert"] {
+  color: #9f3823;
+}
+.mk-graph-tabs,
+.mk-graph-tools,
+.mk-graph-zoom,
+.mk-graph-heading,
+.mk-graph-pages {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mk-graph-zoom {
+  gap: 0;
+}
+.mk-graph .mk-graph-main button {
+  border-radius: 4px;
+  min-height: 32px;
+  padding: 5px 9px;
+}
+.mk-graph .mk-graph-tabs button[aria-pressed="true"] {
+  color: #fff8de;
+  background: var(--pg-deep);
+  border-color: var(--pg-deep);
+  box-shadow: inset 0 -3px var(--pg-gold);
+}
+.mk-graph-tabs .mk-graph-switch {
+  margin-left: auto;
+}
+.mk-graph-tools input {
+  flex: 1 1 130px;
+}
+.mk-graph-tools select {
+  width: auto;
+  max-width: min(210px, 100%);
+}
+.mk-graph-main .mk-graph-grid {
+  display: grid;
+  grid-template-columns: clamp(190px, 21vw, 255px) minmax(0, 1fr);
+  gap: 12px;
+  min-height: 250px;
+  flex: 1;
+}
+.mk-graph-index {
+  padding: 6px;
+  background: #ece5d5;
+  border: 1px solid var(--pg-line);
+  border-radius: 6px;
+}
+.mk-graph-options {
+  display: grid;
+  gap: 5px;
+  align-content: start;
+  overflow: auto;
+  min-height: 0;
+}
+.mk-graph .mk-graph-options button,
+.mk-graph .mk-graph-rail button,
+.mk-graph-core {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-left: 4px solid var(--pg-edge, #9d8660);
+  background: #fff9eb;
+  color: #283930;
+}
+.mk-graph .mk-graph-options button[aria-pressed="true"] {
+  background: #ffefd4;
+  color: #923723;
+  box-shadow: inset 0 0 0 1px #aa6141;
+}
+.mk-graph [data-tone="logic"] {
+  --pg-edge: #c18427;
+}
+.mk-graph [data-tone="base"] {
+  --pg-edge: #327969;
+}
+.mk-graph [data-tone="warn"] {
+  --pg-edge: #b0442c;
+}
+.mk-graph [data-tone="warn"] small {
+  color: #913b23;
+}
+.mk-graph :is(.mk-graph-options, .mk-graph-rail, .mk-graph-core) b {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.4;
+}
+.mk-graph
+  :is(.mk-graph-options, .mk-graph-rail, .mk-graph-core)
+  :is(span, small) {
+  font-size: 12px;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mk-graph .mk-graph-view {
+  background: #fffaf0;
+  padding: 12px;
+  border: 1px solid var(--pg-line);
+  border-radius: 6px;
+  overflow: auto;
+}
+.mk-graph-view > * {
+  flex: none;
+}
+.mk-graph-heading > div {
+  min-width: 0;
+  flex: 1 1 160px;
+  overflow-wrap: anywhere;
+}
+.mk-graph-heading h3 {
+  font:
+    bold 18px/1.55 SimSun,
+    serif;
+  margin: 0;
+}
+.mk-graph-details {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  color: #555343;
+  font-size: 13px;
+}
+.mk-graph-pages {
+  font-size: 12px;
+  min-height: 24px;
+}
+.mk-graph-pages b {
+  margin-right: auto;
+  color: #675438;
+}
+.mk-graph-scroll {
+  max-width: 100%;
+  overflow: auto;
+  min-height: 144px;
+  align-content: center;
+  padding: 8px;
+  border-radius: 5px;
+  background-color: var(--pg-deep);
+  background-image: radial-gradient(#e6d09426 1px, transparent 1px);
+  background-size: 16px 16px;
+  overscroll-behavior-x: contain;
+}
+.mk-graph-scroll > div {
+  overflow: clip;
+}
+.mk-graph-board {
+  width: 636px;
+  display: grid;
+  grid-template-columns: 180px 48px 180px 48px 180px;
+  align-items: center;
+  transform-origin: top left;
+}
+.mk-graph-board svg {
+  display: block;
+  fill: none;
+  stroke: #eed7a0;
+  stroke-width: 1.6;
+}
+.mk-graph-board svg .alert {
+  stroke: #ffad8c;
+  stroke-dasharray: 4 2;
+}
+.mk-graph-rail {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.mk-graph .mk-graph-rail button,
+.mk-graph-core {
+  height: 92px;
+  overflow: hidden;
+}
+.mk-graph .mk-graph-core {
+  background: #f4ddab;
+  padding: 6px 9px;
+  border-radius: 5px;
+  border-color: #ae552f;
+  box-shadow: 0 4px 15px #0005;
+}
+.mk-graph .mk-graph-core small {
+  color: #773619;
+  font-weight: 700;
+}
+.mk-graph-links {
+  display: grid;
+  gap: 6px;
+}
+.mk-graph-links > div {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.mk-graph .mk-graph-links button:first-child {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.mk-graph-links span {
+  color: var(--pg-mild);
+  font-size: 12px;
+}
+.mk-graph-blank {
+  display: grid;
+  gap: 12px;
+  place-items: center;
+  padding: 36px 4px;
+  text-align: center;
+}
+@media (max-width: 780px), (max-height: 540px) {
+  .mk-graph-main {
+    padding: 6px;
+    gap: 5px;
+  }
+  .mk-graph-main .mk-graph-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: auto;
+    flex: none;
+  }
+  .mk-graph-index {
+    display: grid;
+    gap: 4px;
+  }
+  .mk-graph-options {
+    display: flex;
+    overflow-x: auto;
+  }
+  .mk-graph .mk-graph-options button {
+    flex: 0 0 145px;
+  }
+  .mk-graph .mk-graph-options button b {
+    -webkit-line-clamp: 1;
+  }
+  .mk-graph .mk-graph-view {
+    padding: 8px;
+    overflow: visible;
+  }
+  .mk-graph .mk-graph-main button {
+    min-height: 38px;
+  }
+  .mk-graph-tools select {
+    max-width: 48%;
+  }
+  .mk-graph-scroll {
+    overflow-y: hidden;
+  }
+}
+@media (pointer: coarse) {
+  .mk-graph .mk-graph-main button {
+    min-height: 42px;
+  }
+}

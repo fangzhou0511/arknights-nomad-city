@@ -3,6 +3,7 @@ import {
   Suspense,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -22,12 +23,13 @@ import {
 import { packsOf } from "../../../../packages/rules/src/mods/register.ts";
 import { ruleDifferences } from "../../../../packages/rules/src/scenario.ts";
 import { gameAudio } from "../audio.ts";
-import { shelf, usePack } from "../card-packs.ts";
+import { shelf } from "../card-packs.ts";
 import { ErrorBoundary } from "../components/ErrorBoundary.tsx";
 import { Modal } from "../components/Modal.tsx";
 import { cardPackOf, planInstall, library } from "../diy.ts";
 import { assetUrl } from "../resource-media.ts";
 import { AddWindow } from "./AddWindow.tsx";
+import { AiReview } from "./AiReview.tsx";
 import { AiWindow } from "./AiWindow.tsx";
 import {
   desk,
@@ -40,7 +42,11 @@ import {
   type DeskEntry,
 } from "./ai-link.ts";
 import { useFaceDesk } from "./desk-faces.ts";
-import { runTest, type SavedTest } from "./bench.ts";
+import { runTest, type SavedTest, type TrialScope } from "./bench.ts";
+import { prepareTrial, trialPack, trialSubject } from "./trial-scope.ts";
+import { TrialCards } from "./TrialCards.tsx";
+import { DependencyReport } from "./DependencyReport.tsx";
+import { linkedCards } from "./dependencies.ts";
 import { withoutMarks } from "./block-edit.ts";
 import { EffectEditor, type EffectHandle } from "./Blocks.tsx";
 import { comparePacks, summary } from "./changes.ts";
@@ -76,9 +82,8 @@ import {
   adopt,
   at,
   goodsIn,
-  KINDS,
-  kindsOn,
   newId,
+  newCard,
   packSize,
   placeWords,
   put,
@@ -133,6 +138,9 @@ import {
   type Advice,
 } from "./pictures.ts";
 import { saveFile } from "./save-file.ts";
+import { StudioGuide, useStudioGuide, type GuideAction } from "./StudioGuide.tsx";
+import { studioPulse, useStudioFeedback } from "./StudioFeedback.tsx";
+import { SkillBookWindow } from "./SkillBookWindow.tsx";
 import { Shelf, useDrop } from "./Shelf.tsx";
 import { TableWindow } from "./TableWindow.tsx";
 import { useDraftSave } from "./useDraftSave.ts";
@@ -141,7 +149,32 @@ import { keepVersion } from "./versions.ts";
 import { nameCompanies, nameGoods, nameParts, plain } from "./words.ts";
 import "../workshop.css";
 import "./creator.css";
+import {
+  ProjectTree,
+  ProjectMedia,
+  useProjectDesk,
+  destinationFor,
+  destinationTab,
+  type Destination,
+} from "./ProjectTree.tsx";
+import "./project-tree.css";
+import {
+  WorkspaceMode,
+  WorkspaceSteps,
+  WorkspaceTabs,
+  pageIdentity,
+  useWorkspace,
+  validLocation,
+} from "./Workspace.tsx";
+import "./workspace.css";
 
+const ProjectWizard = lazy(() => import("./ProjectWizard.tsx"));
+const ProjectIndex = lazy(() => import("./ProjectIndex.tsx"));
+const AssetLibrary = lazy(() => import("./AssetLibrary.tsx").then(m=>({default:m.AssetLibrary})));
+const ProjectGraph = lazy(() => import("./ProjectGraph.tsx").then(m=>({default:m.ProjectGraph})));
+const CampaignEditor = lazy(() => import("./CampaignEditor.tsx").then(m=>({default:m.CampaignEditor})));
+const Playbook = lazy(() => import("./Playbook.tsx").then(m=>({default:m.Playbook})));
+const DesignStudio = lazy(() => import("./DesignStudio.tsx"));
 const Bench = lazy(() => import("./Bench.tsx"));
 const NO_CARDS = "cards";
 
@@ -156,6 +189,7 @@ export default function Creator({
   onTable: (open: boolean) => void;
 }) {
   const [open, setOpen] = useState<Draft | null>(null);
+  const [startProject, setStartProject] = useState("");
   useEffect(() => {
     void clipboard.load().catch(() => {});
     void favourites.load().catch(() => {});
@@ -168,11 +202,19 @@ export default function Creator({
     window.addEventListener("focus", back);
     return () => window.removeEventListener("focus", back);
   }, []);
-  if (!open) return <Shelf phone={phone} onExit={onExit} onOpen={setOpen} />;
+  if (!open) return (
+    <Shelf
+      phone={phone}
+      onExit={onExit}
+      onOpen={(draft) => { setStartProject(""); setOpen(draft); }}
+      onProject={(draft) => { setStartProject(draft.id); setOpen(draft); }}
+    />
+  );
   return (
     <ErrorBoundary key={open.id} label="这份草稿" onClose={() => setOpen(null)}>
       <Desk
         draft={open}
+        startProject={open.id === startProject}
         phone={phone}
         onClose={() => setOpen(null)}
         onLeave={onExit}
@@ -184,9 +226,19 @@ export default function Creator({
 }
 
 /** Steps back outlast a look at the shelf, and so does the open place. */
-const steps = new Map<string, { past: CardPack[]; future: CardPack[] }>();
+const steps = new Map<
+  string,
+  { pack: CardPack; past: CardPack[]; future: CardPack[] }
+>();
 const PLACES = "nomad:creator-places";
-type Place = { id: string; card: number; tab: string };
+type Place = {
+  id: string;
+  card: number;
+  module?: string;
+  tab: string;
+  identity?: string;
+  side?: string;
+};
 function places(): Place[] {
   try {
     const all = JSON.parse(localStorage.getItem(PLACES) ?? "[]");
@@ -195,9 +247,17 @@ function places(): Place[] {
     return [];
   }
 }
-const TEN_MINUTES = 10 * 60 * 1000;
+const trialMemory = (draft: string, card: string, scope?: TrialScope) =>
+  draft +
+  "/" +
+  card +
+  (scope
+    ? "/" + JSON.stringify([[...scope.cards].sort(), [...scope.outside].sort()])
+    : "");
+const RECOVERY_INTERVAL = 2 * 60 * 1000;
 type Tab = "face" | "notes" | string;
 function Desk({
+  startProject,
   draft,
   phone,
   onClose,
@@ -206,6 +266,7 @@ function Desk({
   onTable,
 }: {
   draft: Draft;
+  startProject: boolean;
   phone: boolean;
   onClose: () => void;
   onLeave: () => void;
@@ -216,24 +277,41 @@ function Desk({
   const [tests, setTests] = useState(draft.tests ?? []);
   const [released, setReleased] = useState(draft.released);
   const [ai, setAi] = useState(draft.ai);
-  const [past, setPast] = useState(steps.get(draft.id)?.past ?? []);
-  const [future, setFuture] = useState(steps.get(draft.id)?.future ?? []);
-  const [before] = useState(() => places().find((v) => v.id === draft.id));
-  const [chosen, setChosen] = useState(
-    before && draft.pack.cards[before.card] ? before.card : 0,
+  const [history] = useState(() => {
+    const cached = steps.get(draft.id);
+    return cached && JSON.stringify(cached.pack) === JSON.stringify(draft.pack)
+      ? cached
+      : undefined;
+  });
+  const [past, setPast] = useState(history?.past ?? []);
+  const [future, setFuture] = useState(history?.future ?? []);
+  const [before] = useState(() => places().find((v) => v?.id === draft.id));
+  const [chosen, setChosen] = useState(() => {
+    if (before?.module)
+      return Math.max(
+        0,
+        draft.pack.cards.findIndex((v) => v.id === before.module),
+      );
+    return before && draft.pack.cards[before.card] ? before.card : 0;
+  });
+  const [tab, setTab] = useState<Tab>(() =>
+    typeof before?.tab === "string" &&
+    draft.pack.cards[chosen] &&
+    (!before.module || draft.pack.cards[chosen].id === before.module) &&
+    validLocation(
+      draft.pack.cards[chosen],
+      before.tab,
+      before.identity,
+      before.side,
+    )
+      ? before.tab
+      : "face",
   );
-  const indexRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (phone)
-      indexRef.current
-        ?.querySelector('[aria-pressed="true"]')
-        ?.scrollIntoView({ inline: "nearest", block: "nearest" });
-  }, [phone, chosen, pack.cards.length, pack.cards[chosen]?.name]);
-  const [tab, setTab] = useState<Tab>(before?.tab ?? "face");
   /** A block to show, once its effect is open. */
-  const [focus, setFocus] = useState<{ path: string }>();
+  const [focus, setFocus] = useState<{ path: string; field?: string }>();
   /** Which group of effects the tabs show, when there are too many. */
   const [part, setPart] = useState("");
+  const [buildingProject, showProjectWizard] = useState(startProject);
   const [adding, setAdding] = useState<Kind | true | null>(
     draft.pack.cards.length ? null : true,
   );
@@ -245,7 +323,9 @@ function Desk({
   /** The window that tells an AI what to change. */
   const [telling, setTelling] = useState(false);
   const [about, setAbout] = useState(false);
+  const [choosingTrial, chooseTrial] = useState(false);
   const [playing, setPlaying] = useState<{
+    scope?: TrialScope;
     def: ModuleDef;
     hash: string;
     source: ModuleDef;
@@ -253,17 +333,109 @@ function Desk({
   const [status, setStatus] = useState("");
   const [offer, setOffer] = useState<{ label: string; run: () => void }>();
   const [tool, setTool] = useState<
-    "versions" | "find" | "table" | "keys" | null
+    "versions" | "find" | "project" | "table" | "keys" | null
   >(null);
   const [same, setSame] = useState<{
     old: CardPack;
     next: CardPack;
     plan: ReturnType<typeof planInstall>;
+    source: typeof snapshot;
   }>();
   const [brought, setBrought] = useState<Brought[]>([]);
   const [asking, setAsking] = useState<Question | null>(null);
   const [menu, openMenu] = useMenu();
-  const [dragged, setDragged] = useState<number | null>(null);
+  const project = useProjectDesk(draft.id);
+  const [media, setMedia] = useState(false);
+  const [libraryOpen, showLibrary] = useState(false);
+  const [studioTool, openStudio] = useState<
+    "assets" | "graph" | "playbook" | "campaign" | "design"
+  >();
+  const closeStudio = () => openStudio(undefined);
+  const [anchor, point] = useState<{
+    id: string;
+    target: Destination;
+    quest?: number;
+    back?: string;
+  }>();
+  const work = useRef<HTMLElement>(null);
+  const def = pack.cards[chosen] as ModuleDef | undefined;
+  // A button for both sides stays with the one it was opened from.
+  const [nearby, setNearby] = useState<SideOf | undefined>(() =>
+    before?.side ? sideOfTab(def, before.side) : undefined,
+  );
+  const side = sideOfSkill(def, tab, nearby);
+  useEffect(() => {
+    if (nearby !== side) setNearby(side);
+  }, [nearby, side]);
+  const guide = useStudioGuide(draft.id);
+  const workspace = useWorkspace(
+    draft.id,
+    pack,
+    def,
+    tab,
+    side,
+    work,
+    !!playing,
+    !!focus ||
+      !!(
+        anchor &&
+        anchor.id === def?.id &&
+        destinationTab(anchor.target) === tab
+      ),
+  );
+  const identity = def && pageIdentity(def, tab);
+  const currentSide = side && sideTab(side);
+  function jump(target: Destination) {
+    if (!def) return;
+    const next = destinationTab(target);
+    point({
+      id: def.id,
+      target,
+      back:
+        tab !== next ? tab : anchor?.id === def.id ? anchor.back : undefined,
+    });
+    setFocus(undefined);
+    setTab(next);
+    project.closeSmall();
+  }
+  useLayoutEffect(() => {
+    if (
+      !anchor ||
+      anchor.id !== pack.cards[chosen]?.id ||
+      destinationTab(anchor.target) !== tab
+    )
+      return;
+    const node = work.current?.querySelector<HTMLElement>(
+      '[data-project="' + anchor.target + '"]',
+    );
+    const detail =
+      node instanceof HTMLDetailsElement
+        ? node
+        : node?.querySelector("details");
+    if (!node || !detail) return;
+    detail.open = true;
+    const quest =
+      anchor.quest === undefined
+        ? null
+        : detail.querySelector<HTMLDetailsElement>(
+            '[data-quest-index="' + anchor.quest + '"]',
+          );
+    if (quest) quest.open = true;
+    (quest ?? detail).querySelector("summary")?.focus({ preventScroll: true });
+    (quest ?? node).scrollIntoView({ block: "start", inline: "nearest" });
+  }, [anchor, tab, chosen]);
+  useEffect(() => {
+    if (!project.compact || !project.open) return;
+    const escape = (event: KeyboardEvent) => {
+      if (
+        event.key === "Escape" &&
+        !document.querySelector("dialog[open],.mk-menu")
+      )
+        project.display(false);
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [project.open, project.compact]);
   const effect = useRef<EffectHandle | null>(null);
   const roomy = useRoomy();
   /** Something new in the status line, with a button if it can be undone. */
@@ -272,27 +444,36 @@ function Desk({
     setOffer(next);
   };
   const lastEdit = useRef({ path: "", at: 0 });
-  const def = pack.cards[chosen] as ModuleDef | undefined;
   const base = `cards.${chosen}`;
 
   useEffect(() => {
-    steps.set(draft.id, { past, future });
+    steps.set(draft.id, { pack, past, future });
     // Pictures make many steps heavy; only the last few drafts keep theirs.
     if (steps.size > 4) steps.delete(steps.keys().next().value!);
-  }, [past, future]);
+  }, [pack, past, future]);
   useEffect(() => {
-    const rest = places().filter((v) => v.id !== draft.id);
+    const rest = places().filter((v) => v && v.id !== draft.id);
     try {
       localStorage.setItem(
         PLACES,
         JSON.stringify(
-          [{ id: draft.id, card: chosen, tab }, ...rest].slice(0, 30),
+          [
+            {
+              id: draft.id,
+              card: chosen,
+              module: def?.id,
+              tab,
+              identity,
+              side: currentSide,
+            },
+            ...rest,
+          ].slice(0, 30),
         ),
       );
     } catch {
       // Only a convenience.
     }
-  }, [chosen, tab]);
+  }, [chosen, tab, def?.id, identity, currentSide]);
   /** When the desk last kept a version by itself. */
   const lastKept = useRef(0);
   /** When the contents last changed; putting them out is no change. */
@@ -315,20 +496,34 @@ function Desk({
   );
   const keep = useRef(snapshot);
   keep.current = snapshot;
-  const { saveStatus, store, leave } = useDraftSave(keep);
+  const {
+    saveStatus: saveState,
+    store,
+    leave,
+    conflict,
+    saveCopy,
+    savedAgo,
+  } = useDraftSave(keep, draft, onOpen);
+  const saveStatus = saveState === "已保存" ? savedAgo : saveState;
+  useStudioFeedback(!playing);
+  const blockedSave = useRef(false);
+  blockedSave.current = !!conflict || saveStatus === "保存失败";
+  const warnRecovery = () => tell("恢复点没有记下来，请先导出草稿");
   const version = (name: string, auto = false, what = keep.current) =>
-    what.pack.cards.length
+    !blockedSave.current && what.pack.cards.length
       ? keepVersion(draft.id, name, what.pack, what.tests, auto)
       : Promise.resolve(false);
 
   function edit(wanted: CardPack, path: string, quiet = false) {
     const next = keepNames(pack, wanted);
     if (quiet) return setPack(next);
+    project.record(pack, next);
+    if (next.cards.length > pack.cards.length) studioPulse("add");
     const at = Date.now();
-    if (pack.cards.length && at - lastKept.current > TEN_MINUTES) {
+    if (pack.cards.length && at - lastKept.current > RECOVERY_INTERVAL) {
       // The state before this change, to come back to.
       void version(lastKept.current ? "自动记的" : "打开时的样子", true).catch(
-        () => {},
+        warnRecovery,
       );
       lastKept.current = at;
     }
@@ -345,17 +540,16 @@ function Desk({
   }
   /** A big change: the state before it is kept, and it can be taken back. */
   function change(next: CardPack, why: string, said: string) {
-    void version(`${why}之前`, true).catch(() => {});
+    void version(`${why}之前`, true).catch(warnRecovery);
     edit(next, why);
     lastEdit.current.path = "";
     tell(said, { label: "撤销", run: () => undoRef.current() });
   }
-  const changeRef = useRef(change);
-  changeRef.current = change;
   /** What the desk is known to hold; anything else is still to be sent. */
   const onDesk = useRef<CardPack | null>(null);
   const sending = useRef(false);
   const [clash, setClash] = useState<DeskEntry>();
+  const [review, setReview] = useState<Awaited<ReturnType<typeof desk.get>>>();
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -364,7 +558,13 @@ function Desk({
   /** Lays the draft as it is now where the AI finds it. */
   async function send(link = keep.current.ai) {
     const what = keep.current.pack;
-    if (!link || sending.current || onDesk.current === what) return;
+    if (
+      blockedSave.current ||
+      !link ||
+      sending.current ||
+      onDesk.current === what
+    )
+      return;
     if (markOf(what) === link.mark) return void (onDesk.current = what);
     sending.current = true;
     try {
@@ -386,29 +586,22 @@ function Desk({
     if (!ai) return;
     const timer = setTimeout(() => void send(), 1500);
     return () => clearTimeout(timer);
-  }, [pack, ai]);
-  /** Puts the AI's state in the place of this one. */
+  }, [pack, ai, conflict, saveState]);
+  /** Review an incoming revision only when the author requests it. */
   async function takeOver(entry: DeskEntry) {
+    if (blockedSave.current) return;
     const from = keep.current.pack;
     try {
       const kept = await desk.get(entry.id);
       // Something was changed here while it was on its way.
-      // Or a window has opened over the state from before; the next look does.
-      if (
-        keep.current.pack !== from ||
-        !mounted.current ||
-        document.querySelector("dialog[open]")
-      )
+      if (blockedSave.current || keep.current.pack !== from || !mounted.current)
         return;
-      onDesk.current = kept.pack;
-      changeRef.current(kept.pack, "AI 改", "换成了 AI 改好的");
-      setAi({
-        id: kept.id,
-        rev: kept.rev,
-        mark: markOf(kept.pack),
-        news: newsOf(kept, from, kept.pack),
-      });
-      setClash(undefined);
+      if (markOf(kept.pack) === markOf(from)) {
+        setAi({ id: kept.id, rev: kept.rev, mark: markOf(from) });
+        setClash(undefined);
+        return tell("内容相同，已同步版本");
+      }
+      setReview(kept);
     } catch (e) {
       tell(e instanceof Error ? e.message : "没有拿到 AI 改的卡");
     }
@@ -417,7 +610,14 @@ function Desk({
   async function keepMine(entry: DeskEntry) {
     try {
       const kept = await desk.get(entry.id);
+      if (kept.rev !== entry.rev) {
+        setClash({ ...entry, rev: kept.rev, by: kept.by, note: kept.note });
+        return tell("对方又更新了内容，请重新核对");
+      }
+      if (blockedSave.current || !mounted.current) return;
       await keepVersion(draft.id, "AI 改的，没有用", kept.pack, tests, true);
+      if (blockedSave.current) return;
+      onDesk.current = null;
       const link: AiLink = { id: kept.id, rev: kept.rev, mark: "" };
       setAi(link);
       setClash(undefined);
@@ -428,7 +628,8 @@ function Desk({
   }
   const openedAt = useRef(Date.now());
   useFaceDesk(!phone);
-  const there = useDesk(!phone, async (list) => {
+  const there = useDesk(!phone && !conflict, async (list) => {
+    if (blockedSave.current) return;
     const fresh = list.find((e) => e.made > openedAt.current && e.by === "ai");
     if (fresh) {
       openedAt.current = fresh.made;
@@ -446,18 +647,26 @@ function Desk({
       Date.now() - lastEdit.current.at < 3000
     )
       return;
-    if (markOf(keep.current.pack) !== link.mark) setClash(entry);
-    else await takeOver(entry);
+    setClash(entry);
   });
   /** Stays with the side when the open skill is not there in `next`. */
   const stay = (next: CardPack) => {
-    const now = next.cards[chosen];
-    if (!def?.expert || !now?.expert) return;
-    const half = sideOfSkill(def, tab, nearby.current);
+    if (!def) return choose(0);
+    const index = next.cards.findIndex((c) => c.id === def.id);
+    if (index < 0)
+      return choose(Math.max(0, Math.min(chosen, next.cards.length - 1)));
+    const now = next.cards[index];
+    if (validLocation(now, tab, identity, currentSide)) {
+      if (index !== chosen) choose(index, tab);
+      return;
+    }
+    if (!def.expert || !now.expert || pageIdentity(now, tab) !== identity)
+      return choose(index);
+    const half = side;
     const i = skillsOf(def, half).findIndex((v) => v.tab === tab);
     const here = skillsOf(now, half);
-    if (i < 0 || here.some((v) => v.tab === tab)) return;
-    setTab(here[Math.min(i, here.length - 1)]?.tab ?? "face");
+    if (i < 0 || here.some((v) => v.tab === tab)) return choose(index);
+    choose(index, here[Math.min(i, here.length - 1)]?.tab ?? "face");
   };
   const undo = () => {
     const back = past.at(-1);
@@ -467,7 +676,6 @@ function Desk({
     setPack(back);
     stay(back);
     lastEdit.current.path = "";
-    if (chosen >= back.cards.length) choose(Math.max(0, back.cards.length - 1));
     setOffer(undefined);
   };
   const undoRef = useRef(undo);
@@ -499,7 +707,11 @@ function Desk({
         if (key !== "?" || writing) return;
         setTool("keys");
       } else if (key === "s") void keepNow();
-      else if (key === "f") setTool("find");
+      else if (key === "f" && e.shiftKey) {
+        if (writing || (e.target as HTMLElement).closest?.("select, [contenteditable]")) return;
+        project.closeSmall();
+        setTool("project");
+      } else if (key === "f") setTool("find");
       else if (key === "enter") void play();
       // A text field has an undo of its own.
       else if (writing) return;
@@ -538,6 +750,7 @@ function Desk({
   });
   async function keepNow() {
     if (!(await store())) return;
+    if (mounted.current) studioPulse("save");
     const done = await version("自己记的").catch(() => null);
     tell(
       done === null
@@ -573,6 +786,7 @@ function Desk({
       if (!def?.expert)
         return tell("复制的是企业家的技能：先点开一张企业家牌或抉择牌");
       const placed = placeSkill(pack, def, clip);
+      if (placed.problem) return tell(placed.problem);
       const next = pasteSkill(placed.def, side, placed.skill);
       change(
         put(placed.pack, base, followWords(def, next.def)),
@@ -605,13 +819,22 @@ function Desk({
   const settled = useDeferredValue(pack);
   const problems = useMemo<Problem[]>(() => checkDraft(settled), [settled]);
   const real = problems.filter((p) => p.at !== NO_CARDS);
-  const troubled = (i: number) =>
-    real.some((p) => p.at === `cards.${i}` || p.at.startsWith(`cards.${i}.`));
+  const affected = useMemo(() => new Set(problems.flatMap(p => {
+    const match = /^cards\.(\d+)(?:\.|$)/.exec(p.at);
+    return match ? [Number(match[1])] : [];
+  })), [problems]);
+  const troubled = (i: number) => affected.has(i);
   const editing: Editing | null = def
     ? {
+        draftId: draft.id,
         pack,
         def,
         base,
+        goTo,
+        history: {
+          undo: past.length ? () => undo() : undefined,
+          redo: future.length ? () => redo() : undefined,
+        },
         problems,
         phone,
         say: (text) => tell(text),
@@ -669,6 +892,8 @@ function Desk({
   }
 
   function choose(i: number, next: Tab = "face") {
+    project.closeSmall();
+    point(undefined);
     setChosen(i);
     setTab(next);
     setFocus(undefined);
@@ -687,6 +912,15 @@ function Desk({
     const rest = found[2] ?? "";
     const to = card ? tabAt(card, rest) : "face";
     choose(Number(found[1]), to);
+    const target = card && destinationFor(card, rest);
+    if (target && destinationTab(target) === to) {
+      const quest = /^scenario\.quests\.(\d+)/.exec(rest);
+      point({
+        target,
+        id: card.id,
+        quest: quest ? Number(quest[1]) : undefined,
+      });
+    }
     const side = sideOfTab(card, to);
     const home = side ? sidePath(card, side) : to;
     if (!rest.startsWith(`${home}.`)) return;
@@ -700,7 +934,7 @@ function Desk({
           v?.do ||
           (v && parts[n - 2] === "options" && !isTogether(card, path))
         )
-          return setFocus({ path });
+          return setFocus({ path, field: rest });
       }
     }
   }
@@ -727,31 +961,68 @@ function Desk({
   }
   async function play() {
     if (!def) return;
-    // Only this card: mistakes in the others can wait.
-    const ready = await finished({ ...pack, cards: [def] });
-    if (!ready) return;
-    const hash = usePack(ready);
-    setPlaying({ def: ready.cards[0], hash, source: def });
+    // Offer dependencies without making unrelated unfinished cards block a quick trial.
+    if (linkedCards(pack, def.id).length > 1) return chooseTrial(true);
+    const ready = await finished(trialPack(pack, def.id));
+    if (!ready || keep.current.pack !== pack || !mounted.current) return;
+    try {
+      setPlaying({ ...prepareTrial(ready, def.id), source: def });
+      onTable(true);
+    } catch (e) {
+      tell(e instanceof Error ? e.message : "无法试玩");
+    }
+  }
+  async function playTogether(scope: TrialScope) {
+    if (!def) return;
+    const game = await trialSubject(pack, def.id, scope);
+    if (
+      game.notes.length &&
+      !(await ask({
+        title: "继续按这个组合试玩？",
+        text: game.notes.join("。"),
+        yes: "继续试玩",
+      }))
+    )
+      return;
+    if (!mounted.current || keep.current.pack !== pack)
+      throw Error("草稿已更新，请重新选卡");
+    chooseTrial(false);
+    setPlaying({ ...game, source: def });
     onTable(true);
   }
   async function toWorkshop(approved?: typeof same) {
+    const source = approved?.source ?? keep.current;
+    const stale = () =>
+      !mounted.current || blockedSave.current || keep.current !== source;
+    if (stale() || !(await store()) || stale()) {
+      setSame(undefined);
+      return tell("请先保存草稿，存在冲突时请另存为副本");
+    }
     const next = approved?.next ?? (await finished());
     if (!next) return;
     setSame(undefined);
+    if (stale()) return tell("草稿已变化，请重新发布");
     try {
       const plan = approved?.plan ?? planInstall([next]);
       const old = plan.updates[0]?.old;
-      if (old && !approved) return setSame({ old, next, plan });
-      await plan.commit();
-      setReleased({ hash: packHash(next), at: Date.now() });
-      void version("放进工坊").catch(() => {});
+      if (old && !approved) return setSame({ old, next, plan, source });
+      const installed = await plan.commit();
+      void version("放进工坊", false, source).catch(warnRecovery);
+      if (!mounted.current) return;
+      studioPulse("publish");
+      setReleased({ hash: packHash(next), at: source.updated });
+      if (stale()) return tell("刚才的版本已放进工坊。之后的改动尚未发布");
       const what = old ? summary(comparePacks(old, next)) : "";
       tell(
-        old
-          ? `已放进工坊，换掉了旧的${what && `：${what}`}`
-          : plan.existing.length
-            ? "已放进工坊，内容和工坊里的一样"
-            : "已放进工坊并启用，回首页创建房间就能用",
+        plan.paused.includes(next.name.trim())
+          ? "已放进工坊，原剧本仍启用。要改用这份，请先在工坊停用原剧本"
+          : !installed.enabled.includes(next.name.trim())
+            ? "已放进工坊，当前未启用。请到工坊开启"
+            : old
+              ? `已放进工坊，换掉了旧的${what && `：${what}`}`
+              : plan.existing.length
+                ? "已放进工坊，内容和工坊里的一样"
+                : "已放进工坊并启用，回首页创建房间就能用",
       );
     } catch (e) {
       tell(e instanceof Error ? e.message : "放不进工坊");
@@ -801,7 +1072,7 @@ function Desk({
         const ready = await finished();
         if (!ready) return;
         tell(saveFile(`${ready.name}.json`, JSON.stringify(ready)));
-        void version("导出卡包").catch(() => {});
+        void version("导出卡包").catch(warnRecovery);
       },
     },
     {
@@ -841,7 +1112,8 @@ function Desk({
       "删卡",
       `删了「${name}」`,
     );
-    if (i <= chosen) choose(Math.max(0, chosen - 1));
+    if (i === chosen) choose(Math.max(0, chosen - 1));
+    else if (i < chosen) setChosen(chosen - 1);
   }
   const copyCard = (i: number) => {
     clipboard.put(clipCards(pack, [pack.cards[i]]));
@@ -882,7 +1154,6 @@ function Desk({
       { label: "删除", danger: true, run: () => remove(i) },
     ];
   }
-  const nearby = useRef<SideOf | undefined>(undefined);
   if (playing)
     return (
       <ErrorBoundary label="试玩台">
@@ -899,7 +1170,7 @@ function Desk({
               if (where) goTo(base + "." + where);
               else tell("原积木已变化，请重新试玩");
             }}
-            memory={`${draft.id}/${playing.def.id}`}
+            memory={trialMemory(draft.id, playing.def.id, playing.scope)}
             onTried={(what) => lastTry.set(draft.id, what)}
             onAi={
               phone
@@ -923,9 +1194,6 @@ function Desk({
   // The tabs are those of one card; with a single card, all there are.
   const held = def ? cardsOf(def).length : 0;
   const card = def && held > 1 ? cardAt(def, tab) : undefined;
-  // A button for both sides stays with the one it was opened from.
-  const side = sideOfSkill(def, tab, nearby.current);
-  nearby.current = side;
   // Without a side: what the entrepreneur always has, on its own card.
   const always = card === "expert";
   const skills = def && (side || always) ? skillsOf(def, side) : [];
@@ -982,17 +1250,84 @@ function Desk({
     tab.startsWith("card.") ||
     (!slot && !skill && !drawing && !notes);
   const faceTab = card && card !== NOTES ? `card.${card}` : "face";
+  function launchGuide(){
+    setAdding(null);
+    project.closeSmall();
+    guide.begin();
+  }
+  function guideAction(action:GuideAction){
+    project.closeSmall();
+    switch(action) {
+      case "add":return setAdding(true);
+      case "sample":{
+        if (pack.cards.length>=LIMITS.cards) return tell("卡包已满");
+        const example=newCard(pack,"role");
+        const role=example.roles![0];
+        role.name=example.name="前线补给员";
+        role.strategy=[
+          {do:"gain",res:{cash:3}},
+          {do:"if",if:"round == 1",then:[{do:"gain",res:{cash:1}}]},
+        ];
+        role.strategyText="获得 3 金券。第一回合再获得 1 金券。";
+        add(example);
+        tell("已添加前线补给员，点「引导 · 效果」继续");
+        return;
+      }
+      case "face":return choose(chosen, round?"face":faceTab);
+      case "effects":{
+        if(def?.scenario)return jump("actions");
+        const first=skill?.tab??slot?.path??skills[0]?.tab??written[0]?.path;
+        if(first)return choose(chosen,first);
+        return jump("commands");
+      }
+      case "panel":
+      case "variables":return jump(action);
+      case "theme":return openStudio("design");
+      case "graph":return openStudio("graph");
+      case "wizard":return showProjectWizard(true);
+      case "check":return setChecking(true);
+      case "play":return void play();
+      case "versions":return setTool("versions");
+      case "backup":return exportDraft();
+      case "search":return setTool("project");
+    }
+  }
   const pane =
     def && !face && !notes ? cardPane(def, tab, go, side, skill) : null;
   return (
-    <main className={`mk mk-desk ${over ? "mk-over" : ""}`} {...dropping}>
+    <main
+      className={`mk mk-desk project-desk ${over ? "mk-over" : ""}`}
+      data-workspace={workspace.mode}
+      data-directory={
+        project.open ? (project.compact ? "drawer" : "pinned") : "closed"
+      }
+      data-preview={project.preview ? "visible" : "folded"}
+      {...dropping}
+    >
       <header>
-        <button type="button" aria-label="← 草稿" onClick={() => void leave(onClose)}>
+        <button
+          type="button"
+          aria-label={project.open && project.compact ? "返回编辑" : "返回草稿"}
+          onClick={() =>
+            project.open && project.compact
+              ? project.display(false)
+              : void leave(onClose)
+          }
+        >
           ← <span>草稿</span>
         </button>
         <button
           type="button"
+          className="project-toggle"
+          aria-expanded={project.open}
+          onClick={() => project.display(!project.open)}
+        >
+          {project.open && project.compact ? "返回编辑" : "☰ 目录"}
+        </button>
+        <button
+          type="button"
           className="mk-name"
+          data-saved={saveState === "已保存" ? "" : undefined}
           onClick={() => setAbout(true)}
           title="改卡包的名字和说明"
         >
@@ -1028,6 +1363,8 @@ function Desk({
         {!phone && (
           <button
             type="button"
+            disabled={!!conflict}
+            className="project-optional"
             title="把要改的地方说给自己的 AI"
             onClick={() => setTelling(true)}
           >
@@ -1048,25 +1385,54 @@ function Desk({
         >
           导出 ▾
         </button>
-        <button type="button" onClick={() => void toWorkshop()}>
+        <button
+          type="button"
+          className="project-optional"
+          data-sound="none"
+          onClick={() => void toWorkshop()}
+        >
           放进工坊
         </button>
         <button
           type="button"
           className="mk-red"
           disabled={!def}
-          title="试玩这一张（Ctrl+Enter）"
+          title="试玩这一张，遇到关联时先选卡（Ctrl+Enter）"
           onClick={play}
         >
           ▶ 试玩
         </button>
+        <button
+          type="button"
+          disabled={!def}
+          className="project-extra"
+          aria-label="联动试玩"
+          title="整包、关联卡或手选模组"
+          onClick={() => chooseTrial(true)}
+        >
+          联动
+        </button>
       </header>
-      {saveStatus === "保存失败" ? (
+      {choosingTrial && def && (
+        <TrialCards
+          pack={pack}
+          main={def.id}
+          onPlay={playTogether}
+          onClose={() => chooseTrial(false)}
+        />
+      )}
+      {conflict || saveStatus === "保存失败" ? (
         <div className="mk-strip" role="alert">
-          <span>草稿没有存下来，改动还在这个页面。</span>
-          <button type="button" onClick={() => void store()}>
-            重试保存
-          </button>
+          <span>{conflict || "草稿没有存下来，改动还在这个页面。"}</span>
+          {conflict ? (
+            <button type="button" onClick={() => void saveCopy()}>
+              另存为副本
+            </button>
+          ) : (
+            <button type="button" onClick={() => void store()}>
+              重试保存
+            </button>
+          )}
           <button type="button" onClick={exportDraft}>
             导出草稿
           </button>
@@ -1074,16 +1440,16 @@ function Desk({
       ) : clash ? (
         <div className="mk-strip" role="alert">
           <span>
-            {clash.by === "ai" ? "AI " : "另一个窗口"}和你都改了这份卡包
+            {clash.by === "ai" ? "AI " : "另一个窗口"}发来了新版，确认后才会应用
             {clash.note && `。它改的是：${clash.note}`}
           </span>
           <button type="button" onClick={() => void takeOver(clash)}>
-            用它的
+            对比并选择
           </button>
           <button type="button" onClick={() => void keepMine(clash)}>
             留我的
           </button>
-          <small>没用的那份会放进「版本」</small>
+          <small>留我的会先把对方的版本存入历史</small>
         </div>
       ) : ai?.news ? (
         <div className="mk-strip" role="status">
@@ -1099,132 +1465,145 @@ function Desk({
           </button>
         </div>
       ) : null}
-      <nav ref={indexRef} className="mk-tree" aria-label="卡包里的卡">
-        <div className="mk-tree-tools">
-          <button
-            type="button"
-            title="在卡包里找，也能全部替换（Ctrl+F）"
-            onClick={() => setTool("find")}
-          >
-            查找
-          </button>
-          <button
-            type="button"
-            title="同一种卡排成表格，成批改数值和文字"
-            onClick={() => setTool("table")}
-          >
-            表格
-          </button>
-          <button
-            type="button"
-            title="看以前的样子，或者回到那时候（Ctrl+S 记一个）"
-            onClick={() => setTool("versions")}
-          >
-            版本
-          </button>
-          <button
-            type="button"
-            title="快捷操作（?）"
-            aria-label="快捷操作"
-            onClick={() => setTool("keys")}
-          >
-            ？
-          </button>
-        </div>
-        {KINDS.map((kind) => {
-          const cards = pack.cards.flatMap((c, i) =>
-            c.kind === kind.id ? [[c, i] as const] : [],
-          );
-          const made = kindsOn(phone).includes(kind);
-          if (!made && !cards.length) return null;
-          return (
-            <section key={kind.id}>
-              <h3 title={kind.hint}>
-                <span>
-                  {kind.name}
-                  {kind.about && <small>（{kind.about}）</small>}
-                </span>
-                {made && (
-                  <button
-                    type="button"
-                    aria-label={`新增${kind.name}`}
-                    onClick={() => setAdding(kind.id)}
-                  >
-                    ＋
-                  </button>
-                )}
-              </h3>
-              {cards.map(([c, i]) => (
-                <span
-                  key={c.id}
-                  draggable
-                  className={dragged === i ? "dragged" : ""}
-                  onDragStart={(e) => {
-                    e.dataTransfer.effectAllowed = "move";
-                    e.dataTransfer.setData("text/plain", c.name);
-                    setDragged(i);
-                  }}
-                  onDragOver={(e) => {
-                    if (
-                      dragged === null ||
-                      pack.cards[dragged]?.kind !== c.kind
-                    )
-                      return;
-                    e.preventDefault();
-                  }}
-                  onDrop={(e) => {
-                    if (dragged === null) return;
-                    e.preventDefault();
-                    reorder(dragged, i);
-                    setDragged(null);
-                  }}
-                  onDragEnd={() => setDragged(null)}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    openMenu(e, cardActions(i));
-                  }}
-                >
-                  <button
-                    type="button"
-                    aria-pressed={i === chosen}
-                    title={c.name}
-                    onClick={() => choose(i)}
-                  >
-                    {troubled(i) && <i title="有要改的地方">!</i>}
-                    {c.scenario ? (
-                      <span title={c.note}>
-                        {c.name}
-                        {c.note && <small>{c.note}</small>}
-                      </span>
-                    ) : (
-                      c.name
-                    )}
-                    {c.replaces && <small>替换</small>}
-                  </button>
-                  <button
-                    type="button"
-                    className="mk-dots"
-                    aria-label={`${c.name}的更多操作`}
-                    onClick={(e) => openMenu(e, cardActions(i))}
-                  >
-                    ⋯
-                  </button>
-                </span>
-              ))}
-            </section>
-          );
-        })}
-      </nav>
-      {def?.scenario && phone && editing ? (
+      <ProjectTree
+        desk={project}
+        mode={<WorkspaceMode desk={workspace} close={project.closeSmall} />}
+        pack={pack}
+        chosen={chosen}
+        phone={phone}
+        openMenu={openMenu}
+        actions={cardActions}
+        troubled={troubled}
+        pick={choose}
+        reorder={reorder}
+        add={setAdding}
+        jump={jump}
+        book={() => showLibrary(true)}
+        studio={openStudio}
+        ai={!phone && !conflict ? () => setTelling(true) : undefined}
+        about={() => setAbout(true)}
+        media={() => setMedia(true)}
+        check={() => setChecking(true)}
+        trial={() => chooseTrial(true)}
+        publish={() => void toWorkshop()}
+        tools={
+          <div className="mk-tree-tools">
+            <button type="button" style={{gridColumn:"1 / -1"}} onClick={launchGuide}>
+              {guide.active?"继续引导 · "+guide.step:guide.hidden?"重新开始引导":"新手引导"}
+            </button>
+            <button
+              type="button"
+              style={{ gridColumn: "1 / -1" }}
+              title="项目检索、重命名和版本字段对照（Ctrl+Shift+F）"
+              onClick={() => { project.closeSmall(); setTool("project"); }}
+            >
+              全局检索
+            </button>
+            <button
+              type="button"
+              title="在卡包里找，也能全部替换（Ctrl+F）"
+              onClick={() => {
+                project.closeSmall();
+                setTool("find");
+              }}
+            >
+              查找
+            </button>
+            <button
+              type="button"
+              title="同一种卡排成表格，成批改数值和文字"
+              onClick={() => {
+                project.closeSmall();
+                setTool("table");
+              }}
+            >
+              表格
+            </button>
+            <button
+              type="button"
+              title="看以前的样子，或者回到那时候（Ctrl+S 记一个）"
+              onClick={() => {
+                project.closeSmall();
+                setTool("versions");
+              }}
+            >
+              版本
+            </button>
+            <button
+              type="button"
+              title={phone ? "手机操作说明" : "快捷操作（?）"}
+              aria-label={phone ? "手机操作说明" : "快捷操作"}
+              onClick={() => {
+                project.closeSmall();
+                setTool("keys");
+              }}
+            >
+              ？
+            </button>
+          </div>
+        }
+      />
+      {media && <ProjectMedia pack={pack} close={() => setMedia(false)} />}
+      {def && editing ? (
         <EditingProvider value={editing}>
-          <section className="mk-work mk-read" key={def.id}>
-            <p>剧本和地图请在电脑上改。手机上可以试玩、放进工坊、开房间玩。</p>
-            <ScenarioPreview def={def} images={pack.images} />
-          </section>
-        </EditingProvider>
-      ) : def && editing ? (
-        <EditingProvider value={editing}>
-          <section className="mk-work" key={def.id}>
+          <section ref={work} className="mk-work" key={def.id}>
+            {workspace.mode === "simple" && (
+              <WorkspaceSteps
+                scenario={!!def.scenario}
+                stage={
+                  checking
+                    ? 3
+                    : choosingTrial
+                      ? 4
+                      : face && anchor?.target !== "actions"
+                        ? 1
+                        : 2
+                }
+                open={[
+                  () => {
+                    project.view("卡牌");
+                    project.display(true);
+                  },
+                  () => choose(chosen, round ? "face" : faceTab),
+                  () => {
+                    if (def.scenario) return jump("actions");
+                    const first =
+                      skill?.tab ??
+                      slot?.path ??
+                      skills[0]?.tab ??
+                      written[0]?.path;
+                    if (first) return choose(chosen, first);
+                    const addEffect =
+                      work.current?.querySelector<HTMLSelectElement>(
+                        '.mk-tabs select[aria-label="加一个技能"],.mk-tabs select[aria-label="加一个时机"]',
+                      );
+                    if (!addEffect) return jump("commands");
+                    addEffect.focus();
+                    addEffect.scrollIntoView({
+                      block: "nearest",
+                      inline: "nearest",
+                    });
+                    tell("在「＋」菜单中选一个技能或触发时机，再添加效果积木");
+                  },
+                  () => setChecking(true),
+                  () => void play(),
+                ]}
+              />
+            )}
+            {workspace.mode === "pro" && (
+              <WorkspaceTabs
+                desk={workspace}
+                visit={(id, path, atSide) => {
+                  const i = pack.cards.findIndex((c) => c.id === id);
+                  if (i < 0) return;
+                  setNearby(
+                    atSide ? sideOfTab(pack.cards[i], atSide) : undefined,
+                  );
+                  choose(i, path);
+                }}
+              />
+            )}
+
             {card && (
               <Hand
                 card={card}
@@ -1249,12 +1628,38 @@ function Desk({
               />
             )}
             <div className="mk-tabs" role="tablist">
+              {guide.active&&<button type="button" className="mk-guide-step" onClick={launchGuide}>引导 · {guide.step}</button>}
+              {(face || (pane && roomy)) && (
+                <button
+                  type="button"
+                  className="project-preview"
+                  aria-pressed={project.preview}
+                  onClick={() => project.showPreview(!project.preview)}
+                >
+                  {project.preview ? "收起" : "展开"}
+                  {face ? "预览" : "侧栏"}
+                </button>
+              )}
+              {anchor?.id === def.id &&
+                anchor.back &&
+                destinationTab(anchor.target) === tab && (
+                  <button
+                    type="button"
+                    className="project-back"
+                    onClick={() => {
+                      go(anchor.back!);
+                      point(undefined);
+                    }}
+                  >
+                    ← 返回原页
+                  </button>
+                )}
               {!round && card !== NOTES && (
                 <button
                   type="button"
                   role="tab"
                   aria-selected={face}
-                  onClick={() => setTab(faceTab)}
+                  onClick={() => go(faceTab)}
                 >
                   {def.scenario ? "内容" : "牌面"}
                 </button>
@@ -1279,7 +1684,12 @@ function Desk({
                           ? "bad"
                           : ""
                       }
-                      onClick={() => setTab(openTab(def, here))}
+                      data-sound="none"
+                      onClick={() => {
+                        if (side?.half !== half) studioPulse("flip");
+                        setNearby(here);
+                        go(openTab(def, here));
+                      }}
                     >
                       {half.toUpperCase()} 面
                     </button>
@@ -1290,7 +1700,7 @@ function Desk({
                   type="button"
                   role="tab"
                   aria-selected={notes}
-                  onClick={() => setTab(NOTES)}
+                  onClick={() => go(NOTES)}
                 >
                   记录和段落
                 </button>
@@ -1305,7 +1715,7 @@ function Desk({
                       ? "bad"
                       : ""
                   }
-                  onClick={() => setTab("map")}
+                  onClick={() => go("map")}
                 >
                   地图
                 </button>
@@ -1317,9 +1727,7 @@ function Desk({
                   value={group}
                   onChange={(e) => {
                     setPart(e.target.value);
-                    setTab(
-                      written.find((s) => s.group === e.target.value)!.path,
-                    );
+                    go(written.find((s) => s.group === e.target.value)!.path);
                   }}
                 >
                   {groups.map((g) => (
@@ -1350,7 +1758,7 @@ function Desk({
                       ? "bad"
                       : ""
                   }
-                  onClick={() => setTab(s.path)}
+                  onClick={() => go(s.path)}
                 >
                   {!crowded &&
                     s.group &&
@@ -1368,7 +1776,7 @@ function Desk({
                   value=""
                   onChange={(e) => {
                     editing.set(e.target.value, []);
-                    setTab(e.target.value);
+                    go(e.target.value);
                   }}
                 >
                   <option value="" disabled hidden>
@@ -1387,7 +1795,7 @@ function Desk({
                   type="button"
                   role="tab"
                   aria-selected={notes}
-                  onClick={() => setTab(NOTES)}
+                  onClick={() => go(NOTES)}
                 >
                   记录和段落
                 </button>
@@ -1429,9 +1837,11 @@ function Desk({
                 <Notes go={go} onLocate={(path) => goTo(base + "." + path)} />
               </div>
             ) : (
-              <div className={`mk-one ${pane && roomy ? "two" : ""}`}>
+              <div
+                className={`mk-one ${pane && roomy && project.preview ? "two" : ""}`}
+              >
                 {pane &&
-                  (roomy ? (
+                  (roomy && project.preview ? (
                     <aside
                       className="mk-pane"
                       aria-label="这张牌"
@@ -1453,7 +1863,7 @@ function Desk({
                     key={tab}
                     side={side}
                     skill={skill}
-                    pages={!roomy}
+                    pages={!roomy || !project.preview}
                     def={def}
                     go={go}
                     focus={focus}
@@ -1473,14 +1883,71 @@ function Desk({
                 ) : null}
               </div>
             )}
+            <nav className="mk-mobile-tools" aria-label="移动端常用操作">
+              <button type="button" onClick={()=>setAdding(true)}>＋ 卡牌</button>
+              <button type="button" onClick={()=>setTool("project")}>检索</button>
+              <button type="button" onClick={()=>guideAction(face?"effects":"face")}>{face?"效果":def.scenario?"内容":"牌面"}</button>
+              <button type="button" onClick={()=>setChecking(true)}>检查{real.length?" "+real.length:""}</button>
+              <button type="button" onClick={launchGuide}>{guide.active?"引导 · "+guide.step:"引导"}</button>
+            </nav>
           </section>
+          {studioTool && (
+            <ErrorBoundary
+              key={studioTool}
+              label="项目工具"
+              onClose={closeStudio}
+            >
+              <Suspense fallback={<p role="status">正在加载项目工具…</p>}>
+              {studioTool === "design" ? (
+                <Suspense fallback={<p role="status">正在打开素材与主题…</p>}>
+                  <DesignStudio close={closeStudio} />
+                </Suspense>
+              ) : studioTool === "campaign" ? (
+                <Modal
+                  title="战役章节"
+                  paged={false}
+                  className="dossier-window mk-window"
+                  onClose={closeStudio}
+                >
+                  <CampaignEditor />
+                </Modal>
+              ) : studioTool === "assets" ? (
+                <AssetLibrary close={closeStudio} />
+              ) : studioTool === "graph" ? (
+                <ProjectGraph close={closeStudio} />
+              ) : (
+                <Playbook
+                  close={closeStudio}
+                  select={choose}
+                  onProject={() => { closeStudio(); showProjectWizard(true); }}
+                />
+              )}
+              </Suspense>
+            </ErrorBoundary>
+          )}
+          {libraryOpen && (
+            <ErrorBoundary
+              label="公共技能库"
+              onClose={() => showLibrary(false)}
+            >
+              <SkillBookWindow
+                path=""
+                picked={[]}
+                close={() => showLibrary(false)}
+              />
+            </ErrorBoundary>
+          )}
           {dressing && (
             <FaceWindow start={dressing} onClose={() => setDressing(null)} />
           )}
         </EditingProvider>
       ) : (
         <section className="mk-work mk-none">
-          <p>卡包还是空的。</p>
+          <p>
+            {workspace.mode === "simple"
+              ? "第一步，选一种卡牌开始制作。"
+              : "卡包还是空的。"}
+          </p>
           <button
             type="button"
             className="mk-red"
@@ -1488,9 +1955,34 @@ function Desk({
           >
             ＋ 加第一张卡
           </button>
+          <div className="mk-guide-links">
+            <button type="button" onClick={()=>showProjectWizard(true)}>从玩法向导开始</button>
+            <button type="button" onClick={launchGuide}>新手引导与示例</button>
+            <small>制作单张卡可从空白模板开始。制作整套规则可直接生成一个项目。</small>
+          </div>
         </section>
       )}
-      {adding && (
+      {guide.open&&<StudioGuide desk={guide} def={def} mode={workspace.mode} full={pack.cards.length>=LIMITS.cards} issues={real.length} run={guideAction}/>}
+      {buildingProject && (
+        <ErrorBoundary label="玩法生成向导" onClose={() => showProjectWizard(false)}>
+          <Suspense fallback={<p role="status">正在打开玩法生成向导…</p>}>
+            <ProjectWizard
+              pack={pack}
+              index={!adding && def?.scenario ? chosen : pack.cards.length}
+              cancel={() => showProjectWizard(false)}
+              apply={(next, i, page) => {
+                if (blockedSave.current) return tell("请先处理草稿保存问题");
+                change(next, "生成玩法项目", "已写入组合项目，可以整批撤销");
+                choose(i, page);
+                setAdding(null);
+                setBrought([]);
+                showProjectWizard(false);
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      )}
+      {adding && !buildingProject && (
         <AddWindow
           kind={adding === true ? "role" : adding}
           pack={pack}
@@ -1498,6 +1990,8 @@ function Desk({
           brought={brought}
           phone={phone}
           onAdd={add}
+          onGuide={!pack.cards.length&&!guide.hidden?launchGuide:undefined}
+          onProject={() => showProjectWizard(true)}
           onBring={(clip) => {
             setAdding(null);
             setBrought([]);
@@ -1509,8 +2003,38 @@ function Desk({
           }}
         />
       )}
-      {telling && (
+      {review && !conflict && (
+        <AiReview
+          pack={pack}
+          answer={review.pack}
+          cardId={def?.id}
+          selected={effect.current?.picked ?? []}
+          onClose={() => setReview(undefined)}
+          onPack={(next) => {
+            if (blockedSave.current) return tell("请先处理草稿保存问题");
+            const applied = markOf(next) === markOf(review.pack);
+            onDesk.current = applied ? next : null;
+            change(next, "核对新版", "已应用选中的改动");
+            setAi({
+              id: review.id,
+              rev: review.rev,
+              mark: markOf(review.pack),
+              news: applied
+                ? newsOf(review, pack, next)
+                : "已按选择合并，未选的内容保留本地版本",
+            });
+            setReview(undefined);
+            setClash(undefined);
+          }}
+        />
+      )}
+      {telling && !conflict && (
         <AiWindow
+          draftId={draft.id}
+          selected={effect.current?.picked ?? []}
+          cardId={def?.id}
+          tests={tests}
+          onTest={(test) => setTests([...tests, test].slice(-40))}
           there={there}
           pack={pack}
           tried={lastTry.get(draft.id)}
@@ -1548,7 +2072,26 @@ function Desk({
           onClose={() => setChecking(false)}
         />
       )}
-      {tool === "keys" && <KeysWindow onClose={() => setTool(null)} />}
+      {tool === "keys" && (
+        <KeysWindow phone={phone} onClose={() => setTool(null)} />
+      )}
+      {tool === "project" && (
+        <Suspense fallback={<p role="status">正在打开项目索引…</p>}>
+          <ProjectIndex
+            pack={pack}
+            draft={draft.id}
+            close={() => setTool(null)}
+            apply={change}
+            go={(path) => {
+              if (path.startsWith("design.")) openStudio("design");
+              else if (/^(images|sounds)\./.test(path)) setMedia(true);
+              else if (path.startsWith("skillBook.")) showLibrary(true);
+              else if (path.startsWith("campaign.")) openStudio("campaign");
+              else goTo(path);
+            }}
+          />
+        </Suspense>
+      )}
       {tool === "find" && (
         <FindWindow
           pack={pack}
@@ -1589,12 +2132,15 @@ function Desk({
               value: "自己记的",
               hint: "以后能一眼认出来，例如「平衡前」。",
               done: "记下来",
-              run: (name) =>
-                void version(name)
-                  .then((done) =>
-                    tell(done ? `记下了「${name}」` : "和上一个版本一样"),
-                  )
-                  .catch(() => tell("版本没有记下来")),
+              run: (name) => {
+                void store()
+                  .then(async (saved) => {
+                    if (!saved) return tell("请先处理草稿保存问题，再记版本");
+                    const done = await version(name);
+                    tell(done ? `记下了「${name}」` : "和上一个版本一样");
+                  })
+                  .catch(() => tell("版本没有记下来"));
+              },
             });
           }}
           onBack={(v) => {
@@ -1729,7 +2275,7 @@ function SkillEffect({
   pages: boolean;
   side?: SideOf;
   def: ModuleDef;
-  focus?: { path: string };
+  focus?: { path: string; field?: string };
   handle: MutableRefObject<EffectHandle | null>;
 }) {
   const now = skill.type === "now";
@@ -1796,7 +2342,7 @@ function SlotEditor({
   go: Go;
   /** The text of the card is beside it already. */
   beside: boolean;
-  focus?: { path: string };
+  focus?: { path: string; field?: string };
   handle: MutableRefObject<EffectHandle | null>;
   slot: ReturnType<typeof slotsOf>[number];
   def: ModuleDef;
@@ -2102,8 +2648,8 @@ function CheckWindow({
       const def = pack.cards.find((c) => c.id === test.card);
       try {
         if (!def) throw new Error("这张卡已经删掉了");
-        const ready = await finishDraft({ ...pack, cards: [def] });
-        out[i] = runTest(ready.cards[0], usePack(ready), test);
+        const ready = await trialSubject(pack, def.id, test.setup.scope);
+        out[i] = runTest(ready.def, ready.hash, test);
       } catch (e) {
         out[i] = [e instanceof Error ? e.message : "跑不了"];
       }
@@ -2119,6 +2665,7 @@ function CheckWindow({
       onClose={onClose}
     >
       <div className="mk-setup-body">
+        <DependencyReport pack={pack} onGo={onGo} />
         {problems.length ? (
           <>
             <p>

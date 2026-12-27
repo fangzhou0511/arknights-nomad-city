@@ -1,6 +1,7 @@
 /** The window that adds blocks, laid out the way its author likes it. */
 import {
   useEffect,
+  useMemo,
   useState,
   useSyncExternalStore,
   type DragEvent,
@@ -11,7 +12,12 @@ import {
   BLOCKS,
   type Block,
 } from "../../../../packages/rules/src/mods/blocks.ts";
-import { favourites, type BlockClip, type SkillClip } from "./clip.ts";
+import {
+  clipBlocks,
+  favourites,
+  type BlockClip,
+  type SkillClip,
+} from "./clip.ts";
 import {
   comboOf,
   combos,
@@ -38,6 +44,21 @@ import {
 } from "./mechanisms.ts";
 import { sayBlock } from "./words.ts";
 
+import {
+  blockKeywords,
+  paletteLayout,
+  recentBlocks,
+  rememberBlocks,
+  searchable,
+} from "./palette-tools.ts";
+import {
+  blockSuggestions,
+  withoutPick,
+  type PickedBlock,
+} from "./block-suggestions.ts";
+import "./block-tools.css";
+import "./block-suggestions.css";
+
 const LAYERS = ["", "", "进阶", "高级"];
 export const GROUPS = [
   "资源",
@@ -58,6 +79,7 @@ type Held = { id: string; group?: string };
 
 export function Palette({
   path,
+  index,
   offers,
   clip,
   more: begin,
@@ -70,6 +92,7 @@ export function Palette({
 }: {
   /** The list the block goes into. */
   path: string;
+  index: number;
   offers: PinKind[];
   clip: BlockClip | null;
   /** Whether what was put away is open at once. */
@@ -83,20 +106,77 @@ export function Palette({
   onGather?: () => void;
   onClose: () => void;
 }) {
-  const { def, phone } = useEditing();
+  const { def, phone, pack } = useEditing();
   const own = useSyncExternalStore(favourites.watch, favourites.get);
-  const layout = useSyncExternalStore(combos.watch, combos.get);
+  const rawLayout = useSyncExternalStore(combos.watch, combos.get);
+  const layout = useMemo(() => paletteLayout(rawLayout), [rawLayout]);
   const [edited, setEdited] = useState<BlockClip | null>(null);
   const [recipe, setRecipe] = useState<Preset | null>(null);
   const suggested = recommendations(def, path);
   const useBlocks = (clip: BlockClip) =>
     validPreset(clip.mechanism) ? setRecipe(clip.mechanism) : onClip(clip);
+  const [recent] = useState(recentBlocks);
+  const [queue, order] = useState<PickedBlock[] | null>(null);
+  const [notice, setNotice] = useState("");
+  const [savedOnly, setSavedOnly] = useState(false);
+  const { picks, fits } = useMemo(
+    () => blockSuggestions(def, path, index, queue ?? []),
+    [def, path, index, queue],
+  );
+  const addBlocks = (items: PickedBlock[]) => {
+    if (!items.length) return;
+    rememberBlocks(items.map((item) => item.block.do));
+    onPick(items.map((item) => item.block));
+  };
+  const choose = (item: PickedBlock) => {
+    setNotice("");
+    if (queue) order([...queue, item]);
+    else addBlocks([item]);
+  };
+  const chooseBlock = (id: string) => choose({ block: newBlock(id) });
+  const removePick = (i: number) => {
+    if (!queue) return;
+    const next = withoutPick(queue, i);
+    order(next);
+    setNotice(
+      next.length < queue.length - 1 ? "引用这块结果的推荐也已移除。" : "",
+    );
+  };
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("");
   const [open, setOpen] = useState(false);
   // Only once this window stands, or it would cover the other one.
   useEffect(() => setOpen(!!begin), [begin]);
   const [naming, setNaming] = useState<Question | null>(null);
+  const keepQueue = () => {
+    if (!queue?.length) return;
+    setNaming({
+      title: "收藏当前组合",
+      label: "组合名称",
+      value: queue
+        .map(({ block }) => BLOCKS[block.do].label)
+        .join("、")
+        .slice(0, 24),
+      hint: "保留当前参数。换卡使用时请核对实体模板、牌堆和外部引用。",
+      done: "收藏",
+      run: (name) =>
+        void combos
+          .keep(
+            name,
+            clipBlocks(
+              pack,
+              def,
+              queue.map((item) => item.block),
+            ),
+          )
+          .then((fresh) =>
+            setNotice(
+              fresh ? "已存到「我的收藏」。" : "已有同名同内容的组合。",
+            ),
+          )
+          .catch(() => setNotice("未能保存到本机，请检查可用存储空间。")),
+    });
+  };
   const [held, setHeld] = useState<Held | null>(null);
   const [over, setOver] = useState("");
   const [menu, openMenu] = useMenu();
@@ -106,7 +186,7 @@ export function Palette({
 
   const suggestions = wanted
     ? (Object.keys(mechanisms) as Preset["id"][]).filter((id) =>
-        match(mechanisms[id]),
+        match(searchable(mechanisms[id])),
       )
     : suggested.ids;
   const role = ofRole(path);
@@ -278,7 +358,9 @@ export function Palette({
       </button>
     </span>
   );
-  const found = (v: Combo) => match(v.label + v.hint);
+  const found = (v: Combo) =>
+    (!savedOnly || !!v.own) &&
+    (!wanted || match(searchable(v.label) + " " + v.hint));
 
   // Only an entrepreneur has blueprints.
   const groups = GROUPS.filter(
@@ -286,10 +368,25 @@ export function Palette({
   );
   const all = Object.entries(BLOCKS).filter(
     ([id]) =>
+      fits(id) &&
       (!phone || !DESK_BLOCKS.includes(id)) &&
       // Without a card to stay on the table they would only stop the game.
       (role || !forRoles(id)),
   );
+  const allowed = new Set(
+    all.filter(([, b]) => groups.includes(b.group)).map(([id]) => id),
+  );
+  const quick = recent.filter((id) => allowed.has(id));
+  const recommended = picks
+    .filter(({ block }) => allowed.has(block.do))
+    .filter(({ block }) => !group || group === BLOCKS[block.do].group)
+    .filter(
+      ({ block, reason }) =>
+        !wanted ||
+        match(blockKeywords(block.do)) ||
+        match(searchable(reason ?? "")),
+    )
+    .slice(0, 4);
   const section = (g: string) => {
     const items = inOrder(
       [
@@ -299,17 +396,17 @@ export function Palette({
           .map(([id, b]) => ({
             id,
             label: b.label,
-            said: b.label + b.say + g,
+            said: b.label + b.say + g + " " + blockKeywords(id),
             badge: LAYERS[b.layer],
             hint: "",
-            add: () => onPick([newBlock(id)]),
+            add: () => chooseBlock(id),
           })),
         ...offers
-          .filter((v) => v.group === g)
+          .filter((v) => !queue && v.group === g)
           .map((v) => ({
             id: v.id as string,
             label: v.label,
-            said: v.label + v.hint + g,
+            said: searchable(v.label) + v.hint + g,
             badge: "",
             hint: v.hint,
             add: () => onPin(v.id),
@@ -375,6 +472,25 @@ export function Palette({
   };
   const ready = lists.main.filter(found);
   const away = lists.more.filter(found);
+  const sections = savedOnly
+    ? []
+    : groups.filter((g) => !group || g === group).map(section);
+  const showCombos = !queue && !group;
+  const paste = !savedOnly && !!clip?.blocks.length && match("粘贴");
+  const components = !savedOnly && allowed.has("invoke") && (!group || group === "流程")
+    ? Object.entries(def.components ?? {}).filter(([name, c]) =>
+        !path.startsWith("parts." + name + ".") && path !== "parts." + name &&
+        (!wanted || match(searchable(name + " " + c.summary + " 组件"))))
+    : [];
+  const hasResults =
+    components.length > 0 ||
+    sections.some(Boolean) ||
+    (!savedOnly && recommended.length > 0) ||
+    (showCombos &&
+      (ready.length ||
+        away.length ||
+        paste ||
+        (!savedOnly && suggestions.length)));
 
   return (
     <Modal
@@ -389,21 +505,107 @@ export function Palette({
     >
       <div className="mk-pick">
         <div className="mk-pick-top">
-          <input
-            type="search"
-            aria-label="搜索积木"
-            placeholder="搜索，例如 放置、企业、选择"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-          />
+          <div className="mk-order-tools">
+            <input
+              type="search"
+              aria-label="搜索积木"
+              placeholder="搜名称、别名或首字母，如扣费、cjst"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            />
+            <button
+              type="button"
+              aria-pressed={!!queue}
+              onClick={() => {
+                if (queue?.length) return;
+                setGroup("");
+                setSavedOnly(false);
+                setNotice("");
+                order(queue ? null : []);
+              }}
+              disabled={!!queue?.length}
+            >
+              {queue ? "退出连加" : "连续添加"}
+            </button>
+            {queue && (
+              <>
+                <button
+                  type="button"
+                  disabled={!queue.length}
+                  onClick={() => removePick(queue.length - 1)}
+                >
+                  撤回
+                </button>
+                <button
+                  type="button"
+                  className="mk-red"
+                  disabled={!queue.length}
+                  onClick={() => addBlocks(queue)}
+                >
+                  插入 {queue.length} 块
+                </button>
+              </>
+            )}
+          </div>
+          {queue && (
+            <div className="mk-order-path" aria-live="polite">
+              {queue.length ? (
+                queue.map(({ block, reason }, i) => (
+                  <button
+                    type="button"
+                    key={i}
+                    title={reason}
+                    aria-label={
+                      "移除第" + (i + 1) + "块" + BLOCKS[block.do].label
+                    }
+                    onClick={() => removePick(i)}
+                  >
+                    {i + 1}. {BLOCKS[block.do].label} ×
+                  </button>
+                ))
+              ) : (
+                <small>
+                  依次点选普通积木，点上方「插入」一起放进来。关闭窗口会取消。
+                </small>
+              )}
+            </div>
+          )}
           <div role="group" aria-label="积木类别">
-            {["", ...groups].map((g) => (
+            {queue ? (
+              <button
+                type="button"
+                disabled={!queue.length}
+                onClick={keepQueue}
+              >
+                收藏组合
+              </button>
+            ) : (
+              <button
+                type="button"
+                aria-pressed={savedOnly}
+                onClick={() => {
+                  setGroup("");
+                  setSavedOnly(!savedOnly);
+                }}
+              >
+                我的收藏
+              </button>
+            )}
+            {[
+              "",
+              ...groups.filter(
+                (g) => !queue || all.some(([, b]) => b.group === g),
+              ),
+            ].map((g) => (
               <button
                 type="button"
                 key={g}
-                aria-pressed={group === g}
-                onClick={() => setGroup(g)}
+                aria-pressed={!savedOnly && group === g}
+                onClick={() => {
+                  setSavedOnly(false);
+                  setGroup(g);
+                }}
               >
                 {g || "全部"}
               </button>
@@ -411,7 +613,85 @@ export function Palette({
           </div>
         </div>
         <div className="mk-pick-list">
-          {!group && !!suggestions.length && (
+          {notice && (
+            <p className="mk-pick-feedback" role="status">
+              {notice}
+            </p>
+          )}
+          {!savedOnly && recommended.length > 0 && (
+            <section className="mk-next-blocks" aria-label="此处推荐">
+              <h4>
+                此处推荐 <small>点选会带入已知参数</small>
+              </h4>
+              {recommended.map(({ block, reason, source }) => (
+                <button
+                  type="button"
+                  key={JSON.stringify(block)}
+                  onClick={() => choose({ block, reason, source })}
+                >
+                  <b>{BLOCKS[block.do].label}</b>
+                  <small>{reason}</small>
+                </button>
+              ))}
+            </section>
+          )}
+          {components.length > 0 && (
+            <section className="mk-next-blocks" aria-label="本卡组件">
+              <h4>本卡组件 <small>插入后请核对参数</small></h4>
+              {components.map(([name, c]) => {
+                const required = (c.args ?? []).filter((a) => a.initial === undefined);
+                const args = required.map((a) => a.name + ": " +
+                  ({ int: "0", bool: "false", text: "''", player: "me", site: "me.city",
+                    entity: "entity", data: "[]" })[a.type]).join(", ");
+                return (
+                  <button key={name} type="button" onClick={() =>
+                    choose({ block: { do: "invoke", name,
+                      ...(args ? { args: "{" + args + "}" } : {}),
+                      ...(c.output ? { as: "result" } : {}) } })}>
+                    <b>{name} · 第 {c.version} 版</b>
+                    <small>{c.summary} · {c.args?.length ?? 0} 个参数</small>
+                  </button>
+                );
+              })}
+            </section>
+          )}
+          {!hasResults && (wanted || savedOnly || group) && (
+            <div className="mk-pick-feedback" role="status">
+              {savedOnly && !wanted
+                ? "这里还没有可用的收藏。连续添加积木时可以收藏组合。"
+                : "当前位置没有匹配项。"}
+              <button
+                type="button"
+                onClick={() => {
+                  setSavedOnly(false);
+                  setGroup("");
+                  setQuery("");
+                }}
+              >
+                查看全部积木
+              </button>
+            </div>
+          )}
+          {!savedOnly && !group && !wanted && quick.length > 0 && (
+            <div
+              className="mk-recent-blocks"
+              role="group"
+              aria-label="最近用的积木"
+            >
+              <small>最近</small>
+              {quick.map((id) => (
+                <button
+                  type="button"
+                  key={id}
+                  aria-label={"再加" + BLOCKS[id].label}
+                  onClick={() => chooseBlock(id)}
+                >
+                  {BLOCKS[id].label}
+                </button>
+              ))}
+            </div>
+          )}
+          {showCombos && !savedOnly && !!suggestions.length && (
             <div className="mk-suggest">
               <button
                 type="button"
@@ -432,45 +712,46 @@ export function Palette({
               ))}
             </div>
           )}
-          {!group && (
-            <section className="mk-combos" {...landing("main", "main")}>
-              <h4>常用组合</h4>
-              {!!clip?.blocks.length && match("粘贴") && (
-                <button type="button" onClick={() => useBlocks(clip)}>
-                  <b>
-                    粘贴复制的
-                    {clip.blocks.length > 1
-                      ? ` ${clip.blocks.length} 块`
-                      : "积木"}
-                  </b>
-                  <small>{sayBlock(clip.blocks[0])}</small>
-                </button>
-              )}
-              {ready.map((v) => card(v, "main"))}
-              {!wanted && (
-                <button
-                  type="button"
-                  className={`mk-more-combos ${over === "button" ? "over" : ""}`}
-                  onClick={() => setOpen(true)}
-                  {...landing("more", "button")}
-                >
-                  <b>更多组合 ›</b>
-                  <small>
-                    {held && !held.group
-                      ? "拖到这里收起来"
-                      : `收着 ${lists.more.length} 个，也能存自己搭的`}
-                  </small>
-                </button>
-              )}
-            </section>
-          )}
-          {!group && wanted && away.length > 0 && (
+          {showCombos &&
+            ((!savedOnly && !wanted) || paste || ready.length > 0) && (
+              <section className="mk-combos" {...landing("main", "main")}>
+                <h4>常用组合</h4>
+                {paste && clip && (
+                  <button type="button" onClick={() => useBlocks(clip)}>
+                    <b>
+                      粘贴复制的
+                      {clip.blocks.length > 1
+                        ? ` ${clip.blocks.length} 块`
+                        : "积木"}
+                    </b>
+                    <small>{sayBlock(clip.blocks[0])}</small>
+                  </button>
+                )}
+                {ready.map((v) => card(v, "main"))}
+                {!savedOnly && !wanted && (
+                  <button
+                    type="button"
+                    className={`mk-more-combos ${over === "button" ? "over" : ""}`}
+                    onClick={() => setOpen(true)}
+                    {...landing("more", "button")}
+                  >
+                    <b>更多组合 ›</b>
+                    <small>
+                      {held && !held.group
+                        ? "拖到这里收起来"
+                        : `收着 ${lists.more.length} 个，也能存自己搭的`}
+                    </small>
+                  </button>
+                )}
+              </section>
+            )}
+          {showCombos && (savedOnly || wanted) && away.length > 0 && (
             <section className="mk-combos">
               <h4>更多组合</h4>
               {away.map((v) => card(v, "more"))}
             </section>
           )}
-          {groups.filter((g) => !group || g === group).map(section)}
+          {sections}
         </div>
       </div>
       {open && (

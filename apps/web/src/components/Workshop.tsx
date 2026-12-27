@@ -1,13 +1,35 @@
-import { useState, useRef } from "react";
+import { lazy, Suspense, useState, useRef, useMemo } from "react";
+import {
+  Byline,
+  GalleryTags,
+  GalleryViews,
+  LocalTags,
+  WorkCover,
+  coverCards,
+  galleryKind,
+  splitTags,
+  useGallery,
+} from "./WorkGallery.tsx";
 import { Review, ShareWindow, PackNotes } from "./WorkshopShare.tsx";
 import { checkSelection } from "../workshop-check.ts";
 import { hasBundle, planBundle } from "../workshop-bundle.ts";
+import { WorkshopParts, WorkshopReferences } from "./WorkshopLibrary.tsx";
+import {
+  exportGroups,
+  exportLibrary,
+  isLibraryFile,
+  planLibrary,
+  type Part,
+} from "../workshop-backup.ts";
+import { pastHashes, pruneHistory } from "../workshop-history.ts";
+import type { CardPack } from "../../../../packages/rules/src/mods/pack.ts";
 import { shelf } from "../card-packs.ts";
 import { ask } from "./Ask.tsx";
 import { Modal } from "./Modal.tsx";
 import {
   cardPackOf,
   catalogue,
+  currentWorkshop,
   defaults,
   dropUnusedPacks,
   planInstall,
@@ -17,6 +39,7 @@ import {
   normalize,
   readWorkshop,
   saveWorkshop,
+  workshopSnapshot,
   type Preset,
   type Pack,
   type WorkshopData,
@@ -32,6 +55,7 @@ import { assetUrl } from "../resource-media.ts";
 import { openMaker } from "../useMakerRoute.ts";
 import { saveFile } from "../creator/save-file.ts";
 import "../workshop.css";
+const CampaignDesk = lazy(() => import("./CampaignDesk.tsx"));
 type Props = { onSave: (ids: string[]) => void };
 export function Workshop({ onSave }: Props) {
   const [open, setOpen] = useState(false);
@@ -74,24 +98,50 @@ function cards(p: Pack) {
 function toggle(list: string[], key: string) {
   return list.includes(key) ? list.filter((n) => n !== key) : [...list, key];
 }
+// A different release replacing a group of the same name gets its own tags.
+const galleryId = (p: Pack) => JSON.stringify([p.name, ...p.cards]);
 function Manager({ onSave, close }: Props & { close: () => void }) {
   const [saved, setSaved] = useState(readWorkshop);
+  const [campaign, openCampaign] = useState(false);
   const [data, setData] = useState(saved);
   const { packs, enabled, stars, presets } = data;
   const [query, search] = useState(""),
     [filter, select] = useState("全部"),
     [sort, order] = useState("最新安装");
-  const [selected, pick] = useState<string[]>([]),
+  const [picked, pick] = useState<string[]>([]),
     [fresh, mark] = useState<string[]>([]);
   const [status, report] = useState(""),
     [detail, preview] = useState<Pack | null>(null);
   const [presetName, namePreset] = useState(""),
     [presetOpen, showPresets] = useState(false);
+  const [parts, split] = useState<Part[]>([]);
   const [share, sharing] = useState<Preset | null>(null);
   const activeGroups = packs.filter((p) => enabled.includes(p.name));
   const blocked = checkSelection(activeGroups).blocked;
   const source = detail && cardPackOf(detail);
   const [busy, setBusy] = useState(false);
+  const gallery = useGallery("library");
+  const [tagEditor, editTags] = useState(false);
+  const showcase = useMemo(
+    () =>
+      new Map(
+        packs.map((p) => {
+          const group = cards(p);
+          const presetInfo = presets.filter((v) => v.enabled.includes(p.name));
+          const tags = [
+            ...new Set([
+              ...(gallery.tags[galleryId(p)] ?? []),
+              ...presetInfo.flatMap((v) => splitTags(v.tags ?? "")),
+            ]),
+          ];
+          return [
+            p,
+            { group, presetInfo, tags, source: cardPackOf(p) },
+          ] as const;
+        }),
+      ),
+    [packs, presets, gallery.tags],
+  );
   const file = useRef<HTMLInputElement>(null);
   const dirty = JSON.stringify(data) !== JSON.stringify(saved);
   const byFilter = (p: Pack, f: string) =>
@@ -100,23 +150,45 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
     (f === "已启用" && enabled.includes(p.name)) ||
     (f === "已停用" && !enabled.includes(p.name)) ||
     (f === "收藏" && stars.includes(p.name)) ||
-    cards(p).some((c) => c.category === f);
+    showcase.get(p)!.group.some((c) => c.category === f);
+  const matches = (p: Pack) => {
+    const text = query.trim().toLowerCase();
+    if (!text) return true;
+    const { presetInfo, source, group, tags } = showcase.get(p)!;
+    return [
+      p.name,
+      source?.author,
+      source?.note,
+      ...presetInfo.flatMap((v) => [v.name, v.version, v.tags]),
+      ...tags,
+      ...group.map((c) => c.name),
+    ].some((t) => t?.toLowerCase().includes(text));
+  };
   const visible = packs
     .filter(
       (p) =>
         byFilter(p, filter) &&
-        [p.name, ...cards(p).map((c) => c.name)].some((t) =>
-          t.toLowerCase().includes(query.trim().toLowerCase()),
-        ),
+        matches(p) &&
+        (!gallery.tag || showcase.get(p)!.tags.includes(gallery.tag)),
     )
     .reverse();
+  if (sort === "最近更新") {
+    const at = new Map(data.activity?.map((r) => [r.name, r.updated]));
+    visible.sort((a, b) => (at.get(b.name) ?? 0) - (at.get(a.name) ?? 0));
+  }
   if (sort === "名称")
     visible.sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+  if (sort === "内容数量")
+    visible.sort((a, b) => b.cards.length - a.cards.length);
   if (sort === "已启用优先")
     visible.sort(
       (a, b) =>
         Number(enabled.includes(b.name)) - Number(enabled.includes(a.name)),
     );
+  // A tag edited here or in a second tab can hide a checked row.
+  const selected = picked.filter((name) =>
+    visible.some((p) => p.name === name),
+  );
   const all =
     visible.length > 0 && visible.every((p) => selected.includes(p.name));
   function change(update: Partial<WorkshopData>) {
@@ -134,6 +206,7 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
     setData((old) =>
       normalize({
         ...old,
+        activity: next.activity,
         recent: next.recent,
         packs: next.packs,
         enabled: [
@@ -145,34 +218,145 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
     onSave(defaults(next));
   }
   function add(items: unknown[], msg: string) {
-    if (JSON.stringify(readWorkshop()) !== JSON.stringify(saved))
-      throw Error("本地库已更新，请重新打开工坊");
-    const next = installMany(items);
+    const next = installMany(items, saved);
     pick([]);
     sync(next);
     mark(next.recent);
     report(msg);
     search("");
+    gallery.filter("");
     select("全部");
     order("最新安装");
   }
   function fail(e: unknown) {
     report(e instanceof Error ? e.message : "操作失败");
   }
+  function deliver(volumes: Part[]) {
+    if (volumes.length === 1)
+      report(saveFile(volumes[0].name, volumes[0].text));
+    else split(volumes);
+  }
+  async function backup() {
+    if (
+      !(await ask({
+        title: "备份个人模组库？",
+        text: "含所有已安装组、依赖卡包原件、收藏、预设和启用状态。仅供本人迁移，请勿转发。草稿、本机标签、未使用的旧版和房间存档不包含在内。",
+        yes: "导出个人备份",
+      }))
+    )
+      return;
+    try {
+      deliver(exportLibrary(workshopSnapshot(saved).data));
+    } catch (e) {
+      fail(e);
+    }
+  }
+  async function restore(volumes: unknown[]) {
+    if (dirty) throw Error("请先保存当前设置，再恢复备份");
+    const plan = planLibrary(volumes, saved);
+    if (
+      !(await ask({
+        title: "恢复个人模组库？",
+        text: plan.preview,
+        yes: "恢复模组库",
+        no: "取消整批",
+      }))
+    )
+      return report("已取消，本次没有恢复任何模组");
+    const next = await plan.commit();
+    setData(next);
+    setSaved(next);
+    onSave(defaults(next));
+    pick([]);
+    mark([]);
+    search("");
+    gallery.filter("");
+    select("全部");
+    report("已恢复个人模组库");
+  }
+  async function diff(updates: { old: CardPack; next: CardPack }[]) {
+    if (!updates.length) return "";
+    const { comparePacks, summary } = await import("../creator/changes.ts");
+    const all = updates.map(({ old, next }) => ({
+      old,
+      changes: comparePacks(old, next),
+    }));
+    const heads = all.map(
+      ({ old, changes }) =>
+        "「" + old.name + "」" + (summary(changes) || "内容有变化"),
+    );
+    const details = all.flatMap(({ old, changes }) =>
+      changes
+        .filter((c) => !!c.id)
+        .map(
+          (c) =>
+            (all.length > 1 ? "「" + old.name + "」" : "") +
+            { new: "新增", gone: "删除", changed: "修改" }[c.what] +
+            c.name +
+            (c.lines.length
+              ? "（" +
+                [...new Set(c.lines.map((v) => v.label))].join("、") +
+                "）"
+              : ""),
+        ),
+    );
+    const affected = presets.filter((p) =>
+      all.some(({ old }) => p.enabled.includes(old.name.trim())),
+    );
+    return [
+      heads.join("；"),
+      ...details,
+      affected.length
+        ? "影响预设 " + affected.map((p) => p.name).join("、")
+        : "",
+    ]
+      .filter(Boolean)
+      .join("。");
+  }
+  async function rollback(pack: CardPack) {
+    setBusy(true);
+    try {
+      const plan = planInstall([pack], saved);
+      if (!plan.updates.length) throw Error("已是这个版本");
+      const text = await diff(plan.updates);
+      if (
+        !(await ask({
+          title: "回退「" + pack.name + "」？",
+          text,
+          yes: "回退到此版",
+        }))
+      )
+        return;
+      const next = await plan.commit();
+      setData(next);
+      setSaved(next);
+      onSave(defaults(next));
+      preview(null);
+      pick([]);
+      mark(next.recent);
+      report("已回退「" + pack.name + "」，当前版本已保留在历史中");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function upload(files: File[]) {
     if (!files.length) return;
     setBusy(true);
     try {
       if (files.length > 32) throw Error("一次最多导入 32 个文件");
-      const items: unknown[] = [];
+      const items: unknown[] = [],
+        volumes: unknown[] = [];
       let bundle: ReturnType<typeof planBundle> | undefined;
       for (const f of files) {
-        if (
-          f.size > LIMITS.bytes * 4 ||
-          !f.name.toLowerCase().endsWith(".json")
-        )
+        if (!f.name.toLowerCase().endsWith(".json"))
           throw Error("请选择卡包或模组清单（JSON 文件）");
+        if (f.size > LIMITS.bytes * 4)
+          throw Error("「" + f.name + "」超过 32 MiB，请分卷导出后再一起导入");
         const v = JSON.parse(await f.text());
+        if (isLibraryFile(v)) {
+          volumes.push(v);
+          continue;
+        }
         if (hasBundle(v)) {
           if (files.length !== 1) throw Error("整合包请单独导入");
           if (dirty) throw Error("请先保存当前设置，再导入整合包");
@@ -188,13 +372,14 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
           throw Error("模组清单应在 32 KB 以内");
         for (const item of entries) items.push(item);
       }
+      if (volumes.length) {
+        if (volumes.length !== files.length)
+          throw Error("请单独选择同一份模组库备份的所有分卷");
+        return await restore(volumes);
+      }
       const plan = bundle ?? planInstall(items, saved);
       if (plan.updates.length || bundle) {
-        const { comparePacks, summary } = await import("../creator/changes.ts");
-        const changes = plan.updates.map(
-          ({ old, next }) =>
-            `「${old.name}」${summary(comparePacks(old, next)) || "内容有变化"}`,
-        );
+        const changes = await diff(plan.updates);
         const versions = plan.updates.map(({ old }) => old);
         const saveOld = () => {
           const text = JSON.stringify(
@@ -214,17 +399,17 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
           !(await ask({
             title: bundle
               ? "导入并套用「" + bundle.preset.name + "」？"
-              : `更新 ${changes.length} 个同名卡包？`,
+              : `更新 ${plan.updates.length} 个同名卡包？`,
             text: bundle
               ? [
                   Math.ceil(files[0].size / 1024) + " KiB",
                   bundle.preview,
-                  changes.length ? "将替换旧版。" + changes.join("；") : "",
+                  changes ? "将替换旧版。" + changes : "",
                   "确认会改用整合包的建房默认选卡。",
                 ]
                   .filter(Boolean)
                   .join("。")
-              : changes.join("；") +
+              : changes +
                 "。将替换工坊里的旧版，保留启用状态、收藏和预设。取消后这批文件都不导入。",
             extra: versions.length
               ? { label: "导出旧版", run: saveOld }
@@ -262,6 +447,7 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
               .join("；"),
       );
       search("");
+      gallery.filter("");
       select("全部");
       order("最新安装");
     } catch (e) {
@@ -271,25 +457,41 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
     }
   }
   async function remove() {
+    const affected = presets.filter((p) =>
+      p.enabled.some((n) => selected.includes(n)),
+    );
+    const history = data.activity?.filter(
+      (r) => selected.includes(r.name) && r.past.length,
+    );
+    const warning = [
+      affected.length
+        ? "同时从预设「" + affected.map((p) => p.name).join("」「") + "」移除"
+        : "",
+      history?.length ? "同时移除本机保留的旧版" : "",
+      "可在详情检查本机对局。暂时不用的话，停用就行。",
+    ]
+      .filter(Boolean)
+      .join("。");
     if (
       !(await ask({
         title: `移除选中的 ${selected.length} 组模组？`,
-        text: "预设里的这些项目也会移除。暂时不用的话，停用就行。",
+        text: warning,
         yes: "移除",
       }))
     )
       return;
     try {
-      const latest = readWorkshop();
-      if (JSON.stringify(latest) !== JSON.stringify(saved))
-        throw Error("本地库已更新，请重新打开工坊");
       sync(
-        saveWorkshop({
-          ...latest,
-          packs: latest.packs.filter((p) => !selected.includes(p.name)),
-        }),
+        saveWorkshop(
+          {
+            ...saved,
+            packs: saved.packs.filter((p) => !selected.includes(p.name)),
+          },
+          saved,
+        ),
       );
-      void dropUnusedPacks(latest.packs).catch(() => {});
+      void pruneHistory(pastHashes(saved), currentWorkshop).catch(() => {});
+      void dropUnusedPacks(saved.packs).catch(() => {});
       pick([]);
       report("已移除");
     } catch (e) {
@@ -299,10 +501,7 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
   function save() {
     try {
       if (blocked.length) throw Error(blocked.join("。"));
-      const current = readWorkshop();
-      if (JSON.stringify(current) !== JSON.stringify(saved))
-        throw Error("本地库已在其他页面更新，请重新打开工坊");
-      const next = saveWorkshop(data);
+      const next = saveWorkshop(data, saved);
       setSaved(next);
       setData(next);
       onSave(defaults(next));
@@ -333,10 +532,30 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
       return;
     }
     change({
-      presets: [...presets.filter((p) => p.name !== name), { name, enabled }],
+      presets: [
+        ...presets.filter((p) => p.name !== name),
+        { ...presets.find((p) => p.name === name), name, enabled },
+      ],
     });
     namePreset("");
     showPresets(false);
+  }
+  function downloadSelected(items: Pack[]) {
+    try {
+      if (items.length === 1 && cardPackOf(items[0])) {
+        const source = cardPackOf(items[0])!;
+        const compact = JSON.stringify(source);
+        if (
+          new TextEncoder().encode(JSON.stringify(source, null, 2)).length <=
+          LIMITS.bytes
+        )
+          return download(items);
+        return deliver([{ name: source.name + ".json", text: compact }]);
+      }
+      deliver(exportGroups(items.map((p) => cardPackOf(p) ?? p)));
+    } catch (e) {
+      fail(e);
+    }
   }
   function download(items: Pack[]) {
     // A pack made at the desk goes out whole, with its cards and pictures.
@@ -356,6 +575,18 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
     ["收藏", "我的收藏", "☆"],
     ...FAN_CATEGORIES.map((c) => [c.id, c.name, "◆"]),
   ];
+  if (campaign)
+    return (
+      <Suspense
+        fallback={
+          <Modal title="战役档案" onClose={() => openCampaign(false)}>
+            正在打开…
+          </Modal>
+        }
+      >
+        <CampaignDesk close={() => openCampaign(false)} packs={saved.packs} />
+      </Suspense>
+    );
   return (
     <Modal
       title="模组工坊"
@@ -367,6 +598,15 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
       <div className="wm">
         <aside>
           <h3>模组库</h3>
+          <div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => openCampaign(true)}
+            >
+              <i>◇</i>战役档案
+            </button>
+          </div>
           {groups.map(([id, title, icon], i) => (
             <div key={id}>
               {i === 5 && <small>按类别浏览</small>}
@@ -384,12 +624,13 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
             </div>
           ))}
         </aside>
-        <div className="wm-stage">
+        <div className="wm-stage works-library">
           <div className="wm-top">
             <input
               type="search"
               aria-label="搜索模组或卡牌"
-              placeholder="搜索模组或卡牌"
+              placeholder="模组、卡牌、作者、标签或版本"
+              title="按名称、作者、预设标签或版本搜索"
               value={query}
               onChange={(e) => {
                 search(e.target.value);
@@ -401,9 +642,11 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
               aria-label="排序"
               onChange={(e) => order(e.target.value)}
             >
-              {["最新安装", "名称", "已启用优先"].map((s) => (
-                <option key={s}>{s}</option>
-              ))}
+              {["最新安装", "最近更新", "名称", "已启用优先", "内容数量"].map(
+                (s) => (
+                  <option key={s}>{s}</option>
+                ),
+              )}
             </select>
             <button onClick={() => showPresets(true)}>预设 ▾</button>
             <button
@@ -469,7 +712,19 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
               />
               全选 · {visible.length} 组
             </label>
-            <span role="status">{status}</span>
+            <GalleryViews mode={gallery.mode} show={gallery.show} />
+            <GalleryTags
+              all={Array.from(showcase.values()).flatMap((r) => r.tags)}
+              value={gallery.tag}
+              onChange={(v) => {
+                gallery.filter(v);
+                pick([]);
+              }}
+            />
+            <span role="status">
+              {status}
+              {gallery.temporary ? " 浏览偏好仅在当前页面保留。" : ""}
+            </span>
             {!packs.some((p) => p.name === catalogue.name) &&
               !sameCards(packs, catalogue.cards) && (
                 <button
@@ -488,7 +743,11 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
             <button onClick={() => download([catalogue])}>下载示例</button>
           </div>
           <Review groups={activeGroups} />
-          <div className="wm-grid" key={filter + query + fresh.join()}>
+          <div
+            className="wm-grid"
+            data-display={gallery.mode}
+            key={JSON.stringify([filter, query, gallery.tag, fresh])}
+          >
             {!visible.length && (
               <div className="wm-empty">
                 {packs.length ? "没有符合条件的模组" : "尚未安装模组"}
@@ -497,6 +756,8 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
                     if (packs.length) {
                       select("全部");
                       search("");
+                      gallery.filter("");
+                      pick([]);
                     } else file.current?.click();
                   }}
                 >
@@ -506,6 +767,7 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
             )}
             {visible.map((p) => {
               const active = enabled.includes(p.name);
+              const { group, tags, source } = showcase.get(p)!;
               return (
                 <article
                   key={p.name}
@@ -527,33 +789,41 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
                   </button>
                   <button
                     className="wm-preview"
-                    onClick={() => preview(p)}
+                    onClick={() => {
+                      editTags(false);
+                      preview(p);
+                    }}
                     title={p.name}
                   >
-                    <div className="wm-fan">
-                      {cards(p)
-                        .slice(0, 3)
-                        .map((c) => (
+                    <WorkCover
+                      key={galleryId(p) + gallery.cover(galleryId(p))}
+                      name={p.name}
+                      pictures={coverCards(
+                        group,
+                        gallery.cover(galleryId(p)),
+                      ).map((c) => ({
+                        caption: c.name,
+                        image: c.images[0] && (
                           <img
-                            key={c.id}
                             alt=""
+                            loading="lazy"
                             src={assetUrl(fanImage(c.images[0].file))}
                           />
-                        ))}
-                    </div>
-                    <strong>
-                      {fresh.includes(p.name) && <u>新</u>}
-                      {p.name}
-                    </strong>
+                        ),
+                      }))}
+                    />
+                    <span className="works-copy">
+                      <strong>
+                        {fresh.includes(p.name) && <u>新</u>}
+                        {p.name}
+                      </strong>
+                      <Byline author={source?.author} tags={tags} />
+                    </span>
                   </button>
                   <div className="wm-mode">
                     <small>
-                      {new Set(cards(p).map((c) => c.category)).size > 1
-                        ? "综合"
-                        : FAN_CATEGORIES.find(
-                            (c) => c.id === cards(p)[0]?.category,
-                          )?.name}{" "}
-                      · {p.cards.length} 项
+                      {galleryKind(group.map((c) => c.category))} ·{" "}
+                      {p.cards.length} 项
                     </small>
                     <button
                       role="switch"
@@ -596,7 +866,9 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
               </button>
               <button
                 onClick={() =>
-                  download(packs.filter((p) => selected.includes(p.name)))
+                  downloadSelected(
+                    packs.filter((p) => selected.includes(p.name)),
+                  )
                 }
               >
                 导出
@@ -611,6 +883,17 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
                 建房默认 · {enabled.length} 组 / {defaults(data).length} 项
               </b>
               <button onClick={() => showPresets(true)}>管理预设</button>
+              <button
+                disabled={busy || dirty || (!packs.length && !presets.length)}
+                title={
+                  dirty
+                    ? "请先保存工坊设置"
+                    : "含收藏、预设和当前卡包。恢复时用导入模组"
+                }
+                onClick={backup}
+              >
+                备份模组库
+              </button>
             </>
           )}
           <span>{dirty ? "未保存" : ""}</span>
@@ -623,6 +906,9 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
           </button>
         </footer>
       </div>
+      {!!parts.length && (
+        <WorkshopParts files={parts} close={() => split([])} />
+      )}
       {presetOpen && (
         <Modal
           title="模组预设"
@@ -712,6 +998,35 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
           onClose={() => preview(null)}
         >
           <div className="wm-detail">
+            <section className="wm-pack-info works-labels">
+              {tagEditor ? (
+                <LocalTags
+                  labels={gallery.labels(galleryId(detail))}
+                  cards={cards(detail)}
+                  cover={gallery.cover(galleryId(detail))}
+                  close={() => editTags(false)}
+                  save={(tags, id) => {
+                    gallery.label(galleryId(detail), tags, id);
+                    if (gallery.tag) pick([]);
+                  }}
+                />
+              ) : (
+                <>
+                  <button type="button" onClick={() => editTags(true)}>
+                    {detail.cards.length > 1
+                      ? "本机封面与标签"
+                      : "编辑本机标签"}
+                  </button>
+                  {gallery.labels(galleryId(detail)).join(" · ") ||
+                    "只标记当前版本，不随备份导出"}
+                </>
+              )}
+              {gallery.temporary && (
+                <p role="status">
+                  空间不足或本机存储被禁用，浏览偏好只在当前页面保留。
+                </p>
+              )}
+            </section>
             <p>
               {fanCounts(detail.cards).join(" · ")}
               {cardPackOf(detail)?.author &&
@@ -722,7 +1037,7 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
             {source && (
               <PackNotes
                 pack={source}
-                save={() => download([detail])}
+                save={() => downloadSelected([detail])}
                 copy={async () => {
                   if (!(await giveUp())) return;
                   const [{ newId }, { withoutDrawn }] = await Promise.all([
@@ -740,9 +1055,20 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
                 }}
               />
             )}
+            <WorkshopReferences
+              data={data}
+              group={detail}
+              dirty={dirty || busy}
+              rollback={rollback}
+            />
             {cards(detail).map((c) => (
               <figure key={c.id}>
-                <img alt={c.name} src={assetUrl(fanImage(c.images[0].file))} />
+                {c.images[0] && (
+                  <img
+                    alt={c.name}
+                    src={assetUrl(fanImage(c.images[0].file))}
+                  />
+                )}
                 <figcaption>
                   {c.name}
                   {c.note && <small>　{c.note}</small>}

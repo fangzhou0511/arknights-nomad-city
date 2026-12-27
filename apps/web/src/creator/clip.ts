@@ -10,7 +10,7 @@ import { adopt } from "./model.ts";
 import type { SkillData } from "./skills.ts";
 
 type Files = { images: Record<string, string>; sounds: Record<string, string> };
-import { resolveVariables } from "./variable-clip.ts";
+import { detached, resolveClip } from "./clip-dependencies.ts";
 import type { Preset } from "./mechanisms.ts";
 export type BlockClip = {
   /** Optional editing defaults for the palette, with playable blocks for older versions. */
@@ -21,6 +21,7 @@ export type BlockClip = {
   /** Records, written pieces and formulas the blocks speak of. */
   zones?: ModuleDef["zones"];
   parts?: ModuleDef["parts"];
+  components?: ModuleDef["components"];
   formulas?: ModuleDef["formulas"];
   pieces?: ModuleDef["pieces"];
 };
@@ -51,12 +52,12 @@ export function clipCards(
   const said = strings(cards);
   return {
     kind: "cards",
-    cards: structuredClone([...cards]),
+    cards: detached([...cards]),
     images: only(pack.images, said),
     sounds: only(pack.sounds, said),
   };
 }
-const EXTRAS = ["zones", "parts", "formulas", "pieces"] as const;
+const EXTRAS = ["zones", "parts", "components", "formulas", "pieces"] as const;
 export function clipBlocks(
   pack: CardPack,
   def: ModuleDef,
@@ -64,19 +65,19 @@ export function clipBlocks(
 ): BlockClip {
   const clip: BlockClip = {
     kind: "blocks",
-    blocks: structuredClone([...blocks]),
+    blocks: detached([...blocks]),
     sounds: {},
   };
   // A piece may speak of further records, so look until nothing is added.
   for (let size = -1; ;) {
     const said = [
-      ...strings([clip.blocks, clip.parts, clip.formulas, clip.pieces]),
+      ...strings([clip.blocks, clip.parts, clip.components, clip.formulas, clip.pieces]),
     ];
     const words = new Set(said.flatMap((v) => v.match(/[\p{L}\p{N}_-]+/gu)));
     for (const name of said) words.add(name);
     for (const key of EXTRAS) {
       const found = only<any>(def[key], words as Set<string>);
-      if (Object.keys(found).length) clip[key] = structuredClone(found);
+      if (Object.keys(found).length) clip[key] = detached(found);
     }
     const now = EXTRAS.reduce(
       (n, key) => n + Object.keys(clip[key] ?? {}).length,
@@ -170,7 +171,7 @@ export function placeCards(pack: CardPack, clip: CardClip): CardPack {
   const replaced = new Set(pack.cards.map((c) => c.replaces));
   const companies = new Map<string, string>();
   for (const card of clip.cards) {
-    const copy = rename(card, images.names, sounds.names);
+    const copy = rename(detached(card), images.names, sounds.names);
     // One pack stands in for an official card only once.
     if (copy.replaces && replaced.has(copy.replaces))
       throw new Error(`卡包里已经有一张替换「${copy.name}」的卡`);
@@ -197,8 +198,19 @@ export function placeCards(pack: CardPack, clip: CardClip): CardPack {
 }
 /** The blocks ready for a card, with what the card and pack still lack. */
 export function placeBlocks(pack: CardPack, def: ModuleDef, raw: BlockClip) {
-  const clip = resolveVariables(def, raw);
-  const sounds = merge(pack.sounds ?? {}, clip.sounds, 16);
+  const sounds = merge(pack.sounds ?? {}, raw.sounds ?? {}, 16);
+  const { clip, problem } = resolveClip(
+    def,
+    rename(detached(raw), new Map(), sounds.names),
+  );
+  if (problem)
+    return {
+      pack,
+      def,
+      blocks: [] as Block[],
+      brought: [] as string[],
+      problem,
+    };
   const card = { ...def };
   const brought: string[] = [];
   for (const key of EXTRAS) {
@@ -206,7 +218,7 @@ export function placeBlocks(pack: CardPack, def: ModuleDef, raw: BlockClip) {
       ([name]) => !Object.hasOwn(def[key] ?? {}, name),
     );
     if (!extra.length) continue;
-    const list = rename(Object.fromEntries(extra), new Map(), sounds.names);
+    const list = Object.fromEntries(extra);
     (card as any)[key] = { ...def[key], ...structuredClone(list) };
     brought.push(
       ...extra.map(([name, v]) =>
@@ -217,7 +229,8 @@ export function placeBlocks(pack: CardPack, def: ModuleDef, raw: BlockClip) {
   return {
     pack: withSounds(pack, sounds.all),
     def: card,
-    blocks: rename(clip.blocks, new Map(), sounds.names),
+    blocks: clip.blocks,
+    problem,
     brought,
   };
 }

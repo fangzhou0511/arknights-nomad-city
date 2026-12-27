@@ -4,7 +4,7 @@
  */
 import { watchBlock, noteFailure, tracing, tag } from "./trace.ts";
 import { startGain } from "../board-map.ts";
-import { fanApiFor, clearPhaseVariables } from "../fan/index.ts";
+import { fanApiFor } from "../fan/index.ts";
 import type {
   FanApi,
   FanContext,
@@ -41,6 +41,7 @@ import {
   askTogether,
   blank,
   BLOCKS,
+  usesSharedEffects,
   openBids,
   raiseBid,
   Run,
@@ -52,6 +53,12 @@ import {
   type Frame,
   type RunData,
 } from "./blocks.ts";
+import { questEnding, questNotes, questSteps, questZones, resolveQuest, type QuestDef } from "./quests.ts";
+import { bindInputs, typedValue } from "./inputs.ts";
+import { receiveSignal } from "./signals.ts";
+import { entitySteps } from "./entities.ts";
+import { deckSteps } from "./decks.ts";
+import { hasStage, stageSteps } from "./stages.ts";
 import { PackError, type Scope } from "./formula.ts";
 import { expertFace } from "./faces.ts";
 import { EXPERT_EVENTS } from "./moments.ts";
@@ -71,6 +78,11 @@ export type FacePlace = {
   paper?: number;
 };
 export type FaceStyle = {
+  design?: import("./design.ts").Design;
+  layout?: import("./faces.ts").FreeLayout;
+  /** Dilemma sides override the original shared layout independently. */
+  layoutA?: import("./faces.ts").FreeLayout;
+  layoutB?: import("./faces.ts").FreeLayout;
   /** The illustration: a picture of the pack or one of the game's own. */
   art?: string;
   /** A plain figure or view in place of an illustration. */
@@ -399,7 +411,16 @@ export type PhaseDef = {
   /** Asked for the starting player: whether there is one this round. */
   when?: Field;
   /** In turn order, or a single time with the starting player as 我. */
-  how: "turns" | "once";
+  how: "turns" | "once" | "together";
+  /** Parts played once as the starting player, bracketing all laps. */
+  enter?: string;
+  exit?: string;
+  /** Checked at a lap boundary, before offering another turn. */
+  until?: Field;
+  /** Offer these parts alongside the default effect. */
+  choices?: { label: string; part: string; when?: Field }[];
+  /** Include eligible quick/free commands from the player's own sources. */
+  commands?: boolean;
   /** How many turns everybody gets, at most when they may stop. */
   laps?: number;
   /** Asks first; who stops is not asked again in this phase. */
@@ -410,7 +431,7 @@ export type PhaseDef = {
   do: Block[];
 };
 export type PhaseTime = Exclude<TableMoment, "turn" | "cleanup">;
-export const PHASE_LAPS = 9;
+export { PHASE_LAPS, PHASE_CHOICES } from "./stages.ts";
 export type TableActionDef = {
   id: string;
   label: string;
@@ -434,6 +455,7 @@ export type TeamsDef = {
   regions?: boolean;
 };
 export type GoodDef = {
+  icon?: string;
   id: string;
   name: string;
   color?: string;
@@ -444,6 +466,7 @@ export type GoodDef = {
 };
 /** A scenario: what everybody at the table plays differently. */
 export type ScenarioDef = {
+  quests?: QuestDef[];
   rules?: TableRules;
   /** How often a player gathers, asked every round before the harvest. */
   harvest?: { times: Field; text: string };
@@ -507,7 +530,7 @@ export const scenarioNotes = (
         {
           title: "目标",
           name: "共同目标",
-          text: `${e.teams.goal.text}。终局时达成就一起获胜，没达成就一起失败。`,
+          text: `${e.teams.goal.text}。终局时达成就一起获胜，没达成就一起失败。${e.quests?.some(q=>q.ending||q.defeat)?"如触发任务结局，以结局成败为准。":""}`,
         },
       ]
     : []),
@@ -534,6 +557,7 @@ export const scenarioNotes = (
     name: say(v.label),
     text: v.text,
   })),
+  ...questNotes(e.quests),
   ...(e.scores ?? []).map((v) => ({
     title: "终局计分",
     name: v.name,
@@ -558,12 +582,23 @@ export const PHASE_TIMES: Record<PhaseTime, string> = {
   harvest: "采集之后、收尾之前",
   end: "收尾之后",
 };
-export const phaseTurns = (v: Pick<PhaseDef, "how" | "laps" | "pass">) =>
-  v.how === "once"
-    ? "只做一次"
-    : v.pass
+export const phaseTurns = (
+  v: Pick<PhaseDef, "how" | "laps" | "pass" | "until" | "commands">,
+) => {
+  if (v.how === "once") return "只做一次";
+  if (v.how === "turns" && !v.commands && blank(v.until))
+    return v.pass
       ? `每人轮流，可以停手，最多 ${v.laps ?? 1} 轮`
       : `每人轮流 ${v.laps ?? 1} 轮`;
+  const order = v.how === "together" ? "同时密选，按座次结算" : "每人轮流";
+  const limit = v.pass || !blank(v.until) ? "最多 " : "";
+  return [
+    order,
+    v.pass && "可以停手",
+    v.commands && "可用快速及免费行动",
+    limit + (v.laps ?? 1) + " 轮",
+  ].filter(Boolean).join("，");
+};
 export type ModuleDef = {
   id: string;
   kind:
@@ -581,6 +616,20 @@ export type ModuleDef = {
   scenario?: ScenarioDef;
   /** Pieces of an effect that several places use. */
   parts?: Record<string, Block[]>;
+  components?: Record<string, import("./components.ts").LogicComponent>;
+  signals?: import("./signals.ts").SignalDef[];
+  triggers?: import("./signals.ts").TriggerDef[];
+  listen?: string[];
+  statuses?: import("./status.ts").StatusDef[];
+  reactions?: import("./reactions.ts").Reaction[];
+  overrides?: import("./overrides.ts").OverrideDef[];
+  /** Local trial / campaign preference only, never compiled into an online game. */
+  strategy?: import("./strategy.ts").StrategyDef;
+  commands?: import("./commands.ts").CommandDef[];
+  entities?: import("./entities.ts").EntityDef[];
+  decks?: import("./decks.ts").DeckDef[];
+  panel?: import("./panel.ts").PanelDef;
+  economy?: import("./economy.ts").Economy;
   zones?: Record<string, ZoneDef>;
   /** Kinds of special influence, by name. */
   pieces?: Record<string, PieceDef>;
@@ -768,12 +817,31 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
     const { api, state } = ctx;
     let frames: Frame[] = data.f.map((f) => ({ ...f }));
     const runner = new Run(ctx, setting, vars, frames, data, def);
+    function restoreScope(next: Scope) {
+      for (const key of Object.keys(vars)) delete vars[key];
+      Object.assign(vars, next);
+    }
+    function leaveFrame(frame: Frame) {
+      if (frame.component) {
+        const { name, caller, as } = frame.component;
+        const out = def.components?.[name]?.output;
+        const result = out && runner.val(out.value);
+        if (out && !typedValue(out.type, result, state, options.module))
+          throw new PackError("组件「" + name + "」输出类型不符");
+        restoreScope(caller);
+        if (as && out) vars[as] = result;
+      }
+      if (!frame.restoreArg) return;
+      if (frame.restoreArg.value === undefined) delete vars.param;
+      else vars.param = frame.restoreArg.value;
+    }
     while (frames.length) {
       if (--setting.fuel.left < 0) throw new PackError("要算的东西太多");
       const frame = frames[0];
       const list: Block[] = at(frame.p) ?? [];
       const block = list[frame.i];
       if (!block) {
+        leaveFrame(frame);
         if (frame.each?.rest.length) {
           const [next, ...rest] = frame.each.rest;
           const { as, no } = frame.each;
@@ -797,6 +865,9 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
             state.round,
             state.phase,
             ctx.player.name,
+            state,
+            options.module,
+            frames,
           )
         : undefined;
       if (!runner.yes(block.when)) {
@@ -882,12 +953,45 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
             ? loop("body", { while: `${frame.p}.${frame.i}` })
             : runner.after();
           continue;
+        case "invoke": {
+          const name = String(block.name);
+          const component = def.components?.[name];
+          if (!component || !Object.hasOwn(def.parts ?? {}, name))
+            throw new PackError("找不到组件「" + name + "」");
+          if (frames.length > 60 || frames.filter((f) => f.component).length >= 8 ||
+              frames.some((f) => f.component?.name === name))
+            throw new PackError("组件循环调用或超过 8 层");
+          const args = bindInputs(
+            component.args,
+            blank(block.args) ? undefined : runner.val(block.args),
+            state,
+            options.module,
+          );
+          const called: Frame = {
+            p: "parts." + name,
+            i: 0,
+            component: { name, caller: { ...vars }, ...(block.as ? { as: block.as } : {}) },
+          };
+          restoreScope({ args });
+          if (row) row.note = component.summary + " · 第 " + component.version + " 版";
+          frames = [called, ...runner.after()];
+          continue;
+        }
         case "call": {
           const name = String(block.name);
           if (!Object.hasOwn(def.parts ?? {}, name))
             throw new PackError(`没有叫「${name}」的一段`);
           if (frames.length > 60) throw new PackError("一段套一段，套得太深");
-          frames = [{ p: `parts.${name}`, i: 0 }, ...runner.after()];
+          const called: Frame = { p: "parts." + name, i: 0 };
+          if (!blank(block.argument)) {
+            const value = runner.val(block.argument);
+            if (!Number.isSafeInteger(value))
+              throw new PackError("段落参数需要整数");
+            called.restoreArg =
+              vars.param === undefined ? {} : { value: vars.param };
+            vars.param = value;
+          }
+          frames = [called, ...runner.after()];
           continue;
         }
         case "letDo": {
@@ -943,12 +1047,16 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
       if (outcome === "stop") {
         if (row) {
           row.skipped = true;
-          row.note = block.do === "pay" ? "资源不足" : "停止后续效果";
+          if (row.note === "执行")
+            row.note = block.do === "pay" ? "资源不足" : "停止后续效果";
         }
         return;
       }
       if (outcome === "break") {
-        const i = frames.findIndex((f) => f.each || f.while);
+        const i = frames.findIndex((f) => f.each || f.while || f.component);
+        if (frames[i]?.component) throw new PackError("不能从组件跳出外层循环");
+        for (const f of frames.slice(0, i < 0 ? frames.length : i + 1))
+          leaveFrame(f);
         frames = i < 0 ? [] : frames.slice(i + 1);
         continue;
       }
@@ -965,9 +1073,13 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
   /** Whether anything is left to do, so finished effects leave nothing queued. */
   const pending = (frames: Frame[]) =>
     frames.some(
-      (f) => f.while || f.each?.rest.length || (at(f.p) ?? []).length > f.i,
+      (f) => f.component || f.while || f.each?.rest.length || (at(f.p) ?? []).length > f.i,
     );
 
+  // Opt in at module level so calls through parts cannot run before other seats finish.
+  const deferCovered =
+    def.roles?.some((r) => r.lasting?.on?.covered?.length) &&
+    usesSharedEffects(def);
   const start = (
     ctx: FanContext,
     path: string,
@@ -979,6 +1091,9 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
           ctx.step("run", {
             f: [{ p: path, i: 0 }],
             v: vars,
+            ...(deferCovered && path.endsWith(".lasting.on.covered")
+              ? { deferCovered: true }
+              : {}),
             ...(self === undefined ? {} : { c: self }),
           }),
         ]
@@ -1224,6 +1339,14 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
   };
   const steps: NonNullable<FanModule["steps"]> = {
     run,
+    "signal-next": (ctx) =>
+      receiveSignal(ctx, def, (f, vars) =>
+        !!value(f, vars, env(ctx.state, ctx.id, ctx.api)),
+      ),
+    "signal-over": () => {},
+    "status-over": () => {},
+    ...entitySteps(def),
+    ...deckSteps(def, picture),
     answered,
     bids: bidding(openBids),
     raise: bidding(raiseBid),
@@ -1542,6 +1665,8 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
   }
 
   function scenarioOf(e: ScenarioDef): FanScenario {
+    const quests = e.quests ?? [];
+    const hasEnding = quests.some(q => q.ending || q.defeat);
     const yes = (field: Field | undefined, ctx: FanContext, vars: Scope = {}) =>
       blank(field) ||
       look(false, () => !!value(field!, vars, env(ctx.state, ctx.id, ctx.api)));
@@ -1550,6 +1675,15 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
         0,
         () => Number(value(field, {}, env(ctx.state, ctx.id, ctx.api))) || 0,
       );
+    if (quests.length)
+      steps.quest = (ctx) =>
+        resolveQuest(
+          ctx,
+          options.module,
+          quests,
+          (field) => yes(field, ctx),
+          (name) => start(ctx, "parts." + name),
+        );
     const moments = e.moments ?? [];
     // Asked when its turn comes: what goes before may change the answer.
     steps.moment = (ctx) => {
@@ -1569,80 +1703,7 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
     const phases = e.phases ?? [];
     const seats = (s: GameState) =>
       s.players.map((_, i) => s.players[(s.first + i) % s.players.length].id);
-    steps.stage = (ctx) => {
-      const { state, api } = ctx;
-      const { i } = ctx.data as { i: number };
-      const phase = phases[i];
-      if (!phase || !yes(phase.when, ctx)) return;
-      const { name, note } = phase;
-      clearPhaseVariables(state);
-      state.stage = { name, ...(note ? { note } : {}), lap: 1, passed: [] };
-      api.log(state, null, `进入「${name}」${note ? `：${note}` : ""}`);
-      api.prepend(state, [
-        phase.how === "once"
-          ? ctx.step("stage-turn", { i })
-          : ctx.step("stage-lap", { i, lap: 1 }),
-        ...(phase.how === "once" ? [ctx.step("stage-over")] : []),
-      ]);
-    };
-    steps["stage-lap"] = (ctx) => {
-      const { state, api } = ctx;
-      const { i, lap } = ctx.data as { i: number; lap: number };
-      const { stage } = state;
-      const phase = phases[i];
-      const left = seats(state).filter((id) => !stage?.passed.includes(id));
-      if (!stage || !phase || lap > (phase.laps ?? 1) || !left.length)
-        return api.prepend(state, [ctx.step("stage-over")]);
-      stage.lap = lap;
-      api.prepend(state, [
-        ...left.map((id) => ({ ...ctx.step("stage-turn", { i }), actor: id })),
-        ctx.step("stage-lap", { i, lap: lap + 1 }),
-      ]);
-    };
-    const brief = (text: string) =>
-      text.length > 60 ? `${text.slice(0, 59)}…` : text;
-    steps["stage-turn"] = (ctx) => {
-      const { state, api, id } = ctx;
-      const { i } = ctx.data as { i: number };
-      const phase = phases[i];
-      const { stage } = state;
-      if (!phase || !stage) return;
-      if (phase.how === "turns" && !yes(phase.join, ctx, { lap: stage.lap }))
-        return;
-      if (phase.how === "once" || !phase.pass)
-        return api.prepend(state, [ctx.step("stage-do", { i })]);
-      const laps = phase.laps ?? 1;
-      api.decide(
-        state,
-        id,
-        `${phase.name} · 轮到你${laps > 1 ? `（第 ${stage.lap} / ${laps} 轮）` : ""}`,
-        [
-          api.option("go", `行动 · ${brief(phase.text)}`, [
-            ctx.step("stage-do", { i }),
-          ]),
-          api.option("pass", "停手 · 本阶段不再行动", [ctx.step("stage-pass")]),
-        ],
-        "stage",
-      );
-    };
-    steps["stage-do"] = (ctx) => {
-      const { state, api } = ctx;
-      const { i } = ctx.data as { i: number };
-      state.cause = { actor: ctx.id, text: phases[i]?.name ?? "" };
-      api.prepend(state, [
-        ...start(ctx, `scenario.phases.${i}.do`, undefined, {
-          lap: state.stage?.lap ?? 1,
-        }),
-        ctx.step("moment-over"),
-      ]);
-    };
-    steps["stage-pass"] = ({ state, id }) => {
-      state.stage?.passed.push(id);
-    };
-    steps["stage-over"] = ({ state }) => {
-      clearPhaseVariables(state);
-      delete state.stage;
-    };
+    Object.assign(steps, stageSteps(phases, seats, yes, start));
     const { events, awards } = e;
     return {
       ...(e.rules ? { rules: e.rules } : {}),
@@ -1671,21 +1732,23 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
                 ).map((id) => ({ ...ctx.step("moment", { i }), actor: id })),
           ),
           ...phases.flatMap((phase, i) =>
-            phase.at === now && phase.do.length
+            phase.at === now && hasStage(phase)
               ? [{ ...ctx.step("stage", { i }), actor: order[0] }]
               : [],
           ),
+          ...questSteps(ctx, now, quests, order),
         ];
       },
-      ...(e.end
+      ...(e.end || hasEnding
         ? {
             ends: (ctx: FanContext) =>
-              look(
+              (hasEnding ? questEnding(ctx.state, options.module, quests)?.text : undefined) ??
+              (e.end && look(
                 false,
                 () => !!value(e.end!.when, {}, env(ctx.state, ctx.id, ctx.api)),
               )
-                ? e.end!.text
-                : undefined,
+                ? e.end.text
+                : undefined),
           }
         : {}),
       actions: (e.actions ?? []).map((a, i) => ({
@@ -1807,8 +1870,10 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
               ...(e.teams.goal && e.teams.count === 1
                 ? {
                     goal: {
-                      text: e.teams.goal.text,
-                      won: (ctx: FanContext) => yes(e.teams!.goal!.when, ctx),
+                      text: e.teams.goal.text + (hasEnding ? "（如触发任务结局，以结局成败为准）" : ""),
+                      won: (ctx: FanContext) =>
+                        (hasEnding ? questEnding(ctx.state, options.module, quests)?.won : undefined) ??
+                        yes(e.teams!.goal!.when, ctx),
                     },
                   }
                 : {}),
@@ -1821,6 +1886,7 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
               id: v.id,
               name: v.name,
               color: v.color ?? "#c98f4a",
+              ...(v.icon ? { icon: v.icon } : {}),
               ...(v.image ? { image: picture(v.image) } : {}),
               start: v.start ?? 0,
               max: v.max ?? GOOD_MAX,
@@ -2307,7 +2373,23 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
     ),
     ...p.fanState?.[options.module],
   });
-  module.zones = zones;
+  module.zones = def.scenario?.quests?.length
+    ? { ...zones, ...questZones(def.scenario.quests) }
+    : zones;
+  if (def.statuses?.length) module.statuses = def.statuses;
+  if (def.reactions?.length) module.reactions = def.reactions;
+  if (def.overrides?.length) module.overrides = def.overrides;
+  if (def.entities?.length) module.entities = def.entities;
+  if (def.commands?.length)
+    module.commands = def.commands.map((cmd) =>
+      cmd.card ? { ...cmd, card: cards[cmd.card] ?? cmd.card } : cmd,
+    );
+  if (def.decks?.length) module.decks = def.decks;
+  if (def.panel) module.panel = def.panel;
+  if (def.economy) module.economy = def.economy;
+  if (def.signals?.length) module.signals = def.signals;
+  if (def.triggers?.length) module.triggers = def.triggers;
+  if (def.listen?.length) module.listen = def.listen;
   const stamps = (expert?.actions ?? []).filter(ownStamp);
   if (stamps.length)
     module.stamps = stamps.map((a) => ({

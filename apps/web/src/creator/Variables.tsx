@@ -6,6 +6,12 @@ import {
   type Variable,
 } from "../../../../packages/rules/src/mods/variables.ts";
 import { Row, Text, Stepper, useEditing } from "./fields.tsx";
+import { StatusBuilder } from "./StatusBuilder.tsx";
+import {
+  typeLabels,
+  safeKey,
+} from "../../../../packages/rules/src/mods/variable-data.ts";
+import { AddAdvanced, advancedZone, VariableData } from "./VariableData.tsx";
 import { references } from "./variable-clip.ts";
 const counter = (
   life: Variable["life"] = "game",
@@ -23,22 +29,26 @@ const presets: [string, ZoneDef][] = [
   ["科研进度", counter()],
   ["污染度", counter("game", "table")],
   ["已发动", flag],
+  ["武器", advancedZone("object")],
+  ["背包", advancedZone("list")],
+  ["冷却", advancedZone("timer")],
 ];
 export function Variables({ onLocate }: { onLocate: (path: string) => void }) {
   const { def, set } = useEditing();
   const [name, enter] = useState("");
   const zones = def.zones ?? {};
-  const available = (id: string) =>
-    /^[\p{L}\p{N}_-]{1,24}$/u.test(id) &&
-    id !== "__proto__" &&
-    !Object.hasOwn(zones, id);
+  const available = (id: string) => safeKey(id) && !Object.hasOwn(zones, id);
   const add = (id: string, z: ZoneDef) => {
     if (!available(id)) return;
-    set("zones", { ...zones, [id]: { ...z, label: id.slice(0, 16) } });
+    set("zones", {
+      ...zones,
+      [id]: { ...structuredClone(z), label: id.slice(0, 16) },
+    });
     enter("");
   };
   return (
     <>
+      <StatusBuilder />
       <small className="wide">
         先定义变量，再用「改变变量」积木赋值。条件和数值的记录栏可以读取。编号固定，显示名可改。
       </small>
@@ -76,6 +86,10 @@ export function Variables({ onLocate }: { onLocate: (path: string) => void }) {
         >
           添加开关
         </button>
+        <AddAdvanced
+          add={(zone) => add(name, zone)}
+          disabled={!available(name)}
+        />
       </div>
       {name && !available(name) && (
         <small className="mk-bad wide">编号已被占用或含有不支持的字符。</small>
@@ -105,7 +119,17 @@ export function Variables({ onLocate }: { onLocate: (path: string) => void }) {
         return (
           <div key={id} className="mk-action">
             <h4>
-              {id} · {v.type === "int" ? "整数" : "开关"}
+              {id} · {typeLabels[v.type]}
+              <button
+                type="button"
+                disabled={!available(name) || !!problem}
+                title="先在上方填入新变量编号，复制结构、初值和可见性"
+                onClick={() =>
+                  add(name, { ...z, variable: { ...v, shared: undefined } })
+                }
+              >
+                复制到{available(name) ? name : "新编号"}
+              </button>
               <button
                 type="button"
                 className="mk-x"
@@ -124,6 +148,62 @@ export function Variables({ onLocate }: { onLocate: (path: string) => void }) {
                 onChange={(label) => update({ label })}
               />
             </Row>
+            <div className="mk-goto">
+              <label>
+                <input
+                  type="checkbox"
+                  disabled={
+                    !v.shared && (z.see === "self" || v.type === "entity")
+                  }
+                  checked={!!v.shared}
+                  onChange={(e) =>
+                    update({
+                      variable: { ...v, shared: e.target.checked || undefined },
+                    })
+                  }
+                />{" "}
+                同包同编号共享
+              </label>
+              {v.type === "int" && (
+                <>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!!v.meter}
+                      onChange={(e) =>
+                        update({
+                          variable: {
+                            ...v,
+                            meter: e.target.checked || undefined,
+                          },
+                        })
+                      }
+                    />{" "}
+                    显示进度条
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!!v.countdown}
+                      onChange={(e) =>
+                        update({
+                          variable: {
+                            ...v,
+                            countdown: e.target.checked || undefined,
+                          },
+                        })
+                      }
+                    />{" "}
+                    每回合减一至零
+                  </label>
+                </>
+              )}
+            </div>
+            {v.shared && (
+              <small>
+                在同包其他卡的跨卡联动中绑定这个编号。只支持公开变量。结构、初值、作用域、范围、保留方式、倒计时和进度条要同步修改。桌面名称取排序后的第一张启用卡。
+              </small>
+            )}
             <Row label="谁能看见">
               <select
                 aria-label="变量范围"
@@ -140,13 +220,16 @@ export function Variables({ onLocate }: { onLocate: (path: string) => void }) {
                 }}
               >
                 <option value="all">每人一份，公开</option>
-                <option value="self">每人一份，仅自己可见</option>
+                <option value="self" disabled={!!v.shared}>
+                  每人一份，仅自己可见
+                </option>
                 <option value="table">全桌共用，公开</option>
               </select>
             </Row>
             <Row label="保留多久">
               <select
                 aria-label="变量保留多久"
+                disabled={v.type === "timer"}
                 value={v.life}
                 onChange={(e) =>
                   update({
@@ -186,7 +269,7 @@ export function Variables({ onLocate }: { onLocate: (path: string) => void }) {
                   />
                 </Row>
               ))
-            ) : (
+            ) : v.type === "bool" ? (
               <Row label="初值">
                 <select
                   aria-label="开关初值"
@@ -197,6 +280,8 @@ export function Variables({ onLocate }: { onLocate: (path: string) => void }) {
                   <option value="true">是</option>
                 </select>
               </Row>
+            ) : (
+              <VariableData v={v} start={z.start} update={update} />
             )}
             {problem && <small className="mk-bad">{problem}</small>}
             <small>

@@ -1,5 +1,8 @@
-/** Games set up for trying one card: the rules side of the test bench. */
-import { chooseBotCommand } from "../rules/src/bot.ts";
+/** Local trial tables, always centered on one card, optionally with other modules. */
+import { arrangeTrial, layoutFields, type LayoutEdit } from "./bench-layout.ts";
+import { strategyChoice, type StrategyBook } from "../rules/src/mods/strategy.ts";
+import { chooseBotCommand, planBotTurn } from "../rules/src/bot.ts";
+import type { BotMemory, BotDifficulty } from "../rules/src/bot-personas.ts";
 import {
   FACILITIES,
   PATTERN_BY_ID,
@@ -15,7 +18,7 @@ import {
   projectView,
 } from "../rules/src/engine.ts";
 import { seatsOf } from "../rules/src/scenario.ts";
-import { fanMode } from "./fan-cards.ts";
+import { fanMode, fanSelection } from "./fan-cards.ts";
 import type {
   Command,
   GameState,
@@ -27,7 +30,17 @@ import { moduleId } from "../rules/src/mods/register.ts";
 
 export const ME = "bench-1";
 const NAMES = ["你", "对手甲", "对手乙", "对手丙", "对手丁", "对手戊"];
+export type TrialScope = {
+  /** Local ids follow edits of this draft, external modules stay pinned. */
+  cards: string[];
+  outside: string[];
+};
 export type Setup = {
+  /** Explicit local playtest opt-in, never affects a live table. */
+  strategy?: boolean;
+  scope?: TrialScope;
+  phase?: "select" | "actions" | "harvest" | "cleanup";
+  layout?: LayoutEdit[];
   players: SeatCount;
   round: number;
   seed: number;
@@ -43,6 +56,10 @@ export type Setup = {
   sides?: string;
   /** Bots go out of their way to do what the card has not shown yet. */
   curious?: boolean;
+  /** Only used by automatic trials. A fixed seat is zero-based. */
+  trialSeat?: number;
+  through?: number;
+  difficulty?: BotDifficulty;
 };
 export const START: Setup = {
   players: 3,
@@ -184,9 +201,27 @@ function deal(
     me.enterprise[id] = Math.max(me.enterprise[id] ?? 0, setup.level);
   }
 }
-/** Bots play up to the wished round; then the first turn is the author's. */
+export function trialIds(def: ModuleDef, hash: string, scope?: TrialScope) {
+  if (!scope) return [moduleId(hash, def.id)];
+  if (
+    !Array.isArray(scope.cards) ||
+    !scope.cards.includes(def.id) ||
+    !Array.isArray(scope.outside)
+  )
+    throw Error("试玩选卡记录不完整");
+  const ids = [
+    ...new Set([
+      ...scope.cards.map((id) => moduleId(hash, id)),
+      ...scope.outside,
+    ]),
+  ];
+  if (fanSelection(ids).length !== ids.length)
+    throw Error("缺少联动卡、外部版本不匹配或同时选择了多个剧本");
+  return ids;
+}
+/** Play up to a real decision in the requested phase, never forge a phase or pending action. */
 export function createBench(def: ModuleDef, hash: string, setup: Setup) {
-  const ids = [moduleId(hash, def.id)];
+  const ids = trialIds(def, hash, setup.scope);
   const mode = fanMode(ids, {
     expansion: true,
     oripathy: false,
@@ -196,34 +231,61 @@ export function createBench(def: ModuleDef, hash: string, setup: Setup) {
   // A map may only be for so many players.
   const seats = seatsOf(ids);
   const count = seats.includes(setup.players) ? setup.players : seats[0];
+  if (!count) throw Error("这些卡没有共同支持的人数");
+  if (setup.layout?.length && count !== setup.players)
+    throw Error("已保存布局的人数与剧本不符，请重新摆局");
+  if (setup.role && !def.roles?.some((r) => r.id === setup.role))
+    throw Error("指定的开局角色已不存在，请重新摆局");
+  const phase = setup.phase ?? "actions";
   const people = NAMES.slice(0, count).map((name, i) => ({
     id: `bench-${i + 1}`,
     name,
   }));
+  const target = setup.trialSeat;
+  if (
+    target !== undefined &&
+    (!Number.isInteger(target) || target < 0 || target >= count)
+  )
+    throw Error("测试座位超出人数");
   let g = createGame(people, { ...mode, seed: setup.seed, fanCards: ids });
   for (let n = 0; n < 6000; n++) {
     if (g.phase === "finished") break;
-    if (g.phase === "actions" && g.round >= setup.round && settled(g)) break;
+    if (g.round > setup.round) break;
+    if (
+      g.phase === phase &&
+      g.round >= setup.round &&
+      (phase !== "actions" || settled(g))
+    )
+      break;
     if (g.round < setup.round) g.firstOverride = 0;
     const id = legalSeat(g);
     if (!id) throw new Error("场面摆不出来，请换一个随机种子");
     let command = botMove(g, id);
     if (expert && g.phase === "setup") {
-      const mine = getLegalActions(g, id).filter((a) =>
+      const choices = getLegalActions(g, id);
+      const mine = choices.filter((a) =>
         JSON.stringify(a.command).includes(expert),
       );
-      // The tested entrepreneur is kept for the author.
+      // Keep the tested entrepreneur for the requested seat.
       if (mine.length)
         command =
-          id === ME
+          id === (target === undefined ? ME : people[target].id)
             ? mine[0].command
-            : getLegalActions(g, id).find((a) => !mine.includes(a))!.command;
+            : (choices.find((a) => !mine.includes(a))?.command ?? command);
     }
     g = applyCommand(g, id, command!);
   }
+  if (
+    (setup.phase || setup.layout?.length) &&
+    (g.round !== setup.round || g.phase !== phase)
+  )
+    throw Error(
+      "指定阶段没有停下供玩家操作的步骤，或已提前结束。请换一个阶段或回合",
+    );
   g = structuredClone(g);
-  deal(g, def, hash, setup, g.active);
+  if (phase === "actions") deal(g, def, hash, setup, target ?? g.active);
   delete g.rollback;
+  if (setup.layout?.length) arrangeTrial(g, ids, hash, setup.layout);
   return g;
 }
 
@@ -294,7 +356,10 @@ function useOf(
 ): string | undefined {
   const p = g.players.find((v) => v.id === id)!;
   const mine = (v: unknown) =>
-    typeof v === "string" && v.startsWith(`fan-m${hash}-`);
+    typeof v === "string" &&
+    [...(def.roles ?? []), ...(def.patterns ?? [])].some(
+      (x) => gameId(hash, x.id) === v,
+    );
   if (def.scenario) {
     if (!c.action?.startsWith("table:")) return undefined;
     return getLegalActions(g, id).find((a) => a.command.action === c.action)
@@ -313,7 +378,10 @@ function useOf(
     return `${nameOf(c.patternId!)} · 特殊行动`;
   if (c.type === "declare" && mine(c.patternId))
     return `${nameOf(c.patternId!)} · 宣告`;
-  if (def.expert?.actions?.length && p.oripathy?.entrepreneur?.includes(hash)) {
+  if (
+    def.expert?.actions?.length &&
+    p.oripathy?.entrepreneur === gameId(hash, def.expert.id)
+  ) {
     const text = JSON.stringify(c);
     const { label } =
       getLegalActions(g, id).find((a) => JSON.stringify(a.command) === text) ??
@@ -423,9 +491,34 @@ export function unseen(def: ModuleDef, report: Report): string[] {
  * random, so that rarely chosen sides of the card are tried as well.
  */
 export type BenchProbe = {
+  /** A local author scenario may resume at a configured phase instead of round one. */
+  scenario?: { maxSteps: number };
   run: (work: () => GameState, id?: string, command?: Command) => GameState;
   dealt: (g: GameState) => void;
+  stopped?: () => void;
 };
+/** Reproduce the automatic table's between-round deal in a local replay. */
+export function redeal(
+  g: GameState,
+  def: ModuleDef,
+  hash: string,
+  setup: Setup,
+) {
+  const roles = (def.roles ?? []).map((r) => r.id);
+  const next = structuredClone(g);
+  deal(
+    next,
+    def,
+    hash,
+    {
+      ...setup,
+      rich: false,
+      role: roles.length ? roles[g.round % roles.length] : undefined,
+    },
+    setup.trialSeat ?? (def.expert ? 0 : g.round % g.players.length),
+  );
+  return next;
+}
 export function* playGame(
   def: ModuleDef,
   hash: string,
@@ -441,7 +534,7 @@ export function* playGame(
     g = listening(
       () =>
         probe
-          ? probe.run(() => createBench(def, hash, { ...setup, round: 1 }))
+          ? probe.run(() => createBench(def, hash, probe.scenario ? setup : { ...setup, round: 1 }))
           : createBench(def, hash, { ...setup, round: 1 }),
       report.troubles,
     );
@@ -453,12 +546,18 @@ export function* playGame(
   }
   probe?.dealt(g);
   yield;
-  const roles = (def.roles ?? []).map((r) => r.id);
-  let dealt = 1;
+  const memories = new Map<string, BotMemory>();
+  const strategyBook: StrategyBook = new Map();
+  let dealt = probe?.scenario ? g.round : 1;
   let open: { label: string; id: string; before: GameState } | null = null;
   /** Uses whose lines in the journal are still being written. */
   let telling: { label: string; from: number }[] = [];
   for (let n = 0; g.phase !== "finished"; n++) {
+    if (probe?.scenario && n >= Math.min(6000, probe.scenario.maxSteps) &&
+        !(setup.through && g.round > setup.through)) {
+      report.stuck.push(`种子 ${setup.seed}：达到 ${n} 步预算`);
+      return;
+    }
     if (n > 6000) {
       report.stuck.push(`种子 ${setup.seed}：走了 6000 步还没有结束`);
       return;
@@ -485,20 +584,14 @@ export function* playGame(
       use.influence += influence(g, id) - influence(before, id);
       open = null;
     }
+    if (setup.through && g.round > setup.through) {
+      probe?.stopped?.();
+      report.finished++;
+      return;
+    }
     if (g.phase === "actions" && settled(g) && dealt < g.round) {
       dealt = g.round;
-      g = structuredClone(g);
-      deal(
-        g,
-        def,
-        hash,
-        {
-          ...setup,
-          rich: false,
-          role: roles.length ? roles[g.round % roles.length] : undefined,
-        },
-        def.expert ? 0 : g.round % g.players.length,
-      );
+      g = redeal(g, def, hash, setup);
       probe?.dealt(g);
     }
     const id = legalSeat(g);
@@ -507,14 +600,24 @@ export function* playGame(
       return;
     }
     let command: Command | null = null;
-    if (random() < 0.25 || open) {
+    if (setup.strategy && def.strategy) {
+      try {
+        command = strategyChoice(
+          projectView(g, id), def.strategy, setup.seed, strategyBook, moduleId(hash, def.id),
+        )?.command ?? null;
+      } catch (e) {
+        report.stuck.push(`种子 ${setup.seed}，第 ${g.round} 回合：人机无法决策 · ${e instanceof Error ? e.message : e}`);
+        return;
+      }
+    }
+    if (!command && !setup.difficulty && (random() < 0.25 || open)) {
       const actions = getLegalActions(g, id).filter(
         (a) => a.command.type !== "undo",
       );
       if (actions.length)
         command = actions[Math.floor(random() * actions.length)].command;
     }
-    if (setup.curious && !open && settled(g)) {
+    if (setup.curious && !open && settled(g) && !(setup.strategy && def.strategy && command)) {
       const fresh = getLegalActions(g, id).find((a) => {
         if (!["ability", "special", "declare"].includes(a.command.type))
           return false;
@@ -523,14 +626,34 @@ export function* playGame(
       });
       if (fresh) command = fresh.command;
     }
-    if (setup.sides && id === ME && g.decision?.kind === "o:dilemma") {
+    if (
+      setup.sides &&
+      id ===
+        (setup.trialSeat === undefined ? ME : g.players[setup.trialSeat].id) &&
+      g.decision?.kind === "o:dilemma"
+    ) {
       const side = setup.sides[(g.round - 1) / 2];
       command =
         getLegalActions(g, id).find((a) => a.command.optionId === side)
           ?.command ?? command;
     }
-    command ??= botMove(g, id);
     try {
+      if (setup.difficulty && !command) {
+        // Seat view only. Avoid a wall-clock search budget changing the result of paired trials.
+        const move = planBotTurn(
+          projectView(g, id),
+          { difficulty: setup.difficulty, persona: "balanced" },
+          memories.get(id),
+          String(setup.seed),
+        );
+        memories.set(id, move.memory);
+        command = move.action?.command ?? null;
+      }
+      command ??= botMove(g, id);
+      if (!command) {
+        report.stuck.push(`种子 ${setup.seed}，第 ${g.round} 回合：人机无法决策`);
+        return;
+      }
       const label: string | undefined = open
         ? undefined
         : useOf(g, id, command!, def, hash);
@@ -568,7 +691,26 @@ export type SavedTest = {
   setup: Setup;
   moves: { id: string; command: Command }[];
   expect: string[];
+  more?: string[];
 };
+/** New recordings also compare custom counters. Never include private state. */
+export function trialValues(
+  g: GameState,
+  def: ModuleDef,
+  hash: string,
+  setup: Setup,
+) {
+  const fields = layoutFields(g, trialIds(def, hash, setup.scope), hash);
+  return fields
+    .filter(
+      (f) =>
+        f.id.includes(',"good",') || (f.group === "变量与状态" && !f.private),
+    )
+    .map(
+      (f) => g.players[f.seat].name + " · " + f.label + " = " + String(f.value),
+    )
+    .sort();
+}
 /** The outcome in words, one line for each player. */
 export const outcome = (g: GameState) =>
   g.players.map(
@@ -594,7 +736,19 @@ export function runTest(def: ModuleDef, hash: string, test: SavedTest) {
       }
     });
     const now = outcome(g);
+    const extra = test.more ? trialValues(g, def, hash, test.setup) : [];
     return [
+      ...(test.more && JSON.stringify(extra) !== JSON.stringify(test.more)
+        ? [
+            "自定资源或公开变量发生变化",
+            ...test.more
+              .filter((v) => !extra.includes(v))
+              .map((v) => "原来 " + v),
+            ...extra
+              .filter((v) => !test.more?.includes(v))
+              .map((v) => "现在 " + v),
+          ]
+        : []),
       ...troubles.keys(),
       ...now.flatMap((line, i) =>
         line === test.expect[i]

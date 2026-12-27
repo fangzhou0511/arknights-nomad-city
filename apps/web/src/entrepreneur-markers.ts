@@ -94,6 +94,8 @@ export const DILEMMA_MARKER_NOTE =
   "带使用标记的抉择每回合可发动一次，发动所需的标记占用你一个玩家标记；持续效果的抉择一直生效，无需发动。";
 
 export type SpecialMarker = {
+  color?: string;
+  meter?: { low: number; high: number; current: number };
   label: string;
   value: string;
   note: string;
@@ -148,7 +150,10 @@ const itemName = (item: unknown) => {
 };
 /** What cards from a pack keep on a seat, and what is in there by name. */
 function packMarkers(p: Seat): SpecialMarker[] {
-  return fanNotes(p).map(({ label, value, note, items }) => {
+  return fanNotes(p).map((entry) => {
+    const { label, value, note, items } = entry;
+    const meter =
+      "meter" in entry ? (entry.meter as SpecialMarker["meter"]) : undefined;
     const names = items.flatMap((item) => itemName(item) ?? []);
     const count = new Map<string, number>();
     for (const name of names) count.set(name, (count.get(name) ?? 0) + 1);
@@ -158,6 +163,10 @@ function packMarkers(p: Seat): SpecialMarker[] {
     return {
       label,
       value,
+      ...("color" in entry && typeof entry.color === "string"
+        ? { color: entry.color }
+        : {}),
+      ...(meter ? { meter } : {}),
       note: [note, list].filter(Boolean).join("\n") || label,
     };
   });
