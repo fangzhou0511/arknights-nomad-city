@@ -560,11 +560,13 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
   function download(items: Pack[]) {
     // A pack made at the desk goes out whole, with its cards and pictures.
     const files = items.map((p) => cardPackOf(p) ?? p);
-    saveFile(
-      files.length === 1 && files[0] !== items[0]
-        ? files[0].name + ".json"
-        : "nomad-diy.json",
-      JSON.stringify(files.length === 1 ? files[0] : files, null, 2),
+    report(
+      saveFile(
+        files.length === 1 && files[0] !== items[0]
+          ? files[0].name + ".json"
+          : "nomad-diy.json",
+        JSON.stringify(files.length === 1 ? files[0] : files, null, 2),
+      ),
     );
   }
   const groups = [

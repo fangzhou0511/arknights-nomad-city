@@ -1038,6 +1038,7 @@ export default function GameRoom({
             <span className="table-request">本局已结束</span>
           )}
         </div>
+        {campaign && training}
         <div className="room-meta">
           {!training && (
             <span>
@@ -1240,7 +1241,7 @@ export default function GameRoom({
               } as React.CSSProperties
             }
           >
-            {training}
+            {!campaign && training}
             {!training && (
               <RoomChat
                 key={live.id}

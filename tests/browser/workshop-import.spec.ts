@@ -62,6 +62,23 @@ test.beforeEach(async ({ page }) => {
   await expect(status(page)).toContainText("已导入 1 组");
 });
 
+test("下载示例和导出单个卡包都提示实际文件名", async ({ page }) => {
+  const w = dialog(page);
+  for (const [action, name] of [
+    ["下载示例", "nomad-diy.json"],
+    ["导出", "甲.json"],
+  ]) {
+    if (action === "导出")
+      await w.getByLabel("选择 甲", { exact: true }).check();
+    const [file] = await Promise.all([
+      page.waitForEvent("download"),
+      w.getByRole("button", { name: action, exact: true }).click(),
+    ]);
+    expect(file.suggestedFilename()).toBe(name);
+    await expect(status(page)).toContainText(name);
+  }
+});
+
 test("整批先检查，后面的清单、卡包或容量出错都不能覆盖前面的包", async ({
   page,
 }) => {
