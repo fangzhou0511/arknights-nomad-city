@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
+globalThis.window=globalThis.top=globalThis;
+globalThis.document={title:"local-transfer"};
+globalThis.location={origin:"http://127.0.0.1:3000"};
+await import("../transfer.js");
+const pack=(name,price)=>({cards:[{price}],format:"nomad-diy/2",images:{},name,sounds:{}});
+const entry=p=>[createHash("sha256").update(JSON.stringify(p)).digest("hex").slice(0,16),p];
+const a=entry(pack("A",1)),b=entry(pack("B",2)),c=entry(pack("A",3)),d=entry(pack("D",4));
+const incoming={packs:[c,d],local:[["nomad:diy:1",JSON.stringify([{format:"nomad-diy/1",name:"D",cards:["mod-"+d[0]+"-1"]}])]]};
+let current={mods:{packs:[a,b],local:[["nomad:scenarios:1","[]"]]}};
+window.exportProfile=async ()=>structuredClone(current);
+window.importProfile=async data=>{current=data};
+const plan=await modPlan(incoming);
+assert(plan.rows[0][2].includes("替换"));
+const list=await exportList("mods",incoming);
+const subset=await selectedExport("mods",incoming,[list.rows[2][0]],list.stamp);
+assert.deepEqual(subset.packs,[d]);
+await mergeMods(incoming,[c[0]],plan.stamp);
+assert.deepEqual(current.mods.packs,[b,c]);
+assert.deepEqual(current.mods.local,[["nomad:scenarios:1","[]"]]);
+await assert.rejects(mergeMods(incoming,[d[0]],plan.stamp));
+function creator(p){
+ return {local:[],drafts:[["a",{id:"a",pack:p,updated:10}],["b",{id:"b",pack:b[1],updated:2}]],pictures:[],versions:[],bin:[],kept:[]};
+}
+current={creator:creator({...a[1],images:{i:"old"},sounds:{s:"old"}})};
+const next=creator({...c[1],images:{i:"next"},sounds:{s:"next"}});
+const diff=await creatorPlan(next);
+for(const k of ["price","图片","音效"])assert(diff.rows[0].detail.includes(k));
+assert.equal(diff.rows[1].mode,"same");
+const l=await exportList("creator",next);
+const one=await selectedExport("creator",next,["a"],l.stamp);
+assert.equal(one.drafts.length,1);
+await assert.rejects(selectedExport("creator",current.creator,["a"],l.stamp));
+console.log("profiles OK");
