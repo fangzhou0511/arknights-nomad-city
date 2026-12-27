@@ -708,6 +708,9 @@ export type PlayerView = Omit<
   deckCounts: { facility: number; operatives: number };
   /** Influence by region and who would score it, from public pieces. */
   regionStandings?: RegionStanding[];
+  /** Legal influence slots, only for the player choosing a facility with
+   * one of these public entry effects. No hidden steps are sent. */
+  buildTargets?: { remove?: string[]; place?: string[]; offers?: string[] };
   /** Reachable destinations for a drag preview before starting the city action. */
   cityDestinations?: {
     target: string;

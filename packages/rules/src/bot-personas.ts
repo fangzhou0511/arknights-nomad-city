@@ -232,6 +232,8 @@ export type BotSwitch = {
 };
 /** Persisted per bot seat; serialisable and derived only from that seat's views. */
 export type BotMemory = {
+  /** Public opportunities of the selected entrepreneur, including future choices. */
+  advantages?: import("./bot-advantage.ts").EntrepreneurPlan;
   persona: BotPersona;
   difficulty: BotDifficulty;
   /** Persona chosen at the start, kept to explain later switches. */
@@ -248,6 +250,8 @@ export type BotMemory = {
   taught?: number[];
   /** How often this seat chose each role so far. */
   rolesUsed?: Record<string, number>;
+  /** Public guest actions already requested during this lap. */
+  requests?: { round: number; lap: number; ids: string[] };
 };
 
 const WORTH: Record<Resource, number> = {
@@ -725,9 +729,10 @@ export function personaBonus(
   kind: string,
   id: string,
   gap = 0,
+  priced = false,
 ): number {
   if (persona === "balanced") return 0;
-  const own = ownBonus(persona, view, action, kind, id, gap);
+  const own = ownBonus(persona, view, action, kind, id, gap, priced);
   // Without enterprise patterns a company seat plays between the builder
   // and the aggressive seat on the map and in its city.
   if (
@@ -753,6 +758,7 @@ function ownBonus(
   kind: string,
   id: string,
   gap = 0,
+  priced = false,
 ): number {
   const command = action.command;
   if (command.type === "main") {
@@ -865,7 +871,7 @@ function ownBonus(
         (produces.length > 0 && valuableOffers(view).length === 0);
       return 1 + ([0, 1, 2.5, 4][card.points] ?? 4) + (paving && fits ? 3 : 0);
     }
-    if (persona === "company" && roundsLeft(view) <= 1) {
+    if (!priced && persona === "company" && roundsLeft(view) <= 1) {
       // Last round: a build is still worth it unless the resources spent
       // cost more final points than the facility brings.
       const lost = scoreStepsLost(view, action.label);
@@ -995,6 +1001,7 @@ function ownBonus(
     }
   }
   if (kind === "harvest" && action.target) {
+    if (priced && roundsLeft(view) <= 1) return 0;
     const site = view.sites[action.target];
     if (!site?.resource) return 0;
     if (persona === "company")

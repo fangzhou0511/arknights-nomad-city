@@ -1,6 +1,10 @@
+import { gangHarvestScore } from "./bot-paul.ts";
+import type { BotDifficulty } from "./bot-personas.ts";
 import { FACILITY_BY_ID, PATTERN_BY_ID } from "./data.ts";
 import { dilemmasAhead, dilemmaSlot, pace } from "./bot-pace.ts";
 import { buryValue } from "./bot-patterns.ts";
+import { blueprintScore } from "./bot-martin.ts";
+import { modChoice } from "./bot-mods.ts";
 import { regionStandings } from "./engine.ts";
 import { RHINE_DEPARTMENTS, type OriginalLabReward } from "./original-labs.ts";
 import type { LegalAction, PlayerView, Resource, Reward } from "./types.ts";
@@ -13,6 +17,7 @@ import type { LegalAction, PlayerView, Resource, Reward } from "./types.ts";
  * normal player view.
  */
 export type ChoiceContext = {
+  difficulty?: BotDifficulty;
   view: PlayerView;
   action: LegalAction;
   kind: string;
@@ -454,9 +459,15 @@ export function scoreChoice(c: ChoiceContext): number | undefined {
   const { view, action, kind, id, value } = c;
   const player = me(view);
   const title = view.decision?.title ?? "";
+  const mod = modChoice(c, player);
+  if (mod !== undefined) return mod;
   if (action.command.type === "ability" && action.id.startsWith("expert:"))
     return expertScore(c);
   switch (kind) {
+    case "o:blueprint-swap":
+    case "o:blueprint-stack":
+      if (c.difficulty === "beginner" || c.difficulty === "easy") return;
+      return blueprintScore(view, id);
     case "o:martin-explore-place":
       return id === "place" && player.availableMarkers >= 2 && pace(view) >= 4
         ? 2
@@ -502,7 +513,10 @@ export function scoreChoice(c: ChoiceContext): number | undefined {
     case "o:entrepreneur-cleanup":
       if (id === "done") return 0;
       if (id === "score") return pace(view) >= 6 ? 6 : 2;
+      if (id === "gang") return gangHarvestScore(c) ?? 5;
       return 5;
+    case "o:gang-harvest":
+      return gangHarvestScore(c, id);
     case "o:investment":
     case "o:basic-payment":
     case "o:build-payment":

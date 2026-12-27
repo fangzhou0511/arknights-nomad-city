@@ -3,6 +3,12 @@ import { deckView, deckLabels } from "../mods/decks.ts";
 import { statusLabels } from "../mods/status.ts";
 import { variableText } from "../mods/variable-data.ts";
 import { readVariable } from "../mods/variables.ts";
+import type {
+  ExpertDef,
+  FacilityDef,
+  ModuleDef,
+  RoleDef,
+} from "../mods/compile.ts";
 import { FAN_MODULES } from "./registry.ts";
 import type {
   Facility,
@@ -74,6 +80,35 @@ export const FAN_EXPERTS: NonNullable<FanModule["expert"]>[] = [];
 export type { PatternNote } from "./types.ts";
 export const fanExpert = (id?: string | null) =>
   id?.startsWith("fan-") ? FAN_EXPERTS.find((e) => e.id === id) : undefined;
+
+// Worker registration compiles cards without loading their pack. Keep their
+// definitions off the printed cards, player views, saves and replays.
+const roleRules = new WeakMap<FanRole, RoleDef>();
+const facilityRules = new WeakMap<FanFacility, FacilityDef>();
+const expertRules = new WeakMap<NonNullable<FanModule["expert"]>, ExpertDef>();
+export function indexWorkshopSkills(
+  m: FanModule,
+  roles: FanRole[],
+  def: ModuleDef,
+) {
+  // Named pack formulas can shadow even the built-in functions.
+  if (Object.keys(def.formulas ?? {}).length) return;
+  def.roles?.forEach((r, i) => roleRules.set(roles[i], r));
+  def.facilities?.forEach((f, i) => facilityRules.set(m.facilities![i], f));
+  if (m.expert && def.expert) expertRules.set(m.expert, def.expert);
+}
+export const workshopRole = (id: string) => {
+  const r = roleOf(id);
+  return r && roleRules.get(r.role);
+};
+export const workshopFacility = (id: string) => {
+  const f = facilityOf(id);
+  return f && facilityRules.get(f.facility);
+};
+export const workshopExpert = (id: string) => {
+  const e = fanExpert(id);
+  return e && expertRules.get(e);
+};
 export function fanPatternNotes(
   players: PlayerView["players"],
   patternId: string,
@@ -238,6 +273,8 @@ export const FAN_FACILITIES: Facility[] = [];
 /** Entry effects in words, by `effect` like the official ones. */
 export const FAN_FACILITY_TEXT: Record<string, string> = {};
 export const fanFacilityNote = (id: string) => facilityOf(id)?.facility.note;
+export const facilityEffects = (id: string) =>
+  facilityOf(id)?.facility.entry?.effects;
 
 const packed = (id: string) => id.startsWith("mod-");
 export const isFanId = (id: string) => id.startsWith("fan-");

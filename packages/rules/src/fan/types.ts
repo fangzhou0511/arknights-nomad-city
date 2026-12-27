@@ -125,11 +125,25 @@ export type FanPattern = {
   keepsRoles?: boolean;
 };
 
+/** Public, unconditional entry steps. No game state or plugin code is read
+ * when considering an offer. Opaque entries remain ordinary callbacks. */
+export type FacilityEffect =
+  | { kind: "gain"; reward: Reward }
+  | {
+      kind: "remove";
+      count: number;
+      who?: "any" | "self" | "opponent";
+      source?: string;
+    }
+  | { kind: "place" | "upgrade"; count: number };
+
 export type FanFacility = {
   /** The printed card; `copies` is how many join the deck. */
   card: Omit<Facility, "index" | "effect">;
   /** The entry effect, as engine steps in order. */
-  entry?: (ctx: FanContext & { cell: string }) => Step[];
+  entry?: ((ctx: FanContext & { cell: string }) => Step[]) & {
+    effects?: readonly FacilityEffect[];
+  };
   /** What the entry effect does, for the card details and the journal. */
   text?: string;
   /** A rule that is not an entry effect, shown with the card details. */
@@ -330,13 +344,27 @@ export type TableTeams = {
   names: string[];
   /** Adds the members up, or takes the one who has least. */
   score: "sum" | "lowest";
-  goal?: { text: string; won: (ctx: FanContext) => boolean };
+  /** A simple public total target that a bot can read without running a formula. */
+  goal?: {
+    text: string;
+    won: (ctx: FanContext) => boolean;
+    minimumTotal?: number;
+    combinedTotal?: number;
+  };
+  /** No scripted scoring, end test or opaque cooperation goal. */
+  publicFinish?: boolean;
   /** No toll on a partner's road. */
   roads: boolean;
   /** Effects cannot remove or replace a partner's influence. */
   safe: boolean;
   /** Partners' influence counts together in every region. */
   regions: boolean;
+};
+export type PublicBonus = {
+  points: number;
+  needs: Partial<Record<Resource | "basicTotal", number>>;
+  /** Alternative ways to earn this same bonus, never cumulative. */
+  alternatives?: PublicBonus["needs"][];
 };
 /**
  * What a scenario brings to the whole table. Its `ctx` speaks of the player
@@ -350,11 +378,19 @@ export type FanScenario = {
   harvests?: (ctx: FanContext) => number | undefined;
   /** Why the game ends after this round, if it does. */
   ends?: (ctx: FanContext) => string | undefined;
+  /** Exact public subset of the end predicate. The engine still calls ends. */
+  publicEnd?: { round: number } | { score: number };
+  /** All awards below are independently additive wallet thresholds. */
+  publicBonuses?: PublicBonus[];
+  /** All finish conditions and scoring formulas have public inputs. */
+  publicFinish?: boolean;
   actions: {
     id: string;
     timing: "main" | "quick" | "free";
     per: "turn" | "round" | "game";
     limit: number;
+    /** Unconditional menu with a free score fallback and public, fixed grants. */
+    grants?: { mate: boolean; cash: number; gain: Reward }[];
     label: (ctx: FanContext) => string;
     open: (ctx: FanContext) => boolean;
     run: (ctx: FanContext) => Step[];

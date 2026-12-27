@@ -36,6 +36,7 @@ import {
   fanExpert,
   fanCost,
   fanEntry,
+  facilityEffects,
   fanHasReactions,
   fanMainCityMove,
   fanAfterCityMove,
@@ -522,6 +523,28 @@ function placementShortage(
   }
   return stock(s, id) > 0 ? null : "可用玩家标记不足";
 }
+/** Public site restrictions shared by placement and replacement previews.
+ * Slot occupancy and the supply of pieces are checked separately. */
+export function permitsInfluenceSite(
+  s: GameState | PlayerView,
+  id: string,
+  siteId: string,
+  moving = false,
+): boolean {
+  const site = s.sites[siteId];
+  if (!site || site.publicRoad || site.modClosed || site.modLocked) return false;
+  const node = s.board.nodes.find((n) => n.id === siteId);
+  if (s.oripathy?.lock && !moving) {
+    const at = node ?? s.board.roads.find((n) => n.id === siteId);
+    if (at?.region === s.oripathy.lock.region) return false;
+  }
+  return (
+    !node ||
+    (!!site.resource &&
+      !s.players.some((p) => p.id !== id && p.city === siteId))
+  );
+}
+
 function emptySlots(
   s: GameState,
   id: string,
@@ -532,23 +555,7 @@ function emptySlots(
     return [];
   return Object.entries(s.sites).flatMap(([siteId, site]) => {
     if (targets && !targets.includes(siteId)) return [];
-    const n = s.board.nodes.find((n) => n.id === siteId);
-    if (s.oripathy?.lock && !mode.moving) {
-      const region = s.oripathy.lock.region;
-      const at = [...s.board.nodes, ...s.board.roads].find(
-        (n) => n.id === siteId,
-      );
-      if (at?.region === region) return [];
-    }
-    if (
-      site.modLocked ||
-      site.modClosed ||
-      site.publicRoad ||
-      (n &&
-        (!site.resource ||
-          s.players.some((p) => p.id !== id && p.city === siteId)))
-    )
-      return [];
+    if (!permitsInfluenceSite(s, id, siteId, mode.moving)) return [];
     return site.slots.flatMap((owner, i) =>
       owner === null &&
       !s.oripathy?.security.includes(`${siteId}:${i}`) &&
@@ -557,6 +564,14 @@ function emptySlots(
         : [],
     );
   });
+}
+/** Use the same public legal slots for skill previews as for a real prompt. */
+export function influenceTargets(
+  s: GameState,
+  actor: string,
+  kind: "place" | "remove",
+) {
+  return kind === "place" ? emptySlots(s, actor) : occupied(s, "any", actor);
 }
 function occupied(
   s: GameState,
@@ -946,17 +961,20 @@ function pruneHarvestRoads(
   if (!selected.length) return [];
   const city = player(s, id).city;
   ensure(city, "城市尚未入场");
-  let kept = [...roads];
-  for (const road of [...roads].reverse()) {
-    const candidate = kept.filter((r) => r !== road);
+  // The same small set of paid links is tested repeatedly. Index it once,
+  // preserving reverse removal order, multi-node links and the original IDs.
+  const kept = new Set(roads);
+  const links = s.board.roads.filter((link) => kept.has(link.id));
+  for (let i = roads.length - 1; i >= 0; i--) {
+    const road = roads[i];
+    if (!kept.delete(road)) continue;
     const reachable = new Set<string>([city]);
     let changed = true;
     while (changed) {
       changed = false;
-      for (const link of s.board.roads.filter((r) =>
-        candidate.includes(r.id),
-      )) {
-        if (!link.nodes.some((n) => reachable.has(n))) continue;
+      for (const link of links) {
+        if (!kept.has(link.id) || !link.nodes.some((n) => reachable.has(n)))
+          continue;
         for (const node of link.nodes)
           if (!reachable.has(node)) {
             reachable.add(node);
@@ -964,9 +982,9 @@ function pruneHarvestRoads(
           }
       }
     }
-    if (selected.every((node) => reachable.has(node))) kept = candidate;
+    if (!selected.every((node) => reachable.has(node))) kept.add(road);
   }
-  return kept;
+  return roads.filter((road) => kept.has(road));
 }
 
 function tollExemptFor(s: GameState, id: string): string[] | undefined {
@@ -1224,6 +1242,16 @@ function buildCost(p: Player, cardId: string): Reward {
 export function patternMatches(p: Player, id: string): string[][] {
   const pattern = PATTERN_BY_ID[id];
   if (!pattern) return [];
+  // Index once per panel. Keep the first matching key, including for
+  // non-canonical cell numbers in saved games.
+  const byRow = new Map<number, Map<number, string>>();
+  for (const key of Object.keys(p.built)) {
+    const [r, c] = cellCoords(key);
+    if (!Number.isFinite(r) || !Number.isFinite(c)) continue;
+    let row = byRow.get(r);
+    if (!row) byRow.set(r, (row = new Map()));
+    if (!row.has(c)) row.set(c, key);
+  }
   const matches: string[][] = [];
   for (let rotation = 0; rotation < 4; rotation++) {
     const transformed = pattern.shape.map(([r, c, color]) => {
@@ -1237,10 +1265,7 @@ export function patternMatches(p: Player, id: string): string[][] {
         const cells: string[] = [];
         let valid = true;
         for (const [r, c, color] of transformed) {
-          const found = Object.keys(p.built).find((key) => {
-            const [br, bc] = cellCoords(key);
-            return br === r + row && bc === c + col;
-          });
+          const found = byRow.get(r + row)?.get(c + col);
           if (!found || p.built[found].used) {
             valid = false;
             break;
@@ -2134,6 +2159,15 @@ function extraBuildSiteName(p: Player) {
     fanExpert(p.oripathy?.entrepreneur)?.presentation?.buildSite?.name ??
     "额外建设位置"
   );
+}
+/** Public choices for the actor's ordinary build, without executing the action. */
+export function buildChoices(s: GameState, id: string): LegalAction[] {
+  return buildOptions(s, id, {}).map((o) => ({
+    id: o.id,
+    label: o.label,
+    group: "choice",
+    command: { type: "choose", optionId: o.id },
+  }));
 }
 function buildOptions(
   s: GameState,
@@ -5839,10 +5873,9 @@ function emptySlotsForMoving(
   from: string,
 ): string[] {
   if (s.pieces && pieceFixed(s, from)) return [];
-  const [site, index] = slotParts(from);
-  const copy = structuredClone(s);
-  copy.sites[site].slots[index] = null;
-  return emptySlots(copy, owner, undefined, { moving: true }).filter(
+  // Moving ignores supply. Vacating the origin can only add that very
+  // slot to the empty list, and a move back to it is excluded below.
+  return emptySlots(s, owner, undefined, { moving: true }).filter(
     (to) => to !== from,
   );
 }
@@ -5854,7 +5887,11 @@ function canMoveInfluence(s: GameState, id: string): boolean {
 function queueMain(s: GameState, actor: string, action: string, steps: Step[]) {
   prepend(s, mainActionSteps(s, actor, action, steps, fanRuntime(s)));
 }
-function mainOptions(s: GameState, id: string): Option[] {
+function mainOptions(
+  s: GameState,
+  id: string,
+  preview?: (options: Option[]) => void,
+): Option[] {
   const options: Option[] = [];
   if (emptySlots(s, id).length)
     options.push(
@@ -5894,8 +5931,11 @@ function mainOptions(s: GameState, id: string): Option[] {
         ),
       ]),
     );
-  if (buildOptions(s, id, {}).length)
+  const builds = buildOptions(s, id, {});
+  if (builds.length) {
+    preview?.(builds);
     options.push(option("build", "建设 · 购买并放置设施", [task("build", id)]));
+  }
   return options;
 }
 function convertible(s: GameState, p: Player) {
@@ -5944,6 +5984,7 @@ function legalActions(
   s: GameState,
   id: string,
   legacyConversion: boolean,
+  preview?: (options: Option[]) => void,
 ): LegalAction[] {
   s = withParallelPhase(s);
   const p = player(s, id);
@@ -5981,7 +6022,7 @@ function legalActions(
           },
         });
   if (!s.mainDone) {
-    for (const o of mainOptions(s, id))
+    for (const o of mainOptions(s, id, preview))
       actions.push({
         id: o.id,
         label: o.label,
@@ -6347,6 +6388,29 @@ export function applyCommand(
     next.revision = original.revision + 1;
     return next;
   }
+  return resolveLegalCommand(original, id, command, false);
+}
+
+/** Apply a known command to an isolated search branch using the same
+ * validator as a live turn. Special protocol commands keep the full path. */
+export function simulateBotCommand(s: GameState, id: string, command: Command) {
+  if (
+    command.type === "undo" ||
+    command.type === "trade" ||
+    command.type === "choose-many"
+  )
+    return applyCommand(s, id, command);
+  const original = withParallelPhase(s);
+  ensure(original.phase !== "finished", "对局已经结束");
+  return resolveLegalCommand(original, id, command, true);
+}
+
+function resolveLegalCommand(
+  original: GameState,
+  id: string,
+  command: Command,
+  simulation: boolean,
+) {
   // Old replays open a separate choice before selecting a forced conversion.
   const legal = legalActions(
     original,
@@ -6355,7 +6419,19 @@ export function applyCommand(
       command.action === "convert-special" &&
       command.optionId === undefined,
   );
-  const legalAction = legal.find(({ command: expected }) => {
+  const legalAction = matchAction(legal, command);
+  ensure(legalAction, "此操作在当前阶段不可执行");
+  return resolveAction(
+    original,
+    (simulation ? cloneSimulation : structuredClone)(withoutRollback(original)),
+    id,
+    legalAction,
+    command,
+  );
+}
+
+function matchAction(legal: LegalAction[], command: Command) {
+  return legal.find(({ command: expected }) => {
     const keys = Object.keys(expected) as (keyof Command)[];
     return (
       Object.keys(command).length === keys.length &&
@@ -6366,8 +6442,125 @@ export function applyCommand(
       )
     );
   });
-  ensure(legalAction, "此操作在当前阶段不可执行");
-  const s = structuredClone(withoutRollback(original));
+}
+
+// Native search states are plain data. Copy shared subtrees once per
+// draft (parallel prompts can also occur in the main decision). Preserve
+// sparse slots and fall back to structuredClone for other object types.
+function copyBranch<T>(source: T): T {
+  const seen = new Map<object, object>();
+  function copy(value: unknown): unknown {
+    if (value === null || typeof value !== "object") return value;
+    const known = seen.get(value);
+    if (known) return known;
+    if (Array.isArray(value)) {
+      const out = new Array<unknown>(value.length);
+      seen.set(value, out);
+      for (let i = 0; i < value.length; i++)
+        if (Object.hasOwn(value, i)) out[i] = copy(value[i]);
+      return out;
+    }
+    const record = value as Record<string, unknown>;
+    if (
+      Object.getPrototypeOf(value) !== Object.prototype ||
+      Object.hasOwn(value, "__proto__")
+    )
+      return structuredClone(value);
+    const out: Record<string, unknown> = { ...record };
+    seen.set(value, out);
+    for (const key of Object.keys(record))
+      if (typeof record[key] === "object" && record[key] !== null)
+        out[key] = copy(record[key]);
+    return out;
+  }
+  return copy(source) as T;
+}
+
+// Native geometry and slot arrays dominate the small copies made during
+// settlement. Keep both the caller and the policy detached from the draft.
+function cloneSimulation<
+  T extends Pick<
+    GameState,
+    "board" | "sites" | "script" | "entitySources" | "commandSources"
+  >,
+>(table: T): T {
+  if (
+    table.script ||
+    table.board.own ||
+    table.entitySources ||
+    table.commandSources
+  )
+    return structuredClone(table);
+  const { board, sites, ...rest } = table;
+  const cells: GameState["sites"] = {};
+  for (const key of Object.keys(sites)) {
+    const v = sites[key];
+    cells[key] = {
+      ...v,
+      slots: v.slots.slice(),
+      ...(v.goods ? { goods: { ...v.goods } } : {}),
+    };
+  }
+  return {
+    ...copyBranch(rest),
+    sites: cells,
+    board: {
+      ...board,
+      nodes: board.nodes.map((n) => (n.start ? structuredClone(n) : { ...n })),
+      roads: board.roads.map((r) => ({ ...r, nodes: r.nodes.slice() })),
+    },
+  } as T;
+}
+/** Advance one sampled branch. The menu belongs only to this snapshot
+ * and actor. The chooser can filter its copy, never inject an action. */
+export function simulateBotStep(
+  source: GameState,
+  id: string,
+  select: (view: PlayerView) => Command | undefined,
+  autoSingle = false,
+) {
+  const original = withParallelPhase(source);
+  if (original.phase === "finished") return;
+  const draft = cloneSimulation(withoutRollback(original));
+  // Settlement rollouts can accept mandatory prompts without projecting
+  // another seat view. Recheck the acting seat's actual legal menu first.
+  // Shift choices track movement and may deliberately stop a line.
+  if (autoSingle) {
+    const prompt = draft.parallel
+      ? draft.parallel.players[id]?.decision
+      : draft.decision;
+    if (
+      prompt?.playerId === id &&
+      prompt.options.length === 1 &&
+      prompt.kind !== "shift-from" &&
+      prompt.kind !== "shift-to" &&
+      prompt.kind !== "harvest"
+    ) {
+      const only = legalActions(draft, id, false);
+      if (only.length === 1) return resolveAction(original, draft, id, only[0]);
+    }
+  }
+  const view = seatView(
+    { ...draft, rollback: original.rollback },
+    id,
+    false,
+    true,
+  );
+  const legal = view.actions;
+  view.actions = legal.map((a) => ({ ...a, command: { ...a.command } }));
+  const pick = select(view);
+  if (!pick) return;
+  const action = matchAction(legal, pick);
+  if (action) return resolveAction(original, draft, id, action);
+}
+
+function resolveAction(
+  original: GameState,
+  s: GameState,
+  id: string,
+  legalAction: LegalAction,
+  command = legalAction.command,
+): GameState {
   const p = player(s, id);
   const quickReactions =
     legalAction.group === "quick" &&
@@ -6743,9 +6936,13 @@ export function regionStandings(
   deltas: { region: string; playerId: string; count: number }[] = [],
 ): RegionStanding[] {
   const rules = rulesFor(s.rules, s.players.length);
-  const regionIds = [
-    ...new Set([...s.board.nodes, ...s.board.roads].map((n) => n.region)),
-  ];
+  const geometry = [...s.board.nodes, ...s.board.roads];
+  const regions = new Map<string, typeof geometry>();
+  for (const site of geometry) {
+    const group = regions.get(site.region);
+    if (group) group.push(site);
+    else regions.set(site.region, [site]);
+  }
   const gangRegions = (p: RegionPosition["players"][number]) =>
     new Set(
       (p.oripathy?.gangSlots ?? [])
@@ -6757,10 +6954,7 @@ export function regionStandings(
         )
         .filter((v): v is string => !!v),
     );
-  return regionIds.map((region) => {
-    const sites = [...s.board.nodes, ...s.board.roads].filter(
-      (n) => n.region === region,
-    );
+  return Array.from(regions, ([region, sites]) => {
     const special = pieceRegion(
       s as GameState,
       new Set(sites.map((v) => v.id)),
@@ -6777,11 +6971,7 @@ export function regionStandings(
           if (owner === p.id) held.push(`${site.id}:${index}`);
         });
       const influence =
-        sites.reduce(
-          (n, site) =>
-            n + s.sites[site.id].slots.filter((owner) => owner === p.id).length,
-          0,
-        ) +
+        held.length +
         deltas
           .filter((d) => d.region === region && d.playerId === p.id)
           .reduce((sum, d) => sum + d.count, 0) +
@@ -7058,6 +7248,15 @@ export function projectView(
   id: string,
   { historical = false }: { historical?: boolean } = {},
 ): PlayerView {
+  return seatView(s, id, historical, false);
+}
+
+function seatView(
+  s: GameState,
+  id: string,
+  historical: boolean,
+  simulation: boolean,
+): PlayerView {
   s = withParallelPhase(s, historical);
   player(s, id);
   const {
@@ -7069,20 +7268,57 @@ export function projectView(
     enterpriseDeck,
     companyDecks,
     operativeDeck,
-    decision: representativeDecision,
+    log,
     parallel,
+    decision: representativeDecision,
     entitySources: _entitySources,
     modEntitySerial: _modEntitySerial,
     modEntities: _modEntities,
     modDelayed: _modDelayed,
+    ...visible
+  } = withoutRollback(s);
+  // Detach only this seat's prompt. In a parallel phase the other seats'
+  // pending menus and queues never appear in this view.
+  const {
+    decision: prompt,
     players,
     ...publicState
-  } = structuredClone(withoutRollback(s));
-  const decision = currentDecision(
-    s,
-    parallel ? parallel.players[id].decision : representativeDecision,
-  );
-  const actions = historical ? [] : getLegalActions(s, id);
+  } = (simulation ? cloneSimulation : structuredClone)({
+    ...visible,
+    decision: parallel ? parallel.players[id].decision : representativeDecision,
+  });
+  const decision = currentDecision(s, prompt);
+  // Reuse the legal offers already calculated for this seat. Only IDs and
+  // available cells, never the private steps of a future decision.
+  let offers: Option[] | undefined;
+  const actions = historical
+    ? []
+    : legalActions(s, id, false, (options) => {
+        offers = options;
+      });
+  let buildTargets: PlayerView["buildTargets"];
+  const choosing =
+    !historical && decision?.playerId === id && decision.kind === "build";
+  if (choosing || offers) {
+    const cards = new Set<string>();
+    for (const option of choosing ? decision.options : offers!) {
+      const card = option.id.split("@")[0];
+      if (cards.has(card)) continue;
+      cards.add(card);
+      const effects = facilityEffects(card);
+      if (!effects) continue;
+      buildTargets ??= {};
+      for (const effect of effects) {
+        if (effect.kind === "remove")
+          buildTargets.remove ??= occupied(s, "any", id);
+        if (effect.kind === "place") buildTargets.place ??= emptySlots(s, id);
+      }
+    }
+    if (offers && buildTargets)
+      buildTargets.offers = [
+        ...new Set(offers.map((o) => o.id.slice(0, o.id.lastIndexOf(":")))),
+      ];
+  }
   let decisionMap = decision?.map;
   // Old saves contain pending payments without a map snapshot.
   if (decision?.playerId === id && !decisionMap && decision.kind === "harvest")
@@ -7097,6 +7333,7 @@ export function projectView(
     ...(s.commandSources && !historical && actions.length && !decision && !parallel
       ? {commandIssues:commandIssues(s,id)} : {}),
     ...(s.modEntities ? { modEntities: structuredClone(entityView(s, id)) } : {}),
+    ...(buildTargets ? { buildTargets } : {}),
     undo:
       !historical && s.rollback?.actor === id
         ? { label: s.rollback.label }
@@ -7134,14 +7371,14 @@ export function projectView(
           id: parallel.id,
           kind: parallel.kind,
           ...(parallel.title ? { title: parallel.title } : {}),
-          participants: parallel.order,
+          participants: [...parallel.order],
           ready: parallel.order.filter(
             (playerId) => parallel.players[playerId].ready,
           ),
           choiceToken: getParallelChoiceToken(s, id),
         }
       : null,
-    log: s.log
+    log: log
       .filter((e) => !e.visibility || e.visibility.includes(id))
       .map(({ visibility, ...event }) => event),
     players: players.map((p) => ({
