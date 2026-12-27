@@ -1,6 +1,7 @@
 游城拓荒：独立 Windows 运行包
 
 电脑客户端
+双击带有手写 105 图标的 NomadCity.exe 启动本地客户端，在浏览器打开 http://127.0.0.1:3000/client。也可以为此程序创建桌面快捷方式。
 安装下方要求的 Node.js 后，双击 start-demo.cmd，打开 http://127.0.0.1:3000/client。
 “本地游玩”使用电脑存档。“本机联调”连接 3001 端口的独立测试平台，另存到 .data/demo。
 配置好 NOMAD_PLATFORM_URL 环境变量后用 start-client.cmd 连接相同版本的 HTTPS 平台。

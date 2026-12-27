@@ -9,7 +9,17 @@
 - 本地游玩从本机开房、添加人机或恢复本机席位。联网时可选择找房、匹配、创建房间或输入 6 位房间码。切换前返回首页。工坊和昵称共用，席位、待确认指令、认领申请与匹配记录按平台隔离。邀请链接指向实际平台。
 - 从源码运行时，放入配套素材，执行 `pnpm build` 后使用 `pnpm client:demo` 或 `pnpm client`。原有 `pnpm start`、`start-game.cmd`、局域网及浏览器入口继续可用。
 
-## 安卓和其他客户端
+## 安卓单机版与 Windows 图标
+
+`pnpm package:windows` 在 Windows 上生成包含 `NomadCity.exe` 的电脑运行包。启动程序和快捷方式使用七档 ICO 图标，原有命令行入口仍然可用。
+
+`pnpm package:android` 将当前前端、规则、人机和本地素材打包为独立 APK。构建机使用 JDK 17 或以上版本、Android SDK Platform 36 和 Build Tools 36.0.0，设置 `JAVA_HOME` 和 `ANDROID_HOME`。安装依赖并恢复运行素材后，在项目根目录执行打包命令。输出在 `.data/releases/`。
+
+- 应用名为「游城拓荒 · 105」，包名为 `cn.nomadcity.pioneer`。安卓 8.0 及以上，使用更新后的 Android System WebView。应用直接加载包内的首页、教程和本地棋桌。创建对局时按人数安排人机，开局前可调整席位。进度和手动存档保存在本应用内。
+- 默认的签名目录为主工作区下的 `.data/private/pioneer/`，多个 Git 工作树共用。也可通过 `NOMAD_ANDROID_KEY_DIR` 指定独立的私有目录。首次打包生成签名，之后的版本沿用该目录。请将整个目录单独安全备份，勿随安装包分发。发布新版前核对签名证书摘要与历史版本一致。
+- Windows 和安卓图标由 `tools/native-icons.ts` 从网页主图与小尺寸图标生成。安卓普通、圆形、自适应、主题图标及系统启动画面共用这份设计。
+
+## 安卓和其他客户端的联网接口
 
 从同一发布提交和资源构建，执行 `pnpm client:manifest`。将生成的 `build.json`、`contents.json`、`platform.mjs` 随客户端打包。版本数据取自本机构建。应用启动时读取安装包内资源，联网时再取目标平台信息。不要把在线返回值写回本机构建清单。
 

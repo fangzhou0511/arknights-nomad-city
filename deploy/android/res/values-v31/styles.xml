@@ -1,0 +1,10 @@
+<resources>
+    <style name="CityTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#242321</item>
+        <item name="android:colorAccent">#E74C28</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:navigationBarColor">#242321</item>
+        <item name="android:windowSplashScreenBackground">#242321</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+    </style>
+</resources>

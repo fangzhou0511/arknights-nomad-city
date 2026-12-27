@@ -112,7 +112,8 @@ function TableLoading() {
     </main>
   );
 }
-function App() {
+type LocalClient = typeof import("./android/local.ts");
+function App({ android }: { android?: LocalClient }) {
   const display = useDisplayMode();
   const [code, setCode] = useState(currentCode);
   const [token, setToken] = useState(() => readCredential(currentCode()));
@@ -154,7 +155,7 @@ function App() {
     setExpert(mode.expert);
     setFanCards((ids) => fanAllowed(ids, mode));
   }
-  const [isPublic, setPublic] = useState(true);
+  const [isPublic, setPublic] = useState(!android);
   const [targetPlayers, setPlayers] = useState<PlayerCount>(null);
   // Leaving a scenario for six behind leaves its number of players as well.
   useEffect(() => {
@@ -183,7 +184,8 @@ function App() {
   useEffect(() => {
     if (entryError) void gameAudio.play("error");
   }, [entryError]);
-  const net = useRoom(code, token);
+  const useConnection = android?.useOfflineRoom ?? useRoom;
+  const net = useConnection(code, token);
   function takeSeat(id: string, credential: string) {
     saveCredential(id, credential);
     localStorage.setItem("nomad:nickname", name.trim());
@@ -193,7 +195,7 @@ function App() {
     setToken(credential);
     setRoomOverview(false);
   }
-  const matching = useMatchmaking(takeSeat, !code);
+  const matching = useMatchmaking(takeSeat, !code && !android);
   useEffect(() => {
     if (matching.active && !code) setDiscovery("match");
   }, [matching.active, code, token]);
@@ -284,6 +286,19 @@ function App() {
             "自选 · " + new Date().toLocaleString("zh-CN", { hour12: false }),
           cards: fanCards,
         });
+      if (android) {
+        const room = await android.create({
+          name,
+          expansion,
+          oripathy,
+          expert,
+          fanCards,
+          scenario,
+          targetPlayers,
+        });
+        takeSeat(room, "local");
+        return;
+      }
       if (!join) await sharePacks(fanCards);
       const response = await gameFetch(
         join ? `/api/rooms/${id}/join` : "/api/rooms",
@@ -341,7 +356,7 @@ function App() {
       setRoomOverview(true);
     } else {
       history.pushState({}, "", homePath("/?view=lobby"));
-      setEntryCode(code);
+      setEntryCode(android ? "" : code);
       setCode("");
       setToken("");
       setRoomOverview(false);
@@ -400,18 +415,20 @@ function App() {
           </button>
           {display.phone && (
             <>
-              <button
-                className="subtle-button phone-fullscreen"
-                onClick={() =>
-                  void (
-                    display.nativeFullscreen
-                      ? exitGameFullscreen()
-                      : enterGameFullscreen()
-                  ).catch(() => {})
-                }
-              >
-                {display.nativeFullscreen ? "退出全屏" : "全屏"}
-              </button>
+              {!android && (
+                <button
+                  className="subtle-button phone-fullscreen"
+                  onClick={() =>
+                    void (
+                      display.nativeFullscreen
+                        ? exitGameFullscreen()
+                        : enterGameFullscreen()
+                    ).catch(() => {})
+                  }
+                >
+                  {display.nativeFullscreen ? "退出全屏" : "全屏"}
+                </button>
+              )}
               <button
                 className="subtle-button phone-guide"
                 onClick={() => setGuide("tutorial")}
@@ -428,7 +445,9 @@ function App() {
               <span className={`connection ${net.status}`}>
                 <i />
                 {net.status === "online"
-                  ? "已连接"
+                  ? android
+                    ? "本机"
+                    : "已连接"
                   : net.status === "connecting"
                     ? "连接中"
                     : "等待连接"}
@@ -554,7 +573,7 @@ function App() {
               overview={roomOverview}
               onBack={roomBack}
               onResume={resumeGame}
-              onLeave={leaveSeat}
+              onLeave={android ? undefined : leaveSeat}
               onHome={home}
             />
           </React.Suspense>
@@ -717,12 +736,12 @@ const startInLobby =
   online &&
   !currentCode() &&
   new URLSearchParams(location.search).get("find") === "rooms";
-const game = (
-  <EntryBootstrap defer={startInLobby}>
-    <App />
-  </EntryBootstrap>
-);
-const start = () =>
+function start(android?: LocalClient) {
+  const game = (
+    <EntryBootstrap defer={startInLobby}>
+      <App android={android} />
+    </EntryBootstrap>
+  );
   createRoot(document.getElementById("root")!).render(
     <React.StrictMode>
       <ErrorBoundary label="游戏界面">
@@ -736,9 +755,16 @@ const start = () =>
       </ErrorBoundary>
     </React.StrictMode>,
   );
+}
 // The workshop's own card packs come first, for the lists to know them; a
 // browser that keeps none, or takes too long, still opens the game.
 void Promise.race([
   loadMyPacks().catch((error) => console.error("卡包读取失败", error)),
   new Promise((done) => setTimeout(done, 4000)),
-]).then(start);
+]).then(async () =>
+  start(
+    import.meta.env.MODE === "android"
+      ? await import("./android/local.ts")
+      : undefined,
+  ),
+);

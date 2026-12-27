@@ -1,6 +1,6 @@
 {
   "name": "nomad-city-friends",
-  "version": "0.39.2",
+  "version": "0.40.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -32,6 +32,7 @@
     "release:check": "node tools/check-release.ts",
     "backup": "node tools/backup.ts",
     "package:deploy": "node tools/package-deploy.ts",
+    "package:android": "node tools/package-android.ts",
     "package:windows": "node tools/package-windows.ts",
     "resource-pack:export": "node tools/export-resource-pack.ts",
     "assets:catalog": "node tools/catalog.ts",

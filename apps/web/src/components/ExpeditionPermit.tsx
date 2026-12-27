@@ -87,7 +87,7 @@ export function ExpeditionPermit({
   const joinButton = useRef<HTMLButtonElement>(null);
   const { portrait } = useDisplayMode();
   const dock = portrait ? null : joinDock;
-  const join = !code && (
+  const join = !code && import.meta.env.MODE !== "android" && (
     <section className="dusk-invitation" aria-label="加入房间">
       <div className="permit-discovery">
         <button
@@ -205,7 +205,9 @@ export function ExpeditionPermit({
           <header className="album-heading">
             <div>
               <small>EXPEDITION</small>
-              <h2 id="permit-title">创建房间</h2>
+              <h2 id="permit-title">
+                {import.meta.env.MODE === "android" ? "本机拓荒" : "创建房间"}
+              </h2>
             </div>
             <div className="album-name">
               <PermitMark kind="name" />
@@ -421,7 +423,13 @@ export function ExpeditionPermit({
         >
           {!code && <PermitMark kind="city" />}
           <span>
-            {loading ? "正在连接…" : code ? "加入这场拓荒" : "创建新房间"}
+            {loading
+              ? "正在连接…"
+              : code
+                ? "加入这场拓荒"
+                : import.meta.env.MODE === "android"
+                  ? "创建本机对局"
+                  : "创建新房间"}
           </span>
           <span aria-hidden="true">{code ? "↗" : "⟶"}</span>
         </button>

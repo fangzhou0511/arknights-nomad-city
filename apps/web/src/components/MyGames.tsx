@@ -34,6 +34,8 @@ export function progress(game: OwnGame) {
 
 /** Every game this browser holds a seat in, the last one played first. */
 async function ownGames(): Promise<OwnGame[]> {
+  if (import.meta.env.MODE === "android")
+    return (await import("../android/local.ts")).games();
   const seats = savedRooms().map((id) => ({ id, token: readCredential(id) }));
   const games: OwnGame[] = [];
   for (let i = 0; i < seats.length; i += BATCH) {

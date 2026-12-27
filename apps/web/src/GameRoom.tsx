@@ -239,7 +239,9 @@ export default function GameRoom({
   // its numbers jump rather than change, so they do not flash a change.
   const timeline = review?.view ? `review:${review.view.log.length}` : "live";
   if (reviewing) net = { ...net, send: () => {} };
+  const offline = import.meta.env.MODE === "android";
   const canReview =
+    !offline &&
     !training &&
     !!live.game &&
     (live.game.phase === "finished" || !!live.ended);
@@ -995,7 +997,9 @@ export default function GameRoom({
                   ? "返回练习前页面"
                   : game && !overview
                     ? "返回房间大厅"
-                    : "返回联机大厅"
+                    : offline
+                      ? "返回本机大厅"
+                      : "返回联机大厅"
             }
           >
             ←{" "}
@@ -1010,17 +1014,21 @@ export default function GameRoom({
             </span>
           </button>
           <span className="eyebrow">
-            {room.isPublic ? "PUBLIC EXPEDITION" : "PRIVATE EXPEDITION"}
+            {offline
+              ? "LOCAL EXPEDITION"
+              : room.isPublic
+                ? "PUBLIC EXPEDITION"
+                : "PRIVATE EXPEDITION"}
           </span>
           {!bench && !training && <span className="room-code">{room.id}</span>}
-          {!training && (
+          {!training && (!offline || !game) && (
             <button
               className="subtle-button"
               onClick={() => {
                 setInvite(true);
               }}
             >
-              邀请朋友 ↗
+              {offline ? "安排人机 ↗" : "邀请朋友 ↗"}
             </button>
           )}
           {training && (
@@ -1146,7 +1154,7 @@ export default function GameRoom({
           onResume={onResume}
           onLeave={!training ? onLeave : undefined}
           onSettings={
-            !training
+            !offline && !training
               ? (isPublic, targetPlayers) =>
                   net.send("lobby-settings", { isPublic, targetPlayers })
               : undefined
@@ -1259,7 +1267,7 @@ export default function GameRoom({
             }
           >
             {training}
-            {!training && (
+            {!training && !offline && (
               <RoomChat
                 key={live.id}
                 net={net}
@@ -2276,7 +2284,7 @@ export default function GameRoom({
       {invite && (
         <Modal
           className="invitation-window"
-          title="邀请朋友加入"
+          title={offline ? "人机同行" : "邀请朋友加入"}
           onClose={() => setInvite(false)}
         >
           <InvitationPass

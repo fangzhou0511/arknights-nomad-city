@@ -3,7 +3,8 @@ import { gameAudio } from "../audio.ts";
 import { displaySnapshot, enterGameFullscreen } from "../display-mode.ts";
 export const FULLSCREEN_PROMPT_KEY = "nomad:fullscreen-prompt:1";
 export function shouldOfferFullscreen() {
-  if (displaySnapshot().fullscreen) return false;
+  if (import.meta.env.MODE === "android" || displaySnapshot().fullscreen)
+    return false;
   try {
     return !sessionStorage.getItem(FULLSCREEN_PROMPT_KEY);
   } catch {

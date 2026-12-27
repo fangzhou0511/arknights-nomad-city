@@ -143,7 +143,9 @@ export function ExpeditionEntry({
       </section>
       <section
         className="home-scene home-lobby"
-        aria-label="联机大厅"
+        aria-label={
+          import.meta.env.MODE === "android" ? "本机大厅" : "联机大厅"
+        }
         inert={scene !== "lobby" || busy}
         aria-hidden={scene !== "lobby"}
         data-motion={motion("lobby")}

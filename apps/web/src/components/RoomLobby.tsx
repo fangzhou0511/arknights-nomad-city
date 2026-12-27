@@ -113,6 +113,7 @@ export function RoomLobby({
   onLeave?: () => Promise<void>;
 }) {
   const { phone } = useDisplayMode();
+  const offline = import.meta.env.MODE === "android";
   const mine = room.seats.find((s) => s.id === room.me);
   const isHost = room.me === room.hostId;
   const readyCount = room.seats.filter(
@@ -144,7 +145,9 @@ export function RoomLobby({
           : room.targetPlayers && room.seats.length < room.targetPlayers
             ? `本桌 ${room.targetPlayers} 人局，等待其余企业家入座`
             : room.seats.length < 2
-              ? "邀请朋友或添加人机，即可准备出发"
+              ? offline
+                ? "添加人机后即可准备出发"
+                : "邀请朋友或添加人机，即可准备出发"
               : !open.includes(room.seats.length)
                 ? seatTrouble(room.seats.length, room.fanCards)!
                 : !allReady
@@ -278,13 +281,19 @@ export function RoomLobby({
                   <button
                     className="assembly-open-seat"
                     onClick={onInvite}
-                    aria-label={`邀请朋友入座 ${i + 1}`}
+                    aria-label={
+                      offline
+                        ? `安排人机入座 ${i + 1}`
+                        : `邀请朋友入座 ${i + 1}`
+                    }
                   >
                     <span className="empty-seat-crosshair" aria-hidden="true">
                       <img {...cityModel(i)} alt="" draggable={false} />
                     </span>
                     <strong>等待企业家</strong>
-                    <span>空席位 · 点击邀请</span>
+                    <span>
+                      {offline ? "空席位 · 添加人机" : "空席位 · 点击邀请"}
+                    </span>
                     <b aria-hidden="true">＋</b>
                   </button>
                 )}
@@ -467,18 +476,25 @@ export function RoomLobby({
               <dt>同行席位</dt>
               <dd>
                 {room.targetPlayers ?? seatWords(open)} 人 ·{" "}
-                {room.isPublic ? "公开招募" : "私人邀约"}
+                {offline ? "人机同行" : room.isPublic ? "公开招募" : "私人邀约"}
               </dd>
             </div>
           </dl>
           <div className="dossier-invitation">
-            <span>邀请房间码</span>
+            <span>{offline ? "本机对局" : "邀请房间码"}</span>
             <strong>{room.id}</strong>
-            <button className="secondary-button" onClick={onInvite}>
-              邀请朋友 <span aria-hidden="true">↗</span>
-            </button>
+            {(!offline || !room.game) && (
+              <button className="secondary-button" onClick={onInvite}>
+                {offline ? "安排人机" : "邀请朋友"}{" "}
+                <span aria-hidden="true">↗</span>
+              </button>
+            )}
             <small>
-              {room.game ? "仅限原席位返回" : "分享地址或房间码，即可入座"}
+              {offline
+                ? "本机自动保存对局进度"
+                : room.game
+                  ? "仅限原席位返回"
+                  : "分享地址或房间码，即可入座"}
             </small>
           </div>
         </PhonePages>

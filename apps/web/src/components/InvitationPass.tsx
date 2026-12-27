@@ -39,7 +39,10 @@ export function InvitationPass({
   onAddBot: (profile: BotProfile) => void;
   onRemoveBot: (id: string) => void;
 }) {
-  const [mode, setMode] = useState<"friends" | "bots">("friends");
+  const offline = import.meta.env.MODE === "android";
+  const [mode, setMode] = useState<"friends" | "bots">(
+    offline ? "bots" : "friends",
+  );
   const [profile, setProfile] = useState<BotProfile>({
     persona: "random",
     difficulty: "normal",
@@ -75,7 +78,7 @@ export function InvitationPass({
         <div className="invitation-pass-code">
           <img src={assetUrl("/assets/city-model-0.svg")} alt="" />
           <div>
-            <small>邀请房间码</small>
+            <small>{offline ? "本机对局" : "邀请房间码"}</small>
             <strong>{room.id}</strong>
             <span>
               {room.oripathy
@@ -111,7 +114,7 @@ export function InvitationPass({
         </div>
       </div>
       <div className="invitation-controls">
-        {canArrange && (
+        {!offline && canArrange && (
           <div
             className="invitation-mode-tabs"
             role="group"
@@ -130,7 +133,11 @@ export function InvitationPass({
         )}
         {arranging ? (
           <section className="invitation-bots" aria-label="安排人机同行者">
-            <p>人机可与朋友混合入座，自动行动，独立计分。</p>
+            <p>
+              {offline
+                ? "移除席位后，可重新选择人机风格与难度。"
+                : "人机可与朋友混合入座，自动行动，独立计分。"}
+            </p>
             <div className="invitation-bot-list">
               {bots.map((bot) => {
                 const index = room.seats.findIndex((s) => s.id === bot.id);

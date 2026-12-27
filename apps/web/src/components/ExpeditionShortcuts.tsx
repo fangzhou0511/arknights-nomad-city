@@ -16,17 +16,19 @@ export function ExpeditionShortcuts({
           <InkIcon name="sound" />
           声音
         </button>
-        <button
-          aria-label="拓荒信箱"
-          aria-haspopup="dialog"
-          onClick={(e) => {
-            e.currentTarget.focus();
-            setMailOpen(true);
-          }}
-        >
-          <InkIcon name="mail" />
-          信箱
-        </button>
+        {import.meta.env.MODE !== "android" && (
+          <button
+            aria-label="拓荒信箱"
+            aria-haspopup="dialog"
+            onClick={(e) => {
+              e.currentTarget.focus();
+              setMailOpen(true);
+            }}
+          >
+            <InkIcon name="mail" />
+            信箱
+          </button>
+        )}
         <button aria-label="规则速览" onClick={onRules}>
           <InkIcon name="rules" />
           规则
@@ -46,7 +48,9 @@ export function ExpeditionShortcuts({
           功能查询
         </button>
       </nav>
-      <FeedbackDesk open={mailOpen} onClose={() => setMailOpen(false)} />
+      {import.meta.env.MODE !== "android" && (
+        <FeedbackDesk open={mailOpen} onClose={() => setMailOpen(false)} />
+      )}
     </>
   );
 }

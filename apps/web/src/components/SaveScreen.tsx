@@ -137,7 +137,9 @@ export function SaveScreen({
                 ? `本局已由 ${room.ended.by} 结束。${host ? "可以读取任一存档继续。" : "房主可以读取存档继续。"}`
                 : full
                   ? `存档位已满（${SLOTS} 个），请先删除一个旧存档。`
-                  : "保存会把当前进度存入下一个空存档位，房内所有玩家都能看到。"}
+                  : import.meta.env.MODE === "android"
+                    ? "自动续玩会保留最新进度。点击保存可另外保留此刻的棋桌。"
+                    : "保存会把当前进度存入下一个空存档位，房内所有玩家都能看到。"}
         </p>
         <footer className="save-footer">
           <button
@@ -187,7 +189,9 @@ export function EndGamePrompt({
       <div className="seat-claim-body">
         <p>结束前要保存当前进度吗？</p>
         <p className="seat-claim-note">
-          结束后所有玩家都不能再行动；保存过的进度可以由房主读取继续。房里有其他玩家在线时，需要他们同意才会结束。
+          {import.meta.env.MODE === "android"
+            ? "结束后只能从手动存档继续。选择保存可保留当前进度。"
+            : "结束后所有玩家都不能再行动。房主可以读取存档继续。其他在线玩家需要同意结束本局。"}
         </p>
         <div className="seat-claim-actions">
           <button className="subtle-button" onClick={onClose}>

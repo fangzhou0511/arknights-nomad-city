@@ -39,3 +39,12 @@ __pycache__/
 /docs/acceptance.md
 /docs/cloud-server.md
 /docs/releases/v0.7.1.md
+
+# Native packages and local signing material
+*.apk
+*.aab
+*.idsig
+*.jks
+*.keystore
+*.p12
+*.pass

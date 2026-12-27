@@ -1,3 +1,4 @@
+import { windowsIcon } from "./native-icons.ts";
 import { createHash } from "node:crypto";
 import {
   cpSync,
@@ -72,6 +73,24 @@ for (const name of [
   "START-HERE.txt",
 ])
   cpSync(resolve(root, "deploy/windows", name), resolve(stage, name));
+const icon = resolve(stage, "NomadCity.ico");
+writeFileSync(icon, windowsIcon(resolve(root, "apps/web/public")));
+run(
+  resolve(
+    process.env.WINDIR ?? "C:/Windows",
+    "Microsoft.NET/Framework/v4.0.30319/csc.exe",
+  ),
+  [
+    "/nologo",
+    "/codepage:65001",
+    "/target:exe",
+    "/platform:anycpu",
+    "/optimize+",
+    "/win32icon:" + icon,
+    "/out:" + resolve(stage, "NomadCity.exe"),
+    resolve(root, "deploy/windows/NomadCity.cs"),
+  ],
+);
 const original = JSON.parse(
   readFileSync(resolve(root, "package.json"), "utf8"),
 );

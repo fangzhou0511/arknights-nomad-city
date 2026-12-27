@@ -101,7 +101,11 @@ export function GameLibrary({
               <b>{(tab ? finished : open).length}</b>
             </button>
           ))}
-          <small>只列出这个浏览器坐过的席位</small>
+          <small>
+            {import.meta.env.MODE === "android"
+              ? "对局自动保存在本机"
+              : "只列出这个浏览器坐过的席位"}
+          </small>
         </div>
         {!list.length && (
           <p className="library-empty">

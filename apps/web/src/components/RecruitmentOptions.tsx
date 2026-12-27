@@ -26,38 +26,42 @@ export function RecruitmentOptions({
   if (album)
     return (
       <div className="album-recruitment">
-        <div role="radiogroup" aria-label="招募方式">
-          {[true, false].map((open) => (
-            <label key={String(open)}>
-              <input
-                type="radio"
-                name="access"
-                aria-label={open ? "公开招募同行者" : "私人邀约"}
-                checked={isPublic === open}
-                disabled={disabled}
-                onChange={() => onPublic(open)}
-              />
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
-              >
-                <path
-                  d={
-                    open
-                      ? "M3 10L19 3v16L3 14zM6 15l2 6h4l-2-5M14 6v11M22 9v5"
-                      : "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v4"
-                  }
+        {import.meta.env.MODE === "android" ? (
+          <strong>本机对局 · 自动安排人机</strong>
+        ) : (
+          <div role="radiogroup" aria-label="招募方式">
+            {[true, false].map((open) => (
+              <label key={String(open)}>
+                <input
+                  type="radio"
+                  name="access"
+                  aria-label={open ? "公开招募同行者" : "私人邀约"}
+                  checked={isPublic === open}
+                  disabled={disabled}
+                  onChange={() => onPublic(open)}
                 />
-              </svg>
-              {open ? "公开招募" : "私人邀约"}
-            </label>
-          ))}
-        </div>
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                >
+                  <path
+                    d={
+                      open
+                        ? "M3 10L19 3v16L3 14zM6 15l2 6h4l-2-5M14 6v11M22 9v5"
+                        : "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v4"
+                    }
+                  />
+                </svg>
+                {open ? "公开招募" : "私人邀约"}
+              </label>
+            ))}
+          </div>
+        )}
         <div role="radiogroup" aria-label="本桌人数">
           <strong>本桌人数</strong>
           {[null, ...seats].map((n) => (

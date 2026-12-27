@@ -14,7 +14,7 @@ if (batch.status !== 0 || batch.error)
   throw new Error("Cannot read staged Git content");
 let offset = 0;
 const forbidden =
-  /(^|\/)(\.data|node_modules|backups|test-results|playwright-report|\.ssh)(\/|$)|(^|\/)\.env(?!\.example$)|\.(sqlite(?:-wal|-shm)?|db|pem|key|zip|7z|tar\.gz)$|^music\/|^apps\/web\/public\/(assets|audio\/(sfx|music|voices))\//i;
+  /(^|\/)(\.data|node_modules|backups|test-results|playwright-report|\.ssh)(\/|$)|(^|\/)\.env(?!\.example$)|\.(sqlite(?:-wal|-shm)?|db|pem|key|apk|aab|idsig|jks|keystore|p12|pass|zip|7z|tar\.gz)$|^music\/|^apps\/web\/public\/(assets|audio\/(sfx|music|voices))\//i;
 const internalNotes =
   /(^|\/)(?:agents?|claude|gemini)\.md$|(^|\/)(?:\.agents|\.codex|\.claude)(?:\/|$)|^docs\/(?:acceptance|cloud-server)\.md$|^docs\/releases\/v0\.7\.1\.md$/i;
 const secrets = [
