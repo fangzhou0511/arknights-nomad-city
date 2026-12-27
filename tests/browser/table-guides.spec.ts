@@ -1,6 +1,14 @@
-import { test, expect } from "./fixtures/test.ts";
+import { test, expect, type Page } from "./fixtures/test.ts";
 import { fixture } from "./fixtures/table.ts";
 import { ROLE_BY_ID } from "../../packages/rules/src/data.ts";
+
+// A restored connection can precede the lazy-loaded board. Negative assertions
+// are meaningful only once the local hand and controls have mounted.
+async function waitForTable(page: Page) {
+  await expect(page.locator(".table-area .fan-hand")).toBeAttached({
+    timeout: 20000,
+  });
+}
 
 test("主要行动后仍可发动角色时不催结束，自己的盖牌可预览，别人的保持隐藏", async ({
   page,
@@ -14,6 +22,7 @@ test("主要行动后仍可发动角色时不催结束，自己的盖牌可预�
     g.players[1].revealed = false;
     return g;
   });
+  await waitForTable(page);
   await expect(page.locator(".turn-guide, [data-end-only]")).toHaveCount(0);
   const badge = page.getByRole("button", { name: "查看本回合盖放的角色" });
   const tip = page.locator(".covered-role-tip");
@@ -59,6 +68,7 @@ test("仅剩结束本轮行动才给出一键提示，点击交棒后不再显�
     g.patterns = [];
     return g;
   });
+  await waitForTable(page);
   const end = page.getByRole("button", { name: "结束本轮行动", exact: true });
   await expect(end).toBeVisible();
   await expect(end).toBeInViewport({ ratio: 0.98 });
@@ -106,5 +116,6 @@ test("仅剩结束本轮行动才给出一键提示，点击交棒后不再显�
   await expect(page.locator("dialog.action-window[open]")).toHaveCount(0);
   await page.reload();
   await expect(page.locator(".connection")).toContainText("已连接");
+  await waitForTable(page);
   await expect(end).toHaveCount(0);
 });

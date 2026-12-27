@@ -109,4 +109,13 @@ test("盖放流形丙又额外盖放流形甲时，右下角一条不压住手�
   await strip.screenshot({
     path: info.outputPath("covered-flows.png"),
   });
+  const tip = strip.getByRole("tooltip");
+  for (const card of await strip.locator(".selected-role").all()) {
+    const name = await card.locator("strong").innerText();
+    await card.hover();
+    await expect(tip.locator("img")).toHaveAttribute("alt", name);
+    await expect(tip.locator("p")).toHaveCount(2);
+  }
+  await links.first().hover();
+  await expect(tip).toHaveCount(0);
 });
