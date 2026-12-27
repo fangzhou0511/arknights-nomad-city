@@ -39,7 +39,7 @@
   letter-spacing: 0.1em;
   text-shadow: 0 2px 6px #1e0d05;
 }
-.district-title svg {
+.district-title .district-sign {
   width: 1.5em;
 }
 :root .dusk-entry .lobby-story .lobby-return {

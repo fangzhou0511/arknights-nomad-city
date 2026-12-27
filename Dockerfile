@@ -6,7 +6,7 @@ RUN pnpm install --frozen-lockfile
 COPY tsconfig.json ./
 COPY apps ./apps
 COPY packages ./packages
-COPY tools/render-prime-piece.ts tools/render-president.ts tools/resource-pack.ts ./tools/
+COPY tools/render-app-icons.ts tools/render-prime-piece.ts tools/render-president.ts tools/resource-pack.ts ./tools/
 COPY assets/original-labs.json ./assets/original-labs.json
 COPY assets/board-layout.json ./assets/board-layout.json
 COPY assets/board-roads.json ./assets/board-roads.json

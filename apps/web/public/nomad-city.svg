@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254" width="1254" height="1254">
+  <title>游城拓荒 · 暮色启航</title>
+  <defs>
+    <radialGradient id="paper" cx=".5" cy=".5" r=".5">
+      <stop stop-color="#fff2da"/><stop offset="1" stop-color="#fae8ce"/>
+    </radialGradient>
+    <linearGradient id="ink" x2=".35" y2="1">
+      <stop stop-color="#261a14"/><stop offset=".52" stop-color="#392218"/>
+      <stop offset="1" stop-color="#241914"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#e84315"/><stop offset="1" stop-color="#ff9842"/>
+    </linearGradient>
+    <linearGradient id="ramp" x1=".2" y1="0" x2=".9" y2="1">
+      <stop stop-color="#ffa952"/><stop offset="1" stop-color="#d14b21"/>
+    </linearGradient>
+    <linearGradient id="sand" x1="0" y1=".45" x2=".7" y2=".65">
+      <stop stop-color="#392117"/><stop offset="1" stop-color="#c77b3e"/>
+    </linearGradient>
+    <g id="tread" fill="#bf7840">
+      <rect width="77" height="22" rx="10"/>
+      <path d="M5 11Q5 19 13 19H64Q72 19 72 11L66 16H12Z" fill="#573321"/>
+      <circle cx="9" cy="9" r="4" fill="#41241a"/><circle cx="68" cy="9" r="4" fill="#41241a"/>
+    </g>
+  </defs>
+  <rect width="1254" height="1254" fill="url(#paper)"/>
+  <g transform="translate(627 627) scale(.885) translate(-605 -624)" fill="url(#ink)">
+    <!-- The ear tips, bangs and an upward gaze form one continuous profile. -->
+    <path fill-rule="evenodd" d="M41 372C120 340 207 375 346 380C504 384 580 448 670 510Q711 491 755 482C683 417 634 374 616 259C598 146 623 68 550 13C683 100 799 251 824 346Q843 410 847 466Q956 448 1031 517C1137 573 1180 686 1152 752Q1164 706 1122 641Q1153 745 1050 819Q1088 726 986 590Q986 676 910 764C874 840 972 937 1016 945Q946 940 878 901Q932 1004 897 1076L1090 1139Q1043 1175 1022 1218C737 1229 534 1192 418 1235C524 1156 649 1178 736 1100Q693 1128 638 1131C800 1054 821 1000 840 955Q755 1090 576 1080Q689 1075 733 1045C542 1199 241 1100 170 1218C222 1111 323 1071 371 1034Q126 1085 107 1202C75 1093 231 1027 335 1011C212 992 53 1044 44 1114C23 989 317 953 533 1019C366 957 90 904 44 1018Q58 919 170 848L361 785L700 788Q764 800 790 623L735 680Q766 573 907 520Q796 557 731 665L712 674C531 583 111 683 88 844C122 637 311 542 431 525C221 509 210 379 41 372Z
+      M337 448Q415 466 448 487L372 490C494 529 522 508 623 533Q491 437 337 448Z
+      M644 166C687 257 728 302 748 326L724 276Q798 341 818 482C758 391 684 420 644 166Z"/>
+    <path d="M678 840Q769 629 746 799C805 673 796 582 907 520Q805 545 752 642L690 740Z" fill="#fff0d5"/>
+    <path d="M596 807L677 798L753 788Q742 756 792 622L731 678L694 660L676 644L565 716Z"/>
+    <path d="M1091 743C1100 784 1136 788 1155 794C1182 802 1153 826 1165 850Q1170 858 1160 876Q1166 890 1158 911C1150 937 1173 992 1130 996C1063 999 1037 982 997 1101L956 1088C986 998 1018 982 1081 986L1128 985C1158 981 1138 945 1148 910Q1156 889 1149 875Q1159 855 1155 852C1146 830 1165 810 1150 805Q1102 796 1084 759Z" fill="#2d1c14" stroke="#2d1c14" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M1116 889Q1134 873 1145 876Q1144 886 1116 889ZM968 663Q1004 642 1038 652L1042 661Q1002 654 968 663ZM927 746Q989 681 1036 701L1024 704L1043 720L1024 716Q1039 754 1035 766L1043 775Q1004 752 996 714Q970 727 952 744L972 760Z"/>
+    <path d="M1011 715L1020 734Q1010 725 1011 715Z" fill="#fff0d5"/>
+    <!-- A vermilion sun behind the gantry and the city's long centre wall. -->
+    <path d="M221 740A267 267 0 0 1 692 684L689 802L273 811L273 745Q253 737 221 740" fill="url(#sun)"/>
+    <path d="M45 1016Q127 853 285 814L723 792Q761 795 915 709C813 864 770 890 658 910C745 918 790 983 615 1017L389 1075L277 1118L203 1110Q354 1010 526 1007Q115 886 45 1016" fill="#301c14"/>
+    <path d="M44 1019C95 930 246 879 376 855L817 795C691 896 476 988 300 1054C190 1095 116 1118 106 1201C77 1113 178 1054 331 1010C181 992 56 1041 44 1114C19 991 259 938 485 995C314 931 102 921 44 1019" fill="#301c14"/>
+    <path d="M195 961L687 882Q844 928 796 998Q703 1066 481 1078L613 1014L548 1027Q386 987 195 961Z" fill="url(#sand)"/>
+    <path d="M405 1082Q651 1073 796 992Q672 998 593 996L463 1042Z" fill="#b37742"/>
+    <!-- A single white route links both spaces, then turns behind the city. -->
+    <path d="M105 1203C97 1109 230 1082 498 1007C362 965 98 923 43 1019C72 911 309 923 545 990C681 945 787 930 634 899Q669 899 684 903C849 928 637 1007 350 1097C205 1135 110 1159 105 1203Z" fill="#ffefd5"/>
+    <path d="M104 1202Q112 1136 319 1096C235 1147 149 1156 170 1217Q165 1154 374 1133L680 1089L482 1101L291 1108Q108 1147 104 1202Z"/>
+    <path d="M735 885Q831 838 914 709Q866 842 735 885" fill="#ffefd5"/>
+    <!-- Wedge ramp, the cargo deck and track units of the tabletop miniature. -->
+    <g stroke="#e79a55" stroke-width="8" stroke-linejoin="round" fill="#301c14">
+      <path d="M266 819V719L300 728V789H310V689L299 681V670L345 684V658L372 653L596 714V699L713 647L721 651V660L716 665V695L727 701V739L741 744V791L773 806V840L753 855L303 925Z"/>
+      <path d="M316 683L345 699V794L316 794ZM372 654V779L478 779M597 720L744 766M597 739L698 759V800"/>
+      <path d="M608 708L714 655L711 704M605 729L704 661M711 700V719" fill="none"/>
+    </g>
+    <path d="M620 711L708 668L707 698L698 698V722H707V734L652 734L633 731Z" fill="#e99851"/>
+    <path stroke="#301c14" stroke-width="7" fill="none" d="M616 730L708 663L620 708L638 712L646 694L657 699L661 687L676 687L682 676M323 691L343 716L322 737L344 765L322 787"/>
+    <path d="M696 694H724V723H696Z M166 866V842H175V814H187V842H201V856L243 807V791H259V784H338V799L337 873Z"/>
+    <path d="M281 796L458 794L758 807L774 815L752 845L311 906Z" fill="#d78945"/>
+    <path d="M451 792L757 810L734 836L451 883ZM458 777L476 777V883H458" fill="#351e17"/>
+    <path d="M497 811L623 815V849L497 864ZM701 814L776 815L755 841L701 845Z" fill="#e89a51"/>
+    <path d="M478 788L776 810M479 879L755 845M635 815V846M649 815V846M663 815V845M677 815V844M691 815V843" stroke="#e9a861" stroke-width="7"/>
+    <g transform="matrix(1 -.17 0 1 365 915)">
+      <use href="#tread"/><use href="#tread" x="105" transform="scale(.9)"/>
+      <use href="#tread" x="225" transform="scale(.82)"/><use href="#tread" x="355" transform="scale(.73)"/>
+      <use href="#tread" x="493" transform="scale(.65)"/>
+    </g>
+    <path fill="#34190e" d="M65 949L264 792H453V886L263 941Z"/>
+    <path fill="url(#ramp)" d="M67 937L271 799L439 797L281 926Z"/>
+    <path fill="none" stroke="#5b2919" stroke-width="6" d="M137 933L329 798M212 929L386 798M230 826L405 823M181 859L366 854M127 895L320 890"/>
+    <path d="M71 937L270 799L436 797" stroke="#ffbb70" stroke-width="5" fill="none"/>
+    <!-- Printed compass space and a translucent influence cube. -->
+    <g stroke="#301c14" stroke-width="6" stroke-linejoin="round">
+      <path d="M240 1074L337 1035L424 1070V1094L326 1133L240 1097Z" fill="#321d14"/>
+      <path d="M240 1071L337 1032L424 1067L326 1110Z" fill="#ecb66f"/>
+      <path d="M543 991L623 951L700 986V1006L622 1041L543 1008Z" fill="#332018"/>
+      <path d="M543 989L623 951L700 985L622 1020Z" fill="#efb268"/>
+    </g>
+    <path d="M270 1072L319 1065L347 1044L343 1064L395 1073L343 1080L314 1100L319 1080Z"/>
+    <path d="M274 1072H336L343 1051L334 1070L384 1073H328L316 1096L326 1074Z" fill="#ffeed0"/>
+    <g stroke="#ff9551" stroke-width="4" stroke-linejoin="round">
+      <path d="M587 950L622 936L658 950L623 968Z" fill="#d54316"/>
+      <path d="M587 950L623 968V1007L587 991Z" fill="#f3561d"/>
+      <path d="M623 968L658 950V989L623 1007Z" fill="#a3280d"/>
+    </g>
+    <!-- Broken, dry edges kept short so the silhouette survives reduction. -->
+    <path d="M55 374Q115 366 199 424Q107 374 55 374ZM99 384L168 417L207 438ZM566 36Q600 61 606 108Q595 72 566 36ZM89 851Q107 753 172 704Q106 785 89 851ZM44 1117Q56 1038 164 1018Q56 1051 44 1117ZM110 1203Q114 1156 214 1121Q106 1171 110 1203ZM425 1232Q484 1196 587 1213Q477 1206 425 1232Z"/>
+  </g>
+</svg>

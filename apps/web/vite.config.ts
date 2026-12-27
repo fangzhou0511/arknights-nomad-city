@@ -2,6 +2,7 @@ import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
+import { appIcons } from "../../tools/render-app-icons.ts";
 import { primePieceAsset } from "../../tools/render-prime-piece.ts";
 import { presidentPieceAsset } from "../../tools/render-president.ts";
 import { resourcePackPlugin } from "../../tools/resource-pack.ts";
@@ -31,6 +32,7 @@ export default defineConfig(({ mode }) => {
     root: fileURLToPath(new URL(".", import.meta.url)),
     plugins: [
       react(),
+      appIcons(),
       primePieceAsset(),
       presidentPieceAsset(),
       resourcePackPlugin(downloads),

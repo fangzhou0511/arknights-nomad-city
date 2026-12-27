@@ -54,7 +54,7 @@
   font: inherit;
   color: inherit;
 }
-:root .app-shell .dusk-entry .is-album .album-name #nickname {
+:root .app-shell .dusk-entry :where(.is-album) .album-name #nickname {
   margin: 0;
   min-width: 0;
   flex: 1;

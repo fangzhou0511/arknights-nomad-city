@@ -31,6 +31,7 @@ const paths = [
   "deploy",
   "tools/backup.ts",
   "tools/package-deploy.ts",
+  "tools/render-app-icons.ts",
   "tools/render-prime-piece.ts",
   "tools/render-president.ts",
   "tools/resource-pack.ts",

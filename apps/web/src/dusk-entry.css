@@ -264,8 +264,11 @@ body:has(dialog[open]) .dusk-cover * {
 .district-sign {
   width: clamp(44px, 4.2vw, 88px);
   display: block;
-  filter: drop-shadow(0 3px 5px #1b0d08a0);
-  color: var(--dusk-cream);
+  height: auto;
+  border-radius: 20%;
+  outline: 1px solid #e1af67;
+  outline-offset: -1px;
+  box-shadow: 0 2px 7px #28160dc0;
 }
 .dusk-district:hover {
   filter: brightness(1.2);

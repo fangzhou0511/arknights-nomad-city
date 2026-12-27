@@ -1,6 +1,6 @@
 {
   "name": "nomad-city-friends",
-  "version": "0.39.0",
+  "version": "0.39.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -49,6 +49,7 @@
   "devDependencies": {
     "@noble/hashes": "2.0.1",
     "@playwright/test": "^1.56.1",
+    "@resvg/resvg-js": "2.6.2",
     "@types/node": "^24.10.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",

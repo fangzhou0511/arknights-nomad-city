@@ -1,1 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="6" fill="#171b1c"/><path d="M32 7 54 19v26L32 57 10 45V19Z" fill="none" stroke="#dab66d" stroke-width="3"/><path d="M20 40V27h8v13m8 0V20h8v20" stroke="#dab66d" stroke-width="4"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>游城拓荒</title>
+  <rect width="64" height="64" rx="12" fill="#ffedcd"/>
+  <!-- Optical reduction for tabs. Keep the sun, ramp, branch and influence cube. -->
+  <g fill="#2b1913">
+    <path fill-rule="evenodd" d="M3 18Q19 16 34 25L38 24C28 17 33 9 27 2Q40 9 43 23Q55 22 60 36L57 34Q59 37 54 41Q54 36 51 30Q49 37 46 39Q44 44 52 48L45 46Q48 51 46 54L56 57L52 61H23Q39 58 42 50C32 65 15 54 8 61Q11 55 22 52Q9 51 3 56Q5 46 17 37L5 42Q8 30 23 27Q13 26 3 18Z
+    M13 21L30 26Q24 22 13 21ZM33 9L40 22Q39 15 33 9Z"/>
+    <path d="M55 37Q56 39 59 40Q61 40 60 43L59.4 47Q60 51 57 51Q52 50 51 55.4L48 54.5Q49.5 48.5 55 49H57.5V42Q55 42 54 40ZM46 38Q51 34 53 37H52L53 40L49 37Z"/>
+    <path d="M11 42A13 13 0 1 1 37 39Z" fill="#ef4816"/>
+    <path d="M5 48L15 39H18V33L38 38L39 35L34 37L33 35L41 32V39H43L39 44L16 50Z"/>
+    <path d="M5 48L15 40H24L15 48Z" fill="#ff8a39"/>
+    <path d="M27 40H39L27 43ZM32 36L39 33L39 36L38 35L35 36L34 37Z" fill="#ffce7c"/>
+    <path d="M4 53Q9 45 25 50Q43 46 46 40Q44 48 31 52Q14 56 9 60Q12 56 21 52Q11 49 4 53Z" fill="#ffedcd"/>
+    <path d="M28 48L32 46L36 48V53L32 55L28 53Z" fill="#ed4516"/>
+    <path d="M28 48L32 50L36 48L32 46Z" fill="#ff8342"/>
+  </g>
+</svg>
