@@ -1,5 +1,6 @@
 import { createPortal } from "react-dom";
 import { assetUrl } from "./resource-media.ts";
+import "./table-guides.css";
 import presidentPiece from "virtual:president-piece";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -773,6 +774,20 @@ export default function GameRoom({
         (game.parallel ? parallelReady : activeId !== room.me)));
   /** While the rules still let this action go. */
   const onStepBack = !waiting && game?.undo ? stepBack : undefined;
+  // One round has two turns. Even after the main action, a role, declaration
+  // or other quick action can still be legal. Trust the entire server menu.
+  const lastAction =
+    !waiting &&
+    !training &&
+    !room.ended &&
+    !decision &&
+    game?.phase === "actions" &&
+    !game.parallel &&
+    game.actions.length === 1 &&
+    game.actions[0].command.type === "end"
+      ? game.actions[0]
+      : null;
+  const compactEnd = lastAction && (phone || narrowDesk || zoom !== 1);
   const choosingHand =
     decision?.playerId === room.me &&
     ["select-role", "trim", "o:cover-flow"].includes(decision.kind);
@@ -1482,6 +1497,27 @@ export default function GameRoom({
                 onFocus={setRegionFocus}
               />,
             )}
+            {lastAction && !compactEnd && (
+              <aside className="turn-guide" aria-label="本轮行动提示">
+                <div className="turn-guide-note" role="status">
+                  <strong>博士，</strong>
+                  本轮行动已完成！
+                </div>
+                <img
+                  src={assetUrl("/assets/turn-guide-amiya.png")}
+                  alt="阿米娅"
+                  draggable={false}
+                  onError={(e) => (e.currentTarget.hidden = true)}
+                />
+                <button
+                  disabled={net.busy || net.status !== "online"}
+                  onClick={() => submit(lastAction)}
+                >
+                  {lastAction.label}
+                  <span aria-hidden="true">»</span>
+                </button>
+              </aside>
+            )}
             {siteMenu && (
               <SiteActionMenu
                 game={game}
@@ -1572,6 +1608,7 @@ export default function GameRoom({
                 )}
                 {!training &&
                   game.phase !== "finished" &&
+                  !lastAction &&
                   !plannedCity &&
                   !plannedInfluence &&
                   !plannedPlacement &&
@@ -1777,20 +1814,35 @@ export default function GameRoom({
                     net.busy ||
                     net.status !== "online"
                   }
-                  onClick={openAction}
+                  onClick={compactEnd ? () => submit(lastAction) : openAction}
                   aria-label={
-                    decision?.kind === "event" ? "处理事件" : "进行行动"
+                    compactEnd
+                      ? lastAction.label
+                      : decision?.kind === "event"
+                        ? "处理事件"
+                        : "进行行动"
                   }
-                  aria-haspopup="dialog"
+                  aria-haspopup={compactEnd ? undefined : "dialog"}
+                  data-end-only={compactEnd || undefined}
                 >
                   <span className="dock-icon" aria-hidden="true">
-                    ⌖
+                    {compactEnd ? "✓" : "⌖"}
                   </span>
                   <strong>
-                    {decision?.kind === "event" ? "事件" : "行动"}
+                    {compactEnd
+                      ? "结束本轮"
+                      : decision?.kind === "event"
+                        ? "事件"
+                        : "行动"}
                   </strong>
                   <small>
-                    {waiting ? "等待朋友" : decision ? "继续选择" : "安排本轮"}
+                    {compactEnd
+                      ? "行动已完成"
+                      : waiting
+                        ? "等待朋友"
+                        : decision
+                          ? "继续选择"
+                          : "安排本轮"}
                   </small>
                 </button>
                 <button
@@ -2318,7 +2370,7 @@ function turnHint(game: PlayerView, canPlace: boolean) {
   const open = [main && "主要", special && "特殊", quick && "角色"].filter(
     (v): v is string => !!v,
   );
-  if (!open.length) return "本轮行动已做完：打开窗口结束本轮";
+  if (!open.length) return "打开窗口查看可用行动";
   const list =
     open.length > 1
       ? `${open.slice(0, -1).join("、")}或${open.at(-1)}`

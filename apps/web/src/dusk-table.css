@@ -173,6 +173,29 @@
   color: #e1be8a;
 }
 
+/* 行动栏和窄屏行动弹窗共用配件盘的中文手写体。 */
+:root .playing-table dialog.action-window {
+  --table-reading: var(--table-hand);
+  --dusk-heading: var(--table-hand);
+  --print-serif: var(--table-hand);
+  font-family: var(--table-hand);
+  font-variant-numeric: tabular-nums;
+}
+:root
+  .playing-table
+  dialog.action-window
+  :is(
+    .modal-heading,
+    .helm-screen,
+    .decision-title,
+    .action-section-title,
+    .action-button,
+    .action-explanation,
+    .commit-tray,
+    .commit-tray button
+  ) {
+  font-family: var(--table-hand);
+}
 /* A non-modal main-action sheet. Only the choice requiring a full spread
    (city, cards, events or payments) moves back to a central window. */
 :root .playing-table .game-layout dialog.action-window[data-docked][open] {

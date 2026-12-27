@@ -1,5 +1,7 @@
 /* 小签沿用配件盘的笔迹。数字和西文由系统字体排印。 */
-.playing-table {
+/* 换分浮层挂在 body 下，和棋桌共用一套字库。 */
+.playing-table,
+.resource-score-tip {
   --table-hand:
     "Nomad Resource Hand", system-ui, "PingFang SC", "Microsoft YaHei",
     sans-serif;

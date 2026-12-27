@@ -980,28 +980,6 @@
   border-bottom: 0;
   animation: scene-shutter-down 420ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
 }
-.scene-skip {
-  position: absolute;
-  right: 32px;
-  bottom: 28px;
-  border: 1px solid #95794c;
-  background: #32281de0;
-  padding: 10px 16px;
-  color: #ddc49c;
-  font-size: 11px;
-  z-index: 2;
-}
-.scene-skip span {
-  margin-left: 12px;
-  color: #a89065;
-  font:
-    10px Consolas,
-    monospace;
-}
-.scene-skip:focus-visible {
-  outline: 2px solid #f0ca7b;
-  outline-offset: 4px;
-}
 @keyframes scene-arrives {
   0% {
     opacity: 0;
@@ -1204,10 +1182,6 @@
   }
   .scene-arrival > h2 {
     font-size: 28px;
-  }
-  .scene-skip {
-    right: 20px;
-    bottom: 20px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

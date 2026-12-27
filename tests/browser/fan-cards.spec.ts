@@ -126,7 +126,8 @@ test("应用同人：各类分开挑选，选择显示在许可上并随房间�
   await expect(entry).toContainText("已选 12");
   // The entrepreneur switched on everything it needs; without the expert
   // rules it cannot be used, so it leaves the selection again.
-  await expect(page.getByLabel("创建房间时启用企业扩展")).toBeChecked();
+  // The permit selects one edition. Infected already includes Enterprise.
+  await expect(page.getByLabel("创建房间时启用企业扩展")).not.toBeChecked();
   await expect(page.getByLabel("创建房间时启用感染者扩展")).toBeChecked();
   const expert = page.locator(".permit-expert input");
   await expect(expert).toBeChecked();
@@ -137,15 +138,20 @@ test("应用同人：各类分开挑选，选择显示在许可上并随房间�
   await page.getByLabel("企业家昵称").fill("同人建房验收");
   await clickRoomButton(page, "创建新房间");
   await expect(page.locator(".dossier-fan")).toContainText("霍尔海雅");
-  const skip = page.getByRole("button", { name: /跳过动画/ });
-  await expect(skip).toHaveCount(0, { timeout: 12000 });
+  await expect(page.locator("dialog.scene-room")).toHaveCount(0, {
+    timeout: 12000,
+  });
   const details = page.getByRole("button", { name: /拓荒档案/ });
   if (await details.isVisible()) await details.click();
   await page.locator(".dossier-fan").scrollIntoViewIfNeeded();
   await shot("room");
   const store = new RoomStore(process.env.E2E_DATABASE_PATH!);
   try {
-    const { fanCards } = store.get(page.url().split("/").at(-1)!)!;
+    const { fanCards, expansion, oripathy } = store.get(
+      page.url().split("/").at(-1)!,
+    )!;
+    expect(expansion).toBe(true);
+    expect(oripathy).toBe(true);
     expect(fanCards).toHaveLength(11);
     expect(fanCards).not.toContain("entrepreneur-caster-agent");
     expect(fanCards).not.toContain("role-191");

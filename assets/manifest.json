@@ -5274,5 +5274,18 @@
     "sha256": "28e857eb5f152097adefd0e8e65df73e74b374b99f8778bfd7ad75200d31c1b7",
     "processing": "完整牌面；不放大原图，最大 1200×2200；Pillow WebP quality=92 method=6；保留原件。",
     "usage": "明日方舟相关美术权利归原权利人；沿用本项目非商业使用边界，运行素材不提交公开 Git。"
+  },
+  {
+    "id": "turn-guide-amiya.png",
+    "path": "apps/web/public/assets/turn-guide-amiya.png",
+    "bytes": 15206,
+    "size": [131, 141],
+    "sourceKind": "用户提供的阿米娅提示图",
+    "sourceUrl": "local:turn-guide-amiya.png",
+    "sourceFile": ".data/sources/turn-guide-amiya.png",
+    "sourceSha256": "5a037d6eb2875686005fe73ceb743c2b3a3d2f8fd5a6ace6d0fa6ea8786a8c60",
+    "sha256": "5a037d6eb2875686005fe73ceb743c2b3a3d2f8fd5a6ace6d0fa6ea8786a8c60",
+    "processing": "保留原图，由棋桌样式裁出轮廓。",
+    "usage": "明日方舟相关美术权利归原权利人；运行素材不提交公开 Git。"
   }
 ]

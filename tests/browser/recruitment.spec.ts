@@ -117,10 +117,13 @@ for (const viaMatch of [false, true])
     await page.goto("/");
     await openHomeLobby(page);
     await page.getByLabel("企业家昵称").fill("大厅招募房主");
-    await page.getByLabel("公开招募同行者").check();
+    await expect(page.getByLabel("公开招募同行者")).toBeChecked();
     await page.getByLabel("本桌人数").selectOption("3");
     await page.getByRole("button", { name: "创建新房间" }).click();
     await expect(page.locator(".connection")).toContainText("已连接");
+    await expect(page.locator(".room-toolbar .eyebrow")).toHaveText(
+      "PUBLIC EXPEDITION",
+    );
     const address = page.url();
     const friendContext = await browser.newContext({
       viewport: info.project.use.viewport,

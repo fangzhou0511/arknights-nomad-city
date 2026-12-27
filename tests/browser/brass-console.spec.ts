@@ -10,6 +10,20 @@ test("驾驶舱保留四人桌选项、选中反馈和键盘取消，窄屏不�
   const panel = page.getByRole("dialog", { name: "行动安排", exact: true });
   await expect(panel).toHaveAttribute("data-docked", "true");
   await expect(panel.locator(".helm-screen")).toBeVisible();
+  for (const selector of [
+    ".modal-heading h2",
+    ".helm-cycle",
+    ".helm-location",
+    ".action-section-title",
+    ".action-button",
+    ".commit-tray strong",
+    ".commit-tray button",
+  ]) {
+    await expect(panel.locator(selector).first()).toHaveCSS(
+      "font-family",
+      /Nomad Resource Hand/,
+    );
+  }
   expect(await panel.evaluate((el) => el.matches(":modal"))).toBe(false);
   await expect(page.locator(".board-surface")).toBeVisible();
   await expect(panel.locator(".helm-location")).toContainText("A-01");

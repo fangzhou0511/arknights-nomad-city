@@ -300,7 +300,8 @@ test("加入与开局过场跟随服务器确认，按钮有点击反馈，刷�
     await friend.getByLabel("企业家昵称").fill("一起出发的朋友");
     await clickRoomButton(friend, "加入这场拓荒");
     await expect(friend.locator("dialog.scene-room")).toBeVisible();
-    await friend.getByRole("button", { name: "跳过动画" }).press("Enter");
+    await expect(friend.getByText("跳过动画")).toHaveCount(0);
+    await friend.keyboard.press("Escape");
     await friend.getByRole("button", { name: "准备出发" }).click();
     await expect(
       friend.getByRole("button", { name: "取消准备" }),
@@ -312,7 +313,7 @@ test("加入与开局过场跟随服务器确认，按钮有点击反馈，刷�
       expect(page.locator("dialog.scene-game")).toBeVisible(),
       expect(friend.locator("dialog.scene-game")).toBeVisible(),
     ]);
-    await page.getByRole("button", { name: "跳过动画" }).press("Enter");
+    await expect(page.getByText("跳过动画")).toHaveCount(0);
     await expect(page.locator("dialog.scene-game")).toHaveCount(0);
     await expect(
       page.getByRole("group", { name: "第 105 号拓荒区棋盘" }),

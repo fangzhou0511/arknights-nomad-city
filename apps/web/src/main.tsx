@@ -152,7 +152,7 @@ function App() {
     setExpert(mode.expert);
     setFanCards((ids) => fanAllowed(ids, mode));
   }
-  const [isPublic, setPublic] = useState(false);
+  const [isPublic, setPublic] = useState(true);
   const [targetPlayers, setPlayers] = useState<PlayerCount>(null);
   // Leaving a scenario for six behind leaves its number of players as well.
   useEffect(() => {

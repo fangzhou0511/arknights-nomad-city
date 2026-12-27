@@ -55,6 +55,7 @@ for (const name of [
   "role-back-rhodes.webp",
   "official-arknights-logo.webp",
   "official-nomad-logo.webp",
+  "turn-guide-amiya.png",
   "table-resource-rock.webp",
   "table-resource-ore.webp",
   "table-resource-iron.webp",

@@ -65,9 +65,6 @@ export function PracticeCurtain({
         </div>
         <span className="practice-cut-corner" aria-hidden="true" />
       </div>
-      <button className="scene-skip" onClick={onDone}>
-        跳过动画 <span>Esc</span>
-      </button>
     </dialog>
   );
 }

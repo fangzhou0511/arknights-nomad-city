@@ -143,9 +143,6 @@ function SceneCurtain({ scene, onDone }: { scene: Scene; onDone: () => void }) {
           <i />
         </div>
       </div>
-      <button className="scene-skip" onClick={onDone}>
-        跳过动画 <span>Esc</span>
-      </button>
     </dialog>
   );
 }

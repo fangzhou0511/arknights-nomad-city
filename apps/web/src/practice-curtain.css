@@ -242,11 +242,6 @@
     font-size: 11px;
     padding: 6px 8px;
   }
-  .practice-curtain .scene-skip {
-    right: 24px;
-    bottom: max(24px, env(safe-area-inset-bottom));
-    min-height: 44px;
-  }
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .practice-cut-rails {
@@ -287,12 +282,6 @@
   .practice-cut-route {
     margin-top: 8px;
     padding-top: 8px;
-  }
-  .practice-curtain .scene-skip {
-    right: 16px;
-    bottom: 8px;
-    padding: 8px;
-    min-height: 36px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

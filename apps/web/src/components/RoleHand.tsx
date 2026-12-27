@@ -87,6 +87,30 @@ export function RoleHand({
   const hand = useRef<HTMLElement>(null);
   // The card the mouse points at, judged on the fan at rest (see aimAt).
   const [aim, setAim] = useState<number | null>(null);
+  const [peek, setPeek] = useState<string | null>(null);
+  // Never resolve a card from another seat or keep a previous turn in view.
+  const preview =
+    !touch && peek && (me.selected === peek || me.coveredFlows?.includes(peek))
+      ? ROLE_BY_ID[peek]
+      : null;
+  const previewSkills = preview && ROLE_SKILL_NAMES[preview.id];
+  const peekHandlers = (id: string) => ({
+    onPointerEnter: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (e.pointerType === "mouse") setPeek(id);
+    },
+    onPointerLeave: () => setPeek(null),
+    onFocus: (e: React.FocusEvent<HTMLButtonElement>) => {
+      if (e.currentTarget.matches(":focus-visible")) setPeek(id);
+    },
+    onBlur: () => setPeek(null),
+    onKeyDown: (e: React.KeyboardEvent<HTMLButtonElement>) => {
+      if (e.key === "Escape" && peek) {
+        e.stopPropagation();
+        setPeek(null);
+      }
+    },
+    "aria-describedby": preview?.id === id ? "covered-role-tip" : undefined,
+  });
   const touchedCard = useRef<HTMLButtonElement | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancelFold = () => {
@@ -173,6 +197,7 @@ export function RoleHand({
     return aim + Math.sign(top - aim);
   };
   const detail = (id: string) => {
+    setPeek(null);
     const card = ROLE_BY_ID[id];
     onDetail({
       related: fanRoleDetails(id)?.map((k) => ({
@@ -524,6 +549,7 @@ export function RoleHand({
             // beside it: its face, in the Flow colour.
             <button
               className={`selected-role ${selectedFlow ? "covered-flow" : ""}`}
+              {...peekHandlers(me.selected)}
               onClick={() => detail(me.selected!)}
               aria-label="查看本回合盖放的角色"
             >
@@ -555,6 +581,7 @@ export function RoleHand({
               <button
                 key={id}
                 className="selected-role covered-flow"
+                {...peekHandlers(id)}
                 data-short={
                   back?.short(ROLE_BY_ID[id].name) ??
                   ROLE_BY_ID[id].name.slice(-1)
@@ -571,6 +598,22 @@ export function RoleHand({
               </button>
             );
           })}
+          {preview && (
+            <div
+              className="covered-role-tip"
+              role="tooltip"
+              id="covered-role-tip"
+            >
+              <CardFace src={preview.image} title={preview.name} />
+              <div>
+                <strong>{preview.name}</strong>
+                <b>策略{previewSkills?.[0] && " · " + previewSkills[0]}</b>
+                <p>{preview.strategy}</p>
+                <b>计谋{previewSkills?.[1] && " · " + previewSkills[1]}</b>
+                <p>{preview.tactic}</p>
+              </div>
+            </div>
+          )}
           {(roleLink || flowLink) && (
             // Stacked, so a second covered Flow does not push the row into
             // the hand.

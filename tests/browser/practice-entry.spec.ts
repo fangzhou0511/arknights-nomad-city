@@ -39,7 +39,8 @@ test("首页按需加载棋桌和指南，快速跳过时等演习脚本就绪�
   });
   try {
     await start.click();
-    await page.getByRole("button", { name: "跳过动画" }).click();
+    await expect(page.getByRole("dialog", { name: "实操推演" })).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "实操推演" })).toHaveCount(0);
     await expect(page.locator(".practice-guide-heading")).toHaveCount(0);
   } finally {
@@ -120,9 +121,8 @@ test("主视觉票签可触达，进入与退出实操播放独立过场并保�
   );
   expect(await page.evaluate(() => history.length)).toBe(historyBefore + 1);
   await page.locator(".brand").evaluate((el: HTMLButtonElement) => el.focus());
-  await expect(
-    entering.getByRole("button", { name: "跳过动画" }),
-  ).toBeFocused();
+  await expect(entering.getByText("跳过动画")).toHaveCount(0);
+  await expect(entering).toBeFocused();
   await page.keyboard.press("Escape");
   await page.clock.runFor(20);
   await expect(entering).toHaveCount(0);
@@ -178,7 +178,7 @@ test("实操刷新不重播，浏览器返回和标识退出经过收卷，减�
   await expect(
     page.getByRole("dialog", { name: "演习收卷", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "跳过动画" }).click();
+  await expect(page.getByText("跳过动画")).toHaveCount(0);
   await expect(page.locator(".practice-curtain")).toHaveCount(0);
   await expect(page).not.toHaveURL(/#practice$/);
   await expect(page.locator(".departure-stage")).not.toHaveClass(/is-arriving/);

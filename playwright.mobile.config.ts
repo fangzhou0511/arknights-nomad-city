@@ -35,6 +35,7 @@ export default defineConfig({
     "permit-scroll.spec.ts",
     "music.spec.ts",
     "quick-actions.spec.ts",
+    "table-guides.spec.ts",
     "red-zone.spec.ts",
   ],
   projects: [

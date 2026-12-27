@@ -22,6 +22,19 @@ test("悬停资源储备显示终局换分规则、各资源现得分数与下�
   await expect(tip).toHaveCount(0);
   await tray.hover();
   await expect(tip).toBeVisible();
+  for (const selector of [
+    "strong",
+    "p",
+    "thead th",
+    "tbody th",
+    "tbody td",
+    ".resource-score-total b",
+  ]) {
+    await expect(tip.locator(selector).first()).toHaveCSS(
+      "font-family",
+      /Nomad Resource Hand/,
+    );
+  }
   await expect(tip).toContainText("源岩每 9 个计 1 分");
   const row = (resource: string) =>
     tip.locator(`tr[data-resource=${resource}]`);
