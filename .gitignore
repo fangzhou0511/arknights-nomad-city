@@ -39,3 +39,9 @@ __pycache__/
 /docs/acceptance.md
 /docs/cloud-server.md
 /docs/releases/v0.7.1.md
+
+# Windows local builds and private files
+*.exe
+*.dll
+*.nupkg
+*.pdb

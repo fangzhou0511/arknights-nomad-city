@@ -1,6 +1,6 @@
 {
   "name": "nomad-city-friends",
-  "version": "0.37.0",
+  "version": "0.38.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -33,6 +33,8 @@
     "backup": "node tools/backup.ts",
     "package:deploy": "node tools/package-deploy.ts",
     "package:windows": "node tools/package-windows.ts",
+    "package:windows:full": "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File deploy/windows/portable/build.ps1",
+    "package:windows:native": "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File deploy/windows/native/build.ps1",
     "resource-pack:export": "node tools/export-resource-pack.ts",
     "assets:catalog": "node tools/catalog.ts",
     "assets:check": "node tools/verify-assets.ts",
