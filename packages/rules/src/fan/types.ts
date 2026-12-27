@@ -388,6 +388,8 @@ export type FanModule = {
   zones?: Record<
     string,
     {
+      variable?: import("../mods/variables.ts").Variable;
+      start?: unknown;
       label?: string;
       note?: string;
       see?: "all" | "self";

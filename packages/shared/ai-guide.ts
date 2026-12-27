@@ -322,7 +322,21 @@ ${table(
 
 - 读：\`note('信件')\`，别人的 \`note('信件', p)\`。改：\`{"do":"note","name":"信件","to":"note('信件') + 1"}\`。每名玩家各有一份。
 - \`label\` 写了才显示在牌旁边；\`start\` 开始时是什么，可以是数、文字、\`[]\`；\`see\` 是 \`all\` 大家看得到或 \`self\` 只有自己；\`round\` 为 \`true\` 时每回合结束清空；\`markers\`、\`facilities\` 表示里面放的是玩家标记、设施，仍算玩家所有。
-- \`set\` 记的数只在这一段效果里有，效果做完就没了。`;
+- \`set\` 记的数只在这一段效果里有，效果做完就没了。
+
+## 自定义变量
+
+每张卡在自己的 \`zones\` 里声明变量，编号固定，显示名用 \`label\`。例如：
+
+\`\`\`json
+"zones": {
+ "research":{"label":"科研进度","start":0,"variable":{"type":"int","min":0,"max":30,"scope":"player","life":"game"}},
+ "used":{"label":"本阶段已发动","start":false,"see":"self","variable":{"type":"bool","scope":"player","life":"phase"}}
+}
+\`\`\`
+
+- 用 \`note('research') >= 3\` 比较。写入用 \`{"do":"variable","name":"research","op":"add","to":1,"when":"note('research') < 30"}\`。操作有 \`set\`、\`add\`、\`sub\`、\`reset\`，恢复初值省略 \`to\`。开关用 \`true\` 和 \`false\`，不能增减。越界会中止该效果。
+- \`scope\` 选 \`player\` 每人一份或 \`table\` 全桌公开共用。后者省略 \`who\`。\`life\` 选 \`game\` 整局、\`round\` 本回合或 \`phase\` 本阶段，进入和退出额外阶段也重置。私密变量只读写自己的，勿将其放进公开文字。`;
 
 const rules = `## 游戏里的词和数值
 

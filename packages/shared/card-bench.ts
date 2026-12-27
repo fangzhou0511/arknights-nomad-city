@@ -422,11 +422,16 @@ export function unseen(def: ModuleDef, report: Report): string[] {
  * One whole game, a slice at a time. Now and then a bot does something at
  * random, so that rarely chosen sides of the card are tried as well.
  */
+export type BenchProbe = {
+  run: (work: () => GameState, id?: string, command?: Command) => GameState;
+  dealt: (g: GameState) => void;
+};
 export function* playGame(
   def: ModuleDef,
   hash: string,
   setup: Setup,
   report: Report,
+  probe?: BenchProbe,
 ): Generator<void> {
   let roll = setup.seed * 7919 + 1;
   const random = () => (roll = (roll * 48271) % 2147483647) / 2147483647;
@@ -434,7 +439,10 @@ export function* playGame(
   let g: GameState;
   try {
     g = listening(
-      () => createBench(def, hash, { ...setup, round: 1 }),
+      () =>
+        probe
+          ? probe.run(() => createBench(def, hash, { ...setup, round: 1 }))
+          : createBench(def, hash, { ...setup, round: 1 }),
       report.troubles,
     );
   } catch (e) {
@@ -443,6 +451,7 @@ export function* playGame(
     );
     return;
   }
+  probe?.dealt(g);
   yield;
   const roles = (def.roles ?? []).map((r) => r.id);
   let dealt = 1;
@@ -490,6 +499,7 @@ export function* playGame(
         },
         def.expert ? 0 : g.round % g.players.length,
       );
+      probe?.dealt(g);
     }
     const id = legalSeat(g);
     if (!id) {
@@ -527,7 +537,13 @@ export function* playGame(
       if (label) open = { label, id, before: g };
       if (label) telling.push({ label, from: g.log.length });
       const before: GameState = g;
-      g = listening(() => applyCommand(g, id, command!), report.troubles);
+      g = listening(
+        () =>
+          probe
+            ? probe.run(() => applyCommand(g, id, command!), id, command!)
+            : applyCommand(g, id, command!),
+        report.troubles,
+      );
       for (const { label, from } of gained(before, g, def, hash)) {
         useIn(report, label).count++;
         telling.push({ label, from });

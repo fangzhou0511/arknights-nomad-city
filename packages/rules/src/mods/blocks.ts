@@ -16,6 +16,8 @@ import type {
   Step,
   TradeOffers,
 } from "../types.ts";
+import { holder, storedValue, valueError } from "./variables.ts";
+import { describeChange, tracing, idleOption } from "./trace.ts";
 import type { ModuleDef } from "./compile.ts";
 import {
   evaluate,
@@ -2347,6 +2349,80 @@ export const BLOCKS: Record<string, BlockDef> = {
       r.ctx.state.cause = { actor: r.env.id, text: r.text(b.text) };
     },
   },
+  variable: {
+    label: "改变变量",
+    group: "记录",
+    layer: 2,
+    say: "[who]的变量「[name]」[op] [to]",
+    fields: {
+      name: { type: "name", label: "哪个变量" },
+      op: {
+        type: "enum",
+        label: "操作",
+        options: [
+          ["set", "设为"],
+          ["add", "增加"],
+          ["sub", "减少"],
+          ["reset", "恢复初值"],
+        ],
+        start: "set",
+      },
+      to: {
+        type: "value",
+        label: "值或式子",
+        optional: true,
+        hint: "开关用 true 或 false。恢复初值时不用填。",
+      },
+      who,
+    },
+    run: (r, b) => {
+      const name = String(b.name),
+        z = r.env.zones[name],
+        v = z?.variable;
+      if (!v) throw new PackError("没有找到变量「" + name + "」");
+      const ids =
+        v.scope === "table" ? [r.ctx.id] : [...new Set(r.whom(b.who))];
+      const updates = ids.map((id) => {
+        const p = r.ctx.api.player(r.ctx.state, id);
+        const old = zoneValue(r.env, p, name);
+        const input =
+          b.op === "reset" ? z.start : r.val(b.to, { ...r.vars, old });
+        let value = input;
+        if (b.op === "add" || b.op === "sub") {
+          if (v.type !== "int" || !Number.isSafeInteger(input))
+            throw new PackError("增减变量需要整数");
+          value = b.op === "add" ? old + input : old - input;
+        }
+        const error = valueError(v, value);
+        if (error) throw new PackError("「" + name + "」" + error);
+        return { p: holder(r.ctx.state, p, v), old, value };
+      });
+      for (const { p, value } of updates)
+        ((p.fanState ??= {})[r.env.module] ??= {})[name] = storedValue(
+          r.ctx.state,
+          v,
+          value,
+        );
+      if (tracing())
+        describeChange(
+          (z.label || name) +
+            " · " +
+            (z.see === "self"
+              ? "私密变量"
+              : updates
+                  .map(
+                    ({ p, old, value }) =>
+                      (v.scope === "table" ? "全桌" : p.name) +
+                      " " +
+                      old +
+                      " → " +
+                      value,
+                  )
+                  .join("，") || "没有目标"),
+        );
+      return "yield";
+    },
+  },
   note: {
     label: "改自己定的记录",
     group: "记录",
@@ -2359,6 +2435,8 @@ export const BLOCKS: Record<string, BlockDef> = {
     },
     run: (r, b) => {
       const name = String(b.name);
+      if (r.env.zones[name]?.variable)
+        throw new PackError("请用「改变变量」修改变量");
       for (const id of r.whom(b.who)) {
         const p = r.ctx.api.player(r.ctx.state, id);
         const old = zoneValue(r.env, p, name);
@@ -3193,6 +3271,9 @@ export function ask(r: Run, b: Block): boolean {
     blank(b.kind) ? "conditional" : String(b.kind),
     !!b.secret,
   );
+  if (tracing())
+    for (const [i, item] of dealt.entries())
+      if (item.choice.idle) idleOption(options[i]);
   if (
     ["sell", "fan:buy", "fan:trade"].includes(b.kind) &&
     rest.some((f) => f.while)

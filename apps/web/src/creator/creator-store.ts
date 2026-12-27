@@ -46,3 +46,31 @@ export const box = {
   drop: (name: Name, key: string) =>
     run(name, "readwrite", (s) => s.delete(key)),
 };
+
+/** A restored history must not leave half its pictures or versions behind. */
+export async function addHistory(
+  versions: [string, unknown][],
+  media: Record<string, string>,
+) {
+  const db = await open();
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(["versions", "pictures"], "readwrite");
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error ?? Error("版本里的图片或音效有冲突"));
+    try {
+      const pictures = tx.objectStore("pictures");
+      for (const [ref, data] of Object.entries(media)) {
+        const old = pictures.get(ref);
+        old.onsuccess = () => {
+          if (old.result === undefined) pictures.add(data, ref);
+          else if (old.result !== data) tx.abort();
+        };
+      }
+      for (const [key, value] of versions)
+        tx.objectStore("versions").add(value, key);
+    } catch (e) {
+      tx.abort();
+      reject(e);
+    }
+  });
+}

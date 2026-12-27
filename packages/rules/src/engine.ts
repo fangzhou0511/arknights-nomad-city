@@ -1,3 +1,4 @@
+import { track, tag, actual } from "./mods/trace.ts";
 import {
   AWARD_TEXT,
   ORIPATHY_ENTERPRISE_TEXT,
@@ -2881,10 +2882,13 @@ function execute(s: GameState, step: Step) {
       return;
     }
     case "gain": {
+      const source = track(step);
+      const before = source ? { ...p.wallet } : undefined;
       const reward = data.reward as Reward;
       for (const r of RESOURCES)
         if (r !== "score") p.wallet[r] += reward[r] ?? 0;
       changeScore(s, p, reward.score ?? 0);
+      if (source && before) actual(source, before, p.wallet);
       const shown = scoreOverride(s, p) ? { ...reward, score: 0 } : reward;
       if (shown === reward || Object.values(shown).some(Boolean))
         log(s, id, "获得 " + moneyText(shown));
@@ -2930,10 +2934,15 @@ function execute(s: GameState, step: Step) {
         );
         return;
       }
-      prepend(s, [task("pay-plain", id, { cost })]);
+      const payment = task("pay-plain", id, { cost });
+      const origin = track(step);
+      if (origin) tag(payment, origin);
+      prepend(s, [payment]);
       return;
     }
     case "pay-plain": {
+      const source = track(step);
+      const before = source ? { ...p.wallet } : undefined;
       const cost = data.cost as Reward;
       ensure(
         RESOURCES.every((r) => r === "score" || p.wallet[r] >= (cost[r] ?? 0)),
@@ -2941,6 +2950,7 @@ function execute(s: GameState, step: Step) {
       );
       for (const r of RESOURCES) if (r !== "score") p.wallet[r] -= cost[r] ?? 0;
       changeScore(s, p, -(cost.score ?? 0));
+      if (source && before) actual(source, before, p.wallet);
       const shown = scoreOverride(s, p) ? { ...cost, score: 0 } : cost;
       if (Object.values(shown).some(Boolean))
         log(s, id, "支付 " + moneyText(shown));
@@ -7020,7 +7030,7 @@ export function projectView(
       selected: p.id === id || p.revealed ? p.selected : null,
       coveredFlows: p.id === id ? p.coveredFlows : [],
       ...fanExpert(p.oripathy?.entrepreneur)?.visibleState?.(p, id),
-      ...fanStateView(p, id),
+      ...fanStateView(p, id, s),
       coveredBacks: coveredBacks(p),
       oripathy: p.oripathy,
     })),

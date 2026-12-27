@@ -1,7 +1,7 @@
 /** Earlier states of a draft, to go back to. */
 import type { CardPack } from "../../../../packages/rules/src/mods/pack.ts";
 import type { SavedTest } from "./bench.ts";
-import { box } from "./creator-store.ts";
+import { addHistory, box } from "./creator-store.ts";
 
 export type Version = {
   draft: string;
@@ -15,8 +15,20 @@ export type Version = {
 };
 /** On the shelf, pictures and sounds are kept once for all versions. */
 type Stored = Omit<Version, "pack"> & { pack: CardPack };
+export type DraftHistory = {
+  versions: Omit<Stored, "draft">[];
+  media: Record<string, string>;
+};
 const AUTO = 25;
 const NAMED = 40;
+
+export function checkVersionCount(list: { auto?: boolean }[]) {
+  if (
+    list.filter((v) => v?.auto).length > AUTO ||
+    list.filter((v) => !v?.auto).length > NAMED
+  )
+    throw Error(`每份草稿最多保留 ${AUTO} 个自动版本、${NAMED} 个手记版本`);
+}
 
 /** A name for a long text by its contents, good enough to tell two apart. */
 export function mark(text: string) {
@@ -67,10 +79,15 @@ async function keep(
   };
   const before = await stored(draft);
   const last = before.at(-1);
-  if (last && JSON.stringify(last.pack) === JSON.stringify(small)) {
+  if (
+    last &&
+    JSON.stringify(last.pack) === JSON.stringify(small) &&
+    JSON.stringify(last.tests ?? []) === JSON.stringify(tests)
+  ) {
     // A wish to keep it still counts when the desk was quicker.
     if (auto || !last.auto) return false;
     await box.put("versions", key(draft, last.at), { ...last, name, auto });
+    await trim(draft);
     return true;
   }
   const have = new Set(await box.keys("pictures"));
@@ -88,6 +105,10 @@ async function keep(
     tests,
     pack: small,
   } satisfies Stored);
+  await trim(draft);
+  return true;
+}
+async function trim(draft: string) {
   const all = await stored(draft);
   const old = [
     ...all.filter((v) => v.auto).slice(0, -AUTO),
@@ -95,8 +116,28 @@ async function keep(
   ];
   for (const v of old) await box.drop("versions", key(draft, v.at));
   if (old.length) await sweep();
-  return true;
 }
+/** Local draft IDs must never be copied to a different shelf. */
+export const historyOf = (draft: string) =>
+  inLine(async (): Promise<DraftHistory> => {
+    const list = await stored(draft);
+    checkVersionCount(list);
+    const media: Record<string, string> = {};
+    for (const ref of new Set(list.flatMap(refs))) {
+      const data = await box.get<string>("pictures", ref);
+      if (typeof data !== "string" || mark(data) !== ref)
+        throw Error("历史版本缺少图片或音效，未备份。可先取消勾选历史版本");
+      media[ref] = data;
+    }
+    return { versions: list.map(({ draft: _, ...v }) => v), media };
+  });
+export const restoreHistory = (draft: string, history: DraftHistory) =>
+  inLine(() =>
+    addHistory(
+      history.versions.map((v) => [key(draft, v.at), { ...v, draft }]),
+      history.media,
+    ),
+  );
 /** Newest first, with their pictures back in place. */
 export const versionsOf = (draft: string) => inLine(() => read(draft));
 async function read(draft: string): Promise<Version[]> {
