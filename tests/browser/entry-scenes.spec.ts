@@ -233,6 +233,62 @@ test("首页入场与双向回弹切换完整播放，运动期间锁定表单�
   await expect(page.getByLabel("企业家昵称")).toHaveValue("回弹之后继续拓荒");
 });
 
+test("开场到全屏提示使用同一张标志图，慢加载不闪文字或改变外框", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  let requests = 0;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/assets/official-arknights-logo.webp", async (route) => {
+    requests++;
+    await held;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const emblem = page.locator(".boot-emblem");
+  const logo = emblem.locator("img");
+  const frame = await emblem.boundingBox();
+  expect(frame!.width).toBe(frame!.height * 2);
+  await expect(emblem.locator("span")).toHaveCount(0);
+  await expect(logo).toBeHidden();
+  await expect.poll(() => requests).toBe(1);
+  await expect(page.locator(".boot-intro")).toHaveCount(1);
+  release();
+  await expect(logo).toBeVisible();
+  const original = await logo.elementHandle();
+  await expect(page.getByRole("button", { name: "窗口进入" })).toBeFocused();
+  expect(await logo.evaluate((el, first) => el === first, original)).toBe(true);
+  expect(await emblem.boundingBox()).toEqual(frame);
+  expect(await logo.boundingBox()).toEqual(frame);
+  expect(requests).toBe(1);
+});
+
+test("标志加载失败才使用文字，重试成功恢复图片并保持原位置", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const url = "**/assets/official-arknights-logo.webp";
+  await page.route(url, (r) => r.abort());
+  await page.goto("/");
+  const emblem = page.locator(".boot-emblem");
+  await expect(emblem.locator("span")).toHaveText("明日方舟");
+  await expect(emblem.locator("img")).toBeHidden();
+  const frame = await emblem.boundingBox();
+  await page.unroute(url);
+  await page.getByRole("button", { name: /重试 1 项图片/ }).click();
+  await expect(page.getByRole("button", { name: "窗口进入" })).toBeFocused();
+  await expect(emblem.locator("span")).toHaveCount(0);
+  await expect(emblem.locator("img")).toBeVisible();
+  expect(await emblem.boundingBox()).toEqual(frame);
+  await expect(page.getByRole("progressbar")).toHaveAttribute(
+    "aria-valuenow",
+    "100",
+  );
+});
+
 test("图片失败可重试或直接进入，高清封面可回退旧宣传画，刷新不会重复全屏提示", async ({
   page,
 }) => {

@@ -12,7 +12,13 @@ import {
 } from "../resource-pack-store.ts";
 import { Modal } from "./Modal.tsx";
 
-export function ResourcePackGate({ onReady }: { onReady: () => void }) {
+export function ResourcePackGate({
+  onReady,
+  visible,
+}: {
+  onReady: () => void;
+  visible: boolean;
+}) {
   const [pack, setPack] = useState<ResourcePack>();
   const [status, setStatus] = useState("正在检查资源包…");
   const [notice, setNotice] = useState("");
@@ -54,8 +60,8 @@ export function ResourcePackGate({ onReady }: { onReady: () => void }) {
   }, [attempt, onReady]);
 
   useLayoutEffect(() => {
-    if (showActions) title.current?.focus();
-  }, [showActions]);
+    if (visible && showActions) title.current?.focus();
+  }, [visible, showActions]);
 
   function recheck() {
     setBusy(true);
@@ -79,6 +85,7 @@ export function ResourcePackGate({ onReady }: { onReady: () => void }) {
     }
   }
 
+  if (!visible) return null;
   if (!showActions)
     return (
       <p className="boot-pack-check" role="status">

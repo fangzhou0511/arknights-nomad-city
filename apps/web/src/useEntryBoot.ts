@@ -5,6 +5,7 @@ import { readCredential } from "./network.ts";
 import { roomCode } from "./transport.ts";
 import {
   decodeArtwork,
+  ENTRY_EMBLEM,
   entryArtwork,
   type ArtworkStatus,
 } from "./entry-loading.ts";
@@ -22,27 +23,30 @@ export function useEntryBoot() {
     const code = roomCode();
     const restoring = !!code && !!readCredential(code);
     return {
-      assets: entryArtwork(!!code, restoring),
+      invited: !!code,
       restoring,
       offerFullscreen: !restoring && shouldOfferFullscreen(),
     };
   });
-  const { assets, offerFullscreen } = route;
-  const [status, setStatus] = useState<Record<string, ArtworkStatus>>(() =>
-    Object.fromEntries(assets.map((src) => [src, "pending"])),
-  );
+  const { offerFullscreen } = route;
+  const [assets, setAssets] = useState<string[]>([]);
+  const [status, setStatus] = useState<Record<string, ArtworkStatus>>({});
   const stage = useRef<HTMLDivElement>(null);
+  const emblem = useRef<HTMLImageElement>(null);
   const loaded = useRef(new Set<string>());
   const [attempt, setAttempt] = useState(0);
   const [phase, setPhase] = useState<Phase>("intro");
-  const [packReady, setPackReady] = useState(false);
+  const packReady = assets.length > 0;
   const acceptPack = useCallback(() => {
-    setPackReady(true);
-    setPhase("loading");
-  }, []);
+    // Resolve optional files only once the installed pack has supplied its URLs.
+    const files = entryArtwork(route.invited, route.restoring);
+    setStatus(Object.fromEntries(files.map((src) => [src, "pending"])));
+    setAssets(files);
+  }, [route]);
   const failures = Object.values(status).filter((s) => s === "failed").length;
   const complete = Object.values(status).filter((s) => s === "loaded").length;
-  const pending = Object.values(status).some((s) => s === "pending");
+  const pending =
+    !packReady || Object.values(status).some((s) => s === "pending");
   const revealDuration = motionDuration(
     route.restoring ? ENTRY_MOTION.reduced : ENTRY_MOTION.reveal,
   );
@@ -58,6 +62,9 @@ export function useEntryBoot() {
     return () => clearTimeout(timer);
   }, [offerFullscreen]);
   useEffect(() => {
+    if (phase === "pack" && packReady) setPhase("loading");
+  }, [phase, packReady]);
+  useEffect(() => {
     if (!packReady) return;
     const controller = new AbortController();
     // Optional expansion artwork must not block the base game.
@@ -67,7 +74,10 @@ export function useEntryBoot() {
     });
     for (const src of assets) {
       if (loaded.current.has(src)) continue;
-      void decodeArtwork(src, controller.signal).then((ok) => {
+      // Decode the same element that stays on screen through the whole intro.
+      const image =
+        src === ENTRY_EMBLEM ? (emblem.current ?? undefined) : undefined;
+      void decodeArtwork(src, controller.signal, image).then((ok) => {
         if (controller.signal.aborted) return;
         if (ok) loaded.current.add(src);
         setStatus((value) => ({ ...value, [src]: ok ? "loaded" : "failed" }));
@@ -134,6 +144,8 @@ export function useEntryBoot() {
   }
   return {
     phase,
+    emblem,
+    emblemStatus: status[ENTRY_EMBLEM],
     packReady,
     acceptPack,
     failures,
@@ -142,7 +154,7 @@ export function useEntryBoot() {
     offerFullscreen,
     revealDuration,
     total: assets.length,
-    progress: Math.round((complete / assets.length) * 100),
+    progress: packReady ? Math.round((complete / assets.length) * 100) : 0,
     stage,
     fullIntro: offerFullscreen && phase === "intro",
     retry,

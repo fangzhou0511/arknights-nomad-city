@@ -126,7 +126,7 @@
   );
   animation: boot-track-scan 1200ms linear infinite;
 }
-.boot-settling .boot-emblem {
+.boot-settling .boot-registration-mark {
   animation: boot-ready-stamp var(--boot-settle-ms) ease-out both;
 }
 .boot-choice .boot-frame {
@@ -292,7 +292,7 @@
     transform: translateY(-2px) scale(1.015);
   }
   100% {
-    opacity: 0.85;
+    opacity: 0.8;
     transform: none;
     clip-path: inset(0);
   }
@@ -361,7 +361,7 @@
 }
 @keyframes boot-ready-stamp {
   0% {
-    transform: scale(1.015);
+    transform: scale(1);
   }
   55% {
     transform: scale(0.99);

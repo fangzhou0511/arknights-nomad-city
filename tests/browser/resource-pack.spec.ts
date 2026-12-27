@@ -124,6 +124,11 @@ test("资源包窗口可以选择外部下载来源并返回导入页面", async
   const originalPath = info.outputPath("original.zip");
   writeFileSync(originalPath, archive);
   await input.setInputFiles(originalPath);
+  await expect(page.locator(".boot-emblem img")).toHaveAttribute(
+    "src",
+    /^blob:/,
+  );
+  await expect(page.locator(".boot-emblem img")).toBeVisible();
   await page.getByRole("button", { name: "窗口进入" }).click();
   const founders = page.locator(".cover-camera .box-art").first();
   await expect(founders).toHaveAttribute("src", /^blob:/);

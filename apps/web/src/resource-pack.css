@@ -1,8 +1,3 @@
-.boot-emblem:not(:has(img)) > span {
-  display: block;
-  text-align: center;
-}
-
 .boot-pack-check {
   position: absolute;
   inset: auto 1rem 25%;

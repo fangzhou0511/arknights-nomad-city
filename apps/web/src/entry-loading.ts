@@ -2,11 +2,10 @@ import { COVER, POSTER } from "./components/DuskCover.tsx";
 import { assetUrl, optionalAssetUrl } from "./resource-media.ts";
 
 export type ArtworkStatus = "pending" | "loaded" | "failed";
+export const ENTRY_EMBLEM = "/assets/official-arknights-logo.webp";
+
 export function entryArtwork(invited: boolean, restoring: boolean): string[] {
-  const brand = [
-    "/assets/official-nomad-logo.webp",
-    "/assets/official-arknights-logo.webp",
-  ];
+  const brand = [ENTRY_EMBLEM, "/assets/official-nomad-logo.webp"];
   if (restoring) return brand;
   return [
     ...brand,
@@ -26,9 +25,9 @@ export function entryArtwork(invited: boolean, restoring: boolean): string[] {
 export function decodeArtwork(
   src: string,
   signal: AbortSignal,
+  img: HTMLImageElement = new Image(),
 ): Promise<boolean> {
   return new Promise((resolve) => {
-    const img = new Image();
     let settled = false;
     function finish(ok: boolean) {
       if (settled) return;
@@ -37,6 +36,8 @@ export function decodeArtwork(
       img.onload = null;
       img.onerror = null;
       signal.removeEventListener("abort", abort);
+      // WebKit can ignore assigning the same URL again after a failed request.
+      if (!ok) img.removeAttribute("src");
       resolve(ok);
     }
     const abort = () => finish(false);

@@ -4,7 +4,6 @@ import { useEntryBoot } from "../useEntryBoot.ts";
 import { ENTRY_MOTION } from "../entry-motion.ts";
 import { FullscreenWelcome } from "./FullscreenWelcome.tsx";
 import { ResourcePackGate } from "./ResourcePackGate.tsx";
-import { assetUrl } from "../resource-media.ts";
 import "../resource-pack.css";
 
 export function EntryBootstrap({
@@ -18,6 +17,8 @@ export function EntryBootstrap({
   const {
     phase,
     stage,
+    emblem,
+    emblemStatus,
     packReady,
     acceptPack,
     pending,
@@ -31,6 +32,7 @@ export function EntryBootstrap({
     retry,
     reveal,
   } = useEntryBoot();
+  const showCounts = packReady && phase !== "intro";
   return (
     <>
       {((phase === "revealing" && !defer) || phase === "ready") && (
@@ -80,32 +82,26 @@ export function EntryBootstrap({
               <i />
               <i />
             </div>
-            <span>明日方舟</span>
-            {packReady && (
-              <img
-                src={assetUrl("/assets/official-arknights-logo.webp")}
-                alt=""
-                width="420"
-                height="210"
-                onError={(event) => {
-                  event.currentTarget.hidden = true;
-                }}
-              />
-            )}
+            <img
+              ref={emblem}
+              alt=""
+              width="420"
+              height="210"
+              data-ready={emblemStatus === "loaded" || undefined}
+            />
+            {emblemStatus === "failed" && <span>明日方舟</span>}
           </div>
           {(phase === "intro" || packReady) && (
             <div className="boot-progress">
               <div
                 className="boot-track"
                 role="progressbar"
-                aria-label={packReady ? "首屏资源加载" : "开场动画"}
+                aria-label={showCounts ? "首屏资源加载" : "开场动画"}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={progress}
               >
-                <i
-                  style={{ width: phase === "intro" ? "100%" : `${progress}%` }}
-                />
+                <i style={{ width: `${progress}%` }} />
               </div>
               <div className="boot-progress-label">
                 <span>
@@ -117,10 +113,10 @@ export function EntryBootstrap({
                       : failures
                         ? "可以启程"
                         : "准备就绪"}{" "}
-                  {packReady && <b>{progress}%</b>}
+                  {showCounts && <b>{progress}%</b>}
                 </span>
                 <span>
-                  {packReady && `${complete} / ${total} · `}NOMAD CITY
+                  {showCounts && `${complete} / ${total} · `}NOMAD CITY
                 </span>
               </div>
               {failures > 0 && (
@@ -134,7 +130,9 @@ export function EntryBootstrap({
             <span>明日方舟 · 游城拓荒</span>
             <span>好友联机 / v{import.meta.env.VITE_APP_VERSION}</span>
           </footer>
-          {phase === "pack" && <ResourcePackGate onReady={acceptPack} />}
+          {!packReady && (
+            <ResourcePackGate visible={phase === "pack"} onReady={acceptPack} />
+          )}
           {phase === "choice" &&
             (offerFullscreen ? (
               <FullscreenWelcome
