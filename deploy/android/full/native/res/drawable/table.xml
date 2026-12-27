@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 开房通知的小图标：系统只认形状，不认颜色。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M12,2L21,7v10l-9,5l-9,-5V7zM12,4.3L5,8.2v7.6l7,3.9l7,-3.9V8.2zM12,8l4,2.3v3.4L12,16l-4,-2.3v-3.4z" />
+</vector>

@@ -11,6 +11,10 @@
 
 ## 安卓和其他客户端
 
+需要触控棋桌、创作工坊、存档迁移和局域网联机时，可[构建 Android 完整预览版](android-full.md)。
+
+如需直接在安卓设备上运行本地对局，可先[构建安卓离线预览版](android-offline.md)。下文的在线平台接入另需网络权限和配套资源。
+
 从同一发布提交和资源构建，执行 `pnpm client:manifest`。将生成的 `build.json`、`contents.json`、`platform.mjs` 随客户端打包。版本数据取自本机构建。应用启动时读取安装包内资源，联网时再取目标平台信息。不要把在线返回值写回本机构建清单。
 
 1. 用 `checkFiles(build, contents, read)` 对照实际资源。每次读取一个文件，`read(path)` 返回该文件的 Uint8Array。目录按构建顺序列出路径与 SHA-256，JSON 和 SVG 统一为 LF。资源更新后重新校验。

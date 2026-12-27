@@ -28,6 +28,22 @@ known_hosts*
 *.7z
 __pycache__/
 
+# Android local builds and private files
+*.apk
+*.aab
+*.apks
+*.jks
+*.keystore
+*.p12
+*.pass
+*.pfx
+*.dex
+*.idsig
+local.properties
+key.properties
+keystore.properties
+密码.txt
+
 # Local assistant instructions and maintainer-only records
 [Aa][Gg][Ee][Nn][Tt].[Mm][Dd]
 [Aa][Gg][Ee][Nn][Tt][Ss].[Mm][Dd]

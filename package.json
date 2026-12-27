@@ -1,6 +1,6 @@
 {
   "name": "nomad-city-friends",
-  "version": "0.37.0",
+  "version": "0.38.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,10 +12,15 @@
     "client": "node deploy/windows/launcher.mjs --source --client",
     "client:demo": "node deploy/windows/launcher.mjs --source --client --demo",
     "client:manifest": "node tools/client-manifest.ts",
+    "build:android:web": "node deploy/android/build-web.mjs",
+    "build:android:full": "node deploy/android/full/build-web.mjs",
+    "package:android:full": "pnpm build:android:full && node deploy/android/full/build-apk.mjs",
+    "package:android": "pnpm build:android:web && node deploy/android/build-apk.mjs",
     "build": "tsc --noEmit && vite build --config apps/web/vite.config.ts",
     "start": "node apps/server/src/index.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:android": "node deploy/android/tests/offline.mjs && node deploy/android/tests/phone.mjs",
     "test:mobile": "playwright test --config playwright.mobile.config.ts",
     "audit:fan": "node tools/audit-fan.ts",
     "font:check": "python -X utf8 tools/table-font.py",

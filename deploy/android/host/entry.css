@@ -1,0 +1,57 @@
+/* Keep room size, local games, practice and workshop. Online entry points require a platform. */
+html .permit-discovery,
+html .permit-join,
+html .recruitment-visibility,
+html .invitation-mode-tabs,
+html .hero-shortcuts .expedition-shortcut[aria-haspopup="dialog"],
+html .room-toolbar.in-game [data-offline-invite],
+html .assembly-open-seat:disabled > :is(b, span),
+html .invitation-controls > :not(.invitation-bots, p:first-child) {
+  display: none !important;
+}
+@media (max-width: 760px) {
+  html .phone-layout .assembly-actions button {
+    gap: 8px;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+}
+html .recruitment-options .recruitment-count {
+  grid-column: 1/-1;
+}
+#offline-warning {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(88vw, 520px);
+  z-index: 2147483600;
+  padding: 12px;
+  color: #fff7e8;
+  background: #862e21;
+  font-size: 14px;
+}
+#offline-warning button {
+  margin-left: 12px;
+  padding: 6px;
+}
+#offline-write-error {
+  margin: auto;
+  max-width: min(85vw, 420px);
+  background: #fff7e8;
+  color: #45271b;
+  padding: 20px;
+  border: 1px solid #9f8555;
+  line-height: 1.5;
+}
+#offline-write-error::backdrop {
+  background: #16120fc9;
+}
+#offline-write-error button {
+  display: block;
+  margin: 12px auto 0;
+  min-height: 44px;
+  padding: 8px 20px;
+  background: #862e21;
+  color: white;
+}
