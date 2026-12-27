@@ -2,13 +2,15 @@
  * Turns one module of a card pack, which is only data, into the same kind of
  * module the cards written in code are. The engine cannot tell them apart.
  */
+import { publicGoal, publicBonuses, publicGrants } from "./public-goals.ts";
 import { startGain } from "../board-map.ts";
-import { fanApiFor } from "../fan/index.ts";
+import { fanApiFor, indexWorkshopSkills } from "../fan/index.ts";
 import type {
   FanApi,
   FanContext,
   FanEvent,
   FanFacility,
+  FacilityEffect,
   FanModule,
   FanPiece,
   FanPattern,
@@ -659,6 +661,47 @@ const FUEL = 60_000;
 const STEPS = 400;
 let nesting = 0;
 
+/** Recognize only a complete sequence of literal, self-directed effects.
+ * A formula, condition or restricted target makes the whole preview opaque.
+ * The pack runner remains the authority for actually resolving the steps. */
+function entryEffects(blocks: Block[]): FacilityEffect[] | undefined {
+  const effects: FacilityEffect[] = [];
+  const literal = (v: unknown) =>
+    (typeof v === "number" || (typeof v === "string" && /^\d+$/.test(v))) &&
+    Number.isSafeInteger(Number(v)) &&
+    Number(v) >= 0;
+  for (const b of blocks) {
+    if (!blank(b.when) || !blank(b.who)) return;
+    if (b.do === "gain") {
+      if (b.harvest || !b.res || typeof b.res !== "object") return;
+      const reward: Reward = {};
+      for (const [k, n] of Object.entries(b.res)) {
+        if (
+          !["cash", "rock", "iron", "ore", "prime", "score"].includes(k) ||
+          !literal(n)
+        )
+          return;
+        reward[k as Resource] = Number(n);
+      }
+      effects.push({ kind: "gain", reward });
+      continue;
+    }
+    if (!blank(b.count) && !literal(b.count)) return;
+    const count = blank(b.count) ? 1 : Number(b.count);
+    if (!blank(b.at)) return;
+    if (b.do === "remove") {
+      const who = blank(b.whose) ? "any" : b.whose;
+      if (!["any", "self", "opponent"].includes(who)) return;
+      effects.push({ kind: "remove", count, who });
+    } else if (b.do === "place" && !b.ordinary) {
+      effects.push({ kind: "place", count });
+    } else if (b.do === "upgrade" && !b.all && blank(b.except)) {
+      effects.push({ kind: "upgrade", count });
+    } else return;
+  }
+  return effects;
+}
+
 export function compile(card: ModuleDef, options: CompileOptions): FanModule {
   const def = spread(card);
   const picture = options.image ?? ((v: string) => v);
@@ -1048,10 +1091,13 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
           }
       : f.entry?.length
         ? {
-            entry: (ctx) =>
-              start(ctx, `facilities.${i}.entry`, undefined, {
-                cell: ctx.cell,
-              }),
+            entry: Object.assign(
+              (ctx: FanContext & { cell: string }) =>
+                start(ctx, `facilities.${i}.entry`, undefined, {
+                  cell: ctx.cell,
+                }),
+              { effects: entryEffects(f.entry) },
+            ),
           }
         : {}),
     ...(f.used?.length
@@ -1481,6 +1527,8 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
   }
 
   function scenarioOf(e: ScenarioDef): FanScenario {
+    const goal = look(undefined, () => publicGoal(e.teams?.goal?.when));
+    const bonuses = look(undefined, () => publicBonuses(e));
     const yes = (field: Field | undefined, ctx: FanContext, vars: Scope = {}) =>
       blank(field) ||
       look(false, () => !!value(field!, vars, env(ctx.state, ctx.id, ctx.api)));
@@ -1489,6 +1537,24 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
         0,
         () => Number(value(field, {}, env(ctx.state, ctx.id, ctx.api))) || 0,
       );
+    // Match the entire expression. Text, projected scores and partial
+    // predicates must never stand in for the actual end condition.
+    const end = typeof e.end?.when === "string" && e.end.text ? e.end.when : "";
+    const cutoff = /^\s*round\s*>=\s*(\d{1,6})\s*$/.exec(end);
+    const race =
+      /^\s*any\(\s*players\s*,\s*([a-zA-Z_]\w*)\s*=>\s*\1\.score\s*>=\s*(\d{1,6})\s*\)\s*$/.exec(
+        end,
+      );
+    const publicEnd = cutoff
+      ? { round: Number(cutoff[1]) }
+      : race
+        ? { score: Number(race[2]) }
+        : undefined;
+    const publicFinish =
+      !!bonuses &&
+      (!e.end || !!publicEnd) &&
+      !e.awards?.cards.length &&
+      (!e.teams?.goal || !!goal);
     const moments = e.moments ?? [];
     // Asked when its turn comes: what goes before may change the answer.
     steps.moment = (ctx) => {
@@ -1583,6 +1649,9 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
     const { events, awards } = e;
     return {
       ...(e.rules ? { rules: e.rules } : {}),
+      ...(publicEnd ? { publicEnd } : {}),
+      publicFinish,
+      ...(bonuses?.length ? { publicBonuses: bonuses } : {}),
       ...(e.harvest
         ? {
             harvests: (ctx: FanContext) =>
@@ -1630,6 +1699,7 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
         timing: a.timing,
         per: a.per ?? "turn",
         limit: a.limit ?? 1,
+        grants: look(undefined, () => publicGrants(a)),
         label: (ctx) =>
           look(a.label, () =>
             words(a.label, {}, env(ctx.state, ctx.id, ctx.api)),
@@ -1736,6 +1806,7 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
         ? {
             teams: {
               count: e.teams.count,
+              publicFinish,
               names: e.teams.names ?? [],
               score: e.teams.score ?? "sum",
               roads: !!e.teams.roads,
@@ -1745,6 +1816,7 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
                 ? {
                     goal: {
                       text: e.teams.goal.text,
+                      ...goal,
                       won: (ctx: FanContext) => yes(e.teams!.goal!.when, ctx),
                     },
                   }
@@ -2266,6 +2338,7 @@ export function compile(card: ModuleDef, options: CompileOptions): FanModule {
     ),
   );
   if (counts.length) module.counts = counts;
+  indexWorkshopSkills(module, roles, def);
   return module;
 }
 

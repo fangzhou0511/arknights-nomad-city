@@ -1,3 +1,4 @@
+import { facilityEntry } from "../entry.ts";
 import type { FanFacility, FanModule } from "../types.ts";
 
 const tower = (
@@ -15,7 +16,7 @@ const tower = (
     expansion: true,
     image: `/assets/fan/${sheet}.webp`,
   },
-  entry: ({ id, api }) => [api.task("upgrade", id)],
+  entry: facilityEntry({ kind: "upgrade", count: 1 }),
   text: "入场：选择一家合作企业，提升 1 级合作等级。",
 });
 
