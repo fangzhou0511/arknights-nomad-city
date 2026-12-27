@@ -24,7 +24,7 @@ export function District() {
   return (
     <img
       className="district-sign"
-      src="/nomad-city.svg"
+      src="/nomad-city.svg?ink105"
       alt=""
       draggable={false}
       width="64"

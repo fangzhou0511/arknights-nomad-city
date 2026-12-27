@@ -15,7 +15,7 @@
 界面补绘记录见 `assets/fan-table-art.md`，原始素材与生成处理分别标注。依赖库使用各自发布的许可证，版本锁定于 `pnpm-lock.yaml`。
 首页八字矢量标题由 Adobe Source Han Sans SC Heavy 字形导出，适用 SIL Open Font License 1.1，许可全文保存在 `assets/licenses/source-han-sans-OFL.txt`。字体原件与运行 SVG 位于忽略目录；重建脚本、来源与摘要见 `assets/entry-art-direction.md`。
 
-棋桌字签使用 Ma Shan Zheng 手写体。随游戏分发的 WOFF2 按界面与规则用字裁切，保留原作者声明和 SIL Open Font License 1.1。[字体来源](https://github.com/google/fonts/tree/406197b91ff39a93061c2c2eeaee67ddf2ae1f0d/ofl/mashanzheng) · [随附许可](apps/web/public/licenses/ma-shan-zheng-OFL.txt)
+棋桌字签使用 Ma Shan Zheng 手写体。应用图标中的「105」采用同一字体的数字轮廓。随游戏分发的 WOFF2 按界面与规则用字裁切，保留原作者声明和 SIL Open Font License 1.1。[字体来源](https://github.com/google/fonts/tree/406197b91ff39a93061c2c2eeaee67ddf2ae1f0d/ofl/mashanzheng) · [随附许可](apps/web/public/licenses/ma-shan-zheng-OFL.txt)
 
 资源盘的至纯源石网格、金券票面和六角分牌为本项目绘制。源石以《铸基者》说明书配件页和豪华版实物的轮廓为造型参考，构建时从 OBJ 网格及材质渲染。[官方配件照片](https://web.hycdn.cn/arknights/boardgame_nomadcity/_next/static/media/07.92ec29c8.png)
 
