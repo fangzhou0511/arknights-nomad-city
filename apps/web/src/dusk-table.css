@@ -471,25 +471,6 @@
   color: #321c10;
   border-left: 4px solid #9e3018;
 }
-:root .playing-table .event-card-window .event-choice-panel {
-  background: var(--dusk-panel);
-  border: 1px solid var(--dusk-line);
-  color: var(--dusk-cream);
-}
-:root .playing-table .event-options .event-option {
-  background: var(--dusk-stock);
-  background-blend-mode: multiply;
-  color: #352319;
-  border: 1px solid #a97743;
-}
-:root .playing-table .event-options .event-option.picked {
-  border-color: #ffcc74;
-  box-shadow: inset 5px 0 #982f19;
-  background: var(--dusk-brass);
-}
-:root .playing-table .event-card-window .event-choice-note {
-  color: #f8dfba;
-}
 :root .playing-table .city-window .city-owner[aria-pressed="true"] {
   background: var(--dusk-panel);
   color: var(--dusk-cream);

@@ -1,0 +1,426 @@
+/* The room permit reads as an album. The invitation still uses its single ticket. */
+:root .app-shell .dusk-entry .departure-permit.is-album {
+  --inkline: #85553469;
+  --pen: "Nomad Resource Hand", var(--dusk-heading);
+  container-type: inline-size;
+  padding-top: 0;
+  font-family: var(--pen);
+}
+.is-album .album-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  margin: 0 calc(-1 * var(--gutter)) calc(var(--pad) * 0.45);
+  padding: var(--pad) var(--gutter);
+  color: #ffeccc;
+  background: linear-gradient(112deg, #533721e6, #281c18f7), var(--dusk-stock);
+  border-top: 4px solid #8d311e;
+  box-shadow: 0 3px #b1874c;
+}
+.album-heading h2 {
+  margin: 0;
+  color: inherit;
+  font: normal 1.95em/1 var(--pen);
+  letter-spacing: 0.08em;
+}
+.album-heading small {
+  font:
+    600 0.63em/1.4 Bahnschrift,
+    sans-serif;
+  color: #edb575;
+  letter-spacing: 0.2em;
+}
+.album-name {
+  display: flex;
+  gap: 0.45em;
+  align-items: center;
+  min-width: 0;
+  width: 50%;
+  padding: 0 0.7em;
+  background: #20120c85;
+  border: 1px solid #cba67591;
+  color: #efcb94;
+}
+.album-name svg,
+.album-recruitment svg {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+}
+.is-album .album-name label {
+  margin: 0;
+  white-space: nowrap;
+  font: inherit;
+  color: inherit;
+}
+:root .app-shell .dusk-entry .is-album .album-name #nickname {
+  margin: 0;
+  min-width: 0;
+  flex: 1;
+  color: #fff1cf;
+  font: inherit;
+  height: 2.25em;
+  min-height: 36px;
+  padding: 0 0 0 0.6em;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  border-left: 1px solid #d9af7355;
+}
+.is-album .album-name #nickname::placeholder {
+  color: #e7cc99a8;
+}
+.album-name:focus-within,
+.is-album
+  :is(.edition-card, .album-recruitment label):has(input:focus-visible) {
+  outline: 2px solid #df9137;
+  outline-offset: 2px;
+}
+.edition-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--pad);
+}
+.is-album .edition-card,
+.is-album .album-recruitment label {
+  display: flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  cursor: pointer;
+  color: var(--dusk-ink);
+  text-align: center;
+  margin: 0;
+  padding: 0;
+  background: #fff6dd94;
+  border: 1px solid var(--inkline);
+  font: inherit;
+  box-shadow: 0 2px 4px #673e1e14;
+  transition:
+    background 0.18s,
+    color 0.18s,
+    transform 0.18s;
+}
+.is-album .edition-card {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0.3em;
+  padding: 3px 3px 0.6em;
+}
+.is-album .edition-card strong {
+  margin-top: 0.2em;
+  font: normal 1.07em/1.2 var(--pen);
+}
+.is-album .edition-card em {
+  font: normal 0.65em/1.35 var(--pen);
+  border: 1px solid var(--inkline);
+  padding: 0.1em 0.28em;
+  white-space: nowrap;
+}
+.is-album .edition-card small {
+  font-size: 0.83em;
+  line-height: 1.1;
+}
+.is-album .album-photo {
+  position: relative;
+  width: 100%;
+  height: clamp(70px, min(16dvh, 25cqw), 195px);
+  overflow: hidden;
+  background: #38251a;
+  box-shadow: 0 0 0 1px #6b3e2640;
+}
+.is-album .album-photo img {
+  position: absolute;
+  max-width: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: none;
+  object-fit: cover;
+}
+.is-album .album-photo .edition-company {
+  /* Keep the illustration between the printed title and rules text. */
+  height: 248%;
+  top: 50%;
+  object-position: 50% 31.6%;
+  transform: translateY(-31.6%);
+}
+.is-album .album-photo .edition-dlc {
+  width: 194%;
+  left: auto;
+  object-position: right 35%;
+}
+.is-album .edition-card:is([aria-pressed="true"], :has(:checked)) {
+  background: var(--dusk-red);
+  color: #fff2ce;
+  border-color: #96301a;
+  box-shadow:
+    inset 0 0 0 2px #ba5c36,
+    0 2px 5px #673e1e40;
+}
+.is-album .edition-card:is([aria-pressed="true"], :has(:checked)) em {
+  background: #fbdda0;
+  color: #602411;
+}
+.is-album .edition-card:is([aria-pressed="true"], :has(:checked)):after {
+  content: "✓";
+  position: absolute;
+  top: 0;
+  left: 0.55em;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+  font: 700 1em/1.5 sans-serif;
+  background: #982f19;
+  color: #fff2d0;
+  width: 1.65em;
+  height: 2em;
+  border: 1px solid #e6ad69;
+}
+.is-album .edition-card input,
+.album-recruitment input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  min-height: 0;
+  padding: 0;
+}
+:root .dusk-entry .is-album .permit-edition {
+  position: absolute;
+  clip-path: inset(50%);
+  height: 1px;
+  width: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+:root .app-shell .dusk-entry .departure-permit.is-album form .permit-fan {
+  border: 1px solid var(--inkline);
+  font: inherit;
+  justify-content: flex-start;
+}
+:root
+  .app-shell
+  .dusk-entry
+  .departure-permit.is-album
+  form
+  .permit-fan
+  .permit-expansion-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  flex: none;
+  width: 1.3em;
+  height: auto;
+  color: #9d622e;
+  transform: none;
+}
+:root .app-shell .dusk-entry .departure-permit.is-album form .permit-fan b {
+  margin-left: auto;
+}
+.is-album .album-recruitment,
+.album-recruitment [role="radiogroup"] {
+  display: flex;
+  align-items: center;
+}
+.is-album .album-recruitment {
+  justify-content: space-between;
+  gap: 0.4em;
+  flex-wrap: wrap;
+  padding: calc(var(--pad) * 0.34) 0;
+  font-size: 0.91em;
+}
+.album-recruitment strong {
+  margin-right: 0.5em;
+}
+.is-album .album-recruitment label {
+  gap: 0.22em;
+  min-height: 2.45em;
+  padding: 0.3em 0.58em;
+  margin-left: -1px;
+}
+.is-album .album-recruitment label:has(:checked) {
+  background: linear-gradient(130deg, #50351d, #322319);
+  color: #ffdf9c;
+  box-shadow:
+    inset 0 0 0 2px #503420,
+    inset 0 0 0 3px #c697565e;
+}
+@media (hover: hover) {
+  .is-album .edition-card:hover {
+    transform: translateY(-2px);
+    border-color: #ae4523;
+  }
+  .is-album .album-recruitment label:hover {
+    box-shadow: inset 0 0 0 2px #b5713e;
+  }
+}
+:root .dusk-entry .departure-permit.is-album .permit-submit {
+  gap: 0.6em;
+  font: normal 1.37em var(--pen);
+  letter-spacing: 0.09em;
+}
+.is-album .permit-submit:before,
+.is-album .permit-submit:after {
+  content: "";
+  position: static;
+  width: 16%;
+  height: 3px;
+  border-block: 1px solid #e8c78b70;
+  transform: none;
+  background: none;
+}
+:root .dusk-entry .is-album .my-games {
+  border-top: 0;
+  padding-top: 0;
+  margin: var(--pad) 0 0;
+}
+.is-album .my-games h3 {
+  font: normal 1.16em var(--pen);
+}
+:root .is-album .my-games ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--pad);
+}
+:root .is-album .my-games li button.subtle-button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 2.5em minmax(0, 1fr) auto;
+  grid-template-areas: "art id go" "art who go" "round round track";
+  align-items: center;
+  gap: 0.28em 0.6em;
+  margin: 0;
+  padding: 0.65em 0.76em;
+  min-width: 0;
+  line-height: 1.3;
+  background: #fffae578;
+  border: 1px solid #a6753f70;
+  border-top: 3px solid #90492b;
+  color: #382211;
+}
+:root .is-album .my-games li button:hover {
+  background: #fffae5;
+}
+.is-album .my-games li :is(.album-city, .library-face) {
+  grid-area: art;
+  width: 2.5em;
+  height: 2.5em;
+  object-fit: contain;
+  background: #4e3927;
+}
+.is-album .my-games li b {
+  grid-area: id;
+  letter-spacing: 0.06em;
+  font:
+    600 1.18em Bahnschrift,
+    sans-serif;
+}
+.is-album .my-games li small {
+  grid-area: who;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.is-album .my-games li button > span:not(.library-face) {
+  grid-area: round;
+  font-size: 0.9em;
+}
+.is-album .my-games li i {
+  grid-area: go;
+  display: block;
+  color: #842919;
+  font: normal 1em var(--pen);
+  border-left: 1px solid var(--inkline);
+  padding-left: 0.6em;
+}
+.is-album .my-games progress {
+  grid-area: track;
+  appearance: none;
+  width: 100%;
+  height: 5px;
+  background: #d4bb94;
+  border: none;
+  color: #973a20;
+}
+.is-album .my-games progress::-webkit-progress-bar {
+  background: #d4bb94;
+}
+.is-album .my-games progress::-webkit-progress-value {
+  background: #973a20;
+}
+.is-album .my-games progress::-moz-progress-bar {
+  background: #973a20;
+}
+@container (max-width:500px) {
+  .album-heading h2 {
+    font-size: 1.5em;
+  }
+  .album-name {
+    width: 60%;
+  }
+  .album-name svg {
+    display: none;
+  }
+  .is-album .edition-card strong {
+    font-size: 0.94em;
+  }
+  .is-album .edition-card em {
+    display: block;
+    width: max-content;
+    margin: 0.15em auto;
+  }
+  .is-album .edition-card small {
+    display: none;
+  }
+  .is-album .album-recruitment [role="radiogroup"] {
+    width: 100%;
+  }
+  .is-album .album-recruitment label {
+    flex: 1;
+    min-height: 36px;
+  }
+  :root .is-album .my-games ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :root .app-shell .dusk-entry .departure-permit.is-album form .permit-fan {
+    padding: 0.6em 0.4em;
+    gap: 0.2em;
+  }
+  :root
+    .app-shell
+    .dusk-entry
+    .departure-permit.is-album
+    form
+    .permit-fan
+    .permit-expansion-icon {
+    display: none;
+  }
+}
+@container (max-width:330px) {
+  .is-album .album-heading {
+    gap: 0.45em;
+  }
+  .is-album .album-name {
+    padding: 0 0.3em;
+  }
+  .is-album .album-name label {
+    font-size: 0.85em;
+  }
+  .is-album .album-heading h2 {
+    font-size: 1.25em;
+  }
+  .is-album .album-recruitment label {
+    padding: 0.2em 0.25em;
+  }
+  .is-album .permit-submit:before,
+  .is-album .permit-submit:after {
+    display: none;
+  }
+}

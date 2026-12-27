@@ -2,9 +2,13 @@ import { openHomeLobby } from "./fixtures/rooms.ts";
 import { test, expect, type Page } from "./fixtures/test.ts";
 import { DatabaseSync } from "node:sqlite";
 import type { Room } from "../../apps/server/src/store.ts";
+import { chooseBotCommand } from "../../packages/rules/src/bot.ts";
 import { projectView } from "../../packages/rules/src/engine.ts";
 import {
   PRACTICE_KEY,
+  createVoyage,
+  applyPractice,
+  COACH,
   practiceView,
   type PracticeSnapshot,
 } from "../../apps/web/src/practice.ts";
@@ -177,6 +181,7 @@ test("七课实操使用真实棋桌，刷新继续练习，退出返回原房�
   await page.getByRole("button", { name: "进入实操教程" }).click();
   await expect(page).toHaveURL(/#practice$/);
   const guide = page.getByRole("complementary", { name: "实操教程任务" });
+  await guide.getByRole("button", { name: "专项练习" }).click();
   const finish = async () => {
     await expect(guide).toHaveClass(/is-complete/);
   };
@@ -294,4 +299,40 @@ test("七课实操使用真实棋桌，刷新继续练习，退出返回原房�
   expect(readRoom(id).game).toEqual(original.game);
   expect(readRoom(id).revision).toBe(original.revision);
   expect(errors).toEqual([]);
+});
+test("八回合实战读入真实终局，核对双方分数并重新开局", async ({
+  page,
+}, info) => {
+  let state = createVoyage();
+  for (let i = 0; state.game.phase !== "finished"; i++) {
+    expect(i).toBeLessThan(650);
+    const myView = practiceView(state);
+    const actor = myView.actions.length
+      ? myView
+      : projectView(state.game, COACH);
+    state = applyPractice(state, actor.me, chooseBotCommand(actor)!);
+  }
+  await page.goto("/");
+  await page.evaluate(({ key, value }) => localStorage.setItem(key, value), {
+    key: PRACTICE_KEY,
+    value: JSON.stringify(state),
+  });
+  await page.goto("/#practice");
+  const guide = page.locator(".practice-guide");
+  await expect(guide).toContainText("八回合复盘");
+  await expect(guide.locator("tbody tr")).toHaveCount(3);
+  await expect(guide.locator(".practice-goal")).toContainText(
+    "你 " +
+      state.game.finalScores.find(
+        (v) => v.playerId === state.game.players[0].id,
+      )!.total +
+      " 分",
+  );
+  await page.screenshot({
+    path: `test-results/${info.project.name}-voyage-end.png`,
+    animations: "disabled",
+  });
+  await guide.getByRole("button", { name: "再来一局" }).click();
+  await expect(guide).toContainText("把城市停在哪里");
+  expect((await practice(page)).game.round).toBe(1);
 });

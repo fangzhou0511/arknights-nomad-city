@@ -358,12 +358,8 @@ test("六人局：创作台放进工坊，大厅选六人，补满人机开局",
   await page.getByLabel("企业家昵称").fill("测试房主");
   await shot("permit");
   const count = page.getByLabel("本桌人数");
-  await expect(count.locator("option")).toHaveText([
-    "不限（5–6 人）",
-    "五人局",
-    "六人局",
-  ]);
-  await count.selectOption("6");
+  await expect(count.locator("label")).toHaveText(["不限", "5 人", "6 人"]);
+  await count.getByRole("radio", { name: "6 人" }).check();
   await clickRoomButton(page, "创建新房间");
   const seated = page.locator(".assembly-seat.occupied");
   await expect(page.locator(".assembly-seat")).toHaveCount(6);

@@ -62,7 +62,6 @@ import "./enterprise-showcase.css";
 import "./expedition-entry.css";
 import "./guide-motion.css";
 import "./action-dossier.css";
-import "./event-encounter.css";
 import "./direct-deployment.css";
 import "./bots-practice.css";
 import "./entry-audio.css";
@@ -91,6 +90,9 @@ import "./role-skill-reveal.css";
 import "./fan-cards.css";
 import "./brass-console.css";
 import "./dusk.css";
+import "./room-album.css";
+import "./voyage-guide.css";
+import "./event-encounter.css";
 
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 const ClientEntry = React.lazy(() => import("./components/ClientEntry.tsx"));
@@ -387,7 +389,7 @@ function App() {
             </a>
           )}
           <span className="edition">
-            第 105 号拓荒区 · v{import.meta.env.VITE_APP_VERSION}
+            游城拓荒 · v{import.meta.env.VITE_APP_VERSION}
           </span>
           <button
             className="subtle-button audio-entry"
@@ -692,7 +694,11 @@ function App() {
         room={activeRoom}
         entered={!!(code && token)}
         practice={practice.active}
-        lesson={`第 ${practice.lesson + 1} 课 · ${PRACTICE_LESSONS[practice.lesson].title}`}
+        lesson={
+          practice.lesson === -1
+            ? "完整实战 · 八回合拓荒"
+            : `第 ${practice.lesson + 1} 课 · ${PRACTICE_LESSONS[practice.lesson].title}`
+        }
       />
       {audioSettings && (
         <Modal

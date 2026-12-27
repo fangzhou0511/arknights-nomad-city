@@ -5287,5 +5287,18 @@
     "sha256": "5a037d6eb2875686005fe73ceb743c2b3a3d2f8fd5a6ace6d0fa6ea8786a8c60",
     "processing": "保留原图，由棋桌样式裁出轮廓。",
     "usage": "明日方舟相关美术权利归原权利人；运行素材不提交公开 Git。"
+  },
+  {
+    "id": "oripathy-poster.jpg",
+    "path": "apps/web/public/assets/oripathy-poster.jpg",
+    "sourceFile": ".data/sources/oripathy-poster.jpg",
+    "sourceUrl": "https://ak.hypergryph.com/boardgame_nomadcity",
+    "sourceKind": "本地存档的官方扩展宣传图 dlc-pv-bg.b3de19aa.jpg",
+    "bytes": 367302,
+    "size": [800, 450],
+    "sourceSha256": "987ba0f875c6124476ad4789416963e59d19d183df1609556006bfc8bee08403",
+    "sha256": "987ba0f875c6124476ad4789416963e59d19d183df1609556006bfc8bee08403",
+    "processing": "保留原图，创房版本卡使用右侧取景。",
+    "usage": "明日方舟相关美术权利归原权利人；运行素材不提交公开 Git。"
   }
 ]

@@ -29,15 +29,24 @@ export function District() {
         strokeWidth="1.8"
         d="M4 6L19 2Q35 8 51 2L66 6Q60 14 65 28C77 65 45 63 35 73C25 63 -7 65 5 28Q10 14 4 6Z"
       />
-      <path d="M5 27H65" stroke="#ead5a4" />
-      <g fill="currentColor" textAnchor="middle" fontWeight="bold">
-        <text x="35" y="22" fontSize="13">
-          拓荒区
-        </text>
-        <text x="35" y="54" fontSize="32" fontFamily="Bahnschrift, sans-serif">
-          105
-        </text>
-      </g>
+      <path
+        d="M10 12L20 9Q35 14 50 9L60 12L58 36Q59 53 35 64Q12 53 12 36Z"
+        fill="#6c2619"
+        stroke="#bd8746"
+      />
+      <circle cx="35" cy="33" r="15" fill="#efb75c" />
+      <path
+        d="M10 40L22 30L28 36L41 21L59 40L54 51L35 62L13 49Z"
+        fill="#291912"
+      />
+      <path
+        d="M17 43L22 34L26 39L24 38ZM27 42L41 25L50 35L42 31L39 38L38 33Z"
+        fill="#ffe4a0"
+      />
+      <path
+        d="M35 38L37 46L44 48L37 50L35 58L33 50L26 48L33 46Z"
+        fill="#efbc70"
+      />
     </svg>
   );
 }

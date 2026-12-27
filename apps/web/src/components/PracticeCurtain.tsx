@@ -37,14 +37,14 @@ export function PracticeCurtain({
       }}
     >
       <div className="practice-cut-rails" aria-hidden="true">
-        <span>COLUMBIA / DISTRICT 105</span>
+        <span>COLUMBIA / FRONTIER</span>
         <span>FIELD TRAINING</span>
       </div>
       <div className="practice-cut-band" aria-hidden="true" />
       <div className="practice-cut-sheet">
         <div className="practice-cut-registration" aria-hidden="true">
           <span>拓荒发展运动</span>
-          <span>105 / TRAINING DIVISION</span>
+          <span>TRAINING DIVISION</span>
         </div>
         <div className="practice-cut-city" aria-hidden="true">
           <i />

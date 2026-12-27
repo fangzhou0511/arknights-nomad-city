@@ -3,15 +3,15 @@ import { PRACTICE_KEY, PRACTICE_LESSONS } from "./practice-meta.ts";
 
 function initialLesson() {
   try {
-    const lesson = JSON.parse(
-      localStorage.getItem(PRACTICE_KEY) ?? "null",
-    )?.lesson;
+    const saved = JSON.parse(localStorage.getItem(PRACTICE_KEY) ?? "null");
+    const lesson = saved?.lesson;
+    if (saved?.voyage) return -1;
     if (Number.isInteger(lesson) && PRACTICE_LESSONS[lesson])
       return Number(lesson);
   } catch {
     // The full practice loader validates and restores the snapshot on entry.
   }
-  return 0;
+  return -1;
 }
 
 export function usePracticeRoute() {

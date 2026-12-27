@@ -299,7 +299,7 @@ export function HelpCenter({
             <div>
               <strong>亲自操作一张真实棋桌</strong>
               <p>
-                选牌、落子、城市移动、事件、建设、角色能力和采集，共七课。进度在本机保存。
+                从落城到终局，和人机教练打完八回合。想单练某一步，可以切到七项专项练习，两边分别保存。
               </p>
             </div>
             <button className="primary-button" onClick={onPractice}>

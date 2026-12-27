@@ -1,0 +1,181 @@
+/* Local coaching only. The creator's playtest console shares the guide shell. */
+.table-area .practice-guide:not(.mk-bench) {
+  font-family: "Nomad Resource Hand", var(--dusk-heading);
+  color: var(--dusk-cream);
+  background: linear-gradient(118deg, #493426f7, #21140ffe 79%);
+  border: 1px solid #be925a;
+  border-top: 3px solid #e1aa60;
+  scrollbar-width: thin;
+  scrollbar-color: #ac8352 transparent;
+}
+.practice-guide:not(.mk-bench) .practice-guide-heading {
+  color: #ffe9bd;
+  background: linear-gradient(115deg, #603721, #322217);
+}
+.practice-guide:not(.mk-bench) .practice-guide-heading span {
+  font-size: 12px;
+  color: #e4b872;
+}
+.practice-guide:not(.mk-bench) .practice-guide-heading strong {
+  font:
+    normal 18px/1.2 "Nomad Resource Hand",
+    var(--dusk-heading);
+}
+.course-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0 0 10px;
+  border: 1px solid #c7955469;
+}
+.course-switch button {
+  background: none;
+  color: #efddbb;
+  font:
+    14px/1.25 "Nomad Resource Hand",
+    var(--dusk-heading);
+  padding: 0.45em 0;
+}
+.course-switch [aria-pressed="true"] {
+  background: var(--dusk-brass);
+  color: #3c2416;
+}
+.voyage-track {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 10px;
+}
+.voyage-track i {
+  height: 4px;
+  flex: 1;
+  background: #73533c;
+}
+.voyage-track .done {
+  background: #e5b76a;
+}
+.voyage-track .current {
+  background: #ff7245;
+}
+:root .practice-guide .voyage-tip p,
+.practice-guide:not(.mk-bench) .practice-guide-body > p {
+  font:
+    15px/1.45 "Nomad Resource Hand",
+    var(--dusk-heading);
+  margin: 0 0 0.68em;
+  color: #efdabe;
+}
+.practice-guide .voyage-tip .practice-goal {
+  font-size: 16px;
+  color: #fff4de;
+}
+.voyage-tip b {
+  color: #ffc16b;
+  font-weight: normal;
+  margin-right: 0.5em;
+}
+.voyage-tip p.voyage-next {
+  padding-top: 8px;
+  border-top: 1px dashed #b4855559;
+}
+.voyage-tip p.voyage-balance {
+  color: #fff0d9;
+  font-size: 14px;
+}
+.voyage-tip table {
+  width: 100%;
+  font-size: 14px;
+  margin: 0 0 10px;
+}
+.voyage-tip :is(th, td) {
+  text-align: left;
+  border-bottom: 1px solid #dba66f60;
+  font-weight: normal;
+}
+.voyage-plan {
+  font-size: 14px;
+  line-height: 1.55;
+}
+.voyage-plan summary {
+  cursor: pointer;
+  color: #efbd70;
+  padding: 4px 0;
+}
+.voyage-plan ol {
+  padding-left: 1.35em;
+  margin: 4px 0;
+}
+.voyage-plan li {
+  margin: 0 0 0.48em;
+}
+:root .app-shell .window-composer .coach-message,
+:root .app-shell .event-copy .coach-message {
+  flex: none;
+  margin: 0.5em 0 0.2em;
+  background: #f5d398;
+  color: #48210d;
+  border-left: 4px solid #963420;
+  font:
+    normal 16px/1.42 "Nomad Resource Hand",
+    var(--dusk-heading);
+  padding: 0.45em 0.7em;
+}
+@media (max-height: 600px), (max-width: 900px) {
+  :root .app-shell .window-composer .coach-message,
+  :root .app-shell .event-copy .coach-message {
+    font-size: 14px;
+  }
+  .phone-layout .practice-guide[data-voyage] {
+    width: min(230px, 39vw);
+    top: 47px;
+    max-height: calc(100dvh - 118px);
+  }
+  .phone-layout .practice-guide[data-voyage] .practice-guide-heading strong {
+    font-size: 15px;
+  }
+  .phone-layout .practice-guide[data-voyage] .voyage-tip p {
+    font-size: 14px;
+  }
+}
+.app-shell:not(.phone-layout)
+  .table-area:not(:has(.route-panel))
+  .practice-guide:not(.mk-bench) {
+  top: 118px;
+  max-height: calc(100% - 190px);
+}
+.table-area:has(.practice-guide) .region-influence.is-floating {
+  z-index: 10;
+}
+.phone-layout .practice-room-note {
+  display: none;
+}
+.phone-layout .practice-guide:not(.mk-bench) .phone-page-controls {
+  display: none;
+}
+.phone-layout .practice-guide:not(.mk-bench) .phone-page-viewport {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #eeb46a99 transparent;
+}
+.phone-layout .practice-guide[data-voyage] .course-switch {
+  margin: 0 0 5px;
+}
+.phone-layout .practice-guide[data-voyage] .practice-guide-heading {
+  padding: 6px 9px;
+}
+.phone-layout .practice-guide[data-voyage] .practice-guide-body {
+  padding: 6px 9px;
+}
+.phone-layout .practice-guide[data-voyage] .voyage-track {
+  display: none;
+}
+.phone-layout .practice-guide[data-voyage] .voyage-tip p {
+  line-height: 1.36;
+  margin-bottom: 0.35em;
+}
+.phone-layout .practice-guide[data-voyage] .voyage-next {
+  padding-top: 5px;
+}
+@media (max-height: 360px) {
+  .phone-layout .practice-guide[data-voyage] .practice-guide-heading span {
+    display: none;
+  }
+}

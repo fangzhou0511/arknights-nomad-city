@@ -1,7 +1,8 @@
 import { useRef } from "react";
 import { createPortal } from "react-dom";
 import { useDisplayMode } from "../display-mode.ts";
-import { assetUrl } from "../resource-media.ts";
+import { BoxArt } from "./DuskCover.tsx";
+import { optionalAssetUrl } from "../resource-media.ts";
 import { MyGames, type OwnGame } from "./MyGames.tsx";
 import { RecruitmentOptions } from "./RecruitmentOptions.tsx";
 import type { PlayerCount } from "../../../../packages/shared/lobby.ts";
@@ -161,29 +162,14 @@ export function ExpeditionPermit({
   );
   return (
     <section
-      className={`departure-permit ${code ? "is-invited" : ""}`}
+      className={`departure-permit ${code ? "is-invited" : "is-album"}`}
       aria-labelledby="permit-title"
     >
-      <div className="permit-serial">
-        <span>PIONEER REGISTRATION</span>
-        <span>NO. 105</span>
-      </div>
-      <div className="permit-heading">
-        <div>
-          <span className="eyebrow">拓荒许可申请</span>
-          <h2 id="permit-title">{code ? "赴一场拓荒之约" : "创建房间"}</h2>
+      {code && (
+        <div className="permit-heading">
+          <h2 id="permit-title">赴一场拓荒之约</h2>
         </div>
-        <span className="permit-seal" aria-hidden="true">
-          <small>PIONEER</small>
-          <b>105</b>
-          <small>COLUMBIA</small>
-        </span>
-      </div>
-      <p className="permit-intro">
-        {code
-          ? "填写昵称，与朋友在这片拓荒区会合。"
-          : "签下你的名字，召集同行的企业家。"}
-      </p>
+      )}
       {code && (
         <div className="permit-invitation">
           <span>受邀拓荒区</span>
@@ -199,59 +185,87 @@ export function ExpeditionPermit({
         }}
         aria-busy={loading}
       >
-        <label htmlFor="nickname">
-          企业家昵称 <span>YOUR NAME</span>
-        </label>
-        <input
-          id="nickname"
-          maxLength={20}
-          value={name}
-          onChange={(e) => onName(e.target.value)}
-          autoComplete="nickname"
-          placeholder="你的朋友怎么称呼你"
-          required
-          disabled={loading}
-        />
-        {!code && (
-          <button
-            type="button"
-            className={`permit-expansion base-version ${!expansion ? "enabled" : ""}`}
-            onClick={() => onExpansion(false)}
-            aria-pressed={!expansion}
-            disabled={loading}
-          >
-            <img src={assetUrl("/assets/nomad-table-backdrop.webp")} alt="" />
-            <span>
-              <strong>铸基者</strong>
-              <small>基础规则</small>
-            </span>
-            <b aria-hidden="true">{expansion ? "" : "✓"}</b>
-          </button>
-        )}
-        {!code && (
-          <label
-            className={`permit-expansion permit-enterprise-slip ${expansion && !oripathy ? "enabled" : ""}`}
-          >
+        {code ? (
+          <>
+            <label htmlFor="nickname">
+              企业家昵称 <span>YOUR NAME</span>
+            </label>
             <input
-              type="checkbox"
-              checked={expansion && !oripathy}
-              onChange={(e) =>
-                oripathy ? onOripathy(false) : onExpansion(e.target.checked)
-              }
+              id="nickname"
+              maxLength={20}
+              value={name}
+              onChange={(e) => onName(e.target.value)}
+              autoComplete="nickname"
+              placeholder="你的朋友怎么称呼你"
+              required
               disabled={loading}
-              aria-label="创建房间时启用企业扩展"
             />
-            <img src={assetUrl("/assets/role-1272.webp")} alt="" />
-            <span>
-              <strong>铸基者 ＋ 企业扩展</strong>
-              <small>八家合作企业、新角色与城市样式</small>
-            </span>
-            <b aria-hidden="true">{expansion && !oripathy ? "✓" : ""}</b>
-          </label>
+          </>
+        ) : (
+          <header className="album-heading">
+            <div>
+              <small>EXPEDITION</small>
+              <h2 id="permit-title">创建房间</h2>
+            </div>
+            <div className="album-name">
+              <PermitMark kind="name" />
+              <label htmlFor="nickname">企业家昵称</label>
+              <input
+                id="nickname"
+                maxLength={20}
+                value={name}
+                onChange={(e) => onName(e.target.value)}
+                autoComplete="nickname"
+                placeholder="你的朋友怎么称呼你"
+                required
+                disabled={loading}
+              />
+              <PermitMark kind="pen" />
+            </div>
+          </header>
         )}
         {!code && (
-          <div className="permit-oripathy">
-            <label className={`permit-expansion ${oripathy ? "enabled" : ""}`}>
+          <div className="edition-cards" role="group" aria-label="选择桌游版本">
+            <button
+              type="button"
+              className="edition-card base-version"
+              onClick={() => onExpansion(false)}
+              aria-pressed={!expansion}
+              disabled={loading}
+            >
+              <span className="album-photo">
+                <BoxArt />
+              </span>
+              <strong>
+                铸基者 <em>基础版</em>
+              </strong>
+              <small>探索荒野，建设城市</small>
+            </button>
+            <label className="edition-card">
+              <input
+                type="checkbox"
+                checked={expansion && !oripathy}
+                onChange={(e) =>
+                  oripathy ? onOripathy(false) : onExpansion(e.target.checked)
+                }
+                disabled={loading}
+                aria-label="创建房间时启用企业扩展"
+              />
+
+              <span className="album-photo">
+                <img
+                  className="edition-company"
+                  alt=""
+                  src={optionalAssetUrl(
+                    "/assets/role-1272-hd.webp",
+                    "/assets/role-1272.webp",
+                  )}
+                />
+              </span>
+              <strong>铸基者 ＋ 企业扩展</strong>
+              <small>八家企业协同经营</small>
+            </label>
+            <label className="edition-card">
               <input
                 type="checkbox"
                 checked={oripathy}
@@ -259,31 +273,43 @@ export function ExpeditionPermit({
                 disabled={loading}
                 aria-label="创建房间时启用感染者扩展"
               />
-              <img src={assetUrl("/assets/role-1307.webp")} alt="" />
-              <span>
-                <strong>感染者</strong>
-                <small>包含企业扩展与新的抉择</small>
-              </span>
-              <b aria-hidden="true">{oripathy ? "✓" : ""}</b>
-            </label>
-            {oripathy && (
-              <label className="permit-expert">
-                <input
-                  type="checkbox"
-                  checked={expert}
-                  onChange={(e) => onExpert(e.target.checked)}
-                  disabled={loading}
-                  aria-label="感染者专家规则：企业家与抉择"
+
+              <span className="album-photo">
+                <img
+                  className="edition-dlc"
+                  alt=""
+                  src={optionalAssetUrl(
+                    "/assets/oripathy-poster.jpg",
+                    "/assets/role-1307.webp",
+                  )}
                 />
-                <span>
-                  感染者专家规则：企业家与抉择
-                  <small>
-                    开局挑选企业家获得专属能力 · 第 1／3／5／7 回合选抉择 A／B
-                    面
-                  </small>
-                </span>
-              </label>
-            )}
+              </span>
+              <strong>
+                感染者 <em>含企业扩展</em>
+              </strong>
+              <small>
+                {oripathy && !expert ? "常规玩法" : "企业家与专属抉择"}
+              </small>
+            </label>
+          </div>
+        )}
+        {!code && oripathy && (
+          <div className="permit-oripathy">
+            <label className="permit-expert">
+              <input
+                type="checkbox"
+                checked={expert}
+                onChange={(e) => onExpert(e.target.checked)}
+                disabled={loading}
+                aria-label="感染者专家规则：企业家与抉择"
+              />
+              <span>
+                感染者专家规则：企业家与抉择
+                <small>
+                  开局挑选企业家获得专属能力 · 第 1／3／5／7 回合选抉择 A／B 面
+                </small>
+              </span>
+            </label>
             {/*
               「待定角色裁定（试行）」开关暂时隐藏（2026-12-10）。
               作者已确认按原版读法：阿米娅的合作协议在下一张角色牌强制发动；
@@ -322,7 +348,7 @@ export function ExpeditionPermit({
             disabled={loading}
           >
             <span className="permit-expansion-icon" aria-hidden="true">
-              ✦
+              <PermitMark kind="cards" />
             </span>
             <span>
               <strong>应用同人</strong>
@@ -348,7 +374,7 @@ export function ExpeditionPermit({
             disabled={loading}
           >
             <span className="permit-expansion-icon" aria-hidden="true">
-              ⚙
+              <PermitMark kind="rules" />
             </span>
             <span>
               <strong>改规则</strong>
@@ -378,6 +404,7 @@ export function ExpeditionPermit({
         )}
         {!code && (
           <RecruitmentOptions
+            album
             isPublic={isPublic}
             players={targetPlayers}
             seats={seatsOf(fanCards)}
@@ -392,10 +419,11 @@ export function ExpeditionPermit({
           value={code ? "join" : "create"}
           disabled={loading || !name.trim()}
         >
+          {!code && <PermitMark kind="city" />}
           <span>
             {loading ? "正在连接…" : code ? "加入这场拓荒" : "创建新房间"}
           </span>
-          <span aria-hidden="true">↗</span>
+          <span aria-hidden="true">{code ? "↗" : "⟶"}</span>
         </button>
         {join && (dock ? createPortal(join, dock) : join)}
         {error && (
@@ -426,5 +454,28 @@ export function ExpeditionPermit({
         <span>THE FOUNDERS</span>
       </div>
     </section>
+  );
+}
+const marks = {
+  pen: "M5 14 17 2l5 5L10 19l-7 2zM5 14l5 5M15 4l5 5M14 21h8",
+  name: "M8 7a4 4 0 1 0 8 0a4 4 0 0 0-8 0M3 21v-3q0-5 9-5t9 5v3",
+  cards: "M2 8 12 3l10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5",
+  rules: "M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15",
+  city: "M1 15h22l-4 4H5zM5 15v-4h4V8h3V3l5 2-5 1M13 11h6v4M2 22h20",
+};
+function PermitMark({ kind }: { kind: keyof typeof marks }) {
+  return (
+    <svg
+      width="22"
+      height="22"
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinejoin="round"
+    >
+      <path d={marks[kind]} />
+    </svg>
   );
 }

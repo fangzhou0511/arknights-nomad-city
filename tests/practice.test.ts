@@ -1,10 +1,17 @@
+import { EVENTS } from "../packages/rules/src/data.ts";
+import { eventMotive, eventSummary } from "../apps/web/src/event-stories.ts";
 import { describe, expect, it } from "vitest";
 import { applyCommand, projectView } from "../packages/rules/src/engine.ts";
-import { chooseBotAction } from "../packages/rules/src/bot.ts";
+import { voyageGuide, voyageResult } from "../apps/web/src/voyage-guide.ts";
+import {
+  chooseBotAction,
+  chooseBotCommand,
+} from "../packages/rules/src/bot.ts";
 import {
   applyPractice,
   COACH,
   createPractice,
+  createVoyage,
   LEARNER,
   lessonComplete,
   PRACTICE_LESSONS,
@@ -57,4 +64,69 @@ describe("实操教程使用正式规则与独立场景", () => {
     invalid.game.players[0].id = "real-player";
     expect(restorePractice(JSON.stringify(invalid))).toBeNull();
   });
+});
+describe("从第一次落城到终局的实战带练", () => {
+  it("真实规则连续进行八回合，中途读档与末局分解和正式结算一致", () => {
+    let s = createVoyage();
+    const rounds = new Set<number>(),
+      steps = new Set<string>();
+    for (let i = 0; !lessonComplete(s); i++) {
+      expect(i).toBeLessThan(650);
+      const player = practiceView(s);
+      const view = player.actions.length ? player : projectView(s.game, COACH);
+      if (player.actions.length) {
+        rounds.add(player.round);
+        const kind = player.decision?.kind ?? "actions";
+        const tip = voyageGuide(player);
+        expect(tip.why.length).toBeGreaterThan(8);
+        expect(tip.next).toBeTruthy();
+        if (!steps.has(kind)) {
+          const restored = restorePractice(JSON.stringify(s))!;
+          expect(restored.voyage).toBe(true);
+          expect(practiceView(restored).actions).toEqual(player.actions);
+          s = restored;
+          steps.add(kind);
+        }
+      }
+      const cmd = chooseBotCommand(view)!;
+      expect(cmd, view.decision?.title).toBeTruthy();
+      s = applyPractice(s, view.me, cmd);
+    }
+    expect([...rounds]).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect([...steps]).toEqual(
+      expect.arrayContaining([
+        "initial-node",
+        "event",
+        "select-role",
+        "actions",
+        "harvest",
+      ]),
+    );
+    expect(s.completed).toEqual([]);
+    const done = restorePractice(JSON.stringify(s))!;
+    const game = practiceView(done);
+    expect(game.phase).toBe("finished");
+    expect(voyageGuide(game).title).toContain("复盘");
+    const { parts, scores, rival } = voyageResult(game);
+    expect(parts.reduce((n, row) => n + row.value, 0)).toBe(scores.total);
+    expect(parts.reduce((n, row) => n + row.other, 0)).toBe(rival.total);
+  }, 30000);
+  it("保留原有专项课的存档与约束，拒绝损坏的模式标记", () => {
+    const old = createPractice(3, [0, 1, 2]);
+    expect(restorePractice(JSON.stringify(old))?.lesson).toBe(3);
+    expect(
+      restorePractice(JSON.stringify({ ...old, voyage: true })),
+    ).toBeNull();
+    expect(
+      restorePractice(JSON.stringify({ ...createVoyage(), voyage: "false" })),
+    ).toBeNull();
+  });
+});
+it("每种原版事件都有情境说明，遭遇选项按效果匹配", () => {
+  for (const event of EVENTS) {
+    expect(eventSummary(event), event.name).toBeTruthy();
+    for (const option of event.options)
+      expect(eventMotive(event, option.label), event.name).toBeTruthy();
+    expect(eventMotive(event, "未登记的选项")).toBeUndefined();
+  }
 });

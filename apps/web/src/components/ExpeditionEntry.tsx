@@ -94,7 +94,7 @@ export function ExpeditionEntry({
         >
           <District />
           <span>
-            哥伦比亚<small>第 105 号拓荒区</small>
+            哥伦比亚<small>企业家档案</small>
           </span>
         </button>
         <nav aria-label="启程" className="dusk-menu">
@@ -150,7 +150,8 @@ export function ExpeditionEntry({
       >
         <div className="lobby-story">
           <div className="district-title">
-            <District />第 105 号拓荒区
+            <District />
+            哥伦比亚拓荒区
           </div>
           <FrontierPostcard oripathy={permit.oripathy} />
           {!permit.code && <div ref={setJoinDock} className="join-dock" />}
@@ -164,7 +165,7 @@ export function ExpeditionEntry({
         </div>
         <div className="permit-folio">
           <span className="permit-folder-tab" aria-hidden="true">
-            105 / 拓荒许可
+            拓荒许可
           </span>
           <PhonePages
             className="permit-pages"

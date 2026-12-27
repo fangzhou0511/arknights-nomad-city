@@ -97,11 +97,15 @@ async function checkCardLayout(page: Page) {
     .locator(".event-resolution")
     .boundingBox())!;
   const viewport = page.viewportSize()!;
-  expect(card.width).toBeGreaterThan(600);
+  expect(card.width).toBeGreaterThan(
+    viewport.width >= 1050 ? 400 : viewport.width < 600 ? 150 : 190,
+  );
   expect(card.width / card.height).toBeCloseTo(600 / 424, 1);
-  expect(buttons.y).toBeGreaterThanOrEqual(card.y + card.height);
-  expect(bounds.y).toBeGreaterThanOrEqual(11);
-  expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height - 10);
+  if (viewport.width <= 600 && viewport.height > viewport.width)
+    expect(buttons.y).toBeGreaterThan(card.y + card.height);
+  else expect(buttons.x).toBeGreaterThan(card.x + card.width);
+  expect(bounds.y).toBeGreaterThanOrEqual(5);
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height - 5);
   expect(
     Math.abs(confirmation.y + confirmation.height - bounds.y - bounds.height),
   ).toBeLessThan(2);
@@ -126,10 +130,17 @@ async function checkCardLayout(page: Page) {
   expect(icons).toBe(true);
 }
 
-test("原事件卡居中放大，按钮选择与取消不结算，键盘确认才领取资源", async ({
+test("原卡在左，介绍与选择在右，按钮选择与取消不结算，键盘确认才领取资源", async ({
   page,
 }, info) => {
   const { id } = await fixture(page);
+  await revealEvent(page, id, "green-0");
+  await expect(page.locator(".event-story")).toContainText("采石场");
+  await page.getByRole("button", { name: "获得 3 源石", exact: true }).click();
+  await page.screenshot({
+    path: `test-results/${info.project.name}-event-card-quarry.png`,
+    animations: "disabled",
+  });
   const before = await revealEvent(page, id, "green-1");
   const initial = wallet(id);
   const event = page.locator(".event-card-window");
@@ -178,6 +189,9 @@ test("三个结果完整排列，费用不足不展示非法按钮，支付后�
   await expect(event.locator(".event-option")).toHaveCount(2);
   await expect(event.getByRole("button", { name: /支付 4 金券/ })).toHaveCount(
     0,
+  );
+  await expect(event.locator(".event-option strong").first()).toHaveText(
+    "收下金券",
   );
   const before = await revealEvent(page, id, "yellow-3");
   await expect(event.locator(".event-option")).toHaveCount(3);

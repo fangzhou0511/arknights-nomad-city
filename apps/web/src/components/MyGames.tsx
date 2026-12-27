@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { readCredential, savedRooms, type RoomView } from "../network.ts";
-import { GameLibrary } from "./GameLibrary.tsx";
+import { assetUrl } from "../resource-media.ts";
+import { GameLibrary, Face } from "./GameLibrary.tsx";
 import { gameFetch } from "../transport.ts";
 
 export type OwnGame = Pick<
@@ -21,7 +22,7 @@ export type OwnGame = Pick<
 /** The server answers for this many seats at a time. */
 const BATCH = 20;
 /** Unfinished games listed on the page itself; the window holds them all. */
-const LATEST = 5;
+const LATEST = 2;
 
 export const isFinished = (game: OwnGame) => game.phase === "finished";
 export function progress(game: OwnGame) {
@@ -96,9 +97,23 @@ export function MyGames({
         {open.slice(0, LATEST).map((game) => (
           <li key={game.id}>
             <button className="subtle-button" onClick={() => onResume(game.id)}>
+              {game.entrepreneur ? (
+                <Face game={game} />
+              ) : (
+                <img
+                  alt=""
+                  className="album-city"
+                  src={assetUrl("/assets/city-model-0.svg")}
+                />
+              )}
               <b>{game.id}</b>
               <span>{progress(game)}</span>
               <small>{game.seats.map((s) => s.name).join("、")}</small>
+              <progress
+                aria-label="对局进度"
+                max={game.rounds ?? 8}
+                value={game.round ?? 0}
+              />
               <i aria-hidden="true">{game.ended ? "存档 →" : "继续 →"}</i>
             </button>
           </li>

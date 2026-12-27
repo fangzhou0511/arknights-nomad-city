@@ -208,6 +208,7 @@ function JournalPager({
 export default function GameRoom({
   net,
   training,
+  trainingHint,
   bench = false,
   phone = false,
   overview = false,
@@ -218,6 +219,7 @@ export default function GameRoom({
 }: {
   net: ReturnType<typeof useRoom>;
   training?: React.ReactNode;
+  trainingHint?: string;
   /** The card workshop's test table rather than a lesson. */
   bench?: boolean;
   phone?: boolean;
@@ -998,13 +1000,19 @@ export default function GameRoom({
           >
             ←{" "}
             <span>
-              {bench ? "创作台" : game && !overview ? "房间大厅" : "返回"}
+              {bench
+                ? "创作台"
+                : training
+                  ? "返回"
+                  : game && !overview
+                    ? "房间大厅"
+                    : "返回"}
             </span>
           </button>
           <span className="eyebrow">
             {room.isPublic ? "PUBLIC EXPEDITION" : "PRIVATE EXPEDITION"}
           </span>
-          {!bench && <span className="room-code">{room.id}</span>}
+          {!bench && !training && <span className="room-code">{room.id}</span>}
           {!training && (
             <button
               className="subtle-button"
@@ -1492,7 +1500,7 @@ export default function GameRoom({
             {byMap(
               <RegionInfluencePanel
                 game={game}
-                docked={!phone && zoom === 1 && mapGutter >= 260}
+                docked={!training && !phone && zoom === 1 && mapGutter >= 260}
                 focus={regionFocus}
                 onFocus={setRegionFocus}
               />,
@@ -1980,7 +1988,7 @@ export default function GameRoom({
                 !waiting &&
                 !investing
               }
-              paged={interaction !== "action"}
+              paged={interaction !== "action" && interaction !== "event"}
               className={
                 interaction === "event"
                   ? "event-window event-card-window"
@@ -1996,7 +2004,13 @@ export default function GameRoom({
                       : "行动安排"
               }
               aside={
-                walletInHeading ? <HeadingWallet game={game} /> : undefined
+                walletInHeading ? (
+                  <HeadingWallet game={game} />
+                ) : interaction === "event" ? (
+                  <span aria-hidden="true" className="explore-heading">
+                    FRONTIER / EXPLORATION
+                  </span>
+                ) : undefined
               }
               onClose={() => showInteraction(null)}
               // A list over the map goes back to the map first.
@@ -2006,6 +2020,7 @@ export default function GameRoom({
                 decision?.kind === "event" &&
                 !waiting && (
                   <EventEncounter
+                    hint={trainingHint}
                     game={game}
                     selected={confirm}
                     disabled={net.busy || net.status !== "online"}
@@ -2021,6 +2036,9 @@ export default function GameRoom({
                 !waiting &&
                 game.phase !== "finished" && (
                   <div className="window-composer">
+                    {trainingHint && (
+                      <p className="coach-message">{trainingHint}</p>
+                    )}
                     {boardChoice && (
                       <button
                         className="return-to-map"

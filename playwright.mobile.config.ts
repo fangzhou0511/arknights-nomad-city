@@ -31,6 +31,7 @@ export default defineConfig({
     "oripathy.spec.ts",
     "entry-scenes.spec.ts",
     "practice-entry.spec.ts",
+    "event-card.spec.ts",
     "mobile.spec.ts",
     "permit-scroll.spec.ts",
     "music.spec.ts",

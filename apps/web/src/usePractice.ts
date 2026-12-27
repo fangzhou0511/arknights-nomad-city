@@ -7,6 +7,7 @@ import {
   applyPractice,
   COACH,
   createPractice,
+  createVoyage,
   LEARNER,
   lessonComplete,
   PRACTICE_KEY,
@@ -16,18 +17,20 @@ import {
   type PracticeSnapshot,
 } from "./practice.ts";
 
-function savedPractice() {
+function savedPractice(key = PRACTICE_KEY) {
   try {
-    return restorePractice(localStorage.getItem(PRACTICE_KEY));
+    return restorePractice(localStorage.getItem(key));
   } catch {
     return null;
   }
 }
 export function usePractice(exit: () => void) {
   const [snapshot, setSnapshot] = useState(
-    () => savedPractice() ?? createPractice(),
+    () => savedPractice() ?? createVoyage(),
   );
   const snapshotRef = useRef(snapshot);
+  // Only the inactive table needs a second save. Preserve existing seven-lesson saves.
+  const other = useRef<PracticeSnapshot | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const update = (next: PracticeSnapshot) => {
@@ -47,6 +50,7 @@ export function usePractice(exit: () => void) {
     const timer = setTimeout(() => {
       try {
         const current = snapshotRef.current;
+        if (current !== snapshot) return;
         const command = chooseBotCommand(projectView(current.game, COACH));
         if (command && !lessonComplete(current))
           update(applyPractice(current, COACH, command));
@@ -55,7 +59,7 @@ export function usePractice(exit: () => void) {
       }
     }, 500);
     return () => clearTimeout(timer);
-  }, [complete, snapshot.game.revision, snapshot.lesson]);
+  }, [complete, snapshot]);
   const room = useMemo<RoomView>(
     () => ({
       id: "PRACTICE",
@@ -64,6 +68,7 @@ export function usePractice(exit: () => void) {
       revision: snapshot.game.revision,
       expansion: false,
       phase: snapshot.game.phase,
+      round: snapshot.game.round,
       rulesVersion: snapshot.game.rulesVersion,
       seats: [
         { id: LEARNER, name: "你 · 拓荒学员", ready: true, connected: true },
@@ -84,18 +89,49 @@ export function usePractice(exit: () => void) {
     snapshot,
     complete,
     exit,
+    switchMode: () => {
+      const current = snapshotRef.current;
+      const saved =
+        other.current ??
+        savedPractice(PRACTICE_KEY + (current.voyage ? ":drills" : ":voyage"));
+      try {
+        localStorage.setItem(
+          PRACTICE_KEY + (current.voyage ? ":voyage" : ":drills"),
+          JSON.stringify(current),
+        );
+      } catch {
+        setError("浏览器未能保存练习进度，请保持本页以继续练习。");
+        return;
+      }
+      other.current = current;
+      setError("");
+      setAttempt((n) => n + 1);
+      update(
+        saved && !!saved.voyage !== !!current.voyage
+          ? saved
+          : current.voyage
+            ? createPractice()
+            : createVoyage(),
+      );
+    },
     restart: () => {
       setAttempt((n) => n + 1);
       update(
-        createPractice(
-          snapshot.lesson,
-          snapshot.completed.filter((i) => i !== snapshot.lesson),
-        ),
+        snapshot.voyage
+          ? createVoyage()
+          : createPractice(
+              snapshot.lesson,
+              snapshot.completed.filter((i) => i !== snapshot.lesson),
+            ),
       );
       setError("");
     },
     next: () => {
-      if (complete && snapshot.lesson + 1 < PRACTICE_LESSONS.length) {
+      if (
+        !snapshot.voyage &&
+        complete &&
+        snapshot.lesson + 1 < PRACTICE_LESSONS.length
+      ) {
         update(createPractice(snapshot.lesson + 1, snapshot.completed));
         setError("");
       }
@@ -122,7 +158,7 @@ export function usePractice(exit: () => void) {
       chatUntil: 0,
       sendChat: () => false,
       decideClaim: () => {},
-      // Practice has no finished game to review.
+      // Practice saves are local and have no server review.
       review: null,
       requestReview: () => {},
       closeReview: () => {},

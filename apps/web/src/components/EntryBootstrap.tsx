@@ -68,7 +68,7 @@ export function EntryBootstrap({
           </div>
           <div className="boot-registration">
             <span>NOMAD CITY / THE FOUNDERS</span>
-            <span>105 · 拓荒准备</span>
+            <span>拓荒准备</span>
           </div>
           <div className="boot-emblem" aria-hidden="true">
             <div className="boot-registration-mark">

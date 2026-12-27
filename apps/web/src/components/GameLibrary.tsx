@@ -23,7 +23,7 @@ const mode = (game: OwnGame) =>
     game.oripathy && game.expert ? "企业家" : "",
   ].filter(Boolean);
 
-function Face({ game }: { game: OwnGame }) {
+export function Face({ game }: { game: OwnGame }) {
   if (!game.entrepreneur)
     return (
       <span className="library-face" aria-hidden="true">

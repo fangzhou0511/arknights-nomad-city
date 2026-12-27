@@ -25,20 +25,36 @@ export {
 } from "./practice-meta.ts";
 export type PracticeSnapshot = {
   version: 1;
+  voyage?: true;
   lesson: number;
   game: GameState;
   completed: number[];
   openingWallet: Wallet;
 };
 
-function rolePlanning() {
-  let game = createGame(
+function openingGame() {
+  return createGame(
     [
       { id: LEARNER, name: "你 · 拓荒学员" },
       { id: COACH, name: "人机教练" },
     ],
     { seed: 52, expansion: false },
   );
+}
+
+export function createVoyage(): PracticeSnapshot {
+  const game = openingGame();
+  return {
+    version: 1,
+    voyage: true,
+    lesson: 0,
+    game,
+    completed: [],
+    openingWallet: { ...game.players[0].wallet },
+  };
+}
+function rolePlanning() {
+  let game = openingGame();
   for (let n = 0; game.parallel?.kind !== "select-role" && n < 100; n++) {
     const id = game.decision!.playerId;
     game = applyCommand(game, id, chooseBotCommand(projectView(game, id))!);
@@ -119,6 +135,7 @@ export function createPractice(
 }
 export function lessonComplete(snapshot: PracticeSnapshot) {
   const game = snapshot.game;
+  if (snapshot.voyage) return game.phase === "finished";
   const key = PRACTICE_LESSONS[snapshot.lesson].key;
   if (key === "role") return game.phase === "actions";
   if (key === "harvest") return game.phase !== "harvest";
@@ -132,6 +149,7 @@ export function lessonComplete(snapshot: PracticeSnapshot) {
 }
 export function practiceView(snapshot: PracticeSnapshot): PlayerView {
   const view = projectView(snapshot.game, LEARNER);
+  if (snapshot.voyage) return view;
   const key = PRACTICE_LESSONS[snapshot.lesson].key;
   if (lessonComplete(snapshot)) {
     view.actions = [];
@@ -175,6 +193,7 @@ export function applyPractice(
   if (lessonComplete(snapshot))
     throw new Error("本课已完成，可以继续下一课或重练。");
   if (
+    !snapshot.voyage &&
     actor === LEARNER &&
     !practiceView(snapshot).actions.some(
       (a) => JSON.stringify(a.command) === JSON.stringify(command),
@@ -182,6 +201,7 @@ export function applyPractice(
   )
     throw new Error("请按本课提示选择操作。");
   if (
+    !snapshot.voyage &&
     actor === LEARNER &&
     snapshot.game.parallel?.kind === "harvest" &&
     command.optionId === "done" &&
@@ -192,7 +212,12 @@ export function applyPractice(
     ...snapshot,
     game: applyCommand(snapshot.game, actor, command),
   };
-  if (lessonComplete(next))
+  if (snapshot.voyage) {
+    // Keep the last local action's result while the coach plays. The engine
+    // validates full-game commands including undo, batch choices and trades.
+    if (actor === LEARNER)
+      next.openingWallet = { ...snapshot.game.players[0].wallet };
+  } else if (lessonComplete(next))
     next.completed = [...new Set([...next.completed, next.lesson])];
   return next;
 }
@@ -201,6 +226,8 @@ export function restorePractice(value: string | null): PracticeSnapshot | null {
     const parsed: PracticeSnapshot = JSON.parse(value ?? "null");
     if (
       parsed?.version !== 1 ||
+      (parsed.voyage !== undefined &&
+        (parsed.voyage !== true || parsed.lesson !== 0)) ||
       !Number.isInteger(parsed.lesson) ||
       parsed.lesson < 0 ||
       parsed.lesson >= PRACTICE_LESSONS.length ||

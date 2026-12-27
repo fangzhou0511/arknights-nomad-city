@@ -416,7 +416,7 @@
   color: #786b55;
   margin: 14px 0 22px;
 }
-.departure-permit label:not(.permit-expansion) {
+.departure-permit:not(.is-album) label:not(.permit-expansion) {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -433,7 +433,7 @@
   color: #87724f;
   letter-spacing: 1px;
 }
-.departure-permit input:not([type="checkbox"]) {
+.departure-permit input:not([type="checkbox"], [type="radio"]) {
   border-color: #b6a88d;
   background: #fffcf580;
   border-radius: 0;

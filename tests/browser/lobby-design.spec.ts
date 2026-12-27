@@ -9,8 +9,8 @@ test("集结桌从私人邀约改为公开四人局，档案与路网预览同�
   await page.getByLabel("企业家昵称").fill("拓荒先锋");
   const recruitment = page.getByLabel("公开招募同行者");
   await expect(recruitment).toBeChecked();
-  await expect(page.getByLabel("本桌人数")).toHaveValue("");
-  await recruitment.uncheck();
+  await expect(page.getByRole("radio", { name: "不限" })).toBeChecked();
+  await page.getByRole("radio", { name: "私人邀约" }).check();
   await clickRoomButton(page, "创建新房间");
   const facts = page.locator(".dossier-facts");
   const preview = page.getByRole("img", { name: "拓荒区棋盘预览" });

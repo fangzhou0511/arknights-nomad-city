@@ -62,6 +62,11 @@ test("拓荒许可表单支持房间码回车加入，邀请入口保留名字�
   await expect(page.locator(".permit-edition")).toContainText(
     "铸基者 + 企业扩展",
   );
+  await expect(page.locator(".edition-card")).toHaveCount(3);
+  await page.screenshot({
+    path: `test-results/${info.project.name}-edition-album.png`,
+    animations: "disabled",
+  });
   const { room } = await roomRequest(page, "/api/rooms", "远行的朋友");
   await page.getByLabel("房间码").fill(room.id.toLowerCase());
   const request = page.waitForResponse(

@@ -114,7 +114,7 @@ test("主视觉票签可触达，进入与退出实操播放独立过场并保�
     });
   const entering = page.getByRole("dialog", { name: "实操推演", exact: true });
   await expect(entering).toBeVisible();
-  await expect(entering).toContainText("选牌与秘密盖放");
+  await expect(entering).toContainText("完整实战 · 八回合拓荒");
   await expect(entering.locator(".practice-cut-sheet")).toHaveCSS(
     "animation-name",
     "practice-sheet-in",
@@ -182,4 +182,44 @@ test("实操刷新不重播，浏览器返回和标识退出经过收卷，减�
   await expect(page.locator(".practice-curtain")).toHaveCount(0);
   await expect(page).not.toHaveURL(/#practice$/);
   await expect(page.locator(".departure-stage")).not.toHaveClass(/is-arriving/);
+});
+test("整局带练从落城开始，切去专项课再刷新不丢当前选择", async ({
+  page,
+}, info) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/#practice");
+  const guide = page.locator(".practice-guide");
+  await expect(guide).toContainText("把城市停在哪里");
+  await expect(guide).toContainText("为什么");
+  await expect(page.getByText("你的回合", { exact: true })).not.toBeVisible();
+  await page.screenshot({
+    path: `test-results/${info.project.name}-voyage-start.png`,
+    animations: "disabled",
+  });
+  await guide.getByRole("button", { name: "专项练习" }).click();
+  await expect(guide).toContainText("选牌与秘密盖放");
+  await page.reload();
+  await expect(guide).toContainText("选牌与秘密盖放");
+  await guide.getByRole("button", { name: "完整实战" }).click();
+  await expect(guide).toContainText("把城市停在哪里");
+  const node = page.locator('.board-hit[data-site-id="A-01"]');
+  if (info.project.use.hasTouch) {
+    // Both taps share a measured point. Re-locating can wait for the first tap's transition.
+    await node.scrollIntoViewIfNeeded();
+    const bounds = (await node.boundingBox())!;
+    const x = bounds.x + bounds.width / 2,
+      y = bounds.y + bounds.height / 2;
+    await page.touchscreen.tap(x, y);
+    await page.touchscreen.tap(x, y);
+  } else await node.dblclick();
+  const event = page.locator(".event-card-window");
+  await expect(event).toBeVisible();
+  await expect(event.locator(".coach-message")).toContainText("产出");
+  await page.reload();
+  await expect(event).toBeVisible();
+  await expect(event.locator(".event-card-title")).toContainText("清理虫巢");
+  await event.getByRole("button", { name: "获得 3 源石" }).click();
+  await event.getByRole("button", { name: "确认选择" }).click();
+  await expect(guide).toContainText("先留住想建的设施", { timeout: 15000 });
+  await expect(guide.locator(".voyage-balance")).toContainText("源石 +3");
 });

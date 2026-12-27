@@ -118,7 +118,7 @@ for (const viaMatch of [false, true])
     await openHomeLobby(page);
     await page.getByLabel("企业家昵称").fill("大厅招募房主");
     await expect(page.getByLabel("公开招募同行者")).toBeChecked();
-    await page.getByLabel("本桌人数").selectOption("3");
+    await page.getByRole("radio", { name: "3 人" }).check();
     await page.getByRole("button", { name: "创建新房间" }).click();
     await expect(page.locator(".connection")).toContainText("已连接");
     await expect(page.locator(".room-toolbar .eyebrow")).toHaveText(
