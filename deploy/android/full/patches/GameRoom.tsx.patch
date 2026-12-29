@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/GameRoom.tsx b/apps/web/src/GameRoom.tsx
-index 6b4364e..3997633 100644
+index fc47251..4b52eae 100644
 --- a/apps/web/src/GameRoom.tsx
 +++ b/apps/web/src/GameRoom.tsx
 @@ -1,4 +1,29 @@
@@ -139,7 +139,7 @@ index 6b4364e..3997633 100644
 +  enterpriseLadder,
 +  LADDER_NOTE,
 +} from "./components/enterprise-content.ts";
-
+ 
  import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
  // Width of the round rail beside the map, gap included.
 @@ -217,6 +272,7 @@ export default function GameRoom({
@@ -1047,8 +1047,46 @@ index 6b4364e..3997633 100644
      <NumberTimeline.Provider value={timeline}>
        <div
          className={`room-toolbar ${game && !overview ? "in-game" : ""}`}
-@@ -1017,6 +1589,17 @@ export default function GameRoom({
-                     : "返回"}
+@@ -995,38 +1567,44 @@ export default function GameRoom({
+             aria-label={
+               bench
+                 ? "返回创作台"
+-                : campaign
+-                  ? "返回战役档案"
+-                  : training
+-                    ? "返回练习前页面"
+-                    : game && !overview
+-                      ? "返回房间大厅"
+-                      : offline
+-                        ? "返回本机大厅"
+-                        : "返回联机大厅"
++                : campaign ? "返回战役档案"
++                : training
++                  ? "返回练习前页面"
++                  : game && !overview
++                    ? "返回房间大厅"
++                    : offline
++                      ? "返回本机大厅"
++                      : "返回联机大厅"
+             }
+           >
+             ←{" "}
+             <span>
+               {bench
+                 ? "创作台"
+-                : campaign
+-                  ? "战役档案"
+-                  : training
+-                    ? "返回"
+-                    : game && !overview
+-                      ? "房间大厅"
+-                      : "返回"}
++                : campaign ? "战役档案"
++                : training
++                  ? "返回"
++                  : game && !overview
++                    ? "房间大厅"
++                    : "返回"}
              </span>
            </button>
 +          {phone && game && (
@@ -1063,9 +1101,21 @@ index 6b4364e..3997633 100644
 +            </button>
 +          )}
            <span className="eyebrow">
-             {campaign ? "CAMPAIGN" : offline ? "LOCAL EXPEDITION"
-               : room.isPublic
-@@ -1042,11 +1625,26 @@ export default function GameRoom({
+-            {campaign
+-              ? "CAMPAIGN"
+-              : offline
+-                ? "LOCAL EXPEDITION"
+-                : room.isPublic
+-                  ? "PUBLIC EXPEDITION"
+-                  : "PRIVATE EXPEDITION"}
++            {campaign ? "CAMPAIGN" : offline ? "LOCAL EXPEDITION"
++              : room.isPublic
++                ? "PUBLIC EXPEDITION"
++                : "PRIVATE EXPEDITION"}
+           </span>
+           {!bench && !training && <span className="room-code">{room.id}</span>}
+           {!training && (!offline || !game) && (
+@@ -1047,11 +1625,26 @@ export default function GameRoom({
            {tableOpen && (
              <button
                className="subtle-button"
@@ -1093,7 +1143,7 @@ index 6b4364e..3997633 100644
            {tableOpen && isHost && !room.ended && game.phase !== "finished" && (
              <button
                className="subtle-button"
-@@ -1065,7 +1663,6 @@ export default function GameRoom({
+@@ -1070,7 +1663,6 @@ export default function GameRoom({
              <span className="table-request">本局已结束</span>
            )}
          </div>
@@ -1101,7 +1151,7 @@ index 6b4364e..3997633 100644
          <div className="room-meta">
            {!training && (
              <span>
-@@ -1086,7 +1683,7 @@ export default function GameRoom({
+@@ -1091,7 +1683,7 @@ export default function GameRoom({
            )}
          </div>
        </div>
@@ -1110,7 +1160,7 @@ index 6b4364e..3997633 100644
          <div className="error-banner" role="alert">
            {net.error}
            <button onClick={net.clearError} aria-label="关闭错误提示">
-@@ -1098,15 +1695,101 @@ export default function GameRoom({
+@@ -1103,15 +1695,101 @@ export default function GameRoom({
          <RoundSummary
            game={live.game ?? game}
            round={summaryRound}
@@ -1213,7 +1263,7 @@ index 6b4364e..3997633 100644
            }}
            onEnd={() => {
              setEndAsk(false);
-@@ -1114,44 +1797,53 @@ export default function GameRoom({
+@@ -1119,44 +1797,53 @@ export default function GameRoom({
            }}
          />
        )}
@@ -1294,7 +1344,7 @@ index 6b4364e..3997633 100644
            room={room}
            busy={net.busy}
            status={net.status}
-@@ -1180,7 +1872,12 @@ export default function GameRoom({
+@@ -1185,7 +1872,12 @@ export default function GameRoom({
            data-tools-rail={narrowDesk || undefined}
            ref={table}
          >
@@ -1308,7 +1358,7 @@ index 6b4364e..3997633 100644
              <ReviewBar
                game={live.game}
                review={review}
-@@ -1192,10 +1889,16 @@ export default function GameRoom({
+@@ -1197,10 +1889,16 @@ export default function GameRoom({
            {review && <ReviewMissing review={review} onExit={net.closeReview} />}
            {phone && (
              <div className="phone-resource-hud">
@@ -1326,7 +1376,7 @@ index 6b4364e..3997633 100644
                  aria-label="查看资源、玩家与城市"
                  aria-haspopup="dialog"
                >
-@@ -1204,13 +1907,25 @@ export default function GameRoom({
+@@ -1209,13 +1907,25 @@ export default function GameRoom({
                    count={me!.availableMarkers}
                    seat={me!.seat}
                  />
@@ -1354,7 +1404,7 @@ index 6b4364e..3997633 100644
                  <EntrepreneurPortrait
                    player={
                      game.players.find((p) => p.id === activeId) ??
-@@ -1218,23 +1933,30 @@ export default function GameRoom({
+@@ -1223,23 +1933,30 @@ export default function GameRoom({
                    }
                  />
                  {activeId === game.players[game.first]?.id && (
@@ -1397,7 +1447,7 @@ index 6b4364e..3997633 100644
                </button>
              </div>
            )}
-@@ -1242,7 +1964,8 @@ export default function GameRoom({
+@@ -1247,7 +1964,8 @@ export default function GameRoom({
              <div
                id="phone-score-reference"
                className="phone-score-reference"
@@ -1407,7 +1457,7 @@ index 6b4364e..3997633 100644
                role="dialog"
                aria-label="回合与终局计分"
              >
-@@ -1263,18 +1986,101 @@ export default function GameRoom({
+@@ -1268,18 +1986,101 @@ export default function GameRoom({
            )}
            <section
              className="table-area"
@@ -1517,7 +1567,7 @@ index 6b4364e..3997633 100644
                  compact={phone || mapGutter < 165 || zoom !== 1}
                  phone={phone}
                />
-@@ -1340,11 +2146,11 @@ export default function GameRoom({
+@@ -1345,11 +2146,11 @@ export default function GameRoom({
              <div
                className={`board-viewport ${zoom > 1 ? "can-pan" : ""}`}
                ref={boardViewport}
@@ -1531,7 +1581,7 @@ index 6b4364e..3997633 100644
                    : "棋盘视野，放大后可拖动空白处或使用滚动条"
                }
                onPointerDown={(e) => {
-@@ -1388,7 +2194,7 @@ export default function GameRoom({
+@@ -1393,7 +2194,7 @@ export default function GameRoom({
                    className="board-surface"
                    style={{
                      width: `${boardSide * zoom}px`,
@@ -1540,7 +1590,7 @@ index 6b4364e..3997633 100644
                    }}
                  >
                    <BoardGround
-@@ -1398,9 +2204,10 @@ export default function GameRoom({
+@@ -1403,9 +2204,10 @@ export default function GameRoom({
                    />
                    <BoardArt
                      game={game}
@@ -1552,7 +1602,7 @@ index 6b4364e..3997633 100644
                    />
                    {own && <BoardScenery map={own} phone={phone} />}
                    {drawnMap && (
-@@ -1413,6 +2220,11 @@ export default function GameRoom({
+@@ -1418,6 +2220,11 @@ export default function GameRoom({
                      />
                    )}
                    <BoardMap
@@ -1564,7 +1614,7 @@ index 6b4364e..3997633 100644
                      game={game}
                      drawn={!!drawnMap}
                      schematic={loadedMap !== boardPicture(game)}
-@@ -1429,29 +2241,8 @@ export default function GameRoom({
+@@ -1434,29 +2241,8 @@ export default function GameRoom({
                      regionFocus={regionFocus}
                      resourceFocus={resourceFocus}
                      disabled={net.busy || net.status !== "online"}
@@ -1596,7 +1646,7 @@ index 6b4364e..3997633 100644
                      onInfluenceKeyboard={(from) => {
                        const legal =
                          game.decision?.kind === "shift-from"
-@@ -1463,6 +2254,10 @@ export default function GameRoom({
+@@ -1468,6 +2254,10 @@ export default function GameRoom({
                                  a.command.type === "main" &&
                                  a.command.action === "shift",
                              );
@@ -1607,7 +1657,7 @@ index 6b4364e..3997633 100644
                        if (legal) action(legal);
                        openAction();
                      }}
-@@ -1475,69 +2270,95 @@ export default function GameRoom({
+@@ -1480,69 +2270,95 @@ export default function GameRoom({
                        if (city) action(city);
                        openAction();
                      }}
@@ -1759,7 +1809,7 @@ index 6b4364e..3997633 100644
              {siteMenu && (
                <SiteActionMenu
                  game={game}
-@@ -1563,14 +2384,14 @@ export default function GameRoom({
+@@ -1568,14 +2384,14 @@ export default function GameRoom({
                        a.command.type === "special" &&
                        a.command.patternId === "composite",
                    );
@@ -1778,7 +1828,7 @@ index 6b4364e..3997633 100644
                      rock,
                      revision: game.revision,
                      stage: "pay",
-@@ -1582,20 +2403,8 @@ export default function GameRoom({
+@@ -1587,20 +2403,8 @@ export default function GameRoom({
                    });
                  }}
                  onMove={() => {
@@ -1800,7 +1850,7 @@ index 6b4364e..3997633 100644
                  }}
                  onExplore={() => {
                    setSiteMenu(null);
-@@ -1611,48 +2420,128 @@ export default function GameRoom({
+@@ -1616,48 +2420,128 @@ export default function GameRoom({
                  onClose={() => setSiteMenu(null)}
                />
              )}
@@ -1965,7 +2015,7 @@ index 6b4364e..3997633 100644
                          </span>
                          <strong className="map-decision-title">
                            {game.parallel && parallelReady
-@@ -1666,50 +2555,121 @@ export default function GameRoom({
+@@ -1671,50 +2555,121 @@ export default function GameRoom({
                                  : (decision?.title ??
                                    (extraMains(game, room.me)
                                      ? `还可执行 ${extraMains(game, room.me)} 次主要行动：打开窗口选择${placements.length ? "，或点击地图放置影响力" : ""}`
@@ -2126,7 +2176,7 @@ index 6b4364e..3997633 100644
                selected={confirm}
                disabled={net.busy || net.status !== "online"}
                onChoose={chooseSite}
-@@ -1727,23 +2687,14 @@ export default function GameRoom({
+@@ -1732,23 +2687,14 @@ export default function GameRoom({
                }}
                onBack={onStepBack}
                plannedCity={plannedCity}
@@ -2157,7 +2207,7 @@ index 6b4364e..3997633 100644
                game={game}
                selected={confirm}
                disabled={net.busy || net.status !== "online"}
-@@ -1752,7 +2703,11 @@ export default function GameRoom({
+@@ -1757,7 +2703,11 @@ export default function GameRoom({
                onSelect={(value) => (value ? action(value) : setConfirm(null))}
                onCommit={commit}
                onQuickCommit={(choice) =>
@@ -2170,7 +2220,7 @@ index 6b4364e..3997633 100644
                }
                onDetail={setDetail}
                onAction={() => showInteraction("action")}
-@@ -1778,129 +2733,94 @@ export default function GameRoom({
+@@ -1783,129 +2733,94 @@ export default function GameRoom({
                    : undefined
                }
              />
@@ -2376,7 +2426,7 @@ index 6b4364e..3997633 100644
              role={phone ? "dialog" : undefined}
              aria-label={phone ? "资源、玩家与城市" : undefined}
            >
-@@ -1990,66 +2910,87 @@ export default function GameRoom({
+@@ -1995,66 +2910,87 @@ export default function GameRoom({
                )}
              </PhonePages>
            </aside>
@@ -2503,7 +2553,7 @@ index 6b4364e..3997633 100644
                      )}
                      {boardChoice && (
                        <button
-@@ -2065,7 +3006,7 @@ export default function GameRoom({
+@@ -2070,7 +3006,7 @@ export default function GameRoom({
                      )}
                      {investing ? (
                        <InvestmentDesk
@@ -2512,7 +2562,7 @@ index 6b4364e..3997633 100644
                          game={game}
                          selected={confirm}
                          disabled={net.busy || net.status !== "online"}
-@@ -2078,7 +3019,7 @@ export default function GameRoom({
+@@ -2083,7 +3019,7 @@ export default function GameRoom({
                        TRADE_KINDS.includes(decision.kind) &&
                        decision.playerId === room.me ? (
                        <TradeDesk
@@ -2521,7 +2571,7 @@ index 6b4364e..3997633 100644
                          game={game}
                          disabled={net.busy || net.status !== "online"}
                          onCommit={(trade) =>
-@@ -2092,11 +3033,17 @@ export default function GameRoom({
+@@ -2097,15 +3033,21 @@ export default function GameRoom({
                            )
                          }
                        />
@@ -2531,16 +2581,25 @@ index 6b4364e..3997633 100644
 +                        rewards={recall}
 +                        disabled={net.busy || net.status !== "online"}
 +                      />
-                     ) : decision?.batch &&
-                       (decision.batch.exchange || decision.batch.count > 1) &&
-                       decision.kind !== "trim" ? (
+                     ) : (decision?.batch &&
+-                        (decision.batch.exchange || decision.batch.count > 1) &&
+-                        decision.kind !== "trim") ||
++                      (decision.batch.exchange || decision.batch.count > 1) &&
++                      decision.kind !== "trim") ||
+                       (decision?.kind === "fan-cleanup" &&
+-                        decision.options.some((o) =>
+-                          o.id.startsWith("fan-hat-"),
+-                        )) ? (
++                        !decision.batch &&
++                        decision.options.some((o) => o.id.startsWith("fan-hat-")) &&
++                        decision.options.every((o) => o.id === "skip" || o.id.startsWith("fan-hat-"))) ? (
                        <BatchChoices
 -                        key={game.revision}
 +                        key={choiceContext}
                          onAlternative={(id) =>
                            submit(game.actions.find((a) => a.id === id) ?? null)
                          }
-@@ -2108,7 +3055,7 @@ export default function GameRoom({
+@@ -2117,7 +3059,7 @@ export default function GameRoom({
                        />
                      ) : (
                        <ActionComposer
@@ -2549,7 +2608,7 @@ index 6b4364e..3997633 100644
                          game={game}
                          selected={confirm}
                          target={target}
-@@ -2120,8 +3067,16 @@ export default function GameRoom({
+@@ -2129,8 +3071,16 @@ export default function GameRoom({
                          onTarget={setTarget}
                          onDetail={setDetail}
                          hideOptions={interaction === "hand"}
@@ -2568,7 +2627,7 @@ index 6b4364e..3997633 100644
                        />
                      )}
                    </div>
-@@ -2161,6 +3116,8 @@ export default function GameRoom({
+@@ -2170,6 +3120,8 @@ export default function GameRoom({
            {drawer === "supply" && (
              <Modal title="设施供应与城市样式" onClose={() => setDrawer(null)}>
                <SupplyWindow
@@ -2577,7 +2636,7 @@ index 6b4364e..3997633 100644
                  game={game}
                  disabled={net.busy || net.status !== "online"}
                  onDetail={setDetail}
-@@ -2215,33 +3172,46 @@ export default function GameRoom({
+@@ -2224,33 +3176,46 @@ export default function GameRoom({
                      点击任一条记录，回看当时的棋桌（只读）；窗口可拖动标题栏移动、拖动右下角缩放。
                    </p>
                  )}
@@ -2651,7 +2710,7 @@ index 6b4364e..3997633 100644
                  )}
                  <div className="journal-scroll">
                    <div
-@@ -2249,20 +3219,26 @@ export default function GameRoom({
+@@ -2258,20 +3223,26 @@ export default function GameRoom({
                      ref={scroll}
                      onScroll={onJournalScroll}
                    >
@@ -2691,7 +2750,7 @@ index 6b4364e..3997633 100644
                      <button
                        className="journal-jump"
                        onClick={() => {
-@@ -2283,8 +3259,24 @@ export default function GameRoom({
+@@ -2292,8 +3263,24 @@ export default function GameRoom({
                </section>
              </FloatingWindow>
            )}
@@ -2716,7 +2775,7 @@ index 6b4364e..3997633 100644
        {invite && (
          <Modal
            className="invitation-window"
-@@ -2299,61 +3291,120 @@ export default function GameRoom({
+@@ -2308,61 +3295,120 @@ export default function GameRoom({
            />
          </Modal>
        )}
@@ -2888,7 +2947,7 @@ index 6b4364e..3997633 100644
          </Modal>
        )}
        {cityPlayer && game && (
-@@ -2374,6 +3425,11 @@ export default function GameRoom({
+@@ -2383,6 +3429,11 @@ export default function GameRoom({
        )}
      </NumberTimeline.Provider>
    );
@@ -2900,7 +2959,7 @@ index 6b4364e..3997633 100644
  }
  /**
   * Main actions this seat still has beyond its turn's own one, while it is
-@@ -2400,7 +3456,7 @@ function turnHint(game: PlayerView, canPlace: boolean) {
+@@ -2409,7 +3460,7 @@ function turnHint(game: PlayerView, canPlace: boolean) {
    const open = [main && "主要", special && "特殊", quick && "角色"].filter(
      (v): v is string => !!v,
    );

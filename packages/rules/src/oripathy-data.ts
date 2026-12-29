@@ -243,7 +243,7 @@ export const ORIPATHY_PATTERNS: Pattern[] = [
       [1, 2, "red"],
     ],
     effect: "o-emerging",
-    description: "宣告后立即建设；只能选择非彩色设施，且必须建在空位上。",
+    description: "宣告后立即建设；只能将非彩色设施建在城市面板的空格中，不能叠建或放在指令卡上。",
   },
   {
     id: "o-management",

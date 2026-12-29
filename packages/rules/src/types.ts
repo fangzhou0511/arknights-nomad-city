@@ -496,6 +496,10 @@ export type GameState = {
    * the cleanup order also listed effects that could do nothing. Never saved.
    */
   listIdleCleanup?: boolean;
+  /** Replay only: reconstruct choices before the phone settlement corrections. */
+  legacyPhoneEffects?: boolean;
+  /** Reproduce pre-ruling research and instruction placements in replay only. */
+  legacyPhonePlacement?: boolean;
   /**
    * Set only while replaying commands recorded before "v0.33-cards", when
    * 城市化区域 yellow gave points, 岩蹄安保 4 placed an influence instead of

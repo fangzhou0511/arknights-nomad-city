@@ -88,97 +88,104 @@ export function InvestmentDesk({
     .replace(/掷出 [\d、]+，/, "");
   return (
     <section className="investment-desk" aria-label="基金投资">
-      <header className="investment-head">
-        <img src={assetUrl(who.bust)} alt="" draggable={false} />
-        <div>
-          <small>{who.name} · 基金投资</small>
-          <h3>{STEPS[step].name}</h3>
-        </div>
-        <span className="investment-reputation" aria-label="现有声望">
-          声望 <b>{reputation}</b>
-        </span>
-      </header>
-      <ol className="investment-steps" aria-label="投资进度">
-        {STEPS.map((s, i) => (
-          <li
-            key={s.kind}
-            className={i < step ? "is-done" : i === step ? "is-current" : ""}
-            aria-current={i === step ? "step" : undefined}
-          >
-            {s.name}
-          </li>
-        ))}
-      </ol>
-      {dice.length > 0 && (
-        <div
-          className={`investment-dice${step === 1 ? " is-rolling" : ""}`}
-          aria-label={`掷出 ${dice.join("、")}`}
-        >
-          {dice.map((v, i) => (
-            <span
-              key={i}
-              className={
-                step === 3 && !offered.has(v)
-                  ? "investment-die is-spent"
-                  : "investment-die"
-              }
-            >
-              <EntrepreneurDie value={v} large />
-            </span>
-          ))}
-        </div>
-      )}
-      {fixed && (
-        <p className="investment-fixed">本次投资不掷骰，任选一个点数发动</p>
-      )}
-      <p className="investment-question">{question}</p>
       <div
-        className={`action-list investment-options${step >= 2 ? " is-values" : ""}`}
-        role="group"
-        aria-label="投资选项"
+        className="investment-scroll"
+        role="region"
+        aria-label="投资详情与点数"
+        tabIndex={0}
       >
-        {choices.map((a) => {
-          const v = value(a);
-          const picked = choice?.id === a.id;
-          return (
-            <button
-              key={a.id}
-              className={`action-button investment-option${picked ? " picked" : ""}`}
-              aria-label={a.label}
-              aria-pressed={picked}
-              disabled={disabled}
-              onClick={() => onSelect(a)}
+        <header className="investment-head">
+          <img src={assetUrl(who.bust)} alt="" draggable={false} />
+          <div>
+            <small>{who.name} · 基金投资</small>
+            <h3>{STEPS[step].name}</h3>
+          </div>
+          <span className="investment-reputation" aria-label="现有声望">
+            声望 <b>{reputation}</b>
+          </span>
+        </header>
+        <ol className="investment-steps" aria-label="投资进度">
+          {STEPS.map((s, i) => (
+            <li
+              key={s.kind}
+              className={i < step ? "is-done" : i === step ? "is-current" : ""}
+              aria-current={i === step ? "step" : undefined}
             >
-              {v !== null ? (
-                <>
-                  <Face value={v} />
-                  <span>
-                    <strong>
-                      点数 {v}
-                      {/^支付 2 声望/.test(a.label) && <em>支付 2 声望</em>}
-                    </strong>
-                    {INVESTMENT_EFFECTS[v]}
-                  </span>
-                </>
-              ) : (
-                <span>
-                  <strong>{a.label}</strong>
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-      {step === 1 && dice.length > 0 && (
-        <ul className="investment-table" aria-label="点数效果">
-          {[1, 2, 3, 4, 5, 6].map((v) => (
-            <li key={v} className={dice.includes(v) ? "is-rolled" : ""}>
-              <Face value={v} />
-              {INVESTMENT_EFFECTS[v]}
+              {s.name}
             </li>
           ))}
-        </ul>
-      )}
+        </ol>
+        {dice.length > 0 && (
+          <div
+            className={`investment-dice${step === 1 ? " is-rolling" : ""}`}
+            aria-label={`掷出 ${dice.join("、")}`}
+          >
+            {dice.map((v, i) => (
+              <span
+                key={i}
+                className={
+                  step === 3 && !offered.has(v)
+                    ? "investment-die is-spent"
+                    : "investment-die"
+                }
+              >
+                <EntrepreneurDie value={v} large />
+              </span>
+            ))}
+          </div>
+        )}
+        {fixed && (
+          <p className="investment-fixed">本次投资不掷骰，任选一个点数发动</p>
+        )}
+        <p className="investment-question">{question}</p>
+        <div
+          className={`action-list investment-options${step >= 2 ? " is-values" : ""}`}
+          role="group"
+          aria-label="投资选项"
+        >
+          {choices.map((a) => {
+            const v = value(a);
+            const picked = choice?.id === a.id;
+            return (
+              <button
+                key={a.id}
+                className={`action-button investment-option${picked ? " picked" : ""}`}
+                aria-label={a.label}
+                aria-pressed={picked}
+                disabled={disabled}
+                onClick={() => onSelect(a)}
+              >
+                {v !== null ? (
+                  <>
+                    <Face value={v} />
+                    <span>
+                      <strong>
+                        点数 {v}
+                        {/^支付 2 声望/.test(a.label) && <em>支付 2 声望</em>}
+                      </strong>
+                      {INVESTMENT_EFFECTS[v]}
+                    </span>
+                  </>
+                ) : (
+                  <span>
+                    <strong>{a.label}</strong>
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        {step === 1 && dice.length > 0 && (
+          <ul className="investment-table" aria-label="点数效果">
+            {[1, 2, 3, 4, 5, 6].map((v) => (
+              <li key={v} className={dice.includes(v) ? "is-rolled" : ""}>
+                <Face value={v} />
+                {INVESTMENT_EFFECTS[v]}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       <div className="investment-confirm">
         <p aria-live="polite">
           <span>{choice ? "已选 · 等你确认" : "你的选择"}</span>

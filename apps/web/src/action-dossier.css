@@ -889,9 +889,33 @@
 }
 .investment-desk {
   display: grid;
-  gap: 14px;
-  padding: 18px 22px 20px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
   color: #3d2f1c;
+}
+.investment-scroll {
+  display: grid;
+  gap: 14px;
+  padding: 18px 22px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.investment-scroll:focus-visible {
+  outline: 2px solid #986533;
+  outline-offset: -3px;
+}
+.investment-desk .investment-confirm {
+  padding: 10px 22px;
+  background: #efe4cc;
+  color: #392c1b;
+}
+.investment-desk .investment-confirm span {
+  color: #6a5232;
+}
+.investment-confirm strong {
+  overflow-wrap: anywhere;
 }
 .investment-head {
   display: grid;

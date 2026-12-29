@@ -27,19 +27,19 @@ export function specialEffectText(
       case "mobilize":
         return mobilizePlaces ? "放置 1 个影响力" : "替换 1 个影响力";
       case "composite":
-        return "付费免费移城，经过的航道放 1 个影响力";
+        return "付 1 源石和合计 3 个源岩或异铁，免费移城并在经过的航道放 1 枚影响力";
       case "city-expansion":
         return "失去 1 分，从牌堆选一张设施付费建造";
       case "commercial":
-        return "4 金券或 1 基础资源，再执行一次主要行动";
+        return "获得 4 金券或 1 个基础资源，再执行一次普通主要行动";
       case "enterprise-park":
         return "同一家企业提升两级";
       case "industrial-core":
-        return "付 6 金券，额外执行两次主要行动";
+        return "付 6 金券，额外两次主要行动，可用特殊行动，本轮禁用角色";
       case "efficient":
         return "付 3 源石，连续两次免费移城";
       case "command-center":
-        return "额外一次主要行动，本轮策略与计谋连用";
+        return "额外一次普通主要行动，本轮策略与计谋可连用";
       case "security":
         return "执行两次替换/放置/移除行动";
       case "o-offices":

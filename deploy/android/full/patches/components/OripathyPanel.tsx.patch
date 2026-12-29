@@ -1,8 +1,8 @@
 diff --git a/apps/web/src/components/OripathyPanel.tsx b/apps/web/src/components/OripathyPanel.tsx
-index 4aab4f7..096654b 100644
+index df452bd..a2a549c 100644
 --- a/apps/web/src/components/OripathyPanel.tsx
 +++ b/apps/web/src/components/OripathyPanel.tsx
-@@ -8,6 +8,39 @@ import {
+@@ -8,6 +8,49 @@ import {
    ALL_ENTREPRENEURS,
    oripathyArt,
  } from "../../../../packages/rules/src/oripathy-data.ts";
@@ -18,7 +18,10 @@ index 4aab4f7..096654b 100644
 +  ],
 +  agnes3: [
 +    { title: "黑钢战术", lines: ["放置或移除 1 枚", "得 1 份基础资源"] },
-+    { title: "部署战术", lines: ["支付 2 源石", "移除、放置各 1 枚"] },
++    {
++      title: "部署战术",
++      lines: ["得 4 指令，企业升 2 级", "战术付 2 源石，移除再放置"],
++    },
 +  ],
 +  paul1: [
 +    { title: "连续调度", lines: ["可先移动 1 枚", "移除己方 1 枚再移动"] },
@@ -27,6 +30,13 @@ index 4aab4f7..096654b 100644
 +  paul3: [
 +    { title: "部署", lines: ["付 2 份基础资源", "放置 1 枚影响力"] },
 +    { title: "采集", lines: ["有己方帮派的资源点", "采集免路费"] },
++  ],
++  martin5: [
++    {
++      title: "技术研发",
++      lines: ["放置 1 枚，得 10 金券", "快速叠同色图纸，再将供应牌置底"],
++    },
++    { title: "另辟蹊径", lines: ["得 10 金券", "特殊付 2 金券，从图纸建设"] },
 +  ],
 +  martin3: [
 +    { title: "设施集群", lines: ["每处叠层设施", "得 1 分和 1 异铁"] },
@@ -39,27 +49,42 @@ index 4aab4f7..096654b 100644
 +  const id = game.players.find((p) => p.id === game.me)?.oripathy?.entrepreneur;
 +  if (id) return contrasts[id + game.round]?.[side === "A" ? 0 : 1];
 +}
-
+ 
  /** Large printed faces for irreversible identity and A/B decisions. */
  export function OripathyChoices({
-@@ -23,6 +56,7 @@ export function OripathyChoices({
+@@ -23,12 +66,8 @@ export function OripathyChoices({
    onSelect: (action: LegalAction) => void;
    onDetail: (detail: CardDetail) => void;
  }) {
 +  const { phone } = useDisplayMode();
    const dilemma = game.decision?.kind === "o:dilemma";
+-  const martinFive =
+-    dilemma &&
+-    game.round === 5 &&
+-    game.players.find((p) => p.id === game.me)?.oripathy?.entrepreneur ===
+-      "martin";
    const remaining = game.oripathy?.entrepreneurs.length ?? game.actions.length;
    const roster = ALL_ENTREPRENEURS.filter(
-@@ -57,7 +91,7 @@ export function OripathyChoices({
+     (who) =>
+@@ -62,16 +101,7 @@ export function OripathyChoices({
          )?.name,
        }));
    return (
 -    <>
+-      {martinFive && (
+-        <div className="identity-offer-summary martin-choices" role="note">
+-          <strong>A · 放置 1 枚，先叠同色图纸才能置底 1 张供应牌</strong>
+-          <strong>B · 特殊行动付 2 金券，从图纸建设</strong>
+-          <span>
+-            两面均得 10 金券，其他企业家每次建设可用 1 金券替代 1 个基础资源。
+-          </span>
+-        </div>
+-      )}
 +    <div className="identity-pick">
        {!dilemma && (
          <div className="identity-offer-summary" role="status">
            <strong>
-@@ -71,6 +105,7 @@ export function OripathyChoices({
+@@ -85,6 +115,7 @@ export function OripathyChoices({
          aria-label={dilemma ? "抉择方案" : title + "名册"}
        >
          {choices.map(({ id, label, image, action, owner }) => {
@@ -67,7 +92,7 @@ index 4aab4f7..096654b 100644
            const picked = !!action && selected?.id === action.id;
            return (
              <article
-@@ -107,12 +142,36 @@ export function OripathyChoices({
+@@ -121,12 +152,36 @@ export function OripathyChoices({
                >
                  查看完整牌面 ↗
                </button>
@@ -105,4 +130,4 @@ index 4aab4f7..096654b 100644
 +    </div>
    );
  }
-
+ 

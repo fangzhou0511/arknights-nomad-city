@@ -1,9 +1,19 @@
 import { buildingBonus } from "./mods/terrain.ts";
 import { orderRules, override, substitute } from "./mods/overrides.ts";
-import { commandOptions, useCommand, resumeCommand, commandIssues } from "./mods/commands.ts";
+import {
+  commandOptions,
+  useCommand,
+  resumeCommand,
+  commandIssues,
+} from "./mods/commands.ts";
 import { entityView, entityRound } from "./mods/entities.ts";
 import { statusRound } from "./mods/status.ts";
-import { economyRound, economyStart, economyBuild, commitEconomy } from "./mods/economy.ts";
+import {
+  economyRound,
+  economyStart,
+  economyBuild,
+  commitEconomy,
+} from "./mods/economy.ts";
 import { intercept } from "./mods/reactions.ts";
 import { track, tag, actual } from "./mods/trace.ts";
 import {
@@ -443,6 +453,24 @@ function moneyText(reward: Reward) {
       .join("、") || "免费"
   );
 }
+// Both the printed event and its block-built example use the original option
+// IDs in replays. Only change presentation for the matching expansion face.
+function orderEventFace(s: GameState, name: string) {
+  const base = EVENT_BY_ID["red-2"];
+  const choices = s.decision?.options;
+  if (
+    !s.legacyPhoneEffects &&
+    s.expansion &&
+    name === base.name &&
+    choices?.length === 3 &&
+    choices[0].label === "失去 1 分，选择一家企业提升一级并触发其企业特效" &&
+    choices[1].label === base.options[0].label &&
+    choices[2].label === base.options[1].label
+  ) {
+    [choices[1], choices[2]] = [choices[2], choices[1]];
+  }
+}
+
 function decide(
   s: GameState,
   p: string,
@@ -532,7 +560,8 @@ export function permitsInfluenceSite(
   moving = false,
 ): boolean {
   const site = s.sites[siteId];
-  if (!site || site.publicRoad || site.modClosed || site.modLocked) return false;
+  if (!site || site.publicRoad || site.modClosed || site.modLocked)
+    return false;
   const node = s.board.nodes.find((n) => n.id === siteId);
   if (s.oripathy?.lock && !moving) {
     const at = node ?? s.board.roads.find((n) => n.id === siteId);
@@ -771,12 +800,15 @@ function slotParts(slot: string): [string, number] {
 function nodeOpen(s: GameState, id: string) {
   const n = s.board.nodes.find((n) => n.id === id);
   return (
-    !!n && !s.sites[id]?.modLocked &&
+    !!n &&
+    !s.sites[id]?.modLocked &&
     (n.tier !== "red" || s.round >= redZoneOpensAt(s.players.length, s.rules))
   );
 }
 function roadsFor(s: GameState, node: string) {
-  return s.board.roads.filter((r) => !s.sites[r.id]?.modClosed && r.nodes.includes(node));
+  return s.board.roads.filter(
+    (r) => !s.sites[r.id]?.modClosed && r.nodes.includes(node),
+  );
 }
 function roadCost(s: GameState, id: string, road: string) {
   const site = s.sites[road];
@@ -1352,11 +1384,13 @@ export function createGame(
     ...(changed ? { rules: structuredClone(changed) } : {}),
     ...(script ? { script } : {}),
     ...(fan.modRules.length ? { modRules: orderRules(fan.modRules) } : {}),
-    ...(fan.commandSources.length ? {commandSources:fan.commandSources} : {}),
-    ...(fan.entitySources.length ? {entitySources:fan.entitySources} : {}),
-    ...(fan.statusSources.length ? {statusSources:fan.statusSources} : {}),
-    ...(fan.economies.length ? {economies:fan.economies} : {}),
-    ...(fan.modReactions.length ? {modReactions:fan.modReactions} : {}),
+    ...(fan.commandSources.length
+      ? { commandSources: fan.commandSources }
+      : {}),
+    ...(fan.entitySources.length ? { entitySources: fan.entitySources } : {}),
+    ...(fan.statusSources.length ? { statusSources: fan.statusSources } : {}),
+    ...(fan.economies.length ? { economies: fan.economies } : {}),
+    ...(fan.modReactions.length ? { modReactions: fan.modReactions } : {}),
     ...(fan.modLinks.length ? { modLinks: fan.modLinks } : {}),
     ...(fan.replaced.length ? { replacedCards: fan.replaced } : {}),
     ...(fan.pieces.length ? { pieceKinds: fan.pieces, pieces: {} } : {}),
@@ -2199,7 +2233,8 @@ function buildOptions(
   const capacity = override(s, "capacity", 12, id);
   const availableCells = freeCells(p).filter((cell) => Number(cell) < capacity);
   const cashCut = override(s, "cut", 0, id);
-  const cashDiscount = (Number(data.cashDiscount) > 0 ? Number(data.cashDiscount) : 0) + cashCut;
+  const cashDiscount =
+    (Number(data.cashDiscount) > 0 ? Number(data.cashDiscount) : 0) + cashCut;
   const substitutes = !data.free && s.modRules ? substitute(s, id) : [];
   for (const instance of [...new Set(pool)]) {
     const cardId = instance.split("@")[0];
@@ -2242,7 +2277,9 @@ function buildOptions(
     for (const cell of [
       ...availableCells,
       ...stackable,
-      ...(slot && !card.special ? ["instruction"] : []),
+      ...(slot && !card.special && (!data.nonWild || s.legacyPhonePlacement)
+        ? ["instruction"]
+        : []),
     ])
       for (const mode of data.free ? ["free"] : ["resources", "cash"]) {
         const cost: Reward =
@@ -2321,9 +2358,17 @@ function buildOptions(
                       : []),
                 ]),
               )
-              .map(way => mode === "resources" && cashCut && way.swap?.index === -2
-                ? { ...way, cost: { ...way.cost, cash: Math.max(0, (way.cost.cash ?? 0) - cashCut) } }
-                : way)
+              .map((way) =>
+                mode === "resources" && cashCut && way.swap?.index === -2
+                  ? {
+                      ...way,
+                      cost: {
+                        ...way.cost,
+                        cash: Math.max(0, (way.cost.cash ?? 0) - cashCut),
+                      },
+                    }
+                  : way,
+              )
               .filter((v) => canPay(p, v.cost))
           : null;
         if (
@@ -2334,14 +2379,19 @@ function buildOptions(
               : !canPay(p, altered) && !discounted.length
         )
           continue;
-        const paymentLabel = s.modRules && ways
-          ? ways.length === 1
-            ? moneyText(ways[0].cost)
-            : "选择付款 · " + ways.slice(0, 3).map(v => moneyText(v.cost)).join(" / ") +
-              (ways.length > 3 ? " 等" : "")
-          : reduced && reduced.length > 1
-            ? "选择减免后的付款"
-            : moneyText(reduced?.[0] ?? altered);
+        const paymentLabel =
+          s.modRules && ways
+            ? ways.length === 1
+              ? moneyText(ways[0].cost)
+              : "选择付款 · " +
+                ways
+                  .slice(0, 3)
+                  .map((v) => moneyText(v.cost))
+                  .join(" / ") +
+                (ways.length > 3 ? " 等" : "")
+            : reduced && reduced.length > 1
+              ? "选择减免后的付款"
+              : moneyText(reduced?.[0] ?? altered);
         const construct = task("construct", id, {
           instance,
           cell,
@@ -3295,6 +3345,7 @@ function execute(s: GameState, step: Step) {
           scriptEventOptions(s, p, own, n.id, fanRuntime(s)),
           "event",
         );
+        orderEventFace(s, own.name);
         if (data.place)
           s.queue.unshift(task("place", id, { count: 1, targets: [n.id] }));
         return;
@@ -3373,6 +3424,7 @@ function execute(s: GameState, step: Step) {
           ),
         "event",
       );
+      orderEventFace(s, event.name);
       if (data.place)
         s.queue.unshift(task("place", id, { count: 1, targets: [n.id] }));
       return;
@@ -3562,7 +3614,10 @@ function execute(s: GameState, step: Step) {
             slot,
             ownedSlotText(s, slot),
             [
-              task("remove-at", id, { slot, ...(s.modReactions?.length ? {modProtectable:true} : {}) }),
+              task("remove-at", id, {
+                slot,
+                ...(s.modReactions?.length ? { modProtectable: true } : {}),
+              }),
               ...(count > 1
                 ? [task("remove", id, { ...data, count: count - 1 })]
                 : []),
@@ -3935,6 +3990,8 @@ function execute(s: GameState, step: Step) {
         "build",
         data.source === "deck",
       );
+      if (data.nonWild && !s.legacyPhonePlacement && !s.decision)
+        log(s, id, "新兴建筑群：没有可在城市空格中建设的非彩色设施，跳过建设");
       if (data.colouredOnly && !s.decision)
         log(s, id, "没有可以建设的非彩色设施，跳过");
       if (data.source === "blueprint" && s.decision)
@@ -4030,8 +4087,16 @@ function execute(s: GameState, step: Step) {
       const previous = p.built[data.cell];
       ensure(!previous || data.stack, "城市位置已被占用");
       if (s.modRules) {
-        ensure(card.cashCost <= override(s, "price", Infinity, id), "标价超出建设限制");
-        ensure(slot || previous || Number(data.cell) < override(s, "capacity", 12, id), "超出城市容量");
+        ensure(
+          card.cashCost <= override(s, "price", Infinity, id),
+          "标价超出建设限制",
+        );
+        ensure(
+          slot ||
+            previous ||
+            Number(data.cell) < override(s, "capacity", 12, id),
+          "超出城市容量",
+        );
       }
       ensure(
         slot || previous || freeCells(p).includes(data.cell),
@@ -4242,7 +4307,7 @@ function execute(s: GameState, step: Step) {
       decide(
         s,
         id,
-        "选择市场设施",
+        data.martin ? "技术研发 · 选择一张供应设施置于牌堆底" : "选择市场设施",
         [
           ...available.map((instance) =>
             option(
@@ -4810,7 +4875,15 @@ function execute(s: GameState, step: Step) {
         id,
         "凯尔希：选择企业，触发所有已解锁特效",
         s.activeEnterprises
-          .filter((c) => sharedLevel(s, p, c) > 0)
+          .filter((c) => {
+            const level = sharedLevel(s, p, c);
+            // A first level can be a reward or blank, with no effect to trigger.
+            return s.legacyPhoneEffects
+              ? level > 0
+              : Array.from({ length: level }, (_, i) => i + 1).some((n) =>
+                  unlocked(c, n, !!s.oripathy),
+                );
+          })
           .map((c) =>
             option(
               c,
@@ -5489,13 +5562,20 @@ function execute(s: GameState, step: Step) {
           const excess: string[] = [];
           let kept = 0;
           seat.hand = seat.hand.filter((role) => {
-            if (attachedExpert(role) || isExtraRole(role) || ++kept <= cap) return true;
+            if (attachedExpert(role) || isExtraRole(role) || ++kept <= cap)
+              return true;
             excess.push(role);
             return false;
           });
           if (!excess.length) continue;
           seat.discard.push(...excess);
-          log(s, seat.id, "回合初手牌超限，按原顺序将末尾 " + excess.length + " 张普通角色牌弃置");
+          log(
+            s,
+            seat.id,
+            "回合初手牌超限，按原顺序将末尾 " +
+              excess.length +
+              " 张普通角色牌弃置",
+          );
         }
       }
       const dilemma = dilemmaIn(s.rules, s.round);
@@ -5628,7 +5708,15 @@ function execute(s: GameState, step: Step) {
             v.id,
             Math.max(
               low,
-              Math.min(high, override(s, "harvest", Math.floor(scriptHarvests(s, v.id) ?? usual), v.id)),
+              Math.min(
+                high,
+                override(
+                  s,
+                  "harvest",
+                  Math.floor(scriptHarvests(s, v.id) ?? usual),
+                  v.id,
+                ),
+              ),
             ),
           ]),
         );
@@ -5716,7 +5804,10 @@ function execute(s: GameState, step: Step) {
                 steps: [task("place", v.id, { count: 1 })],
               }),
             );
-          if (persistent.roleId === "dorothy" && persistent.markers >= 2)
+          if (
+            persistent.roleId === "dorothy" &&
+            (!s.legacyPhoneEffects || persistent.markers >= 2)
+          )
             effects.push(task("dorothy-cleanup", v.id));
           if (isFanId(persistent.roleId)) {
             const effect = fanRoleCleanup(
@@ -5800,8 +5891,11 @@ function execute(s: GameState, step: Step) {
         scriptOver(s, v, "round");
       }
       const threshold = override(s, "finish", 0);
-      const early = scriptEnds(s) || (threshold && s.players.some(v => v.wallet.score >= threshold)
-        ? "即时分达到 " + threshold + "，按原有终局规则结算" : undefined);
+      const early =
+        scriptEnds(s) ||
+        (threshold && s.players.some((v) => v.wallet.score >= threshold)
+          ? "即时分达到 " + threshold + "，按原有终局规则结算"
+          : undefined);
       if (early && s.round < lastRound(s)) log(s, null, `提前结束：${early}`);
       s.first = s.firstOverride ?? (s.first + 1) % s.players.length;
       s.firstOverride = null;
@@ -5918,7 +6012,10 @@ function mainOptions(
       option("explore", "探索 · 支付路费并结算事件", [task("explore", id)]),
     );
   const { cityCost } = rulesFor(s.rules, s.players.length);
-  const cityMove = fanMainCityMove(player(s, id), override(s, "move", cityCost, id));
+  const cityMove = fanMainCityMove(
+    player(s, id),
+    override(s, "move", cityCost, id),
+  );
   if (cityOptions(s, id, cityMove).length)
     options.push(
       option("city", `城市移动 · 支付 ${cityMove.oreCost} 源石`, [
@@ -6926,7 +7023,15 @@ export function coveredBacks(p: Player): CardBack[] {
 }
 export type RegionPosition = Pick<
   GameState,
-  "board" | "sites" | "oripathy" | "rules" | "script" | "pieces" | "pieceKinds" | "modRules" | "modEntities"
+  | "board"
+  | "sites"
+  | "oripathy"
+  | "rules"
+  | "script"
+  | "pieces"
+  | "pieceKinds"
+  | "modRules"
+  | "modEntities"
 > & {
   round?: number;
   players: Pick<Player, "id" | "city" | "oripathy">[];
@@ -6976,17 +7081,18 @@ export function regionStandings(
           .filter((d) => d.region === region && d.playerId === p.id)
           .reduce((sum, d) => sum + d.count, 0) +
         (extra?.more ?? 0);
-      const home = s.board.nodes.find((n) => n.id === p.city)?.region === region;
+      const home =
+        s.board.nodes.find((n) => n.id === p.city)?.region === region;
       const cityBase = home ? override(s, "control", 2, p.id) : 2;
       const city = home
-          ? cityBase +
-            (p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 7, "B")
-              ? 2
-              : (fanExpert(p.oripathy?.entrepreneur)?.cityInfluence?.(
-                  p as Player,
-                  s as GameState,
-                ) ?? 0))
-          : 0;
+        ? cityBase +
+          (p.oripathy?.entrepreneur === "agnes" && hasDilemma(p, 7, "B")
+            ? 2
+            : (fanExpert(p.oripathy?.entrepreneur)?.cityInfluence?.(
+                p as Player,
+                s as GameState,
+              ) ?? 0))
+        : 0;
       const contract = s.oripathy?.contracts.includes(p.id)
         ? Math.floor(security / 2)
         : 0;
@@ -7003,7 +7109,9 @@ export function regionStandings(
       const bonuses = [
         ...(contract ? [{ name: "岩蹄安保合约", value: contract }] : []),
         ...(gangBonus ? [{ name: "保罗帮派加成", value: gangBonus }] : []),
-        ...(home && cityBase !== 2 ? [{name:"工坊城市控制力", value:cityBase - 2}] : []),
+        ...(home && cityBase !== 2
+          ? [{ name: "工坊城市控制力", value: cityBase - 2 }]
+          : []),
         ...(home && city !== cityBase
           ? [
               {
@@ -7248,7 +7356,71 @@ export function projectView(
   id: string,
   { historical = false }: { historical?: boolean } = {},
 ): PlayerView {
-  return seatView(s, id, historical, false);
+  const view = seatView(s, id, historical, false);
+  // Only refine detached options for the actor. Never change saved choices or bot input.
+  const d = view.decision;
+  if (!d || d.playerId !== id) return view;
+  if (d.kind === "o:management") {
+    const claims = player(s, id).claims;
+    for (const option of d.options) {
+      const index = Number(option.id);
+      const claim = claims[index];
+      if (
+        !claim ||
+        !claims.some(
+          (other, i) => i !== index && other.patternId === claim.patternId,
+        )
+      )
+        continue;
+      const left = claim.uses < 0 ? "不限次" : "剩 " + claim.uses + " 次";
+      const cells = claim.cells?.length
+        ? " · 格 " + claim.cells.map((k) => Number(k) + 1).join("、")
+        : "";
+      option.label += " · 标记 " + (index + 1) + " · " + left + cells;
+      const action = view.actions.find(
+        (a) => a.command.type === "choose" && a.command.optionId === option.id,
+      );
+      if (action) action.label = option.label;
+    }
+  }
+  if (d.kind === "o:extra-action") {
+    // Repeated claims grant one shared action. Only collapse identical command IDs.
+    d.options = d.options.filter(
+      (o, i, list) => list.findIndex((x) => x.id === o.id) === i,
+    );
+    view.actions = view.actions.filter(
+      (a, i, list) => list.findIndex((x) => x.id === a.id) === i,
+    );
+  }
+  const raw = s.parallel ? s.parallel.players[id]?.decision : s.decision;
+  if (!raw || raw.kind !== d.kind) return view;
+  if (d.kind === "optional" && !d.title.includes("，")) {
+    // Describe only known, unconditional effects after a payment.
+    const steps = raw.options.find((o) => o.id === "yes")?.steps;
+    if (steps?.[0]?.kind === "pay") {
+      const effects = steps
+        .slice(1)
+        .map((t) => t.kind)
+        .join(",");
+      if (effects === "o:extra-action" && !steps[1].data?.special)
+        d.title += "，额外执行一次普通主要行动";
+      else if (
+        effects === "extra-main,extra-main" &&
+        steps.slice(1).every((t) => t.data?.special)
+      )
+        d.title += "，额外两次主要行动，可用特殊行动";
+      else if (effects === "harvest" && !steps[1].data?.free)
+        d.title =
+          d.title.replace(/(\d+) 分数/g, "$1 分") +
+          "，执行一次采集，按路线支付路费";
+    }
+  }
+  if (d.kind === "harvest" && raw.map?.free)
+    d.title = d.title.replace(
+      "选择采集资源点，共用航道只付一次路费",
+      "免费采集 · 选择资源点，无需支付路费",
+    );
+  return view;
 }
 
 function seatView(
@@ -7330,9 +7502,16 @@ function seatView(
   }
   return {
     ...publicState,
-    ...(s.commandSources && !historical && actions.length && !decision && !parallel
-      ? {commandIssues:commandIssues(s,id)} : {}),
-    ...(s.modEntities ? { modEntities: structuredClone(entityView(s, id)) } : {}),
+    ...(s.commandSources &&
+    !historical &&
+    actions.length &&
+    !decision &&
+    !parallel
+      ? { commandIssues: commandIssues(s, id) }
+      : {}),
+    ...(s.modEntities
+      ? { modEntities: structuredClone(entityView(s, id)) }
+      : {}),
     ...(buildTargets ? { buildTargets } : {}),
     undo:
       !historical && s.rollback?.actor === id
@@ -7570,7 +7749,12 @@ function seatView(
           id,
           fanMainCityMove(
             player(s, id),
-            override(s, "move", rulesFor(s.rules, s.players.length).cityCost, id),
+            override(
+              s,
+              "move",
+              rulesFor(s.rules, s.players.length).cityCost,
+              id,
+            ),
           ),
         ).map((o) => ({
           target: o.target!,

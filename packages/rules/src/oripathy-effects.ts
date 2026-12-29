@@ -290,6 +290,11 @@ export function executeOripathy(
                     !p.roleUsedThisTurn)
                 );
               })
+              .filter(
+                (claim, i, legal) =>
+                  s.legacyPhoneEffects ||
+                  legal.findIndex((c) => c.patternId === claim.patternId) === i,
+              )
               .map((claim) =>
                 o(
                   claim.patternId,

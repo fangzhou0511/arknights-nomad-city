@@ -1,18 +1,25 @@
 diff --git a/apps/web/src/components/BatchChoices.tsx b/apps/web/src/components/BatchChoices.tsx
-index c89e559..0d2778e 100644
+index c7e2966..f4736ba 100644
 --- a/apps/web/src/components/BatchChoices.tsx
 +++ b/apps/web/src/components/BatchChoices.tsx
 @@ -1,5 +1,6 @@
  import { useState } from "react";
  import { assetUrl } from "../resource-media.ts";
 +import { OwnWallet } from "./ResourceStock.tsx";
- import { RESOURCE_NAMES } from "../../../../packages/rules/src/data.ts";
- import type {
-   PlayerView,
-@@ -23,11 +24,21 @@ export function BatchChoices({
- }) {
-   const decision = game.decision!,
-     batch = decision.batch!;
+ import {
+   ROLE_BY_ID,
+   RESOURCE_NAMES,
+@@ -31,22 +32,33 @@ export function BatchChoices({
+       limits: {} as Record<string, number>,
+       exchange: undefined,
+     };
+-  const hats =
+-    decision.kind === "fan-cleanup"
+-      ? decision.options.filter((o) => o.id.startsWith("fan-hat-"))
+-      : [];
+-  const bond = hats.length > 0;
+-  const [ending, setEnding] = useState(false);
++  const onlyHats = !decision.batch;
 +  // What you hold, to see what is short without closing the window.
 +  const wallet =
 +    decision.kind !== "trim" &&
@@ -21,50 +28,282 @@ index c89e559..0d2778e 100644
 +    game.players.find((p) => p.id === game.me)?.wallet;
    const exchange = batch.exchange;
    const [other, setOther] = useState("");
-   const alternatives = exchange
-     ? decision.options.filter((o) => !exchange.replaces.includes(o.id))
-     : [];
-+  const skipAlt = exchange
-+    ? alternatives.find((o) => o.id === "skip")
-+    : undefined;
-+  const extraAlts = exchange ? alternatives.filter((o) => o.id !== "skip") : [];
+-  const alternatives = decision.options.filter(
+-    (o) =>
+-      (exchange ? !exchange.replaces.includes(o.id) : bond) &&
+-      (!bond || o.id !== "skip"),
+-  );
+-  const extras = alternatives.filter((o) => !hats.includes(o));
+-  const hat = hats.find((o) => o.id === other);
+-  const canEnd = bond && decision.options.some((o) => o.id === "skip");
++  const alternatives = onlyHats
++    ? decision.options
++    : exchange
++      ? decision.options.filter((o) => !exchange.replaces.includes(o.id))
++      : [];
++  const skipAlt =
++    exchange || onlyHats
++      ? alternatives.find((o) => o.id === "skip")
++      : undefined;
++  const extraAlts = alternatives.filter((o) => o.id !== "skip");
++  const hat = (id: string) =>
++    decision.kind === "fan-cleanup" && id.startsWith("fan-hat-")
++      ? ROLE_BY_ID[id]
++      : undefined;
++  const bond = extraAlts.some((o) => hat(o.id));
++  const [ending, setEnding] = useState(false);
++  const mixed = extraAlts.length > 0;
++  const pending = !!other || selected.length > 0;
    const options = exchange
      ? Object.keys(exchange.rates).map((id) => ({ id, label: id }))
      : decision.options;
-@@ -59,6 +70,7 @@ export function BatchChoices({
-               ? `每份消耗 1 ${exchange.unit}，可自由搭配，无需用完。`
-               : "搭配好数量，再一起确认。"}
-           </p>
-+          {wallet && <OwnWallet wallet={wallet} game={game} />}
-         </div>
-         <div
-           className={
-@@ -127,9 +139,9 @@ export function BatchChoices({
-             );
-           })}
-         </div>
--        {alternatives.length > 0 && (
-+        {extraAlts.length > 0 && (
-           <div className="exchange-alternatives">
--            {alternatives.map((o) => (
-+            {extraAlts.map((o) => (
-               <button
-                 key={o.id}
-                 disabled={disabled || selected.length > 0}
-@@ -149,6 +161,16 @@ export function BatchChoices({
-               ? `本次花费 ${selected.length} ${exchange.unit} · 剩余 ${batch.count - selected.length}`
-               : `已选 ${selected.length} / ${batch.count}`)}
-         </span>
+@@ -58,42 +70,52 @@ export function BatchChoices({
+   };
+   return (
+     <section
+-      className={bond ? "batch-choices bond-cleanup" : "batch-choices"}
+-      aria-label={bond ? "邦德与情报兑换" : batch.label}
++      className="batch-choices"
++      data-mixed={mixed || undefined}
++      data-only-hats={onlyHats || undefined}
++      aria-label={batch.label}
+     >
+-      <div className="batch-options" hidden={ending}>
+-        {bond && (
+-          <div className="bond-offer">
+-            <h3>
+-              邦德 <small>每次收尾限一次</small>
+-            </h3>
+-            <p>
+-              放回一张灰礼帽，执行策略和计谋，再获得至多 2 情报。
+-              {selected.length
+-                ? "请先确认兑换或清空选择。"
+-                : exchange
+-                  ? "可先兑换，也可直接发动。"
+-                  : "无需情报即可发动。"}
+-            </p>
+-            <div className="bond-hats">
+-              {hats.map((o) => (
+-                <button
+-                  key={o.id}
+-                  type="button"
+-                  disabled={disabled || !!selected.length}
+-                  aria-pressed={o.id === other}
+-                  title={o.label}
+-                  onClick={() => setOther(o.id === other ? "" : o.id)}
+-                >
+-                  {o.image && <img src={assetUrl(o.image)} alt="" />}
+-                  <strong>{ROLE_BY_ID[o.id]?.name ?? o.label}</strong>
+-                  {o.id === other && <span>✓</span>}
+-                </button>
+-              ))}
++      <div className="batch-options">
++        {mixed && (
++          <>
++            {bond && (
++              <div className="bond-heading">
++                <b>邦德 · 每次收尾限一次</b>
++                <span>放回游戏盒，执行策略和计谋，再获得至多 2 情报</span>
++              </div>
++            )}
++            <div className="exchange-alternatives">
++              {extraAlts.map((o) => {
++                const card = hat(o.id);
++                return (
++                  <button
++                    data-hat={card ? "" : undefined}
++                    key={o.id}
++                    disabled={disabled || selected.length > 0}
++                    aria-pressed={other === o.id}
++                    aria-label={o.label}
++                    onClick={() => {
++                      setEnding(false);
++                      setOther(other === o.id ? "" : o.id);
++                    }}
++                  >
++                    {card ? (
++                      <>
++                        <b>{card.name}</b>
++                        <small>{card.strategy}</small>
++                        <small>{card.tactic}</small>
++                      </>
++                    ) : (
++                      o.label
++                    )}
++                  </button>
++                );
++              })}
+             </div>
+-          </div>
++          </>
+         )}
+-        {(!bond || exchange) && (
++
++        {!onlyHats && (
+           <>
+             <div className="batch-heading">
+               {exchange ? (
+@@ -115,6 +137,7 @@ export function BatchChoices({
+                   ? `每份消耗 1 ${exchange.unit}，可自由搭配，无需用完。`
+                   : "搭配好数量，再一起确认。"}
+               </p>
++              {wallet && <OwnWallet wallet={wallet} game={game} />}
+             </div>
+             <div
+               className={
+@@ -168,6 +191,7 @@ export function BatchChoices({
+                           selected.length >= batch.count
+                         }
+                         onClick={() => {
++                          setEnding(false);
+                           setOther("");
+                           onChange([...selected, option.id]);
+                         }}
+@@ -189,97 +213,60 @@ export function BatchChoices({
+             </div>
+           </>
+         )}
+-        {extras.length > 0 && (
+-          <div className="exchange-alternatives">
+-            {extras.map((o) => (
+-              <button
+-                key={o.id}
+-                disabled={disabled || selected.length > 0}
+-                aria-pressed={other === o.id}
+-                onClick={() => setOther(other === o.id ? "" : o.id)}
+-              >
+-                {o.label}
+-              </button>
+-            ))}
+-          </div>
+-        )}
+       </div>
+-      {ending && (
+-        <div className="bond-warning" role="alert">
+-          <h3>本次收尾不发动邦德？</h3>
+-          <p>
+-            还有 {hats.length} 张灰礼帽可选。结束收尾后，本次发动机会将放弃。
+-          </p>
+-        </div>
+-      )}
+       <div className="batch-confirm">
+-        {ending ? (
+-          <>
+-            <span>本次收尾将结束</span>
+-            <button
+-              className="primary-button"
+-              autoFocus
+-              disabled={disabled}
+-              onClick={() => setEnding(false)}
+-            >
+-              返回选择
+-            </button>
+-            <button
+-              className="secondary-button"
+-              disabled={disabled}
+-              onClick={() => onAlternative("skip")}
+-            >
+-              放弃邦德并结束
+-            </button>
+-          </>
+-        ) : (
+-          <>
+-            <span role="status">
+-              {hat
+-                ? "已选 · " + (ROLE_BY_ID[hat.id]?.name ?? hat.label)
++        <span role="status">
++          {ending
++            ? bond
++              ? "本次收尾不发动邦德？"
++              : "放弃选择并结束兑换？"
++            : alternative && hat(alternative.id)
++              ? "放回游戏盒 · " + hat(alternative.id)!.name
++              : onlyHats
++                ? "选择一张灰礼帽"
+                 : (alternative?.label ??
+-                  (bond && !selected.length
+-                    ? "请选择灰礼帽" + (exchange ? "或兑换情报" : "")
+-                    : exchange
+-                      ? `本次花费 ${selected.length} ${exchange.unit} · 剩余 ${batch.count - selected.length}`
+-                      : `已选 ${selected.length} / ${batch.count}`))}
+-            </span>
+-            {canEnd && (
+-              <button
+-                className="secondary-button"
+-                disabled={disabled || !!selected.length || !!other}
+-                onClick={() => setEnding(true)}
+-              >
+-                结束收尾
+-              </button>
+-            )}
+-            <button
+-              className="secondary-button"
+-              disabled={disabled || (!selected.length && !alternative)}
+-              onClick={reset}
+-            >
+-              清空选择
+-            </button>
+-            <button
+-              className="primary-button"
+-              disabled={
+-                disabled ||
+-                (!alternative &&
+-                  (exchange || bond
+-                    ? !selected.length
+-                    : selected.length !== batch.count))
+-              }
+-              onClick={() =>
+-                alternative ? onAlternative(alternative.id) : onCommit()
+-              }
+-            >
+-              {hat || (bond && !exchange && !alternative)
+-                ? "发动邦德"
+-                : "确认" + (alternative ? "选择" : batch.label)}{" "}
+-              →
+-            </button>
+-          </>
++                  (exchange
++                    ? `本次花费 ${selected.length} ${exchange.unit} · 剩余 ${batch.count - selected.length}`
++                    : `已选 ${selected.length} / ${batch.count}`))}
++        </span>
 +        {skipAlt && (
 +          <button
 +            type="button"
 +            className="secondary-button exchange-skip-btn"
 +            disabled={disabled}
-+            onClick={() => onAlternative(skipAlt.id)}
++            onClick={() => {
++              if (!ending && (bond || pending)) setEnding(true);
++              else onAlternative(skipAlt.id);
++            }}
 +          >
-+            {skipAlt.label}
++            {ending ? "确认结束" : bond ? "结束收尾" : skipAlt.label}
 +          </button>
-+        )}
-         <button
-           className="secondary-button"
-           disabled={disabled || (!selected.length && !alternative)}
+         )}
++        <button
++          className="secondary-button"
++          disabled={disabled || (!pending && !ending)}
++          onClick={ending ? () => setEnding(false) : reset}
++        >
++          {ending ? "返回选择" : "清空选择"}
++        </button>
++        <button
++          className="primary-button"
++          disabled={
++            disabled ||
++            ending ||
++            (onlyHats && !alternative) ||
++            (!alternative &&
++              (exchange ? !selected.length : selected.length !== batch.count))
++          }
++          onClick={() =>
++            alternative ? onAlternative(alternative.id) : onCommit()
++          }
++        >
++          {alternative && hat(alternative.id)
++            ? "发动邦德"
++            : "确认" + (alternative || onlyHats ? "选择" : batch.label)}{" "}
++          →
++        </button>
+       </div>
+     </section>
+   );

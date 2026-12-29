@@ -147,6 +147,17 @@ export function takeMarket(s: GameState, instance: string): boolean {
   return true;
 }
 
+// Technical R&D requires a legal coloured pair before either step can start.
+function canStartResearch(s: GameState, blueprints: string[]): boolean {
+  return s.market.some((instance) => {
+    const color = FACILITY_BY_ID[instance.split("@")[0]].color;
+    return (
+      color !== "wild" &&
+      blueprints.some((v) => FACILITY_BY_ID[v.split("@")[0]].color === color)
+    );
+  });
+}
+
 export function expertActions(
   s: GameState,
   p: Player,
@@ -240,7 +251,12 @@ export function expertActions(
     if (e.entrepreneur === "martin") {
       if (d.round === 1 && (d.side === "A" || p.wallet.ore >= 1))
         add(`${key}:main`, "马丁 · 技术与拓荒", true);
-      if (d.round === 5 && (d.side === "A" || p.wallet.cash >= 2))
+      if (
+        d.round === 5 &&
+        (d.side === "A"
+          ? s.legacyPhonePlacement || canStartResearch(s, e.blueprint)
+          : p.wallet.cash >= 2)
+      )
         add(
           `${key}:${d.side === "A" ? "quick" : "main"}`,
           "马丁 · 建设图纸",
@@ -294,7 +310,7 @@ export const dilemmaDescription = (
     martin: [
       "解锁探索与图纸互换／移动与供应叠放",
       "建设额外核心，按叠层计分",
-      "补贴其他企业家，解锁图纸操作",
+      "放置 1 枚影响力，得 10 金券。快速行动：先将图纸盖在同色非彩色供应牌上，才能将 1 张供应牌置底。补贴其他企业家／得 10 金券。特殊行动：付 2 金券，从图纸建设。补贴其他企业家",
       "拆除换资源／至纯源石建设",
     ],
     pioneer: [
@@ -902,6 +918,14 @@ export function executeExpert(
         ]);
         return true;
       }
+      if (
+        e.entrepreneur === "martin" &&
+        round === 5 &&
+        d.side === "A" &&
+        !s.legacyPhonePlacement &&
+        !canStartResearch(s, e.blueprint)
+      )
+        return true;
       d.used = true;
       const a = d.side === "A";
       if (e.entrepreneur === "thiago")
@@ -955,8 +979,21 @@ export function executeExpert(
             s,
             a
               ? [
-                  t("o:blueprint-stack", id, { below: false }),
-                  t("o:market-bottom", id, { count: 1, excluded: [] }),
+                  t("o:blueprint-stack", id, {
+                    below: false,
+                    research: !s.legacyPhonePlacement,
+                  }),
+                  ...(s.legacyPhonePlacement
+                    ? [
+                        s.legacyPhoneEffects
+                          ? t("o:market-bottom", id, { count: 1, excluded: [] })
+                          : t("market-remove", id, {
+                              count: 1,
+                              bottom: true,
+                              martin: true,
+                            }),
+                      ]
+                    : []),
                 ]
               : [pay(id, { cash: 2 }), t("build", id, { source: "blueprint" })],
           );
@@ -1220,6 +1257,15 @@ export function executeExpert(
                     swap: step.kind === "o:blueprint-swap",
                     below: !!data.below,
                   }),
+                  ...(data.research
+                    ? [
+                        t("market-remove", id, {
+                          count: 1,
+                          bottom: true,
+                          martin: true,
+                        }),
+                      ]
+                    : []),
                 ],
                 undefined,
                 FACILITY_BY_ID[blueprint.split("@")[0]].image,

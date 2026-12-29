@@ -1,0 +1,45 @@
+diff --git a/apps/web/src/components/Workshop.tsx b/apps/web/src/components/Workshop.tsx
+index de399d7..b05f581 100644
+--- a/apps/web/src/components/Workshop.tsx
++++ b/apps/web/src/components/Workshop.tsx
+@@ -589,10 +589,10 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
+               disabled={busy}
+               onClick={() => openCampaign(true)}
+             >
+-              <i>◇</i>战役档案
++              <i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 21V3m0 1h14l-3 5 3 5H5"/></svg></i>战役档案
+             </button>
+           </div>
+-          {groups.map(([id, title, icon], i) => (
++          {groups.map(([id, title], i) => (
+             <div key={id}>
+               {i === 5 && <small>按类别浏览</small>}
+               <button
+@@ -602,7 +602,17 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
+                   pick([]);
+                 }}
+               >
+-                <i>{icon}</i>
++                <i aria-hidden="true">
++                  <svg viewBox="0 0 24 24">
++                    <path d={([
++                      "M4 8h16v12H4zM3 4h18v4H3zM9 12h6",
++                      "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2",
++                      "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6",
++                      "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12h8",
++                      "M12 3l3 6 6 1-4.5 4.5 1 6.5-5.5-3-5.5 3 1-6.5L3 10l6-1z",
++                    ])[i] ?? "M12 4l8 8-8 8-8-8z"} />
++                  </svg>
++                </i>
+                 {title}
+                 <b>{packs.filter((p) => byFilter(p, id)).length}</b>
+               </button>
+@@ -614,7 +624,7 @@ function Manager({ onSave, close }: Props & { close: () => void }) {
+             <input
+               type="search"
+               aria-label="搜索模组或卡牌"
+-              placeholder="模组、卡牌、作者、标签或版本"
++              placeholder="搜索模组或卡牌"
+               title="按名称、作者、预设标签或版本搜索"
+               value={query}
+               onChange={(e) => {

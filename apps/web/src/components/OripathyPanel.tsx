@@ -24,6 +24,11 @@ export function OripathyChoices({
   onDetail: (detail: CardDetail) => void;
 }) {
   const dilemma = game.decision?.kind === "o:dilemma";
+  const martinFive =
+    dilemma &&
+    game.round === 5 &&
+    game.players.find((p) => p.id === game.me)?.oripathy?.entrepreneur ===
+      "martin";
   const remaining = game.oripathy?.entrepreneurs.length ?? game.actions.length;
   const roster = ALL_ENTREPRENEURS.filter(
     (who) =>
@@ -58,6 +63,15 @@ export function OripathyChoices({
       }));
   return (
     <>
+      {martinFive && (
+        <div className="identity-offer-summary martin-choices" role="note">
+          <strong>A · 放置 1 枚，先叠同色图纸才能置底 1 张供应牌</strong>
+          <strong>B · 特殊行动付 2 金券，从图纸建设</strong>
+          <span>
+            两面均得 10 金券，其他企业家每次建设可用 1 金券替代 1 个基础资源。
+          </span>
+        </div>
+      )}
       {!dilemma && (
         <div className="identity-offer-summary" role="status">
           <strong>
