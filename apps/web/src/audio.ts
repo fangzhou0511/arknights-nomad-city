@@ -1,3 +1,4 @@
+import { records } from "./music-library.ts";
 import {
   AUDIO_CUES,
   AUDIO_STORAGE_KEY,
@@ -259,10 +260,23 @@ class GameAudio {
         if (!response.ok) return;
         const raw = await response.text();
         if (raw.length > 32768) return;
-        this.tracks = musicTracks(JSON.parse(raw), location.origin);
-        this.syncMusic();
+        return musicTracks(JSON.parse(raw), location.origin);
       })
-      .catch(() => {});
+      .catch(() => [])
+      .then((base) =>
+        records.open(base ?? [], () => {
+          this.tracks = records.queue;
+          if (
+            this.tracks.length &&
+            !this.tracks.some((t) => t.id === this.preferences.track)
+          ) {
+            this.update({ track: this.tracks[0].id });
+          } else {
+            this.syncMusic();
+            this.listeners.forEach((listener) => listener());
+          }
+        }),
+      );
     return this.trackRequest;
   }
   musicTracks() {
@@ -271,8 +285,15 @@ class GameAudio {
   playRoleVoices(voices: RoleVoice[]) {
     return this.roleVoices.play(voices);
   }
+  private nextTrack(direction: -1 | 1) {
+    if (records.prefs.shuffle && this.tracks.length > 1 && direction === 1) {
+      const rest = this.tracks.filter((t) => t.id !== this.preferences.track);
+      return rest[Math.floor(Math.random() * rest.length)];
+    }
+    return adjacentTrack(this.tracks, this.preferences.track, direction);
+  }
   stepMusic(direction: -1 | 1) {
-    const track = adjacentTrack(this.tracks, this.preferences.track, direction);
+    const track = this.nextTrack(direction);
     if (!track) return;
     if (this.musicElement) this.musicElement.currentTime = 0;
     this.update({ track: track.id, music: true });

@@ -1,0 +1,481 @@
+.audio-settings .terra-open {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  width: 100%;
+  gap: 10px;
+  background: linear-gradient(104deg, #483120, #291f19);
+  color: #ffe7b5;
+  border: 1px solid #926e41;
+  box-shadow: inset 0 0 0 3px #30241b;
+  padding: 7px 14px;
+  margin: 10px 0 0;
+  font: 600 16px var(--table-hand, serif);
+}
+.terra-open span {
+  margin-left: auto;
+}
+.terra-open i,
+.terra-sleeve i {
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #ffdea1 3%, #ab4930 4% 28%, transparent 29%),
+    conic-gradient(
+      from 30deg,
+      transparent,
+      #ffebbd4d,
+      transparent 18%,
+      transparent 48%,
+      #ffebbd4d,
+      transparent 68%
+    ),
+    repeating-radial-gradient(circle, #191715 0 1px, #35302b 1px 2px);
+}
+.terra-open i {
+  width: 22px;
+  height: 22px;
+  box-shadow: 0 0 0 1px #cc9a55;
+}
+dialog.modal.terra-window {
+  padding: 0;
+  width: min(888px, 96vw);
+  max-width: calc(100vw - 12px);
+  height: min(615px, 94vh);
+  height: min(615px, 94dvh);
+  max-height: calc(var(--app-height, 100vh) - 12px);
+  overflow: hidden;
+  background: #efe0c3;
+}
+dialog.modal.terra-window[open] {
+  display: flex;
+  flex-direction: column;
+}
+.terra-window .modal-heading {
+  flex: none;
+  margin: 0;
+}
+.terra {
+  display: grid;
+  grid-template-columns: clamp(165px, 24%, 218px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  flex: 1;
+  min-height: 0;
+  font: 14px/1.45 var(--table-reading, serif);
+  color: #3d2b20;
+  text-align: left;
+  isolation: isolate;
+}
+.terra button,
+.terra a,
+.terra input {
+  font: inherit;
+  color: inherit;
+  min-height: 34px;
+  padding: 5px 9px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  line-height: 1.35;
+  letter-spacing: normal;
+  text-decoration: none;
+}
+.terra button,
+.terra a {
+  cursor: pointer;
+}
+.terra button:hover,
+.terra a:hover {
+  background-color: #ae824033;
+}
+.terra button:focus-visible,
+.terra a:focus-visible,
+.terra input:focus-visible {
+  outline: 2px solid #d4822b;
+  outline-offset: -2px;
+}
+.terra-shelf,
+.terra-content {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #a68558 transparent;
+  min-width: 0;
+}
+.terra-shelf {
+  padding: 16px 11px;
+  background:
+    linear-gradient(#211d1ac9, #2e241bf0),
+    repeating-linear-gradient(135deg, #76412c 0 1px, #191511 1px 4px);
+  color: #efdbaf;
+  border-right: 2px solid #a98a54;
+}
+.terra-shelf > button,
+.terra-collect {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  margin-bottom: 3px;
+  overflow-wrap: anywhere;
+  padding-block: 8px;
+}
+.terra-shelf > button[aria-pressed="true"] {
+  border-left: 3px solid #e9b869;
+  background: #5e4632;
+  color: #fff0cc;
+}
+.terra-shelf b {
+  width: 20px;
+  text-align: center;
+  color: #edbd77;
+}
+.terra-shelf .terra-import {
+  background: #993d22;
+  color: #fff4d8;
+  border: 1px solid #c67e4a;
+  justify-content: center;
+  font-weight: bold;
+  min-height: 40px;
+}
+.terra-shelf .terra-collect,
+.terra-shelf .terra-plus {
+  font-size: 13px;
+  color: #dfc496;
+}
+.terra-shelf .terra-collect {
+  justify-content: center;
+  margin-bottom: 8px;
+}
+.terra-shelf h3 {
+  margin: 13px 6px 5px;
+  padding-top: 12px;
+  color: #d8ad68;
+  border-top: 1px solid #755738;
+  font: 18px var(--table-hand, serif);
+}
+.terra-shelf button span {
+  min-width: 0;
+}
+.terra-shelf button img {
+  width: 32px;
+  height: 32px;
+}
+.terra-shelf button {
+  font-size: 13px;
+}
+.terra-shelf small {
+  display: block;
+  color: #d7bc93;
+  margin-top: 4px;
+}
+.terra input {
+  border-bottom: 1px solid #ab8952;
+  width: 100%;
+  background: #fff5db85;
+  color: #46321d;
+}
+.terra-shelf input {
+  background: #fff0d2;
+}
+.terra img,
+.terra-blank {
+  height: 38px;
+  width: 38px;
+  object-fit: cover;
+  display: block;
+  flex-shrink: 0;
+}
+.terra-blank {
+  background: #663825;
+  color: #ffc880;
+  display: grid;
+  place-items: center;
+}
+.terra-content {
+  background:
+    repeating-linear-gradient(117deg, #57300e04 0 1px, transparent 1px 4px),
+    linear-gradient(135deg, #fff8e6, #e5d0ac);
+  padding-bottom: 10px;
+}
+.terra-feature {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9%;
+  min-height: 184px;
+  overflow: hidden;
+  padding: 18px 6%;
+  background: linear-gradient(115deg, #291f1a 8%, #5b3927 68%, #3a261c);
+  color: #fff1cd;
+  border-bottom: 3px solid #bf995a;
+  isolation: isolate;
+}
+.terra-feature:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-radial-gradient(
+    circle at 99% -50%,
+    transparent 0 8px,
+    #d7ad6724 8px 9px
+  );
+  mask-image: linear-gradient(to left, #000, transparent 76%);
+  z-index: -1;
+}
+.terra-sleeve {
+  width: 26%;
+  max-width: 146px;
+  aspect-ratio: 1;
+  isolation: isolate;
+  position: relative;
+  transform: rotate(-5deg);
+  flex-shrink: 0;
+  margin-right: 6%;
+}
+.terra-sleeve i {
+  position: absolute;
+  z-index: -1;
+  inset: 2% -32% 2% 35%;
+  box-shadow: 2px 4px 8px #100d0b80;
+  animation: terra-pull 0.38s ease-out;
+}
+@keyframes terra-pull {
+  from {
+    transform: translateX(-34%);
+  }
+}
+.terra-sleeve img,
+.terra-sleeve span {
+  display: grid;
+  place-items: center;
+  font-size: 44px;
+  width: 100%;
+  height: 100%;
+  border: 4px solid #f5e0b7;
+  box-shadow: 2px 4px 10px #0009;
+}
+.terra-summary {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.terra-summary h3 {
+  font: 600 clamp(22px, 2.4vw, 30px)/1.23 var(--table-hand, serif);
+  margin: 0;
+  color: inherit;
+}
+.terra-summary p {
+  margin: 6px 0 14px;
+  color: #dec08c;
+  font-size: 13px;
+}
+.terra-actions,
+.terra-notice,
+.terra-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.terra-actions button,
+.terra-notice button,
+.terra-picker button,
+.terra-notice a {
+  border: 1px solid #c2975c;
+  padding: 6px 12px;
+}
+.terra-actions button:first-child,
+.terra-picker button[aria-pressed="true"] {
+  background: #f2c783;
+  color: #422718;
+  font-weight: bold;
+}
+.terra-notice,
+.terra-picker {
+  padding: 10px 5%;
+  background: #dcb77955;
+  color: #733014;
+}
+.terra-index,
+.terra-songs li,
+.terra-song,
+.terra-player {
+  display: flex;
+  align-items: center;
+}
+.terra-index {
+  padding: 8px 5%;
+  justify-content: space-between;
+  color: #775330;
+  border-bottom: 1px solid #ba9a6666;
+}
+.terra-index input {
+  max-width: 48%;
+  font-size: 13px;
+}
+.terra-songs {
+  padding: 0 4%;
+  margin: 0;
+  list-style: none;
+}
+.terra-songs li {
+  min-height: 50px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #9c7a513d;
+}
+.terra-songs li[data-current="true"] {
+  color: #8e321a;
+  background: linear-gradient(90deg, #c6903f42, transparent);
+  box-shadow: inset 3px 0 #9a381e;
+}
+.terra-songs .terra-song {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  gap: 12px;
+  min-height: 48px;
+}
+.terra-song b,
+.terra-song time {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #916737;
+}
+.terra-song span:not(.terra-blank),
+.terra-player span:not(.terra-blank) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+.terra-songs li > button:not(.terra-song) {
+  font-size: 22px;
+  min-width: 40px;
+}
+.terra-heart[aria-pressed="true"] {
+  color: #ac3b22;
+}
+.terra-picker {
+  width: 100%;
+}
+.terra-preview,
+.terra-empty {
+  margin: 18px 6%;
+  line-height: 2;
+  color: #6c492e;
+}
+.terra-player {
+  grid-column: 1/-1;
+  gap: 10px;
+  padding: 8px 18px;
+  background: linear-gradient(90deg, #452c20, #261d16 78%);
+  border-top: 2px solid #b18a4d;
+  color: #f6dfb4;
+}
+.terra-player img {
+  border-radius: 50%;
+}
+.terra-player .terra-play {
+  border-radius: 50%;
+  background: #efc677;
+  color: #301d13;
+  width: 36px;
+  height: 36px;
+}
+.terra-player button[aria-pressed="true"] {
+  color: #ffb84a;
+}
+@media (max-height: 540px), (max-width: 700px) {
+  .terra {
+    font-size: 12px;
+    grid-template-columns: minmax(136px, 25%) minmax(0, 1fr);
+  }
+  .terra-shelf {
+    padding: 7px;
+  }
+  .terra-shelf > button {
+    gap: 5px;
+    padding: 6px;
+  }
+  .terra-feature {
+    padding: 10px 6%;
+    min-height: 102px;
+  }
+  .terra-sleeve {
+    width: 21%;
+    max-width: 88px;
+  }
+  .terra-summary h3 {
+    font-size: 18px;
+  }
+  .terra-summary p {
+    font-size: 11px;
+    margin: 3px 0 6px;
+  }
+  .terra-actions button {
+    padding: 4px 7px;
+  }
+  .terra-player {
+    padding: 4px 10px;
+    gap: 5px;
+  }
+  .terra-player img,
+  .terra img,
+  .terra-blank {
+    width: 30px;
+    height: 30px;
+  }
+  .terra-sleeve img,
+  .terra-sleeve span {
+    width: 100%;
+    height: 100%;
+  }
+  .terra-songs .terra-song {
+    gap: 6px;
+    padding: 3px 5px;
+    min-height: 42px;
+  }
+  .terra-songs li {
+    min-height: 42px;
+  }
+  .terra-index {
+    padding: 3px 5%;
+  }
+  .audio-settings .terra-open {
+    min-height: 32px;
+    margin-top: 3px;
+    padding: 4px 12px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 520px) {
+  .terra {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .terra-shelf {
+    display: flex;
+    overflow-x: auto;
+    align-items: center;
+    gap: 4px;
+  }
+  .terra-shelf > *,
+  .terra-shelf > button {
+    flex: none;
+    white-space: nowrap;
+    width: auto;
+    margin: 0;
+  }
+  .terra-shelf h3 {
+    display: none;
+  }
+  .terra-player button {
+    padding: 4px 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .terra-sleeve i {
+    animation: none;
+  }
+}

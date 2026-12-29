@@ -1,6 +1,6 @@
 {
   "name": "nomad-city-friends",
-  "version": "0.44.1",
+  "version": "0.45.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -29,6 +29,7 @@
     "check": "tsc --noEmit",
     "load:test": "node tools/load-test.ts run",
     "network:measure": "node tools/measure-state-sync.ts",
+    "music:pack": "node tools/music-pack.ts",
     "music:import": "node tools/import-music.ts",
     "music:check": "node tools/import-music.ts --check",
     "voices:acquire": "node tools/acquire-role-voices.mjs",

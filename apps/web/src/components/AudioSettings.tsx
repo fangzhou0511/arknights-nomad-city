@@ -1,6 +1,7 @@
+import { records } from "../music-library.ts";
+import { RecordButton } from "./RecordLibrary.tsx";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { gameAudio } from "../audio.ts";
-import type { MusicTrack } from "../audio-config.ts";
 import { MusicDeck } from "./MusicDeck.tsx";
 import { useDisplayMode } from "../display-mode.ts";
 export function AudioSettings() {
@@ -11,15 +12,11 @@ export function AudioSettings() {
     gameAudio.subscribe,
     gameAudio.musicSnapshot,
   );
-  const [tracks, setTracks] = useState<MusicTrack[]>(gameAudio.musicTracks());
+  const tracks = useSyncExternalStore(gameAudio.subscribe, () =>
+    gameAudio.musicTracks(),
+  );
   useEffect(() => {
-    let live = true;
-    void gameAudio.loadMusic().then(() => {
-      if (live) setTracks([...gameAudio.musicTracks()]);
-    });
-    return () => {
-      live = false;
-    };
+    void gameAudio.loadMusic();
   }, []);
   return (
     <div className="audio-settings" data-phone-panel={panel}>
@@ -135,20 +132,33 @@ export function AudioSettings() {
             {tracks.length ? tracks.length + " 首曲目" : "暂无曲目"}
           </small>
         </div>
+        <RecordButton />
         {tracks.length > 0 && (
           <>
             <MusicDeck tracks={tracks} prefs={prefs} playback={playback} />
             <label className="audio-track">
               循环方式
               <select
-                value={prefs.musicMode}
-                onChange={(event) =>
+                value={
+                  prefs.musicMode === "repeat"
+                    ? "repeat"
+                    : records.prefs.shuffle
+                      ? "shuffle"
+                      : "sequence"
+                }
+                onChange={(event) => {
+                  if (
+                    records.prefs.shuffle !==
+                    (event.target.value === "shuffle")
+                  )
+                    records.shuffle();
                   gameAudio.update({
                     musicMode:
                       event.target.value === "repeat" ? "repeat" : "sequence",
-                  })
-                }
+                  });
+                }}
               >
+                <option value="shuffle">随机播放 · 跨曲目切换</option>
                 <option value="sequence">顺序循环 · 播完切换下一首</option>
                 <option value="repeat">单曲循环 · 留在这段旋律</option>
               </select>
