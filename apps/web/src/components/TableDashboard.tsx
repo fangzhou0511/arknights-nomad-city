@@ -34,6 +34,8 @@ import { MarkerBox } from "./MarkerBox.tsx";
 import { ResourceScoreTip } from "./ResourceScoreTip.tsx";
 import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
 import { GoodsStrip, TeamChip, TeamScores } from "./ScriptParts.tsx";
+import { RuleLedger } from "../creator/RuleLedger.tsx";
+import { WorkshopPanels } from "./WorkshopPanels.tsx";
 import { parallelWords } from "../parallel-words.ts";
 import { RoleSlot } from "./CoveredBacks.tsx";
 import {
@@ -58,7 +60,14 @@ function markerNote(m: SpecialMarker, opens = false) {
   return (
     <>
       <header>
-        <b>{m.label}</b>
+        <b>
+          {m.color && (
+            <span style={{ color: m.color }} aria-hidden="true">
+              ●{" "}
+            </span>
+          )}
+          {m.label}
+        </b>
         <span>{m.value}</span>
       </header>
       <p>{m.note}</p>
@@ -97,7 +106,7 @@ export function TableDashboard({
   onCity: (id: string) => void;
   onSupply: () => void;
   onEnterprise: () => void;
-  /** Start one of your dilemma actions; absent while it cannot be sent. */
+  /** Confirm an available dilemma or panel action. Absent when sending is disabled. */
   onUseDilemma?: (action: LegalAction) => void;
   /** The resource whose harvestable sites are lit on the map. */
   resourceFocus?: Resource | null;
@@ -177,6 +186,15 @@ export function TableDashboard({
         />
         <GoodsStrip game={game} id={me.id} names />
       </ResourceScoreTip>
+      {!!game.modRules?.length && (
+        <details className="wm-player-panel">
+          <summary>工坊规则明细 · {game.modRules.length}</summary>
+          <RuleLedger game={game} sources={game.modRules} />
+        </details>
+      )}
+      {game.modLinks?.length ? (
+        <WorkshopPanels game={game} onAct={onUseDilemma} />
+      ) : null}
       <section className="player-panel">
         <div className="section-label">
           <h2>
@@ -298,7 +316,24 @@ export function TableDashboard({
                             alt=""
                           />
                         )}
+                        {m.color && (
+                          <span style={{ color: m.color }} aria-hidden="true">
+                            ●{" "}
+                          </span>
+                        )}
                         {m.label} <b>{m.value}</b>
+                        {m.meter && (
+                          <progress
+                            aria-label={m.label}
+                            style={{
+                              width: "4em",
+                              verticalAlign: "middle",
+                              marginLeft: 4,
+                            }}
+                            max={m.meter.high - m.meter.low}
+                            value={m.meter.current - m.meter.low}
+                          />
+                        )}
                       </span>
                     ),
                   )}

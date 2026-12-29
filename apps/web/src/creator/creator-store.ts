@@ -39,6 +39,8 @@ export const box = {
     run(name, "readonly", (s) =>
       s.getAll(IDBKeyRange.bound(start, `${start}\uffff`)),
     ) as Promise<T[]>,
+  add: (name: Name, key: string, value: unknown) =>
+    run(name, "readwrite", (s) => s.add(value, key)),
   get: <T>(name: Name, key: string) =>
     run(name, "readonly", (s) => s.get(key)) as Promise<T | undefined>,
   put: (name: Name, key: string, value: unknown) =>
@@ -46,3 +48,52 @@ export const box = {
   drop: (name: Name, key: string) =>
     run(name, "readwrite", (s) => s.delete(key)),
 };
+
+/** Read media and versions one at a time. Never expand every old picture in memory. */
+export async function historySpace() {
+  const db = await open();
+  return new Promise<{ versions: number; media: number }>((resolve, reject) => {
+    const sizes = { versions: 0, media: 0 };
+    const tx = db.transaction(["versions", "pictures"]);
+    tx.oncomplete = () => resolve(sizes);
+    tx.onabort = () => reject(tx.error);
+    for (const name of ["versions", "pictures"] as const) {
+      const rows = tx.objectStore(name).openCursor();
+      rows.onsuccess = () => {
+        const row = rows.result;
+        if (!row) return;
+        if (name === "pictures") sizes.media += new Blob([row.value]).size;
+        else sizes.versions += new Blob([JSON.stringify(row.value)]).size;
+        row.continue();
+      };
+    }
+  });
+}
+
+/** A restored history must not leave half its pictures or versions behind. */
+export async function addHistory(
+  versions: [string, unknown][],
+  media: Record<string, string>,
+) {
+  const db = await open();
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(["versions", "pictures"], "readwrite");
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error ?? Error("版本里的图片或音效有冲突"));
+    try {
+      const pictures = tx.objectStore("pictures");
+      for (const [ref, data] of Object.entries(media)) {
+        const old = pictures.get(ref);
+        old.onsuccess = () => {
+          if (old.result === undefined) pictures.add(data, ref);
+          else if (old.result !== data) tx.abort();
+        };
+      }
+      for (const [key, value] of versions)
+        tx.objectStore("versions").add(value, key);
+    } catch (e) {
+      tx.abort();
+      reject(e);
+    }
+  });
+}

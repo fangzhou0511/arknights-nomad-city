@@ -1,0 +1,59 @@
+.mk-studio-options {
+  display: grid;
+  gap: 0.42rem;
+  padding: 0.45rem;
+  color: inherit;
+}
+.mk-studio-options label {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  cursor: pointer;
+}
+.mk-studio-options small {
+  line-height: 1.5;
+  white-space: normal;
+}
+.project-desk[data-reduced-studio] *,
+.project-desk[data-reduced-studio] *::before,
+.project-desk[data-reduced-studio] *::after {
+  transition-duration: 0s !important;
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+}
+.project-desk :is(button, select, input, summary, [tabindex]):focus-visible {
+  outline: 2px solid #bd8537;
+  outline-offset: 2px;
+}
+.project-desk .mk-name[data-saved] small {
+  animation: studio-saved 190ms ease-out;
+}
+@keyframes studio-saved {
+  from {
+    color: #f7c781;
+  }
+  to {
+    color: inherit;
+  }
+}
+@media (pointer: coarse), (max-width: 850px) {
+  .project-desk
+    :is(
+      .mk-studio-options label,
+      .project-actions button,
+      .mk-window button:not(.icon-button),
+      .mk-overrides button,
+      .mk-quick-trial button
+    ) {
+    min-height: 36px;
+    touch-action: manipulation;
+  }
+  .project-desk .mk-window :is(select, input, textarea) {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .project-desk .mk-window {
+    overscroll-behavior: contain;
+  }
+}

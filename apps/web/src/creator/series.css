@@ -1,0 +1,41 @@
+.mk-series-content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.mk-series .mk-table-view {
+  min-height: 112px;
+  flex: 1;
+}
+.mk-series .mk-bar {
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.mk-series .mk-bar span {
+  color: var(--mk-soft);
+  flex: 1 1 230px;
+}
+.mk-series .mk-bar select {
+  max-width: min(360px, 55vw);
+}
+.mk-series td {
+  white-space: nowrap;
+  padding: 2px 4px;
+}
+.mk-series td[data-override="true"] {
+  background: #fff1cc;
+  box-shadow: inset 0 -2px #b9752f;
+}
+.mk-series td input::placeholder {
+  color: var(--mk-soft);
+  opacity: 1;
+}
+.mk-series .mk-series-kept {
+  overflow: auto;
+  max-height: 5em;
+  overflow-wrap: anywhere;
+}

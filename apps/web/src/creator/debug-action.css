@@ -1,0 +1,30 @@
+.mk-debug {
+  display: block;
+  min-width: 0;
+  padding: 6px;
+  overflow-wrap: anywhere;
+}
+.mk-debug summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.mk-debug > div {
+  max-height: min(30vh, 220px);
+  overflow: auto;
+}
+.mk-debug :is(label, small, button) {
+  display: block;
+  padding: 5px 0;
+  text-align: left;
+  white-space: normal;
+  height: auto;
+  max-width: 100%;
+}
+.mk-debug input[type="search"] {
+  width: 100%;
+  min-width: 0;
+}
+.mk-debug input[type="checkbox"] {
+  width: auto;
+  vertical-align: middle;
+}

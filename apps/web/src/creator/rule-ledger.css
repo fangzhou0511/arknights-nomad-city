@@ -1,0 +1,61 @@
+.mk-ledger {
+  display: grid;
+  gap: 0.5rem;
+  line-height: 1.55;
+  padding: 0.5rem 0;
+  overflow-wrap: anywhere;
+}
+.mk-ledger > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.15rem 0.65rem;
+  border-inline-start: 3px solid #968154;
+  padding: 0.3rem 0.6rem;
+  background: #90875812;
+}
+.mk-ledger small {
+  grid-column: 1/-1;
+}
+.mk-ledger .lost {
+  opacity: 0.77;
+  text-decoration: line-through;
+}
+.mk-overrides fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.6rem 0;
+  border: 1px solid #847b5b65;
+  border-radius: 6px;
+  min-width: 0;
+}
+.mk-overrides .mk-modifier {
+  flex: 1 0 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.mk-modifier > div,
+.mk-ledger .mk-rule-scope {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+  gap: 0.5rem;
+  padding: 0.4rem;
+}
+.mk-modifier :is(select, input),
+.mk-rule-scope :is(select, input) {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 32px;
+}
+.mk-overrides label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+.mk-overrides select,
+.mk-overrides input {
+  max-width: 100%;
+}

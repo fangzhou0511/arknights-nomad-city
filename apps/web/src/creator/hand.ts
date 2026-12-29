@@ -81,7 +81,12 @@ export function tabAt(def: ModuleDef, path: string): string {
   if (slot) return slot.path;
   if (path.startsWith("scenario.maps"))
     return `map${path.slice("scenario.maps".length)}`;
-  if (/^(zones|formulas|parts)/.test(path)) return NOTES;
+  if (
+    /^(zones|formulas|parts|commands|entities|overrides|strategy|statuses|reactions|decks|panel|economy|listen|signals|triggers|components)(\.|$)/.test(
+      path,
+    )
+  )
+    return NOTES;
   const action = /^expert\.actions\.\d+/.exec(path);
   if (action) return `${action[0]}.do`;
   const card = /^(roles|facilities|patterns)\.\d+/.exec(path);

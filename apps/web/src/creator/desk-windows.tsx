@@ -1,6 +1,7 @@
 /** Windows of the desk: versions, publishing, searching, and the keys. */
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import type { CardPack } from "../../../../packages/rules/src/mods/pack.ts";
+import { ask } from "../components/Ask.tsx";
 import { Modal } from "../components/Modal.tsx";
 import { comparePacks, summary, type Change } from "./changes.ts";
 import { findIn, replaceIn } from "./search.ts";
@@ -74,11 +75,13 @@ export function VersionWindow({
 }) {
   const [list, setList] = useState<Version[] | null>(null);
   const [at, setAt] = useState(-1);
+  const [error, fail] = useState("");
+  const [automatic, showAutomatic] = useState(false);
   useEffect(() => {
     let here = true;
     versionsOf(draft)
       .then((v) => here && setList(v))
-      .catch(() => here && setList([]));
+      .catch(() => here && fail("历史版本读取失败。请关闭后重试。"));
     return () => void (here = false);
   }, [draft]);
   const all: Version[] = [
@@ -87,7 +90,8 @@ export function VersionWindow({
       : []),
     ...(list ?? []),
   ];
-  const chosen = all.find((v) => v.at === at) ?? all[0];
+  const visible = automatic ? all.filter((v) => v.auto) : all;
+  const chosen = visible.find((v) => v.at === at) ?? visible[0];
   const changes = useMemo(
     () => (chosen ? comparePacks(chosen.pack, pack) : []),
     [chosen, pack],
@@ -104,10 +108,25 @@ export function VersionWindow({
           <button type="button" className="mk-red" onClick={onKeep}>
             给现在记一个版本
           </button>
-          {list && !all.length && (
-            <p>还没有版本。改动时会自动记，也可以按 Ctrl+S 自己记。</p>
+          {error && <p role="alert">{error}</p>}
+          {!!list?.some((v) => v.auto) && (
+            <label className="mk-tick">
+              <input
+                type="checkbox"
+                checked={automatic}
+                onChange={(e) => showAutomatic(e.target.checked)}
+              />
+              只看自动恢复点
+            </label>
           )}
-          {all.map((v) => (
+          <small>
+            自动保留最近 25 个恢复点，手记保留最近 40
+            个。想先看看旧版，可另开草稿。
+          </small>
+          {list && !all.length && (
+            <p>还没有版本。改动时会自动记，也可以点上方按钮自己记。</p>
+          )}
+          {visible.map((v) => (
             <button
               type="button"
               key={v.at}
@@ -118,6 +137,7 @@ export function VersionWindow({
               <small>
                 {v.at ? when(v.at) : "其他人开房用的就是它"} ·{" "}
                 {v.pack.cards.length} 项
+                {!!v.tests?.length && ` · ${v.tests.length} 个测试`}
               </small>
             </button>
           ))}
@@ -140,9 +160,25 @@ export function VersionWindow({
                 <button
                   type="button"
                   className="mk-del"
-                  onClick={() => {
-                    void dropVersions(draft, chosen.at);
-                    setList(list!.filter((v) => v !== chosen));
+                  onClick={async () => {
+                    if (
+                      !(await ask({
+                        title: "删除版本「" + chosen.name + "」？",
+                        text: "当前草稿会保留，删除的版本无法恢复。",
+                        yes: "删除版本",
+                      }))
+                    )
+                      return;
+                    try {
+                      await dropVersions(draft, chosen.at);
+                      setList(
+                        (previous) =>
+                          previous?.filter((v) => v.at !== chosen.at) ?? null,
+                      );
+                      fail("");
+                    } catch {
+                      fail("版本未能删除，请重试。");
+                    }
                   }}
                 >
                   删掉这个版本
@@ -150,8 +186,10 @@ export function VersionWindow({
               )}
             </div>
             <p>
-              从「{chosen.name}」到现在：{summary(changes) || "一样"}。
+              从「{chosen.name}」到现在：{summary(changes) || "卡包内容一样"}。
               {changes.length > 0 && "回去以前，会先把现在的样子记下来。"}
+              {!!chosen.at &&
+                "回到旧版会保留现在的测试。要带上当时的测试，请另开一份草稿。"}
             </p>
             {changes.length > 0 && (
               <ChangeList
@@ -162,7 +200,10 @@ export function VersionWindow({
           </div>
         ) : (
           <div className="mk-none">
-            <p>{list ? "选一个版本，看它和现在差在哪里。" : "正在读取…"}</p>
+            <p>
+              {error ||
+                (list ? "选一个版本，看它和现在差在哪里。" : "正在读取…")}
+            </p>
           </div>
         )}
       </div>
@@ -170,7 +211,7 @@ export function VersionWindow({
   );
 }
 
-/** Asked only when the workshop holds a pack of the same name from elsewhere. */
+/** Show what will be replaced, including updates from this draft. */
 export function PublishWindow({
   old,
   next,
@@ -195,8 +236,8 @@ export function PublishWindow({
       <div className="mk-setup-body">
         <p>
           工坊里的「{old.name}」{old.author ? `（作者 ${old.author}）` : ""}
-          不是从这份草稿放进去的。换掉以后，就变成这样：
-          {summary(changes) || "内容一样"}。
+          将被替换，{summary(changes) || "卡包内容有变化"}
+          。保留启用状态、收藏和预设。
         </p>
         <div className="mk-bar">
           <button type="button" className="mk-red" onClick={onSwap}>
@@ -328,16 +369,49 @@ const KEYS: [string, [string, string][]][] = [
     ],
   ],
 ];
-export function KeysWindow({ onClose }: { onClose: () => void }) {
+const TOUCH: typeof KEYS = [
+  [
+    "编辑",
+    [
+      ["找积木", "点「导航」定位嵌套积木或查找引用。点「全屏」展开编辑区。"],
+      ["改顺序", "选中积木后用上移、下移，更多操作里也可以复制。"],
+      ["地图", "选中元素，点「移到…」，再点空白位置。点航道线可以改弯点。"],
+    ],
+  ],
+  [
+    "排查",
+    [
+      ["检查", "点检查结果回到对应位置。"],
+      ["试玩", "打开逐块调试，选择断点。预览后可以取消这次行动。"],
+    ],
+  ],
+  [
+    "存档",
+    [
+      ["版本", "改动前可以手动记一个版本。遇到冲突先另存副本。"],
+      [
+        "换设备",
+        "在草稿列表备份并勾选历史。已安装的模组、收藏和预设要在工坊另行备份。",
+      ],
+    ],
+  ],
+];
+export function KeysWindow({
+  onClose,
+  phone = false,
+}: {
+  onClose: () => void;
+  phone?: boolean;
+}) {
   return (
     <Modal
-      title="快捷操作"
+      title={phone ? "手机操作说明" : "快捷操作"}
       className="dossier-window mk-window mk-keys"
       paged={false}
       onClose={onClose}
     >
       <div className="mk-setup-body">
-        {KEYS.map(([name, rows]) => (
+        {(phone ? TOUCH : KEYS).map(([name, rows]) => (
           <section key={name}>
             <h4>{name}</h4>
             <dl>

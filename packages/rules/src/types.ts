@@ -8,7 +8,20 @@ export type Step = {
   actor: string;
   data?: Record<string, unknown>;
 };
+/** Public facts about a workshop command, never the pending effects or hand identities. */
+export type WorkshopOrder = {
+  module: string;
+  commandId: string;
+  source?: string;
+  order?: "move" | "strike";
+  cost: Reward;
+  goods: Record<string, number>;
+  targetUnit?: string;
+  targetOwner?: string;
+  site?: string;
+};
 export type Option = {
+  workshopOrder?: WorkshopOrder;
   id: string;
   label: string;
   steps: Step[];
@@ -184,7 +197,9 @@ export type MapDef = {
   fog?: string;
 };
 export type Site = {
+  modClosed?: boolean;
   modLocked?: boolean;
+  modBuilding?: {name:string;resource:Resource;count:number};
   resource: Resource | null;
   amount: number;
   slots: (string | null)[];
@@ -284,6 +299,8 @@ export type Player = {
   >;
   /** A scenario's own resources, by id. */
   goods?: Record<string, number>;
+  economyCaps?: Record<string, number>;
+  economyDebt?: Record<string, number>;
   /** Notes kept by card packs, by module and name. */
   fanState?: Record<string, Record<string, unknown>>;
   oripathy?: {
@@ -394,6 +411,17 @@ export type TableRules = {
 export type ScoredResource = "rock" | "ore" | "iron" | "prime" | "cash";
 export type TieBreak = ScoredResource | "facilities" | "claims" | "influence";
 export type GameState = {
+  modRules?: import("./mods/overrides.ts").RuleSource[];
+  commandSources?: string[];
+  entitySources?: {id:string; entities:import("./mods/entities.ts").EntityDef[]}[];
+  modEntitySerial?: number;
+  modEntities?: import("./mods/entities.ts").EntityInstance[];
+  statusSources?: {id:string;statuses:import("./mods/status.ts").StatusDef[]}[];
+  economies?: {id:string;economy:import("./mods/economy.ts").Economy}[];
+  modReactions?: import("./mods/reactions.ts").ActiveRule[];
+  modDelayed?: Step[];
+  /** Only enabled workshop cards participating in a shared variable or event. */
+  modLinks?: { id: string; listen: string[]; shared: string[] }[];
   /** Absent in games played by the printed rules. */
   rules?: TableRules;
   /** The card pack module whose scenario this table plays; see fan/script.ts. */
@@ -557,6 +585,7 @@ export type Command = {
   patternId?: string;
 };
 export type LegalAction = {
+  workshopOrder?: WorkshopOrder;
   quickBadge?: string;
   id: string;
   label: string;
@@ -641,7 +670,10 @@ export type PlayerView = Omit<
   | "players"
   | "parallel"
   | "rollback"
+  | "entitySources"
+  | "modEntitySerial"
 > & {
+  commandIssues?: {module:string;id:string;label:string;reason:string}[];
   /** The action this player may still step back out of. */
   undo?: { label: string } | null;
   companyStocks?: Record<string, Record<number, number>>;

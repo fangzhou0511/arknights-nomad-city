@@ -182,7 +182,7 @@ describe("在卡包之间搬东西", () => {
       /已经有一张替换/,
     );
   });
-  it("积木带着用到的记录、段落和式子走，已经有的不动", () => {
+  it("粘贴积木复用相同式子，同名异义时保留原式并改写所带段落", () => {
     const def: ModuleDef = {
       ...newCard(emptyPack(), "role"),
       zones: { 次数: { start: 0 }, 别的: { start: 0 } } as any,
@@ -197,9 +197,21 @@ describe("在卡包之间搬东西", () => {
       ...newCard(emptyPack(), "role"),
       formulas: { 加成: "2" },
     };
+    const same = { ...target, formulas: { 加成: def.formulas!.加成 } };
+    const reused = placeBlocks(packOf(same), same, clip);
+    expect(reused.brought.sort()).toEqual(["次数", "结算"]);
+    expect(reused.def.formulas).toEqual(same.formulas);
+    expect(reused.def.parts!.结算).toEqual(def.parts!.结算);
+
     const placed = placeBlocks(packOf(target), target, clip);
-    expect(placed.brought.sort()).toEqual(["次数", "结算"]);
-    expect(placed.def.formulas).toEqual({ 加成: "2" });
+    expect(placed.brought.sort()).toEqual(["加成_2", "次数", "结算"]);
+    expect(placed.def.formulas).toEqual({
+      加成: "2",
+      加成_2: def.formulas!.加成,
+    });
+    expect(at(placed.def, "parts.结算.0.res.cash")).toBe("加成_2");
+    expect(target.formulas).toEqual({ 加成: "2" });
+    expect(at(clip, "parts.结算.0.res.cash")).toBe("加成");
     const next = insertAll(placed.def, "roles.0.strategy", 0, placed.blocks);
     expect(checkDraft(packOf(next.root))).toEqual([]);
   });

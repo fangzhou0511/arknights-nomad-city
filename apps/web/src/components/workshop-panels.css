@@ -1,0 +1,160 @@
+.game-sidebar .wm-player-panel,
+.mk-player-panel .wm-player-panel {
+  flex: 0 0 auto;
+  min-width: 0;
+  color: var(--wm-ink, #322920);
+  background: var(--wm-paper, #ede0c6);
+  border: 1px solid var(--wm-frame, #ad9468);
+  font-family: system-ui, "Microsoft YaHei", sans-serif;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.wm-player-panel > summary {
+  cursor: pointer;
+  background: #d5bf96;
+  padding: 0.55em 0.7em;
+  font-weight: 700;
+}
+.wm-player-items {
+  display: grid;
+  gap: 0.55em;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: min(52vh, 26em);
+  overflow: auto;
+  padding: 0.65em;
+}
+.wm-player-items i {
+  font-style: normal;
+}
+.wm-player-items p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.wm-player-items .wm-part > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4em;
+}
+.wm-player-items .wm-part > div > span {
+  margin-right: auto;
+}
+.wm-panel-result {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  flex-wrap: wrap;
+  gap: 0.45em;
+  min-width: 0;
+}
+.wm-panel-result:has(+ .wm-panel-result),
+.wm-panel-result + .wm-panel-result,
+.wm-panel-result:has(.wm-panel-hand) {
+  flex-basis: 100%;
+}
+.wm-panel-result small {
+  margin-right: auto;
+}
+.wm-panel-hand {
+  flex-basis: 100%;
+  line-height: 1.45;
+}
+.wm-panel-result progress {
+  width: 6em;
+  max-width: 50%;
+  accent-color: var(--wm-accent, #755333);
+  height: 0.65em;
+}
+.wm-player-items .wm-part > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+  white-space: normal;
+  text-align: left;
+  min-height: 2.5em;
+  height: auto;
+  padding: 0.4em 0.65em;
+  background: var(--wm-accent, #644638);
+  color: var(--wm-paper, #fff5df);
+  border: 1px solid var(--wm-frame, #50352b);
+}
+.wm-player-items .wm-part > button:disabled {
+  color: #5c554b;
+  background: #d8ccb8;
+  border-color: #af9e85;
+  cursor: default;
+}
+.wm-player-panel[data-themed="true"] > summary {
+  background: var(--wm-paper);
+  background: color-mix(in srgb, var(--wm-accent) 13%, var(--wm-paper));
+  color: var(--wm-accent);
+}
+.wm-player-panel[data-themed="true"] .wm-panel-result b {
+  color: var(--wm-accent);
+}
+.wm-player-panel[data-frame="none"] {
+  border: none;
+}
+.wm-player-panel[data-frame="double"] {
+  border-width: 3px;
+  border-style: double;
+}
+.wm-player-panel[data-dense="true"] .wm-player-items {
+  gap: 0.28em;
+  padding: 0.45em;
+  font-size: 13px;
+}
+.wm-player-panel[data-dense="true"] .wm-panel-result {
+  gap: 0.24em;
+}
+.wm-player-panel[data-dense="true"] .wm-panel-hand {
+  line-height: 1.27;
+}
+.wm-player-panel .wm-player-items p[data-tone] {
+  border-inline-start: 3px solid var(--wm-accent, #855623);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  padding: 0.35em 0.55em;
+}
+.wm-player-items p[data-tone="warning"]::before {
+  content: "⚠ ";
+  font-weight: bold;
+}
+.wm-player-items p[data-tone="notice"]::before {
+  content: "◆ ";
+}
+.wm-panel-observe {
+  font-size: 0.92em;
+  display: flex;
+  gap: 0.35em;
+  align-items: center;
+}
+.wm-panel-observe input {
+  accent-color: var(--wm-accent, #855623);
+}
+.wm-player-panel summary i {
+  font-style: normal;
+}
+.wm-player-items button,
+.wm-player-items small,
+.wm-player-items span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 100%;
+}
+.wm-player-panel .wm-player-items small {
+  color: inherit;
+  font-size: 0.92em;
+  margin-bottom: 0;
+}
+@media (max-width: 640px), (max-height: 530px) {
+  .wm-player-panel .wm-player-items {
+    padding: 0.45em;
+    gap: 0.35em;
+  }
+  .wm-player-panel .wm-player-items button {
+    min-height: 36px;
+    flex-wrap: wrap;
+  }
+}

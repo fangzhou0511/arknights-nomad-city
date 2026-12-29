@@ -1,0 +1,101 @@
+.modal.mk-assets {
+  width: min(1020px, 96vw);
+}
+.mk-assets .assets-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.mk-assets .assets-toolbar input {
+  flex: 1 1 140px;
+}
+.mk-assets .assets-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 34%) minmax(0, 1fr);
+  gap: 14px;
+  min-height: 0;
+  overflow: auto;
+  max-height: 62vh;
+}
+.mk-assets .assets-index,
+.mk-assets .assets-card {
+  display: grid;
+  align-content: start;
+  overflow: auto;
+  gap: 7px;
+  overscroll-behavior: contain;
+  padding: 5px;
+  overflow-wrap: anywhere;
+}
+.mk-assets .assets-card {
+  border: 1px solid var(--mk-line);
+  background: var(--mk-sheet);
+  padding: 14px;
+}
+.mk-assets .assets-card h4 {
+  font-size: 17px;
+}
+.mk-assets .assets-card summary {
+  cursor: pointer;
+}
+.mk-assets .assets-index button {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.mk-assets .assets-index small {
+  display: block;
+  color: inherit;
+}
+.mk-assets .assets-index button[aria-pressed="true"],
+.mk-assets .assets-toolbar button[aria-pressed="true"] {
+  background: #233835;
+  color: #fff4df;
+  border-color: #af8948;
+}
+.mk-assets .assets-line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid #e5d8c2;
+}
+.mk-assets .assets-line img {
+  max-width: 72px;
+  max-height: 64px;
+}
+.mk-assets select {
+  max-width: 100%;
+}
+.mk-assets .assets-card p {
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .mk-assets .assets-layout {
+    display: block;
+    overflow: visible;
+    max-height: none;
+  }
+  .mk-assets .assets-index {
+    max-height: 26vh;
+  }
+  .mk-assets .assets-card {
+    overflow: visible;
+  }
+  .mk-assets .assets-layout button {
+    min-height: 42px;
+  }
+}
+@media (max-height: 530px) {
+  .mk-assets .assets-layout {
+    max-height: 50vh;
+  }
+  .mk-assets .mk-setup-body {
+    gap: 4px;
+    padding: 7px;
+  }
+  .mk-assets .assets-card {
+    padding: 7px;
+  }
+}

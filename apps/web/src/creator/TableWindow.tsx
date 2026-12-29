@@ -1,6 +1,7 @@
 /** All cards of one kind side by side, to change numbers and texts quickly. */
 import { useRef, useState } from "react";
 import type { CardPack } from "../../../../packages/rules/src/mods/pack.ts";
+import { SeriesWindow } from "./SeriesWindow.tsx";
 import { Modal } from "../components/Modal.tsx";
 import { at, KINDS, kindName, type Kind } from "./model.ts";
 import { saveFile } from "./save-file.ts";
@@ -49,6 +50,7 @@ export function TableWindow({
   const kinds = KINDS.filter((k) => TABLES[k.id]);
   const [kind, setKind] = useState<Kind>(TABLES[first] ? first : "role");
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const [series, showSeries] = useState(false);
   const [status, setStatus] = useState("");
   const file = useRef<HTMLInputElement>(null);
   const body = useRef<HTMLTableElement>(null);
@@ -116,6 +118,14 @@ export function TableWindow({
             ))}
           </div>
           <span className="mk-gap-wide" />
+          <button
+            type="button"
+            className="mk-red"
+            disabled={!rows.length && !pack.series}
+            onClick={() => showSeries(true)}
+          >
+            系列制卡
+          </button>
           <button type="button" disabled={!onUndo} onClick={onUndo}>
             ↶ 撤销
           </button>
@@ -263,6 +273,21 @@ export function TableWindow({
           )}
         </div>
       </div>
+      {series && (
+        <SeriesWindow
+          pack={pack}
+          kind={kind}
+          selected={rows.find((r) => chosen.has(r.id))?.card}
+          close={() => showSeries(false)}
+          open={onGo}
+          apply={(next, message) => {
+            onChange(next, "table.series");
+            setStatus(message);
+            setTicked(new Set());
+            showSeries(false);
+          }}
+        />
+      )}
     </Modal>
   );
 }

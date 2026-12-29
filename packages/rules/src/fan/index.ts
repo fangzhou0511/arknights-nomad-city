@@ -1,4 +1,8 @@
 /** Shared hooks for modules in registry.ts. Only selected modules join a game. */
+import { deckView, deckLabels } from "../mods/decks.ts";
+import { statusLabels } from "../mods/status.ts";
+import { variableText } from "../mods/variable-data.ts";
+import { readVariable } from "../mods/variables.ts";
 import type {
   ExpertDef,
   FacilityDef,
@@ -296,6 +300,20 @@ export function fanContent(chosen: readonly string[] = []) {
   const swapped = new Set(replaced.values());
   const content = all.filter((m) => !swapped.has(m));
   return {
+    modRules: all.flatMap(m => (m.overrides ?? []).map((rule,index) => ({...rule,module:m.id,index}))),
+    commandSources: all.filter(m => m.commands?.length).map(m => m.id),
+    entitySources: all.flatMap(m => m.entities?.length ? [{id:m.id,entities:m.entities}] : []),
+    statusSources: all.flatMap(m => m.statuses?.length ? [{id:m.id,statuses:m.statuses}] : []),
+    economies: all.flatMap(m => m.economy ? [{id:m.id,economy:m.economy}] : []),
+    modReactions: all.flatMap(m => (m.reactions ?? []).map(rule=>({module:m.id,rule})))
+      .sort((a,b)=>b.rule.priority-a.rule.priority),
+    modLinks: all.flatMap((m) => {
+      const listen = m.listen ?? [];
+      const shared = Object.keys(m.zones ?? {}).filter(k => m.zones?.[k]?.variable?.shared);
+      return listen.length || shared.length || m.panel || m.signals?.length || m.triggers?.length
+        ? [{ id: m.id, listen, shared }]
+        : [];
+    }),
     /** Official cards that stay in the box. */
     replaced: [...replaced.keys()],
     /** Puts the card that replaces an official one in its exact place. */
@@ -534,10 +552,20 @@ export function fanApiFor(s: GameState): FanApi {
   return runtime(s);
 }
 
+/** An extra stage can interrupt and then return to the same printed phase. */
+export function clearPhaseVariables(s: GameState) {
+  for (const p of s.players)
+    for (const [id, notes] of Object.entries(p.fanState ?? {})) {
+      const zones = modules.get(id)?.zones;
+      for (const name of Object.keys(notes))
+        if (zones?.[name]?.variable?.life === "phase") delete notes[name];
+    }
+}
 /** What `viewer` may see of the notes card packs keep on a player. */
 export function fanStateView(
   p: Pick<Player, "id" | "fanState">,
   viewer: string,
+  state?: GameState,
 ): Pick<Player, "fanState"> {
   if (!p.fanState) return {};
   return {
@@ -545,12 +573,26 @@ export function fanStateView(
       Object.entries(p.fanState).map(([id, notes]) => [
         id,
         Object.fromEntries(
-          Object.entries(notes).map(([name, value]) => [
-            name,
-            modules.get(id)?.zones?.[name]?.see === "self" && p.id !== viewer
-              ? { hidden: Array.isArray(value) ? value.length : 1 }
-              : value,
-          ]),
+          Object.entries(notes).flatMap(([name, value]) => {
+            const module = modules.get(id);
+            const zone = module?.zones?.[name];
+            // Without the zone definition there is no way to verify visibility.
+            if (!module && id.startsWith("mod-") && p.id !== viewer) return [];
+            // An unavailable pack must not turn a private objective into a public note.
+            if (name.startsWith(".quest.") && !zone && p.id !== viewer) return [];
+            if (name.startsWith(".custom-deck.")) {
+              const result = deckView(module, name, value, p.id === viewer);
+              if (result === undefined) return [];
+              value = result;
+            }
+            if (zone?.see === "self" && p.id !== viewer)
+              return zone.variable || name.startsWith(".quest.")
+                ? []
+                : [[name, { hidden: Array.isArray(value) ? value.length : 1 }]];
+            return [
+              [name, zone?.variable ? readVariable(state, zone, value, id) : value],
+            ];
+          }),
         ),
       ]),
     ),
@@ -574,27 +616,46 @@ export function fanNotes(p: { fanState?: Player["fanState"] }) {
     );
     const zones = Object.entries(module?.zones ?? {});
     const kept = zones.flatMap(([name, zone]) => {
-      const value = notes[name];
+      const raw = notes[name];
+      const value =
+        zone.variable && zone.variable.type !== "dict" && zone.variable.type !== "object" &&
+        raw && typeof raw === "object" && "value" in raw
+          ? raw.value
+          : raw;
       if (!zone.label || value === undefined || value === null) return [];
       const hidden =
-        typeof value === "object" && !Array.isArray(value) && "hidden" in value;
-      const text = hidden
+        !zone.variable && typeof value === "object" && !Array.isArray(value) && "hidden" in value;
+      const meter = zone.variable;
+      const text = meter?.meter && meter.type === "int" && typeof value === "number"
+        ? `${value} / ${meter.max}`
+        : (meter?.countdown || meter?.type === "timer") && typeof value === "number"
+          ? (value ? "剩 "+value+" 回合" : "已结束")
+          : meter ? variableText(value) : hidden
         ? `${(value as { hidden: number }).hidden} 张`
         : Array.isArray(value)
           ? `${value.length}`
           : value === true
             ? "是"
-            : String(value);
+            : value === false
+              ? "否"
+              : String(value);
       const nothing =
-        value === false || (Array.isArray(value) && !value.length);
+        (!zone.variable && value === false) ||
+        (!zone.variable && Array.isArray(value) && !value.length);
       return nothing
         ? []
         : [
             {
-              label: zone.label,
-              value: text,
-              note: zone.note ?? "",
-              items: Array.isArray(value) ? (value as unknown[]) : [],
+              label:
+                zone.variable?.scope === "table"
+                  ? "全桌 · " + zone.label
+                  : zone.label,
+              value: meter && text.length > 28 ? text.slice(0, 27) + "…" : text,
+              ...(meter?.meter && meter.type === "int" && typeof value === "number"
+                ? { meter: { low: meter.min, high: meter.max, current:value } }
+                : {}),
+              note: meter && text.length > 28 ? [zone.note, text].filter(Boolean).join("\n") : zone.note ?? "",
+              items: !zone.variable && Array.isArray(value) ? (value as unknown[]) : [],
             },
           ];
     });
@@ -610,7 +671,9 @@ export function fanNotes(p: { fanState?: Player["fanState"] }) {
             },
           ],
     );
-    return [...kept, ...stamps, ...counts];
+    return [...kept, ...stamps, ...counts,
+      ...(module?.statuses?.length ? statusLabels(module, notes) : []),
+      ...(module?.decks?.length ? deckLabels(module, notes) : [])];
   });
 }
 

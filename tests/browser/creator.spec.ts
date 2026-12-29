@@ -21,7 +21,7 @@ test("创作台做卡、试玩、开房，没有卡包的客人直接进来", as
   await expect(page.locator(".mk-desk header")).toContainText("已保存");
   await page.screenshot({ path: info.outputPath("desk.png") });
 
-  await page.getByRole("button", { name: /试玩/ }).last().click();
+  await page.getByRole("button", { name: "▶ 试玩", exact: true }).click();
   await expect(page.locator(".mk-bench")).toBeVisible();
   await expect(page.locator(".mk-bench")).toContainText("测试员小林");
   await page.screenshot({ path: info.outputPath("bench.png") });

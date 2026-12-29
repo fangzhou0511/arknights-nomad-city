@@ -1,0 +1,111 @@
+.mk-quick-trial {
+  margin-block: 10px 6px;
+  border: 1px solid #a78e62;
+  border-radius: 4px;
+  background: #f6edda;
+  color: #362c23;
+  overflow-wrap: anywhere;
+}
+.mk-quick-trial > summary {
+  color: #fff2d7;
+  background: #354742;
+  padding: 7px 11px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.mk-quick-trial > summary span {
+  display: inline-block;
+  margin-left: 10px;
+  color: #e2d5b7;
+  font-size: 12px;
+  font-weight: normal;
+}
+.mk-qt-page {
+  padding: 11px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+.mk-qt-actions,
+.mk-qt-case,
+.mk-qt-inputs label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.mk-qt-case > div,
+.mk-qt-actions input[type="text"] {
+  flex: 1 1 10em;
+  min-width: 0;
+}
+.mk-qt-case small {
+  display: block;
+}
+.mk-qt-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: 8px;
+}
+.mk-qt-inputs label {
+  justify-content: space-between;
+}
+.mk-qt-inputs input[type="number"] {
+  width: 5.5em;
+  max-width: 100%;
+}
+.mk-quick-trial .mk-qt-actions button[aria-pressed="true"] {
+  background: #225f54;
+  color: #fff6e7;
+  font-weight: bold;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.mk-qt-answer {
+  padding: 9px 11px;
+  background: #fff9ec;
+  border-left: 3px solid #24776b;
+}
+.mk-qt-answer strong {
+  color: #135347;
+}
+.mk-qt-compare,
+.mk-qt-case {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed #c9b48c;
+}
+.mk-qt-trace summary {
+  cursor: pointer;
+  color: #78402d;
+  font-weight: 600;
+}
+.mk-qt-trace ol {
+  padding-left: 1.8em;
+  margin: 7px 0;
+}
+.mk-qt-trace li {
+  padding-block: 4px;
+}
+.mk-qt-trace li span {
+  margin-left: 7px;
+}
+.mk-qt-skipped {
+  color: #796043;
+}
+.mk-qt-page [role="status"]:empty,
+.mk-qt-inputs:empty {
+  display: none;
+}
+@media (pointer: coarse) {
+  .mk-quick-trial > summary,
+  .mk-qt-trace summary {
+    padding-block: 11px;
+  }
+  .mk-quick-trial .mk-qt-page :is(button, input:not([type="checkbox"])) {
+    min-height: 40px;
+  }
+  .mk-quick-trial .mk-qt-actions button[aria-pressed] {
+    min-width: 40px;
+  }
+}

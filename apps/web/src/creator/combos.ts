@@ -8,6 +8,7 @@ import { clipboard, favourites, type Favourite } from "./clip.ts";
 import { box } from "./creator-store.ts";
 import { forRoles, RECIPES } from "./model.ts";
 import { PINS, ROLE_PINS, type PinKind } from "./pins.ts";
+import { validPreset } from "./mechanisms.ts";
 import { sayBlock } from "./words.ts";
 
 export type Zone = "main" | "more";
@@ -175,12 +176,15 @@ export function comboOf(
       return here.expert
         ? { id, label: mine.name, hint: "整个技能，会另加一个", own: mine }
         : undefined;
-    if (!here.role && speaks(clip.blocks)) return undefined;
+    if (!clip.blocks.length || (!here.role && speaks(clip.blocks)))
+      return undefined;
     const n = clip.blocks.length;
     return {
       id,
       label: mine.name,
-      hint: sayBlock(clip.blocks[0]) + (n > 1 ? ` 等 ${n} 块` : ""),
+      hint: validPreset(clip.mechanism)
+        ? "可调参数 · " + sayBlock(clip.blocks[0])
+        : sayBlock(clip.blocks[0]) + (n > 1 ? ` 等 ${n} 块` : ""),
       own: mine,
     };
   }

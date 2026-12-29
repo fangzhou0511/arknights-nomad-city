@@ -1,0 +1,35 @@
+.modal.mk-book {
+  width: min(840px, 97vw);
+}
+.mk-book .mk-setup-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.mk-book .mk-setup-body > * {
+  flex-shrink: 0;
+}
+.mk-book .book-actions,
+.mk-book .book-row {
+  display: flex;
+  gap: 0.45em;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.mk-book .book-row {
+  padding: 0.45em 0;
+  border-top: 1px solid #8885;
+}
+.mk-book .book-row > label {
+  flex: 1 0 12em;
+}
+.mk-book :is(input, select, button) {
+  max-width: 100%;
+}
+.mk-book footer span {
+  overflow-wrap: anywhere;
+  overflow: auto;
+  max-height: 4em;
+}

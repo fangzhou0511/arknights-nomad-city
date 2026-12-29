@@ -232,6 +232,7 @@ class GameAudio {
       !button ||
       button.matches(":disabled") ||
       button.getAttribute("aria-disabled") === "true" ||
+      button.closest("[data-quiet-studio]") ||
       button.dataset.sound === "none"
     )
       return;

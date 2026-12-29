@@ -1,0 +1,50 @@
+.mk-deps {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mk-deps summary {
+  cursor: pointer;
+  padding: 0.55em 0;
+}
+.mk-deps details {
+  border-top: 1px solid currentColor;
+  border-top-color: color-mix(in srgb, currentColor 20%, transparent);
+}
+.mk-dep-entry {
+  margin-left: 0.7em;
+}
+.mk-dep-entry small,
+.mk-deps > small {
+  opacity: 0.8;
+}
+.mk-dep-filters {
+  display: flex;
+  gap: 0.4em;
+  flex-wrap: wrap;
+  margin: 0.35em 0;
+}
+.mk-dep-filters > * {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 9em;
+}
+.mk-dep-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3em;
+  margin: 0.2em 0 0.65em;
+  max-height: 38vh;
+  overflow: auto;
+}
+.mk-deps .mk-dep-list button {
+  display: grid;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  justify-items: start;
+  justify-content: stretch;
+  height: auto;
+  padding: 0.45em 0.6em;
+  gap: 0.15em;
+}

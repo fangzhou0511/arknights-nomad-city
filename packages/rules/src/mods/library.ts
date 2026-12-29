@@ -16,7 +16,15 @@ import {
   type Library,
 } from "./formula.ts";
 
+import {
+  holder,
+  readVariable,
+  variableHome,
+  type Variable,
+} from "./variables.ts";
+import { hideComparison } from "./trace.ts";
 export type ZoneDef = {
+  variable?: Variable;
   /** Shown on the owner's card; without it the note is only kept, not shown. */
   label?: string;
   start?: unknown;
@@ -90,7 +98,23 @@ export const unlockedLevels = (env: Env, p: Player, company: string) =>
   ).filter((level) => env.api.unlocked(company, level));
 export const zoneValue = (env: Env, p: Player, name: string): any => {
   const def = env.zones[name];
-  if (!def) throw new PackError(`没有叫「${name}」的记录`);
+  if (!def || !Object.hasOwn(env.zones, name))
+    throw new PackError(`没有叫「${name}」的记录`);
+  if (def.variable) {
+    if (def.see === "self") {
+      hideComparison();
+      if (p.id !== env.id) throw new PackError("只能读取自己的私密变量");
+    }
+    const target = holder(env.s, p, def.variable);
+    return readVariable(
+      env.s,
+      def,
+      target.fanState?.[variableHome(env.s, env.module, name, def.variable)]?.[
+        name
+      ],
+      env.module,
+    );
+  }
   const kept = p.fanState?.[env.module]?.[name];
   if (kept !== undefined) return kept;
   return def.start === undefined ? 0 : def.start;
@@ -479,7 +503,24 @@ export const PROPS: Record<string, Prop> = {
   },
 };
 
+import { entityFunctions } from "./entities.ts";
+import { deckFunctions } from "./decks.ts";
+import { statusStacks } from "./status.ts";
 export const FUNCS: Record<string, Func> = {
+  ...entityFunctions,
+  ...deckFunctions,
+  stacks: {
+    label: "状态层数",
+    use: "stacks('名称', 玩家?, 宿主?)",
+    run: (env, name, p, host) =>
+      statusStacks(
+        env.s,
+        env.module,
+        who(env, p).id,
+        String(name),
+        host === undefined ? undefined : String(host),
+      ),
+  },
   count: { label: "有几个", use: "count(一组)", run: (_, v) => list(v).length },
   any: {
     label: "有没有",
@@ -848,6 +889,7 @@ const named = (env: Env, name: string, args: any[]) => {
 export const library: Library<Env> = {
   value(env, name) {
     if (Object.hasOwn(env.formulas ?? {}, name)) return named(env, name, []);
+    if (name === "param") return 0;
     if (!Object.hasOwn(VALUES, name))
       throw new PackError(`没有叫「${name}」的东西`);
     return VALUES[name].run(env);

@@ -1,3 +1,4 @@
+import { bundledFans } from "../transport.ts";
 import { assetUrl } from "../resource-media.ts";
 import { useEffect, useState } from "react";
 import {
@@ -97,7 +98,7 @@ export function PublicRooms({
                 <span>NO. {room.id}</span>
                 <span>
                   {room.modded
-                    ? "MOD · 需安装模组"
+                    ? bundledFans ? "MOD · 内置卡免安装" : "MOD · 需安装模组"
                     : room.scenario
                       ? "改了规则"
                       : "公开招募"}

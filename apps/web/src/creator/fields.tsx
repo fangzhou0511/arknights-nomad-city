@@ -43,6 +43,8 @@ import {
 } from "./pictures.ts";
 import { Framing, FramingSize, type Framed, type Rect } from "./Framing.tsx";
 import { goodsIn } from "./model.ts";
+import { LogicEditor } from "./LogicEditor.tsx";
+import type { Mode } from "./logic-tree.ts";
 import { openSound, soundName } from "./sounds.ts";
 import { gameAudio } from "../audio.ts";
 import {
@@ -63,10 +65,14 @@ import {
 
 /** The card being edited; every field reads and writes through it. */
 export type Editing = {
+  draftId?: string;
   pack: CardPack;
   def: ModuleDef;
   /** Path of the card inside the pack, such as `cards.0`. */
   base: string;
+  /** Opens a block, including one on another card. */
+  goTo?: (path: string) => void;
+  history?: { undo?: () => void; redo?: () => void };
   /** `quiet` changes are not worth a step back. */
   set: (path: string, value: unknown, quiet?: boolean) => void;
   /** Tells the author something in the desk's status line. */
@@ -81,7 +87,48 @@ export type Editing = {
   phone: boolean;
 };
 const EditingContext = createContext<Editing | null>(null);
-export const EditingProvider = EditingContext.Provider;
+export function EditingProvider({
+  value,
+  children,
+}: {
+  value: Editing;
+  children: ReactNode;
+}) {
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!value.phone || !viewport) return;
+    let timer = 0;
+    // Only bring a covered field into view. Android may already have panned it.
+    const reveal = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const field = document.activeElement;
+        if (
+          !(field instanceof HTMLElement) ||
+          !field.closest(".mk-desk") ||
+          !field.matches("input,textarea,[contenteditable=true]")
+        )
+          return;
+        const box = field.getBoundingClientRect();
+        if (
+          box.top < viewport.offsetTop ||
+          box.bottom > viewport.offsetTop + viewport.height
+        )
+          field.scrollIntoView({ block: "center", inline: "nearest" });
+      }, 140);
+    };
+    document.addEventListener("focusin", reveal);
+    viewport.addEventListener("resize", reveal);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("focusin", reveal);
+      viewport.removeEventListener("resize", reveal);
+    };
+  }, [value.phone]);
+  return (
+    <EditingContext.Provider value={value}>{children}</EditingContext.Provider>
+  );
+}
 export const useEditing = () => useContext(EditingContext)!;
 /** Formulas not worth offering here, as the place already answers them. */
 const SettledContext = createContext<Set<string>>(new Set());
@@ -92,6 +139,21 @@ export function useTrouble(path: string) {
   const { problems, base } = useEditing();
   return problems.find((p) => p.at === `${base}.${path}`)?.text;
 }
+const fieldTips: Record<string,string> = {
+ strategyText:"角色作为策略使用时显示的说明。数值与条件请在策略积木中设置。",
+ tacticText:"计谋说明供玩家阅读。执行条件和结算顺序由计谋积木决定。",
+ canStrategy:"这里填写是否允许使用策略的条件。例如 round >= 2 表示从第二回合开始。",
+ canTactic:"这里填写是否允许使用计谋的条件。例如 round == 1 表示仅第一回合可用。",
+ when:"条件成立才执行。留空时沿用当前积木或时机的默认规则。",
+ who:"选择效果对象。me 表示当前执行者，others 表示其他玩家。",
+ count:"可以填固定数量，也可以用式子按对局状态变化。先看右侧允许范围。",
+ cost:"这里设置需要支付的资源。添加多种时，确认玩家能同时支付。",
+ cashCost:"这里单独填写金券造价，资源造价在上一项设置。",
+ name:"名称供人阅读，引用通常按编号定位。改编号前先查看全局检索中的使用位置。",
+ id:"编号供其他卡牌和积木引用。已有引用时请从全局检索预览重命名。",
+ image:"只添加有权使用的素材。没有整张卡图时，可使用自动绘制的牌面。",
+ points:"牌面分数与额外的计分积木会分别生效，请避免重复计分。",
+};
 export function Row({
   label,
   hint,
@@ -106,12 +168,15 @@ export function Row({
   children: ReactNode;
 }) {
   const trouble = useTrouble(path ?? "?");
+  const tip = path && label && !hint ? fieldTips[path.split(".").at(-1)!] : undefined;
+  const [expanded,show] = useState(false);
   return (
     <div className={`mk-field ${wide ? "wide" : ""}`} data-path={path}>
-      <span className="mk-label">{label}</span>
+      <span className="mk-label">{label}{typeof tip === "string"&&<button type="button" className="mk-field-note" aria-label={"说明 · "+label} aria-expanded={expanded} onClick={()=>show(!expanded)}>?</button>}</span>
       {children}
       {trouble && <em className="mk-bad">{trouble}</em>}
       {hint && <small>{hint}</small>}
+      {expanded && typeof tip === "string"&&<small className="mk-field-tip">{tip}</small>}
     </div>
   );
 }
@@ -230,6 +295,57 @@ const useVoice = () => {
 
 type Suggestion = { text: string; label: string };
 type Group = { name: string; items: Suggestion[] };
+
+function VisualButton({
+  mode,
+  start,
+  names,
+  title,
+  onDone,
+}: {
+  mode: Mode;
+  start: string;
+  names: string[];
+  title: string;
+  onDone: (text: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const { def, pack } = useEditing();
+  const settled = useContext(SettledContext);
+  const { say } = useVoice();
+  const label =
+    mode === "condition" ? "条件组" : mode === "number" ? "计算" : "筛选";
+  return (
+    <>
+      <button
+        className="mk-visual-button"
+        aria-label={title + "：" + label}
+        type="button"
+        onClick={() => setOpen(true)}
+      >
+        {label}
+      </button>
+      {open && (
+        <LogicEditor
+          mode={mode}
+          start={start}
+          title={title}
+          def={def}
+          names={names}
+          menu={say(() => ({
+            numbers: without(numberGroups(def, names, pack), settled),
+            answers: without(answerGroups(def, names), settled),
+          }))}
+          onClose={() => setOpen(false)}
+          onDone={(v) => {
+            onDone(v);
+            setOpen(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
 const s = (text: string, label = explainField(text)): Suggestion => ({
   text,
   label,
@@ -284,6 +400,9 @@ export function numberGroups(
         ]
       : []),
     ...named(names.filter((v) => !isThing(v) && v !== "round")),
+    ...(!names.includes("param") && Object.keys(def.parts ?? {}).length
+      ? [{ name: "段落", items: [s("param", "传入的整数（段落中）")] }]
+      : []),
     {
       name: mine("我的资源"),
       items: [
@@ -295,6 +414,30 @@ export function numberGroups(
     {
       name: "数量",
       items: [
+        ...(Array.isArray(def.statuses) ? def.statuses : [])
+          .filter((d) => d?.name && (!d.host || d.host === "player"))
+          .map((d) =>
+            s("stacks('" + d.name + "')", "我的「" + d.name + "」层数"),
+          ),
+        ...(Array.isArray(def.entities) ? def.entities : [])
+          .filter((d) => d?.id)
+          .flatMap((d) => [
+            s("entityCount('" + d.id + "')", "在场「" + d.name + "」数量"),
+            s("entityIds('" + d.id + "')", "在场「" + d.name + "」编号列表"),
+          ]),
+        ...(Array.isArray(def.decks) ? def.decks : [])
+          .filter((d) => d?.id)
+          .flatMap((d) => [
+            s("deckCount('" + d.id + "')", "持有「" + d.name + "」的张数"),
+            ...(Array.isArray(d.cards) ? d.cards : [])
+              .filter((c) => c?.id)
+              .map((c) =>
+                s(
+                  "deckHeld('" + d.id + "', '" + c.id + "')",
+                  "可见的「" + c.name + "」张数",
+                ),
+              ),
+          ]),
         ...(def.roles?.length ? [s("marks(self)")] : []),
         s("count(influence('self'))"),
         s("count(influence('opponent'))"),
@@ -324,12 +467,12 @@ export function numberGroups(
       items: [
         s("round"),
         s("playerCount"),
+        ...goodsIn(pack).map((g) =>
+          s(`goods('${g.id}')`, `${mine("我的")}${g.name}`),
+        ),
         ...(def.kind === "scenario"
           ? [
               s("max(map(players, p => p.score))", "最高的分数"),
-              ...(def.scenario?.goods ?? []).map((g) =>
-                s(`goods('${g.id}')`, `${mine("我的")}${g.name}`),
-              ),
               ...(def.scenario?.teams
                 ? [
                     s("sum(players, p => p.score)", "全员分数合计"),
@@ -532,7 +675,39 @@ function subjects(
       : [...vars, { ...who, name: "玩家" }, lists];
   if (type === "id") {
     if (/company/i.test(key)) return [...vars, company];
-    if (key === "region") return [...vars, region];
+    if (key === "region") {
+      const custom = new Set(
+        pack.cards.flatMap((c) =>
+          (c.scenario?.maps ?? []).flatMap((map) =>
+            [...map.nodes, ...map.roads].map((item) => item.id.split("-")[0]),
+          ),
+        ),
+      );
+      return [
+        ...vars,
+        region,
+        ...(custom.size
+          ? [
+              {
+                name: "自制地图区块",
+                items: [...custom].map((id) => s("'" + id + "'", "区块 " + id)),
+              },
+            ]
+          : []),
+      ];
+    }
+    if (key === "road" || key === "place") {
+      const maps = pack.cards.flatMap((c) => c.scenario?.maps ?? []);
+      return [
+        ...vars,
+        ...maps.map((map) => ({
+          name: map.name || "地图 · " + map.seats.join("/") + " 人",
+          items: (key === "road" ? map.roads : map.nodes).map((item) =>
+            s("'" + item.id + "'", item.id),
+          ),
+        })),
+      ];
+    }
     if (key === "role") return [...vars, role];
     if (key === "only")
       return [
@@ -638,6 +813,22 @@ export function Formula({
           ƒ
         </button>
       </span>
+      {(kind === "list" ||
+        (kind === "who" && ["谁来做", "谁来换"].includes(label))) && (
+        <VisualButton
+          mode={
+            field === "at" || field === "sites"
+              ? "sites"
+              : kind === "who" || field === "who" || field === "only"
+                ? "who"
+                : "list"
+          }
+          title={label}
+          names={names}
+          start={text}
+          onDone={send}
+        />
+      )}
       {text && !listed && (
         <small className={known ? "" : "mk-bad"}>
           {known ? say(() => explainField(text)) : "式子还没有写对"}
@@ -723,6 +914,13 @@ export function Num({
             {plainNumber || listed ? "写式子…" : say(() => explainField(value))}
           </option>
         </select>
+        <VisualButton
+          mode="number"
+          title={label}
+          start={String(value ?? start)}
+          names={names}
+          onDone={(v) => onChange(/^-?\d+$/.test(v) ? Number(v) : v)}
+        />
         {!plainNumber && !listed && (
           <button
             type="button"
@@ -912,6 +1110,13 @@ export function ConditionEditor({
   );
   return (
     <div className="mk-cond" aria-label={label} role="group">
+      <VisualButton
+        mode="condition"
+        title={label}
+        start={String(value ?? "")}
+        names={names}
+        onDone={onChange}
+      />
       {now.clauses.map((c, i) => (
         <div key={i} className="mk-clause">
           {i > 0 && (
@@ -1053,6 +1258,12 @@ const PARTS = (def: ModuleDef, names: string[], pack: CardPack): Group[] => {
       name: "自己定的",
       items: [
         ...Object.keys(def.zones ?? {}).map((k) => s(`note('${k}')`)),
+        ...goodsIn(pack).map((g) =>
+          s(`goods('${g.id}')`, mine("我的") + g.name),
+        ),
+        ...(Object.keys(def.parts ?? {}).length && !names.includes("param")
+          ? [s("param", "段落传入的整数")]
+          : []),
         ...Object.keys(def.formulas ?? {}).map((k) => s(k, k)),
         ...(def.roles ?? []).map((r) => s(`card('${r.id}')`, r.name)),
         ...companiesIn(pack.cards).map((c) => s(`card('${c.id}')`, c.name)),
@@ -1448,9 +1659,11 @@ export function BlockField({
     }
     case "good":
     case "coin": {
-      const goods = goodsIn(pack);
+      const goods = ["经济资源", "换入资源"].includes(field.label)
+        ? pack.cards.flatMap((c) => c.economy?.goods ?? [])
+        : goodsIn(pack);
       return field.type === "good" && !goods.length ? (
-        <small>先在剧本的「内容」里加一种「自定资源」</small>
+        <small>先添加经济资源或剧本自定资源</small>
       ) : (
         <select
           aria-label={field.label}
@@ -1536,11 +1749,109 @@ export function BlockField({
         </select>
       );
     case "name": {
+      if (
+        field.label === "状态名" ||
+        field.label === "哪个牌堆" ||
+        field.label === "实体模板编号"
+      ) {
+        const entries =
+          field.label === "状态名"
+            ? (def.statuses ?? []).map((v) => ({ id: v.name, name: v.name }))
+            : field.label === "实体模板编号"
+              ? (def.entities ?? [])
+              : (def.decks ?? []);
+        return (
+          <select
+            aria-label={field.label}
+            value={String(value ?? "")}
+            onChange={(e) => onChange(e.target.value || undefined)}
+          >
+            <option value="">
+              {entries.length
+                ? "请选择"
+                : field.label === "实体模板编号"
+                  ? "先在实体与属性中新建"
+                  : "先到记录和段落里添加"}
+            </option>
+            {entries.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
+            ))}
+          </select>
+        );
+      }
+      if (field.label === "事件名") {
+        const options = [
+          ...new Set(
+            pack.cards.flatMap((card) => [
+              ...(Array.isArray(card.listen) ? card.listen : []),
+              ...(card.signals ?? []).filter((d) => !d.private || card === def).map((d) => d.name),
+            ]),
+          ),
+        ];
+        return (
+          <div>
+            <Text
+              label={field.label}
+              max={24}
+              value={value as string}
+              onChange={(v) => onChange(v || undefined)}
+            />
+            {options.length > 0 && (
+              <select
+                aria-label="从本包监听的事件中选"
+                value={options.includes(String(value)) ? String(value) : ""}
+                onChange={(e) => {
+                  if (e.target.value) onChange(e.target.value);
+                }}
+              >
+                <option value="">从本包监听的事件中选</option>
+                {options.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {!!value && !options.includes(String(value)) && (
+              <small>本包暂无同名监听段落</small>
+            )}
+          </div>
+        );
+      }
+      if (field.label === "组合费用") {
+        const choices = def.economy?.baskets ?? [];
+        if (!choices.length)
+          return (
+            <small>请在本卡的「经济资源与组合费用」里添加一组费用。</small>
+          );
+        return (
+          <select
+            aria-label={field.label}
+            value={String(value ?? "")}
+            onChange={(e) => onChange(e.target.value)}
+          >
+            <option value="">请选择一组费用</option>
+            {choices.map((b, i) => (
+              <option key={i} value={b.name}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        );
+      }
       const known =
-        field.label === "哪一段"
+        field.label === "哪个组件"
+          ? Object.keys(def.components ?? {})
+          : field.label === "哪一段"
           ? Object.keys(def.parts ?? {})
-          : field.label === "哪个记录"
-            ? Object.keys(def.zones ?? {})
+          : field.label === "哪个记录" || field.label === "哪个变量"
+            ? Object.keys(def.zones ?? {}).filter(
+                (name) =>
+                  !!def.zones?.[name]?.variable ===
+                  (field.label === "哪个变量"),
+              )
             : null;
       if (!known)
         return (
@@ -1559,13 +1870,23 @@ export function BlockField({
         >
           <option value="">（没有选）</option>
           {known.map((v) => (
-            <option key={v}>{v}</option>
+            <option key={v} value={v}>
+              {field.label === "哪个变量" && def.zones?.[v]?.label
+                ? def.zones[v].label + " · " + v
+                : v}
+            </option>
           ))}
         </select>
       ) : (
         <small>
           先到「记录和段落」里
-          {field.label === "哪一段" ? "写一段" : "加一个记录"}
+          {field.label === "哪个组件"
+            ? "将段落设为组件"
+            : field.label === "哪一段"
+            ? "写一段"
+            : field.label === "哪个变量"
+              ? "加一个变量"
+              : "加一个记录"}
         </small>
       );
     }

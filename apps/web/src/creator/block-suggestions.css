@@ -1,0 +1,42 @@
+.mk-window .mk-pick-list .mk-next-blocks {
+  grid-template-columns: repeat(auto-fit, minmax(min(162px, 100%), 1fr));
+  margin-bottom: 10px;
+}
+.mk-next-blocks h4 small {
+  color: var(--mk-soft);
+  font-weight: normal;
+}
+.mk-window .mk-pick-list .mk-next-blocks button {
+  --tint: var(--mk-red);
+  align-content: start;
+  min-height: 48px;
+  overflow-wrap: anywhere;
+}
+.mk-next-blocks button small {
+  line-height: 1.35;
+}
+.mk-window .mk-pick-list .mk-pick-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 12px;
+  font-size: 14px;
+}
+@media (max-width: 560px) {
+  .mk-window .mk-pick-list .mk-next-blocks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mk-window .mk-pick-list .mk-next-blocks button {
+    padding: 6px 7px;
+    gap: 3px;
+  }
+  .mk-window .mk-pick-list .mk-next-blocks b {
+    line-height: 1.25;
+    font-size: 14px;
+  }
+  .mk-window .mk-pick-list .mk-next-blocks small {
+    font-size: 12px;
+  }
+}

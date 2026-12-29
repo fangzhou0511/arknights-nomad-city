@@ -319,7 +319,47 @@ export function slotsOf(def: ModuleDef): Slot[] {
         : []),
     );
   });
-  for (const name of Object.keys(def.parts ?? {}))
-    out.push({ path: `parts.${name}`, label: name, group: "写好的段落" });
+  for (const name of Object.keys(def.parts ?? {})) {
+    const given = new Set<string>();
+    if (def.components?.[name]) given.add("args");
+    if (def.triggers?.some((t) => t.part === name) || def.listen?.includes(name))
+      for (const key of ["eventData", "eventSource", "eventName", "eventActor", "eventEffect", "param"])
+        given.add(key);
+    for (const cmd of def.commands ?? []) {
+      if (cmd.part !== name) continue;
+      given.add("commandTarget").add("commandHost").add("commandId");
+      if (cmd.selector)
+        for (const key of [
+          "commandTargets",
+          "commandOwner",
+          "commandOwners",
+          "commandSite",
+          "commandSites",
+          "commandKind",
+          "commandCard",
+          "commandCards",
+          "commandHosts",
+          "commandTargetHost",
+        ])
+          given.add(key);
+      if (cmd.entity) given.add("entity");
+    }
+    if (
+      def.entities?.some((d) =>
+        [d.onCreate, d.onHit, d.onDestroy, d.onMove, d.onRound].includes(name),
+      )
+    )
+      given
+        .add("entity")
+        .add("entityOwner")
+        .add("entitySite")
+        .add("entityAmount");
+    out.push({
+      path: `parts.${name}`,
+      label: name,
+      group: "写好的段落",
+      ...(given.size ? { given: [...given] } : {}),
+    });
+  }
   return out;
 }

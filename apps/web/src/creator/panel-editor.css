@@ -1,0 +1,52 @@
+.mk-player-panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mk-player-panel summary {
+  cursor: pointer;
+  padding: 0.6em 0;
+}
+.mk-player-panel .mk-player-widget {
+  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+.mk-player-panel .mk-goto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35em;
+}
+.mk-player-panel select {
+  min-width: 0;
+  max-width: 100%;
+}
+.mk-player-panel small {
+  display: block;
+  margin-bottom: 0.5em;
+}
+.mk-player-panel .mk-player-sample {
+  max-width: 30em;
+  margin: 0.7em auto;
+}
+.mk-player-panel .mk-player-sample[data-device="portrait"] {
+  max-width: 18em;
+}
+.mk-player-panel .mk-player-sample[data-device="landscape"] {
+  max-width: 36em;
+}
+.mk-player-panel .mk-player-sample[data-device="landscape"] .wm-player-items {
+  max-height: 12em;
+}
+.mk-player-panel .mk-player-sample .wm-player-panel > summary {
+  padding: 0.5em 0.65em;
+}
+.mk-player-panel .mk-player-sample .wm-player-items button:disabled {
+  color: var(--wm-paper, #fff5df);
+  background: var(--wm-accent, #644638);
+  opacity: 1;
+}
+.mk-player-panel .mk-player-sample label {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  flex-wrap: wrap;
+}

@@ -1,0 +1,145 @@
+.mk-design .mk-setup-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow: auto;
+}
+.mk-design .md-columns {
+  display: grid;
+  grid-template-columns: minmax(170px, 30%) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.mk-design :is(.md-tools, .md-swatches) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 9px;
+  align-items: center;
+}
+.mk-design .md-columns :is(aside, section, details) {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mk-design .md-columns aside {
+  padding: 12px;
+  border: 1px solid #dcb77855;
+  background: #223430;
+  color: #f9ebc9;
+  border-radius: 8px;
+}
+.mk-design figure {
+  display: grid;
+  justify-items: center;
+  margin: 0;
+  gap: 5px;
+}
+.mk-design figure :is(canvas, img) {
+  max-width: 100%;
+  max-height: 34vh;
+  object-fit: contain;
+}
+.mk-design figcaption,
+.mk-design small {
+  font-size: 12px;
+  line-height: 1.6;
+}
+.mk-design .md-tools :is(input, select, label),
+.mk-design .md-columns select {
+  max-width: 100%;
+  min-width: 0;
+}
+.mk-design .md-tools label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.mk-design .md-tools label input[type="file"] {
+  max-width: 150px;
+}
+.mk-design .md-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(103px, 1fr));
+  gap: 8px;
+}
+.mk-design .md-fields label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.mk-design .md-fields input {
+  width: 100%;
+  padding: 2px;
+  height: 31px;
+}
+.mk-design .md-mini {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  background: #273235;
+  border: 1px solid #ead59b;
+}
+.mk-design .md-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+  gap: 6px;
+  max-height: 32vh;
+  overflow: auto;
+  padding: 4px;
+}
+.mk-design .md-images button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  min-width: 0;
+}
+.mk-design .md-images img {
+  max-width: 100%;
+  height: 62px;
+  object-fit: contain;
+}
+.mk-design .md-rows {
+  display: grid;
+  max-height: 22vh;
+  overflow: auto;
+  gap: 5px;
+}
+.mk-design footer {
+  border-top: 1px solid #bba46a88;
+  padding-top: 10px;
+}
+.mk-design footer .md-tools {
+  justify-content: flex-end;
+}
+.mk-design .mk-setup-body button[aria-pressed="true"] {
+  outline: 2px solid #dfad50;
+  outline-offset: 1px;
+}
+.mk-design .md-swatches button {
+  padding: 9px 12px;
+  border: 2px solid;
+}
+@media (max-width: 700px) {
+  .mk-design .md-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mk-design .md-columns aside {
+    grid-template-columns: minmax(0, 1fr) minmax(95px, 36%);
+    gap: 5px;
+  }
+  .mk-design aside figure {
+    grid-column: 2;
+    grid-row: 1/4;
+  }
+  .mk-design figure :is(canvas, img) {
+    max-height: 18vh;
+  }
+  .mk-design .md-tools button {
+    min-height: 34px;
+  }
+}

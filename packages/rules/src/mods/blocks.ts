@@ -3,6 +3,13 @@
  * checker, the plain-words description and the editor, so a block cannot work
  * in one of them and be missing in another.
  */
+import { signalSteps } from "./signals.ts";
+import { modifierBlocks } from "./overrides.ts";
+import { terrainBlocks } from "./terrain.ts";
+import { statusBlocks } from "./status.ts";
+import { entityBlocks } from "./entities.ts";
+import { deckBlocks } from "./decks.ts";
+import { economyBlocks } from "./economy.ts";
 import { BASIC, RESOURCE_NAMES } from "../data.ts";
 import { pieceAt, pieceKind, piecesLeft } from "../fan/pieces.ts";
 import { changeGood, goodOf } from "../fan/script.ts";
@@ -16,6 +23,9 @@ import type {
   Step,
   TradeOffers,
 } from "../types.ts";
+import { changeVariable, variableText } from "./variable-data.ts";
+import { holder, storedValue, valueError, variableHome } from "./variables.ts";
+import { describeChange, tracing, idleOption } from "./trace.ts";
 import type { ModuleDef } from "./compile.ts";
 import {
   evaluate,
@@ -107,6 +117,8 @@ export type Frame = {
   /** Items still to come, for a loop over them. */
   each?: { as: string; rest: unknown[]; no: number };
   while?: string;
+  component?: { caller: Scope; name: string; as?: string };
+  restoreArg?: { value?: number };
 };
 export type RunData = {
   f: Frame[];
@@ -116,6 +128,7 @@ export type RunData = {
   /** Steps so far. */
   n?: number;
   cleanupText?: string;
+  responding?: boolean;
 };
 
 /** What a block may use while it runs. */
@@ -201,6 +214,7 @@ export class Run {
       v: { ...vars },
       ...(this.data.c ? { c: this.data.c } : {}),
       n: (this.data.n ?? 0) + 1,
+      ...(this.data.responding ? { responding: true } : {}),
     });
   }
   /** The frame of a list that belongs to the block now running. */
@@ -274,7 +288,29 @@ const drop = (list: string[], item: string) => {
   return i >= 0;
 };
 
+const sharedEffects = {
+  ...modifierBlocks,
+  ...terrainBlocks,
+  ...statusBlocks,
+  ...entityBlocks,
+  ...deckBlocks,
+  ...economyBlocks,
+};
+
+/** Check nested branches and named parts too. An effect can yield at any block. */
+export function usesSharedEffects(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  if (
+    "do" in value &&
+    typeof value.do === "string" &&
+    (value.do === "signal" || Object.hasOwn(sharedEffects, value.do))
+  )
+    return true;
+  return Object.values(value).some(usesSharedEffects);
+}
+
 export const BLOCKS: Record<string, BlockDef> = {
+  ...sharedEffects,
   gain: {
     label: "获得资源或分数",
     group: "资源",
@@ -312,6 +348,17 @@ export const BLOCKS: Record<string, BlockDef> = {
       const ids = r.whom(b.who);
       const poor = ids.find((id) => !api.canPay(api.player(state, id), cost));
       if (poor) {
+        if (tracing()) {
+          const wallet = api.player(state, poor).wallet;
+          const missing = (Object.keys(RESOURCE_NAMES) as Resource[]).flatMap((key) => {
+            const need = cost[key] ?? 0;
+            // Do not quote a computed amount from a hidden formula.
+            return typeof b.res?.[key] === "number" && need > wallet[key]
+              ? [RESOURCE_NAMES[key] + " 实有 " + wallet[key] + "，需要 " + need + "，缺 " + (need - wallet[key])]
+              : [];
+          });
+          describeChange(["资源不足，效果没有继续", ...missing].join(" · "));
+        }
         api.log(state, poor, "资源不足，效果没有继续");
         return "stop";
       }
@@ -528,7 +575,14 @@ export const BLOCKS: Record<string, BlockDef> = {
         .occupied(r.ctx.state, "any", r.env.id)
         .concat(r.ctx.api.occupied(r.ctx.state, "self", r.env.id))
         .includes(slot)
-        ? [r.task("remove-at", r.env.id, { slot })]
+        ? [
+            r.task("remove-at", r.env.id, {
+              slot,
+              ...(r.ctx.state.modReactions?.length
+                ? { modProtectable: true }
+                : {}),
+            }),
+          ]
         : undefined;
     },
   },
@@ -2225,12 +2279,64 @@ export const BLOCKS: Record<string, BlockDef> = {
     fields: {},
     run: () => "stop",
   },
+  invoke: {
+    label: "调用逻辑组件",
+    group: "流程",
+    layer: 2,
+    say: "调用「[name]」[args] [as]",
+    fields: {
+      name: { type: "name", label: "哪个组件" },
+      args: { type: "value", label: "传参对象", optional: true, hint: "例如 {基础: 3, 目标: commandTarget}，未填项使用组件默认值。" },
+      as: { type: "name", label: "结果记作", optional: true, hint: "留空则忽略返回值。" },
+    },
+  },
   call: {
     label: "执行写好的一段",
     group: "流程",
     layer: 2,
     say: "执行「[name]」",
-    fields: { name: { type: "name", label: "哪一段" } },
+    fields: {
+      name: { type: "name", label: "哪一段" },
+      argument: {
+        type: "num",
+        label: "传入整数",
+        optional: true,
+        hint: "在段落里用 param 读取。",
+      },
+    },
+  },
+  signal: {
+    label: "发出自定义事件",
+    group: "流程",
+    layer: 3,
+    say: "发出事件「[name]」",
+    fields: {
+      name: { type: "name", label: "事件名" },
+      argument: {
+        type: "num",
+        label: "传入整数",
+        optional: true,
+        hint: "接收段落通过 param 读取，省略时为 0。",
+      },
+      payload: {
+        type: "value",
+        label: "事件参数对象",
+        optional: true,
+        hint: "例如 {货物: 2, 目的地: commandSite}。接收时用 at(eventData, '货物') 读取。",
+      },
+    },
+    run: (r, b) => {
+      const param = blank(b.argument) ? 0 : r.val(b.argument);
+      if (!Number.isSafeInteger(param)) throw new PackError("事件参数需要整数");
+      return signalSteps(
+        r.ctx.state,
+        r.env.module,
+        r.ctx.id,
+        String(b.name),
+        blank(b.payload) ? undefined : r.val(b.payload),
+        param,
+      );
+    },
   },
   set: {
     label: "记一个数或一组东西",
@@ -2347,6 +2453,89 @@ export const BLOCKS: Record<string, BlockDef> = {
       r.ctx.state.cause = { actor: r.env.id, text: r.text(b.text) };
     },
   },
+  variable: {
+    label: "改变变量",
+    group: "记录",
+    layer: 2,
+    say: "[who]的变量「[name]」[op] [key] [to]",
+    fields: {
+      name: { type: "name", label: "哪个变量" },
+      op: {
+        type: "enum",
+        label: "操作",
+        options: [
+          ["set", "设为"],
+          ["add", "增加"],
+          ["sub", "减少"],
+          ["append", "追加一项"],
+          ["put", "写入指定项"],
+          ["remove", "删除指定项"],
+          ["reset", "恢复初值"],
+        ],
+        start: "set",
+      },
+      key: {
+        type: "value",
+        label: "下标或键名",
+        optional: true,
+        hint: "列表从 0 数，字典和对象的键名加引号，如 '耐久'。",
+      },
+      to: {
+        type: "value",
+        label: "值或式子",
+        optional: true,
+        hint: "开关用 true 或 false，文本加引号。old 是修改前的值。",
+      },
+      who,
+    },
+    run: (r, b) => {
+      const name = String(b.name),
+        z = r.env.zones[name],
+        v = z?.variable;
+      if (!v) throw new PackError("没有找到变量「" + name + "」");
+      const ids =
+        v.scope === "table" ? [r.ctx.id] : [...new Set(r.whom(b.who))];
+      const updates = ids.map((id) => {
+        const p = r.ctx.api.player(r.ctx.state, id);
+        const old = zoneValue(r.env, p, name);
+        const scope = { ...r.vars, old };
+        const key =
+          b.op === "put" || b.op === "remove" ? r.val(b.key, scope) : undefined;
+        const input =
+          b.op === "reset"
+            ? z.start
+            : b.op === "remove"
+              ? undefined
+              : r.val(b.to, scope);
+        const value = changeVariable(v, b.op, old, input, key);
+        const error = valueError(v, value, r.ctx.state, r.env.module);
+        if (error) throw new PackError("「" + name + "」" + error);
+        return { p: holder(r.ctx.state, p, v), old, value };
+      });
+      for (const { p, value } of updates)
+        ((p.fanState ??= {})[
+          variableHome(r.ctx.state, r.env.module, name, v)
+        ] ??= {})[name] = storedValue(r.ctx.state, v, value);
+      if (tracing())
+        describeChange(
+          (z.label || name) +
+            " · " +
+            (z.see === "self"
+              ? "私密变量"
+              : updates
+                  .map(
+                    ({ p, old, value }) =>
+                      (v.scope === "table" ? "全桌" : p.name) +
+                      " " +
+                      variableText(old) +
+                      " → " +
+                      variableText(value),
+                  )
+                  .join("，") || "没有目标"),
+        );
+      return "yield";
+    },
+  },
   note: {
     label: "改自己定的记录",
     group: "记录",
@@ -2359,6 +2548,8 @@ export const BLOCKS: Record<string, BlockDef> = {
     },
     run: (r, b) => {
       const name = String(b.name);
+      if (r.env.zones[name]?.variable)
+        throw new PackError("请用「改变变量」修改变量");
       for (const id of r.whom(b.who)) {
         const p = r.ctx.api.player(r.ctx.state, id);
         const old = zoneValue(r.env, p, name);
@@ -3193,6 +3384,9 @@ export function ask(r: Run, b: Block): boolean {
     blank(b.kind) ? "conditional" : String(b.kind),
     !!b.secret,
   );
+  if (tracing())
+    for (const [i, item] of dealt.entries())
+      if (item.choice.idle) idleOption(options[i]);
   if (
     ["sell", "fan:buy", "fan:trade"].includes(b.kind) &&
     rest.some((f) => f.while)

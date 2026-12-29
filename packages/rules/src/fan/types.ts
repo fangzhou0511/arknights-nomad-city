@@ -325,6 +325,7 @@ export type TableAward = {
 };
 /** A resource of the scenario's own, kept beside the six printed ones. */
 export type TableGood = {
+  icon?: string;
   id: string;
   name: string;
   color: string;
@@ -406,6 +407,18 @@ export type FanScenario = {
   notes: { title: string; name: string; text: string }[];
 };
 export type FanModule = {
+  /** Explicitly subscribed, pack-local event handlers. */
+  signals?: import("../mods/signals.ts").SignalDef[];
+  triggers?: import("../mods/signals.ts").TriggerDef[];
+  listen?: string[];
+  statuses?: import("../mods/status.ts").StatusDef[];
+  reactions?: import("../mods/reactions.ts").Reaction[];
+  overrides?: import("../mods/overrides.ts").OverrideDef[];
+  commands?: import("../mods/commands.ts").CommandDef[];
+  entities?: import("../mods/entities.ts").EntityDef[];
+  decks?: import("../mods/decks.ts").DeckDef[];
+  panel?: import("../mods/panel.ts").PanelDef;
+  economy?: import("../mods/economy.ts").Economy;
   /** Set for a scenario: rules of the table instead of a card. */
   scenario?: FanScenario;
   /** Official cards that stay in the box while this one is in the game. */
@@ -424,6 +437,8 @@ export type FanModule = {
   zones?: Record<
     string,
     {
+      variable?: import("../mods/variables.ts").Variable;
+      start?: unknown;
       label?: string;
       note?: string;
       see?: "all" | "self";
