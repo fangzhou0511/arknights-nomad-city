@@ -70,6 +70,12 @@ export function resourceIdentity(root: string): PlatformBuild["resources"] {
 }
 
 export function platformBuild(webRoot: string): PlatformBuild {
+  return platformIdentity(resourceIdentity(webRoot));
+}
+
+export function platformIdentity(
+  resources: PlatformBuild["resources"],
+): PlatformBuild {
   const { version } = JSON.parse(source("package.json"));
   const data = {
     protocol: PLATFORM_PROTOCOL,
@@ -80,7 +86,7 @@ export function platformBuild(webRoot: string): PlatformBuild {
       oripathy: ORIPATHY_RULES_VERSION,
       digest: ruleDigest(),
     },
-    resources: resourceIdentity(webRoot),
+    resources,
   };
   return { ...data, fingerprint: sha(JSON.stringify(data)) };
 }

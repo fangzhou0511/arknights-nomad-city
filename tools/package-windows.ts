@@ -35,7 +35,7 @@ run(process.execPath, [
   "--outDir",
   resolve(stage, "apps/web/dist"),
   "--emptyOutDir",
-]);
+], { ...process.env, VITE_BUNDLED_FANS: "1" });
 for (const relative of [
   "apps/server/src",
   "packages/rules/src",

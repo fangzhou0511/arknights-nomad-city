@@ -1,8 +1,10 @@
 import { useEffect, useRef, type CSSProperties } from "react";
 import { assetUrl, optionalAssetUrl } from "../resource-media.ts";
 
-export const COVER = "/assets/nomad-founders-cover.jpg";
 export const POSTER = "/assets/nomad-table-backdrop.webp";
+export const COVER = import.meta.env.VITE_USE_POSTER
+  ? import.meta.env.VITE_MANUAL_COVER ? "/assets/founders-manual-v71.jpg" : POSTER
+  : "/assets/nomad-founders-cover.jpg";
 export function BoxArt() {
   return (
     <img

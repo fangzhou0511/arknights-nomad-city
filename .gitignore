@@ -48,3 +48,8 @@ __pycache__/
 *.keystore
 *.p12
 *.pass
+# Windows local builds and private files
+*.exe
+*.dll
+*.nupkg
+*.pdb

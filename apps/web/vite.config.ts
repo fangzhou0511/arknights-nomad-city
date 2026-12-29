@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { appIcons } from "../../tools/render-app-icons.ts";
 import { primePieceAsset } from "../../tools/render-prime-piece.ts";
 import { presidentPieceAsset } from "../../tools/render-president.ts";
@@ -28,7 +28,23 @@ export default defineConfig(({ mode }) => {
     },
   });
   return {
-    define: { "import.meta.env.VITE_APP_VERSION": JSON.stringify(version) },
+    define: {
+      "import.meta.env.VITE_APP_VERSION": JSON.stringify(version),
+      "import.meta.env.VITE_MANUAL_COVER": JSON.stringify(
+        existsSync(new URL("./public/assets/founders-manual-v71.jpg", import.meta.url)),
+      ),
+      "import.meta.env.VITE_ROLE_HD": JSON.stringify(
+        existsSync(new URL("./public/assets/role-1307-hd.webp", import.meta.url)),
+      ),
+      "import.meta.env.VITE_USE_ROLE_ART": JSON.stringify(
+        existsSync(new URL("./public/assets/role-1307.webp", import.meta.url)) &&
+        !existsSync(new URL("./public/assets/oripathy-poster.jpg", import.meta.url)),
+      ),
+      "import.meta.env.VITE_USE_POSTER": JSON.stringify(
+        existsSync(new URL("./public/assets/nomad-table-backdrop.webp", import.meta.url)) &&
+        !existsSync(new URL("./public/assets/nomad-founders-cover.jpg", import.meta.url)),
+      ),
+    },
     root: fileURLToPath(new URL(".", import.meta.url)),
     plugins: [
       react(),
