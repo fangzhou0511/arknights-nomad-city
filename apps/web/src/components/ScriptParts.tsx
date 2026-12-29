@@ -59,7 +59,7 @@ export function TeamScores({ game }: { game: PlayerView }) {
 function GoodMark({
   good,
 }: {
-  good: { name: string; color: string; image?: string };
+  good: { name: string; color: string; image?: string; icon?: string };
 }) {
   return good.image ? (
     <img className="good-mark" src={assetUrl(good.image)} alt="" />
@@ -69,7 +69,7 @@ function GoodMark({
       style={{ background: good.color }}
       aria-hidden="true"
     >
-      {good.name[0]}
+      {good.icon || Array.from(good.name)[0]}
     </i>
   );
 }
@@ -84,20 +84,33 @@ export function GoodsStrip({
   names?: boolean;
 }) {
   const kinds = goodsOf(game);
-  const have = game.players.find((p) => p.id === id)?.goods;
+  const player = game.players.find((p) => p.id === id);
+  const have = player?.goods;
   if (!kinds.length || !have) return null;
   return (
     <span className={`goods-strip ${names ? "with-names" : ""}`}>
       {kinds.map((good) => (
         <span
           key={good.id}
-          className={have[good.id] ? undefined : "is-empty"}
-          title={`${good.name}：${have[good.id] ?? 0}（最多 ${good.max}）${good.rate ? ` · 终局每 ${good.rate} 个 1 分` : ""}`}
-          aria-label={`${good.name} ${have[good.id] ?? 0}`}
+          className={
+            have[good.id] || player?.economyDebt?.[good.id]
+              ? undefined
+              : "is-empty"
+          }
+          title={`${good.name}：${have[good.id] ?? 0}（最多 ${player?.economyCaps?.[good.id] ?? good.max}）${player?.economyDebt?.[good.id] ? ` · 欠款 ${player.economyDebt[good.id]}` : ""}${good.rate ? ` · 终局每 ${good.rate} 个 1 分` : ""}`}
+          aria-label={`${good.name} ${have[good.id] ?? 0}${player?.economyDebt?.[good.id] ? `，欠款 ${player.economyDebt[good.id]}` : ""}`}
         >
           <GoodMark good={good} />
           {names && <small>{good.name}</small>}
-          <b>{have[good.id] ?? 0}</b>
+          <b>
+            {have[good.id] ?? 0}
+            {player?.economyCaps?.[good.id] !== undefined
+              ? "/" + player.economyCaps[good.id]
+              : ""}
+          </b>
+          {!!player?.economyDebt?.[good.id] && (
+            <small>欠 {player.economyDebt[good.id]}</small>
+          )}
         </span>
       ))}
     </span>

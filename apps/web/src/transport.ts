@@ -4,6 +4,8 @@ const path = typeof location === "undefined" ? "" : location.pathname;
 export const clientRoot =
   /^\/(local|online\/[a-f0-9]{16})(?=\/|$)/.exec(path)?.[0] ?? "";
 export const online = clientRoot.startsWith("/online/");
+// Packaged local tables can use built-in cards without creating workshop entries.
+export const bundledFans = !online && import.meta.env?.VITE_BUNDLED_FANS === "1";
 export const prefix = online ? clientRoot : "";
 export const homePath = (target: string) => clientRoot + target;
 export function roomCode() {

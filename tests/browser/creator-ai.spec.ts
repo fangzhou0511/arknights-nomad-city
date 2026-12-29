@@ -68,7 +68,7 @@ test("自己的 AI 送卡进来，两边接着改", async ({ page, request }, in
   const now = await read();
   expect(now).toMatchObject({ by: "player", rev: 2 });
 
-  // The AI's old copy must not wipe it out; a fresh one is taken over.
+  // The AI's old copy must not wipe it out; a fresh one still requires review.
   const old = await request.put(`${CARDS}/${id}`, {
     data: { rev: 1, pack: pack() },
   });
@@ -79,6 +79,9 @@ test("自己的 AI 送卡进来，两边接着改", async ({ page, request }, in
   });
   expect(change.status()).toBe(200);
   await expect(strip).toContainText("策略改成 6 金券", { timeout: 12000 });
+  await expect(page.locator('[data-text*="获得 6 金券。"]')).toHaveCount(0);
+  await strip.getByRole("button", { name: "对比并选择" }).click();
+  await page.getByRole("button", { name: "应用选中的改动" }).click();
   await expect(
     page.locator('[data-text*="获得 6 金券。"]').first(),
   ).toBeVisible();
@@ -101,7 +104,7 @@ test("自己的 AI 送卡进来，两边接着改", async ({ page, request }, in
   await request.put(`${CARDS}/${id}`, {
     data: { rev: both.rev, note: "改了名字", pack: both.pack },
   });
-  await expect(strip).toContainText("和你都改了", { timeout: 15000 });
+  await expect(strip).toContainText("确认后才会应用", { timeout: 15000 });
   await page.screenshot({ path: info.outputPath("both.png") });
   await page.unroute("**/api/ai/cards/*");
   await strip.getByRole("button", { name: "留我的" }).click();
@@ -115,7 +118,7 @@ test("自己的 AI 送卡进来，两边接着改", async ({ page, request }, in
   await expect(page.locator("dialog[open]")).toHaveCount(0);
 
   // From the table straight to the AI, with what happened there.
-  await desk.getByRole("button", { name: /试玩/ }).last().click();
+  await desk.getByRole("button", { name: "▶ 试玩", exact: true }).click();
   const bench = page.locator(".mk-bench");
   await bench.getByRole("button", { name: "走完效果" }).click();
   await expect(bench.locator(".mk-steps li").first()).toBeVisible();
@@ -181,6 +184,7 @@ test("聊天 AI 的回答贴进来，有问题就发回去", async ({ page }, in
   expect(await copied(page)).toContain('"cards"');
   await more.getByLabel("AI 的回答").fill(JSON.stringify(pack("测绘员小林")));
   await expect(more).toHaveCount(0);
+  await page.getByRole("button", { name: "应用选中的改动" }).click();
   await expect(page.getByLabel("名字", { exact: true }).first()).toHaveValue(
     "测绘员小林",
   );

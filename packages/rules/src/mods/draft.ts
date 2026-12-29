@@ -10,7 +10,7 @@ import { inspect, type CardPack, type Problem } from "./pack.ts";
  * Marks an author leaves on blocks while working: switched off, a remark,
  * folded away. They stay in the draft and never reach a finished pack.
  */
-const MARKS = ["off", "memo", "fold"];
+const MARKS = ["off", "memo", "fold", "bookRef"];
 export const isRecord = (v: unknown): v is Record<string, any> =>
   !!v && typeof v === "object" && !Array.isArray(v);
 export const isBlock = (v: unknown): v is Block =>
@@ -35,12 +35,20 @@ function settle(v: unknown, keepPlaces: boolean): unknown {
   );
 }
 /** The cards as they are played, without the author's marks. */
-export const withoutMarks = (pack: CardPack): CardPack => ({
+export const withoutMarks = ({
+  skillBook: _book,
+  series: _series,
+  ...pack
+}: CardPack): CardPack => ({
   ...pack,
   cards: settle(pack.cards, false) as ModuleDef[],
 });
 /** The same for checking: every block keeps its place. */
-export const forChecking = (pack: CardPack): CardPack => ({
+export const forChecking = ({
+  skillBook: _book,
+  series: _series,
+  ...pack
+}: CardPack): CardPack => ({
   ...pack,
   cards: settle(pack.cards, true) as ModuleDef[],
 });
@@ -73,7 +81,7 @@ export function faceless(pack: CardPack): CardPack {
 
 /** Pictures and sounds no card uses any more only make the file bigger. */
 export function withoutSpare(pack: CardPack): CardPack {
-  const text = JSON.stringify(pack.cards);
+  const text = JSON.stringify([pack.cards, pack.design]);
   return {
     ...pack,
     images: Object.fromEntries(

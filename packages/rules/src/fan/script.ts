@@ -3,6 +3,7 @@
  * of adding a card. A game without one never gets past the first line here.
  */
 import { EVENT_BY_ID, EVENTS } from "../data.ts";
+import { currency, produce } from "../mods/economy.ts";
 import type {
   GameState,
   LegalAction,
@@ -24,7 +25,7 @@ import type {
   TableTeams,
 } from "./types.ts";
 
-type Table = Pick<GameState, "script">;
+type Table = Pick<GameState, "script" | "economies">;
 export const OFFICIAL_AWARDS = ["1184", "1185", "1186", "1187"];
 /** The scenario among a table's chosen cards; there is at most one. */
 export const scenarioIds = (chosen: readonly string[] = []) =>
@@ -85,7 +86,24 @@ export function reachedGoal(s: GameState) {
   return goal && { won: goal.won(about(s, s.players[0].id)), text: goal.text };
 }
 
-export const goodsOf = (s: Table): TableGood[] => scriptOf(s)?.goods ?? [];
+export const goodsOf = (s: Table): TableGood[] => {
+  const base = scriptOf(s)?.goods ?? [];
+  if (!s.economies?.length) return base;
+  return [
+    ...base,
+    ...s.economies.flatMap((row) =>
+      row.economy.goods.map((g) => ({
+        id: g.id,
+        name: g.name,
+        color: g.color ?? "#c98f4a",
+        icon: g.icon,
+        start: g.start,
+        max: g.max,
+        rate: g.rate ?? 0,
+      })),
+    ),
+  ];
+};
 export const goodOf = (s: Table, id: string) =>
   goodsOf(s).find((v) => v.id === id);
 /** Adds to a player's own resource or takes away; false when there is too little. */
@@ -95,6 +113,8 @@ export function changeGood(
   id: string,
   n: number,
 ): boolean {
+  const own = currency(s, id);
+  if (own) return produce(p, own, n);
   const good = goodOf(s, id);
   if (!good) return n >= 0;
   const have = p.goods?.[id] ?? 0;
@@ -119,12 +139,12 @@ export const scriptEnds = (s: GameState) =>
 
 /** Forgets uses and notes that only count until now. */
 export function scriptOver(s: GameState, p: Player, what: "turn" | "round") {
-  if (!s.script) return;
+  if (!s.script && !s.commandSources) return;
   if (p.scriptUses) {
     delete p.scriptUses[what];
     if (what === "round") delete p.scriptUses.turn;
   }
-  if (what !== "round") return;
+  if (!s.script || what !== "round") return;
   const kept = p.fanState?.[s.script];
   for (const [name, zone] of Object.entries(fanModule(s.script)?.zones ?? {}))
     if (zone.round && kept) delete kept[name];
@@ -192,10 +212,23 @@ export function scriptAct(
 
 export function scriptScores(s: GameState, p: Player): Record<string, number> {
   const script = scriptOf(s);
-  if (!script) return {};
+  const economyPoints = Object.fromEntries(
+    (s.economies ?? []).flatMap(({ economy }) =>
+      economy.goods
+        .filter((g) => g.rate)
+        .map((g) => [
+          "经济 · " + g.name + " (" + g.id + ")",
+          Math.floor(
+            ((p.goods?.[g.id] ?? 0) - (p.economyDebt?.[g.id] ?? 0)) / g.rate!,
+          ),
+        ]),
+    ),
+  );
+  if (!script) return economyPoints;
   const ctx = about(s, p.id);
   return {
     ...script.scores(ctx),
+    ...economyPoints,
     ...Object.fromEntries(
       (script.goods ?? [])
         .filter((v) => v.rate)

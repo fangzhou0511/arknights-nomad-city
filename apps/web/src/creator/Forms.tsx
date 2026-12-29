@@ -1,4 +1,16 @@
 import { useState, type ReactNode } from "react";
+import { Commands } from "./Commands.tsx";
+import { Entities } from "./Entities.tsx";
+import { StrategyEditor } from "./StrategyEditor.tsx";
+import { Overrides } from "./Overrides.tsx";
+import { Statuses } from "./Statuses.tsx";
+import { ComponentEditor } from "./ComponentEditor.tsx";
+import { SignalEditor } from "./SignalEditor.tsx";
+import { Reactions } from "./Reactions.tsx";
+import { Decks } from "./Decks.tsx";
+import { PanelEditor } from "./PanelEditor.tsx";
+import { EconomyEditor } from "./Economy.tsx";
+import { Variables } from "./Variables.tsx";
 import { ask } from "../components/Ask.tsx";
 import type { Block } from "../../../../packages/rules/src/mods/blocks.ts";
 import type {
@@ -56,12 +68,14 @@ const COLORS = [
   ["wild", "彩色"],
 ] as const;
 export function Section({
+  anchor,
   title,
   hint,
   children,
   extra,
   start = true,
 }: {
+  anchor?: string;
   title: string;
   hint?: string;
   children: ReactNode;
@@ -69,7 +83,7 @@ export function Section({
   start?: boolean;
 }) {
   return (
-    <details className="mk-section" open={start}>
+    <details className="mk-section" data-project={anchor} open={start}>
       <summary>
         <b>{title}</b>
         {hint && <small>{hint}</small>}
@@ -1136,13 +1150,19 @@ const startType = (v: unknown) =>
             ? "keep"
             : "num";
 /** Things a card remembers, formulas with a name, and pieces to use again. */
-export function Notes({ go }: { go: (slot: string) => void }) {
-  const { def, set } = useEditing();
+export function Notes({
+  go,
+  onLocate,
+}: {
+  go: (slot: string) => void;
+  onLocate: (path: string) => void;
+}) {
+  const { def, set, say } = useEditing();
   const f = useField();
   const [zone, setZone] = useState("");
   const [formula, setFormula] = useState("");
   const [part, setPart] = useState("");
-  const zones = Object.entries(def.zones ?? {});
+  const zones = Object.entries(def.zones ?? {}).filter(([, z]) => !z?.variable);
   const free = (name: string, table?: object) =>
     /^[^.\s'"]{1,24}$/.test(name) && !Object.hasOwn(table ?? {}, name);
   const drop = async (table: "zones" | "formulas" | "parts", name: string) => {
@@ -1154,13 +1174,62 @@ export function Notes({ go }: { go: (slot: string) => void }) {
       }))
     )
       return;
+    if (table === "parts" && def.components?.[name])
+      return say("请先移除本段落的组件定义");
+    if (table === "parts" && def.triggers?.some((v) => v.part === name))
+      return say("请先在事件与触发器里改用其他段落");
+    if (table === "parts" && def.listen?.includes(name))
+      return say("请先在变量的跨卡联动里取消监听");
     const next = { ...(def[table] as Record<string, unknown>) };
     delete next[name];
     set(table, Object.keys(next).length ? next : undefined);
   };
   return (
     <>
-      <Section title="记录" hint="这张卡自己记住的数或东西，每名玩家各有一份">
+      <div className="project-systems">
+        <div data-project="commands">
+          <Commands />
+        </div>
+        <div data-project="entities">
+          <Entities />
+        </div>
+        <div data-project="strategy">
+          <StrategyEditor />
+        </div>
+        <div data-project="overrides">
+          <Overrides />
+        </div>
+        <div data-project="statuses">
+          <Statuses />
+        </div>
+        <div data-project="signals">
+          <SignalEditor />
+        </div>
+        <div data-project="reactions">
+          <Reactions />
+        </div>
+        <div data-project="decks">
+          <Decks />
+        </div>
+        <div data-project="panel">
+          <PanelEditor />
+        </div>
+        <div data-project="economy">
+          <EconomyEditor />
+        </div>
+      </div>
+      <Section
+        anchor="variables"
+        title="变量"
+        hint="有上下限的整数、开关，可按玩家或全桌记录"
+      >
+        <Variables onLocate={onLocate} />
+      </Section>
+      <Section
+        anchor="zones"
+        title="记录"
+        hint="这张卡自己记住的数或东西，每名玩家各有一份"
+      >
         {zones.map(([name, z]) => {
           const base = `zones.${name}`;
           const type = startType(z.start);
@@ -1270,6 +1339,7 @@ export function Notes({ go }: { go: (slot: string) => void }) {
         />
       </Section>
       <Section
+        anchor="parts"
         title="写好的段落"
         hint="几个地方都要用的积木，写一次，用「执行写好的一段」调用"
       >
@@ -1291,6 +1361,7 @@ export function Notes({ go }: { go: (slot: string) => void }) {
             </span>
           ))}
         </div>
+        <ComponentEditor go={go} />
         <Adder
           label="新段落的名字"
           value={part}
@@ -1304,6 +1375,7 @@ export function Notes({ go }: { go: (slot: string) => void }) {
         />
       </Section>
       <Section
+        anchor="formulas"
         title="起了名字的式子"
         hint="例如 富有 = me.cash >= 20，之后直接写「富有」"
         start={!!def.formulas}

@@ -8,7 +8,7 @@ import {
 } from "../../../packages/shared/platform.ts";
 import { FAN_CARDS, fanSelection } from "../../../packages/shared/fan-cards.ts";
 import { fetchPacks, missingPacks } from "./card-packs.ts";
-import { installed } from "./diy.ts";
+import { availableForRoom, installed } from "./diy.ts";
 import { online, gameFetch, prefix, setPlatformUrl } from "./transport.ts";
 
 export type ClientSettings = {
@@ -27,8 +27,8 @@ export async function clientSettings(
 let local: PlatformBuild | undefined;
 const required = new Map<string, string[]>();
 export function roomInventory(id: string) {
+  if (!online) return availableForRoom();
   const have = installed();
-  if (!online) return have;
   return (required.get(id) ?? []).filter((key) => have.includes(key));
 }
 

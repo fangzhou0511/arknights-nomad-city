@@ -4,7 +4,8 @@
  * the same name for a pack never mix up two different ones.
  */
 import { EVENTS, FACILITY_BY_ID, PATTERN_BY_ID, ROLE_BY_ID } from "../data.ts";
-import { expertFace } from "./faces.ts";
+import { checkDesign } from "./design.ts";
+import { expertFace, checkLayout } from "./faces.ts";
 import { EXPERT_EVENTS } from "./moments.ts";
 import { replaceable } from "./originals.ts";
 import { inspectMap, MAP_LIMITS } from "../board-map.ts";
@@ -12,16 +13,42 @@ import { evenTeams, inspectRules } from "../scenario.ts";
 import { BLOCKS, type Block, type FieldDef } from "./blocks.ts";
 import {
   MOMENTS,
+  PHASE_CHOICES,
   PHASE_LAPS,
   PHASE_TIMES,
   type ModuleDef,
   type ScenarioDef,
 } from "./compile.ts";
 import { formula, PackError, template, walk, type Ast } from "./formula.ts";
+import { checkQuests } from "./quests.ts";
+import { checkStatuses } from "./status.ts";
+import { checkReactions } from "./reactions.ts";
+import { checkCampaign } from "./campaign.ts";
+import { checkStrategy } from "./strategy.ts";
+import { checkOverrides } from "./overrides.ts";
+import { checkArguments, checkComponents } from "./components.ts";
+import { declarations, checkTriggers } from "./signals.ts";
+import { checkCommands } from "./commands.ts";
+import { checkEntities } from "./entities.ts";
+import { checkDecks } from "./decks.ts";
+import { checkPanel } from "./panel.ts";
+import { checkEconomy, economyGoods } from "./economy.ts";
+import {
+  keyError,
+  literalValue,
+  variableOps,
+  variableFields,
+  schemaError,
+  writeError,
+  safeKey,
+} from "./variable-data.ts";
+import { sharedSpec, variableError, valueError } from "./variables.ts";
 import { FUNCS, LATER, PROPS, VALUES } from "./library.ts";
 
 export const PACK_FORMAT = "nomad-diy/2";
 export type CardPack = {
+  design?: import("./design.ts").Design;
+  campaign?: import("./campaign.ts").CampaignDef;
   format: typeof PACK_FORMAT;
   name: string;
   author?: string;
@@ -31,6 +58,10 @@ export type CardPack = {
   /** Sounds by name, as `data:audio/...;base64,` addresses. */
   sounds?: Record<string, string>;
   cards: ModuleDef[];
+  /** Author-only reusable skills. Removed along with editor marks before play. */
+  skillBook?: unknown;
+  /** Draft-only growth settings and generated baselines, never part of a game. */
+  series?: unknown;
 };
 /** Something to put right, with where it is. */
 export type Problem = { at: string; text: string };
@@ -65,6 +96,33 @@ const isRecord = (v: unknown): v is Record<string, any> =>
   !!v && typeof v === "object" && !Array.isArray(v);
 /** Names a formula may use because the game sets them, by where it stands. */
 const GIVEN = [
+  "param",
+  "args",
+  "eventData",
+  "eventSource",
+  "eventName",
+  "eventActor",
+  "eventEffect",
+  "commandTarget",
+  "commandTargets",
+  "commandOwner",
+  "commandOwners",
+  "commandSite",
+  "commandSites",
+  "commandKind",
+  "commandCard",
+  "commandCards",
+  "commandHosts",
+  "commandTargetHost",
+  "commandHost",
+  "commandId",
+  "entity",
+  "entitySite",
+  "entityOwner",
+  "entityAmount",
+  "statusHost",
+  "statusSource",
+  "statusName",
   "lap",
   "marks",
   "marker",
@@ -199,7 +257,9 @@ export function inspect(value: unknown): Problem[] {
   text(pack.name, "name", 32, true);
   text(pack.author, "author", 32);
   text(pack.note, "note", 600);
+  if (pack.design !== undefined) checkDesign(pack.design, "design", say, picture);
   keys(pack as any, "", [
+    "design",
     "format",
     "name",
     "author",
@@ -207,6 +267,7 @@ export function inspect(value: unknown): Problem[] {
     "images",
     "sounds",
     "cards",
+    "campaign",
   ]);
   if (!isRecord(pack.images)) say("images", "应为图片表");
   const pictures = Object.entries(images);
@@ -246,12 +307,23 @@ export function inspect(value: unknown): Problem[] {
         )
       : [],
   );
+  pack.cards.forEach((card, i) => {
+    if (!card?.economy) return;
+    for (const id of economyGoods(card)) {
+      if (goods.includes(id))
+        say("cards." + i + ".economy", "资源编号重复「" + id + "」");
+      goods.push(id);
+    }
+  });
   const companies = pack.cards.map((card) => card?.company?.id);
   const taken = new Set<string>();
   const swapped = new Set<string>();
+  const signals = declarations(pack.cards.slice(0, LIMITS.cards), say);
+  const sharedVariables = new Map<string, string>();
   pack.cards
     .slice(0, LIMITS.cards)
     .forEach((card, i) => module(card, `cards.${i}`));
+  if (pack.campaign !== undefined) checkCampaign(pack, say);
   return problems;
 
   function module(def: ModuleDef, base: string) {
@@ -270,10 +342,33 @@ export function inspect(value: unknown): Problem[] {
       "expert",
       "scenario",
       "parts",
+      "listen",
+      "components",
+      "signals",
+      "triggers",
+      "statuses",
+      "reactions",
+      "decks",
+      "overrides",
+      "strategy",
+      "commands",
+      "entities",
+      "panel",
+      "economy",
       "zones",
       "pieces",
       "formulas",
     ]);
+
+    if (def.statuses !== undefined) checkStatuses(def, base, say);
+    if (def.reactions !== undefined) checkReactions(def, base, say);
+    checkDecks(def, base, say, picture);
+    checkEntities(def, base, say);
+    if (def.overrides !== undefined) checkOverrides(def, base, say);
+    if (def.strategy !== undefined) checkStrategy(def, base, say);
+    if (def.commands !== undefined) checkCommands(def, base, say);
+    checkPanel(def, base, say, picture);
+    checkEconomy(def, base, say);
     text(def.name, `${base}.name`, 32, true);
     text(def.note, `${base}.note`, 200);
     if (typeof def.id !== "string" || !NAME.test(def.id))
@@ -345,7 +440,41 @@ export function inspect(value: unknown): Problem[] {
     const pieces = isRecord(def.pieces) ? def.pieces : {};
     // Names given anywhere in this card, so a typing mistake stands out.
     const names = new Set(GIVEN);
+    if (def.listen !== undefined) {
+      if (
+        !Array.isArray(def.listen) ||
+        def.listen.length > 16 ||
+        new Set(def.listen).size !== def.listen.length
+      )
+        say(base + ".listen", "最多监听 16 个不重名事件");
+      else
+        for (const name of def.listen)
+          if (
+            typeof name !== "string" ||
+            !/^[\p{L}\p{N}_-]{1,24}$/u.test(name) ||
+            !Object.hasOwn(parts, name)
+          )
+            say(base + ".listen", "每个监听事件都需要同名段落");
+    }
     const fields = new Set([...RES, "id", "turned", "hidden"]);
+    for (const { signal } of signals.values())
+      if (Array.isArray(signal.args))
+        for (const arg of signal.args)
+          if (safeKey(arg?.name)) fields.add(arg.name);
+    // Zone schemas are excluded from the block walk below. Include declared
+    // object fields for note('武器').耐久 and object items inside loops.
+    for (const zone of Object.values(zones)) {
+      const v = zone?.variable;
+      const schema =
+        v?.type === "list" || v?.type === "dict"
+          ? v.item
+          : v?.type === "object"
+            ? v
+            : undefined;
+      if (schema && typeof schema === "object" && Array.isArray(schema.fields))
+        for (const field of schema.fields)
+          if (safeKey(field?.name)) fields.add(field.name);
+    }
     const gather = (v: unknown, depth = 0) => {
       if (depth > 60) return;
       if (Array.isArray(v)) return v.forEach((x) => gather(x, depth + 1));
@@ -393,6 +522,33 @@ export function inspect(value: unknown): Problem[] {
           const [first] = node[2];
           if (first?.[0] === "lit") {
             const name = String(first[1]);
+            if (!Object.hasOwn(formulas, node[1])) {
+              if (
+                node[1] === "stacks" &&
+                (!Array.isArray(def.statuses) ||
+                  !def.statuses.some((d) => d?.name === name))
+              )
+                say(at, "本卡未定义状态「" + name + "」");
+              if (
+                (node[1] === "entityCount" || node[1] === "entityIds") &&
+                (!Array.isArray(def.entities) || !def.entities.some((v) => v?.id === name))
+              )
+                say(at, "本卡未定义实体「" + name + "」");
+              if (node[1] === "deckCount" || node[1] === "deckHeld") {
+                const deck = Array.isArray(def.decks)
+                  ? def.decks.find((d) => d?.id === name)
+                  : undefined;
+                const card = node[2][1];
+                if (!deck) say(at, "本卡未定义牌堆「" + name + "」");
+                else if (
+                  node[1] === "deckHeld" &&
+                  card?.[0] === "lit" &&
+                  (!Array.isArray(deck.cards) ||
+                    !deck.cards.some((c) => c?.id === card[1]))
+                )
+                  say(at, "牌堆中没有这张牌");
+              }
+            }
             if (node[1] === "note" && !Object.hasOwn(zones, name))
               say(at, `没有叫「${name}」的记录`);
             if (
@@ -406,7 +562,7 @@ export function inspect(value: unknown): Problem[] {
               !Object.hasOwn(formulas, "goods") &&
               !goods.includes(name)
             )
-              say(at, `卡包的剧本里没有编号「${name}」的资源`);
+              say(at, `卡包中没有编号「${name}」的资源`);
             if (
               node[1] === "card" &&
               !cards.has(name) &&
@@ -428,6 +584,8 @@ export function inspect(value: unknown): Problem[] {
       if (typeof v !== "string") return say(at, "应为数或式子");
       if (v.trim()) attempt(at, () => used(formula(v), at));
     };
+    checkComponents(def, base, fields, field, say);
+    checkTriggers(def, base, signals, field, say);
     const words = (v: unknown, at: string, most = 400) => {
       if (typeof v !== "string") return say(at, "应为文字");
       if (v.length > most) say(at, `最多 ${most} 个字`);
@@ -474,9 +632,125 @@ export function inspect(value: unknown): Problem[] {
             );
         if (known.group === "图纸" || block.from === "plans")
           if (!expert) say(here, "图纸只有企业家能用");
+        if (
+          (block.do === "signal" || block.do === "call") &&
+          (typeof block.argument === "boolean" ||
+            (typeof block.argument === "number" &&
+              !Number.isSafeInteger(block.argument)))
+        ) {
+          say(here + ".argument", "传入的参数需要整数");
+        }
+        if (
+          block.do === "ruleSwitch" &&
+          (!Array.isArray(def.overrides) ||
+            !def.overrides.some((v) => v?.flag && v.flag === block.flag))
+        )
+          say(here + ".flag", "请先在本卡规则覆盖中设置这个开关");
+        if (
+          block.do === "gearEntity" &&
+          block.mode !== "off" &&
+          (!Array.isArray(def.entities) ||
+            !def.entities.some((d) =>
+              Array.isArray(d?.tactics?.gear) &&
+              d.tactics.gear.some((g) => g?.name === block.gear),
+            ))
+        )
+          say(here + ".gear", "请先在本卡实体战术中定义装备");
         if (!block.name) return;
+        if (
+          (block.do === "addStatus" || block.do === "dispelStatus") &&
+          (!Array.isArray(def.statuses) ||
+            !def.statuses.some((v) => v?.name === block.name))
+        )
+          say(here + ".name", "本卡未定义这个状态");
+        if (
+          block.do === "signal" &&
+          (typeof block.name !== "string" ||
+            !/^[\p{L}\p{N}_-]{1,24}$/u.test(block.name))
+        )
+          say(
+            here + ".name",
+            "事件名需要 1 到 24 个文字、数字、下划线或短横线",
+          );
+        if (block.do === "signal") {
+          const event = signals.get(block.name);
+          if (event?.signal.private && event.card !== def)
+            say(here + ".name", "不能发送其他卡的私有事件");
+          if (!event && block.payload !== undefined && block.payload !== "")
+            say(here + ".payload", "请先声明这个事件的参数");
+          if (event)
+            attempt(here + ".payload", () =>
+              checkArguments(event.signal.args, block.payload, here + ".payload", say),
+            );
+        }
+        if (block.do === "invoke") {
+          const component = def.components?.[block.name];
+          if (!component || !Object.hasOwn(def.components ?? {}, block.name))
+            say(here + ".name", "找不到这个逻辑组件");
+          else {
+            if (block.as && (!component.output || !safeKey(block.as) ||
+                !/^[A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*$/.test(block.as)))
+              say(here + ".as", "组件需要输出，且结果名称应为可用的式子名称");
+            attempt(here + ".args", () =>
+              checkArguments(component.args, block.args, here + ".args", say),
+            );
+          }
+        }
         if (block.do === "call" && !Object.hasOwn(parts, String(block.name)))
           say(`${here}.name`, `没有叫「${block.name}」的一段`);
+        const zone = zones[String(block.name)];
+        if (block.do === "note" && zone?.variable)
+          say(here, "请用「改变变量」修改变量");
+        if (block.do === "variable") {
+          const v = zone?.variable;
+          if (!v)
+            return say(here + ".name", "没有叫「" + block.name + "」的变量");
+          if (v.scope === "table" && block.who)
+            say(here + ".who", "全桌共用的变量不用选玩家");
+          if (schemaError(v)) return;
+          if (!variableOps(v).includes(block.op))
+            say(
+              here + ".op",
+              v.type === "bool" ? "开关不能增减" : "请按变量类型选择操作",
+            );
+          let literalKey: unknown;
+          if (block.op === "put" || block.op === "remove") {
+            if (block.key == null || String(block.key).trim() === "")
+              say(here + ".key", "请填下标或键名");
+            else
+              attempt(here + ".key", () => {
+                literalKey =
+                  typeof block.key === "string"
+                    ? literalValue(formula(block.key))
+                    : block.key;
+                if (literalKey === undefined) return;
+                const error = keyError(v, literalKey);
+                if (error) say(here + ".key", error);
+              });
+          } else if (block.key !== undefined)
+            say(here + ".key", "此操作不需要下标或键名");
+          if (block.op !== "reset" && block.op !== "remove") {
+            if (
+              block.to === undefined ||
+              block.to === null ||
+              String(block.to).trim() === ""
+            )
+              say(here + ".to", "还没有填写变量的值");
+            else
+              attempt(here + ".to", () => {
+                const literal =
+                  typeof block.to === "string"
+                    ? literalValue(formula(block.to))
+                    : block.to;
+                if (literal === undefined) return;
+                const error =
+                  block.op === "set"
+                    ? valueError(v, literal)
+                    : writeError(v, block.op, literal, literalKey);
+                if (error) say(here + ".to", error);
+              });
+          }
+        }
         if (block.do === "note" && !Object.hasOwn(zones, String(block.name)))
           say(`${here}.name`, `没有叫「${block.name}」的记录`);
       });
@@ -568,7 +842,7 @@ export function inspect(value: unknown): Problem[] {
             );
           return;
         case "good":
-          if (!goods.includes(v as string)) say(at, "剧本里没有这种自定资源");
+          if (!goods.includes(v as string)) say(at, "卡包中没有这种自定资源");
           return;
         case "text":
           return words(v, at);
@@ -618,6 +892,10 @@ export function inspect(value: unknown): Problem[] {
     const style = (v: any, at: string) => {
       if (!isRecord(v)) return say(at, "牌面样式写得不对");
       shape(v, at, {
+        design: (x, h) => checkDesign(x, h, say, picture),
+        layout: (x, h) => checkLayout(x, h, say, picture),
+        layoutA: (x, h) => checkLayout(x, h, say, picture),
+        layoutB: (x, h) => checkLayout(x, h, say, picture),
         art: "image",
         figure: (x, h) => {
           if (!/^[a-z-]{1,24}$/.test(String(x))) say(h, "没有这个剪影");
@@ -970,7 +1248,33 @@ export function inspect(value: unknown): Problem[] {
         "facilities",
         "round",
         "note",
+        "variable",
       ]);
+      if (zone.variable !== undefined) {
+        if (!safeKey(name))
+          say(at, "变量编号只能用文字、数字、下划线和短横线，不能用保留字");
+        if (isRecord(zone.variable))
+          keys(zone.variable, at + ".variable", [
+            "type",
+            "scope",
+            "life",
+            "shared",
+            "countdown",
+            "meter",
+            ...variableFields(zone.variable.type),
+          ]);
+        const error = variableError(zone);
+        if (error) say(at, error);
+        else if (zone.variable?.shared) {
+          const spec = sharedSpec(zone)!;
+          if (sharedVariables.has(name) && sharedVariables.get(name) !== spec)
+            say(
+              at,
+              "同名跨卡变量的结构、类型、作用域、范围、初值、保留方式、倒计时和进度条设置需要一致",
+            );
+          else sharedVariables.set(name, spec);
+        }
+      }
       text(zone.label, `${at}.label`, 16);
       text(zone.note, `${at}.note`, 120);
       if (JSON.stringify(zone.start ?? 0).length > 2000)
@@ -1043,6 +1347,7 @@ export function inspect(value: unknown): Problem[] {
           else number(n, `${here}.${key}`, 0, 20);
       };
       shape(e, at, {
+        quests: (v, here) => checkQuests(v, here, parts, field, say),
         teams: (v, here) => {
           if (!isRecord(v)) return say(here, "写得不对");
           must(v, here, ["count"]);
@@ -1100,6 +1405,16 @@ export function inspect(value: unknown): Problem[] {
                 if (!/^#[0-9a-f]{6}$/i.test(String(x))) say(h, "颜色写得不对");
               },
               image: "image",
+              icon: (x, h) => {
+                if (
+                  typeof x !== "string" ||
+                  x.length > 8 ||
+                  Array.from(x).length > 2 ||
+                  !x.trim() ||
+                  /[\p{Cc}\p{Cf}]/u.test(x)
+                )
+                  say(h, "图标用一到两个可见字符");
+              },
               start: between(0, 99),
               max: between(1, 999),
               rate: between(0, 99),
@@ -1117,6 +1432,10 @@ export function inspect(value: unknown): Problem[] {
         },
         phases: (list_, spot) => {
           unique(list_, "name", spot);
+          const part = (x: unknown, where: string) => {
+            if (typeof x !== "string" || !Object.hasOwn(parts, x))
+              say(where, "请选择本剧本的段落");
+          };
           each(LIMITS.phases, (v, here) => {
             must(v, here, ["name", "at", "how", "text"]);
             shape(v, here, {
@@ -1124,7 +1443,18 @@ export function inspect(value: unknown): Problem[] {
               note: (x, h) => text(x, h, 20),
               at: among(Object.keys(PHASE_TIMES), "时机"),
               when: "field",
-              how: among(["turns", "once"], "做法"),
+              how: among(["turns", "once", "together"], "做法"),
+              enter: part,
+              exit: part,
+              until: "field",
+              commands: "flag",
+              choices: (items, at) => {
+                unique(items, "label", at);
+                each(PHASE_CHOICES, (choice, path) => {
+                  must(choice, path, ["label", "part"]);
+                  shape(choice, path, { label: "text", part, when: "field" });
+                })(items, at);
+              },
               laps: between(1, PHASE_LAPS),
               pass: "flag",
               join: "field",
@@ -1445,6 +1775,7 @@ export function inspect(value: unknown): Problem[] {
             when: "field",
             zone: (x, h) => {
               if (!Object.hasOwn(zones, x)) say(h, `没有叫「${x}」的记录`);
+              else if (zones[x]?.variable) say(h, "变量不能存放影响力");
             },
             name: "text",
             label: "text",

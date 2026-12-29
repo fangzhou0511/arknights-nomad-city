@@ -116,6 +116,7 @@ export function usePlaceSkill(side: SideOf | undefined, go: Go) {
   const { def, set, pack, addSound, say } = useEditing();
   return (clip: SkillClip) => {
     const placed = placeSkill(pack, def, clip);
+    if (placed.problem) return say(placed.problem);
     for (const [name, data] of Object.entries(placed.pack.sounds ?? {}))
       if (pack.sounds?.[name] !== data) addSound(name, data);
     const next = pasteSkill(placed.def, side, placed.skill);

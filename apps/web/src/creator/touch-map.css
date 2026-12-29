@@ -1,0 +1,66 @@
+/* Phone tools and map properties share the full available width in turn. */
+.mk-desk .mk-map.mk-touch-map {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.mk-touch-map .mk-map-main {
+  padding: 4px 6px;
+  gap: 4px;
+  overflow: auto;
+}
+.mk-touch-map .mk-map-stage {
+  min-height: 110px;
+}
+.mk-touch-map .mk-map-main > .mk-seg,
+.mk-touch-tools {
+  display: flex;
+  gap: 4px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  align-items: center;
+  min-width: 0;
+}
+.mk-touch-map .mk-map-main > .mk-seg > *,
+.mk-touch-tools > * {
+  flex: none;
+}
+.mk-touch-map .mk-map-main > .mk-seg > button,
+.mk-touch-tools button {
+  min-height: 28px;
+  padding: 3px 8px;
+  font-size: 13px;
+}
+.mk-touch-map .mk-map-hint {
+  font-size: 12px;
+}
+.mk-touch-map .mk-map-more[open] > .mk-map-starts {
+  position: fixed;
+  inset: 12% 7% auto;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  max-height: 68vh;
+  overflow: auto;
+}
+.modal.mk-touch-settings {
+  width: min(460px, 96vw);
+  max-height: 94vh;
+}
+.modal.mk-touch-settings .mk-map-side {
+  min-height: 0;
+  min-width: 0;
+  border: 0;
+  padding: 8px;
+}
+.modal.mk-touch-settings .mk-map-form {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mk-touch-settings .mk-map-side :is(.mk-field, .mk-seg) {
+  min-width: 0;
+  max-width: 100%;
+}
+.mk-touch-map .mk-map-way {
+  stroke-width: 12;
+  vector-effect: non-scaling-stroke;
+}
+.mk-touch-map .mk-map-site {
+  cursor: pointer;
+}

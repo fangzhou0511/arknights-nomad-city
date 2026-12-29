@@ -1,0 +1,451 @@
+/* Project navigation belongs to the desk, not to the authored pack. */
+.mk.project-desk {
+  --mk-paper: #f7f1e4;
+  --mk-sheet: #fffdf6;
+  --mk-ink: #273734;
+  --mk-soft: #685f51;
+  --mk-line: #cfc3a9;
+  --mk-red: #923b27;
+  --project-brass: #bc9556;
+  background: linear-gradient(115deg, #f0e9d9, #faf6ec 75%);
+  grid-template-columns: minmax(205px, min(18vw, 255px)) minmax(0, 1fr);
+}
+.mk.project-desk > header {
+  background: linear-gradient(102deg, #1b302e, #2a403d);
+  border-bottom: 2px solid var(--project-brass);
+  gap: 6px;
+  padding: 9px 12px;
+}
+.project-desk > header button {
+  border-radius: 4px;
+}
+.project-desk > header .project-toggle[aria-expanded="true"] {
+  background: #f3e5c424;
+  color: #ffe2aa;
+}
+.project-desk > header .mk-name {
+  flex-shrink: 1;
+  overflow: hidden;
+}
+.project-desk .mk-tabs {
+  gap: 4px;
+  border-bottom: 1px solid var(--mk-line);
+  padding: 7px 10px 0;
+}
+.project-desk .mk-tabs button:not([aria-selected="true"]) {
+  background: transparent;
+  border-color: transparent;
+}
+.project-desk .mk-tabs button.project-preview,
+.project-desk .mk-tabs button.project-back {
+  border: 1px solid var(--mk-line);
+  color: #245b51;
+  border-radius: 4px;
+  margin-bottom: 5px;
+  font-size: 12px;
+  padding: 4px 9px;
+  align-self: center;
+}
+.project-desk .mk-tabs .project-preview {
+  order: 1;
+  margin-left: auto;
+}
+.project-desk .mk-section {
+  background: #fffdf6;
+  border: 1px solid #d7cdb9;
+  border-radius: 5px;
+}
+.project-desk .mk-section > summary {
+  background: #eee7d7;
+  border-radius: 5px;
+}
+.project-desk .mk-section[open] > summary {
+  border-radius: 5px 5px 0 0;
+  box-shadow: inset 3px 0 var(--project-brass);
+}
+.project-desk .mk-section > summary b {
+  color: #2a433e;
+}
+.project-desk[data-directory="closed"],
+.project-desk[data-directory="drawer"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.project-desk[data-directory="drawer"] > .mk-work {
+  display: none;
+}
+/* The drawer replaces the horizontal phone strip and uses the entire work area. */
+.mk.project-desk[data-directory="drawer"],
+.mk.project-desk[data-directory="closed"] {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.mk.project-desk[data-directory]:has(> .mk-strip) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.project-desk[data-directory="drawer"] .project-tree {
+  align-items: stretch;
+  overflow: auto;
+  scroll-padding-block-start: 54px;
+}
+.project-desk[data-directory="drawer"] .mk-tree-tools {
+  position: static;
+}
+.project-desk[data-directory="drawer"]
+  .project-tree
+  section
+  > span
+  > button:first-child {
+  display: flex;
+  max-width: none;
+}
+.project-desk[data-directory="drawer"]
+  .project-tree
+  section
+  > span
+  > button
+  > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.project-desk[data-preview="folded"] .mk-face {
+  grid-template-columns: minmax(0, 1fr);
+}
+.project-desk[data-preview="folded"] .mk-face > .mk-preview {
+  display: none;
+}
+.project-desk .mk-preview {
+  background: radial-gradient(ellipse, #475d55, #1d302c 84%);
+  border-left: 1px solid #9f946f;
+}
+.project-desk .mk-preview > figure:first-child {
+  margin-top: 6px;
+}
+.project-desk .project-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 0;
+  background: #eae4d5;
+  padding: 0 10px 10px;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  border-right: 1px solid #cbbfa6;
+}
+.project-desk .project-tree[hidden] {
+  display: none;
+}
+.project-tree > * {
+  flex: none;
+}
+.project-desk .project-tree .project-heading {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #eae4d5;
+}
+.project-desk .project-tree .project-heading button {
+  min-width: 36px;
+  min-height: 36px;
+}
+.project-desk .project-tree .project-actions h3 {
+  display: block;
+}
+.project-desk .project-tree .project-actions small {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.project-desk .project-tree section span button > span {
+  word-break: break-word;
+}
+.project-desk .mk-tabs .project-back {
+  position: sticky;
+  left: 0;
+  background: var(--mk-paper);
+  z-index: 1;
+}
+.project-tree .project-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+}
+.project-heading strong {
+  font:
+    bold 17px SimSun,
+    "Songti SC",
+    serif;
+  letter-spacing: 0.06em;
+}
+.project-tree .project-heading button {
+  margin-left: auto;
+  font-size: 20px;
+  line-height: 1;
+  background: none;
+  border: 0;
+}
+.project-tree .project-pages {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 3px;
+  gap: 3px;
+  background: #dcd5c3;
+  border-radius: 6px;
+}
+.project-tree .project-pages button {
+  padding: 5px;
+  background: none;
+  border: none;
+  border-radius: 4px;
+}
+.project-tree .project-pages button[aria-pressed="true"] {
+  background: #fffcf4;
+  color: var(--mk-red);
+  box-shadow: 0 1px 3px #46371024;
+  font-weight: 700;
+}
+.project-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+.project-search input,
+.project-search select {
+  width: 100%;
+  border-radius: 4px;
+}
+.project-desk .project-tree section {
+  display: block;
+  margin: 0;
+}
+.project-desk .project-tree h3 {
+  padding: 0 3px 0 5px;
+  line-height: 1.45;
+  color: #5e503e;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.project-desk .project-tree h3 button {
+  color: #23564d;
+  font-weight: bold;
+}
+.project-desk .project-tree section > span > button:first-child {
+  align-items: center;
+  gap: 8px;
+  padding: 5px 31px 5px 5px;
+  border-radius: 4px;
+  min-height: 44px;
+  line-height: 1.35;
+}
+.project-desk .project-tree section > span > button[aria-pressed="true"] {
+  box-shadow: inset 3px 0 #bb6740;
+  background: #fffaf0;
+  color: #893622;
+  font-weight: 600;
+}
+.project-desk .project-tree [aria-pressed="true"] small {
+  color: #755d47;
+  font-weight: 400;
+}
+.project-desk .project-tree .mk-dots {
+  opacity: 1;
+  width: 30px;
+  color: #645c4e;
+}
+.project-tree section img,
+.project-icon {
+  width: 25px;
+  height: 34px;
+  flex: none;
+  object-fit: cover;
+  border-radius: 2px;
+  box-shadow: 0 1px 2px #0002;
+}
+.project-icon {
+  display: grid;
+  place-items: center;
+  font:
+    bold 14px SimSun,
+    serif;
+  background: linear-gradient(135deg, #497b69, #25453e);
+  color: #fff4d4;
+  border-top: 3px solid #c9a662;
+}
+.project-icon.icon-facility {
+  background: #945133;
+}
+.project-icon.icon-pattern {
+  background: #466477;
+}
+.project-icon.icon-scenario {
+  background: #695374;
+}
+.project-icon.icon-entrepreneur {
+  background: #8e4034;
+}
+.project-icon.icon-company {
+  background: #766238;
+}
+.project-tree .mk-tree-tools {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 32px;
+  gap: 4px;
+  position: sticky;
+  bottom: -10px;
+  background: #eae4d5;
+  padding: 9px 0;
+  margin: auto 0 0;
+  border-top: 1px solid var(--mk-line);
+  z-index: 1;
+}
+.project-tree .mk-tree-tools button {
+  font-size: 13px;
+  border-radius: 4px;
+}
+.project-actions {
+  display: grid;
+  gap: 2px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.project-tree .project-actions h3 {
+  margin: 10px 0 4px;
+  border-bottom: 1px solid #d5c9b3;
+  padding-bottom: 6px;
+  color: #77582d;
+}
+.project-tree .project-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+  background: #fffcf676;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 3px;
+}
+.project-actions button small {
+  font-variant-numeric: tabular-nums;
+  color: #476151;
+}
+.project-systems {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.project-systems > div > details {
+  border-radius: 5px;
+  background: var(--mk-sheet);
+  border: 1px solid var(--mk-line);
+  padding: 10px 12px;
+}
+.project-systems > div > details > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #24564c;
+  list-style: revert;
+}
+.project-systems > div > details[open] > summary {
+  margin-bottom: 10px;
+}
+.project-organize label {
+  display: grid;
+  gap: 6px;
+}
+.project-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 12px;
+}
+.project-photos figure {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.project-photos img {
+  display: block;
+  width: 100%;
+  height: 110px;
+  object-fit: contain;
+  background: #263835;
+  border-radius: 4px;
+}
+@media (max-width: 1000px), (max-height: 540px) {
+  .mk.project-desk > header {
+    padding: 5px 7px;
+    gap: 4px;
+  }
+  .project-desk > header .project-optional {
+    display: none;
+  }
+  .project-desk .mk-tabs {
+    padding: 3px 6px 0;
+  }
+  .project-tree .project-actions button,
+  .project-tree .project-pages button {
+    min-height: 39px;
+  }
+  .project-desk .project-tree h3 button {
+    min-height: 36px;
+    width: 40px;
+  }
+}
+@media (max-width: 740px) {
+  .project-desk > header .project-extra,
+  .project-desk > header .mk-name small {
+    display: none;
+  }
+  .project-desk .project-tree {
+    border-right: none;
+  }
+}
+@media (max-width: 620px) {
+  .mk.project-desk {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .mk.project-desk:has(> .mk-strip) {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .mk.project-desk > header .mk-name {
+    flex: 1 1 80px;
+  }
+  .mk.project-desk > header [role="status"]:not(:empty) {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .mk.project-desk > header [role="status"]:empty {
+    display: none;
+  }
+  .project-desk[data-preview="visible"] .mk-face {
+    grid-template-rows: minmax(0, 1fr) minmax(0, 40%);
+  }
+  .project-desk[data-preview="visible"] .mk-face > .mk-preview {
+    display: grid;
+  }
+  .project-desk .mk-tabs .project-preview {
+    order: 0;
+    margin: 0 2px 4px 0;
+  }
+  .project-desk .mk-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 500px) {
+  .mk.project-desk > header .mk-name {
+    flex-basis: calc(100% - 125px);
+  }
+  .mk.project-desk > header > button:not(.mk-name) {
+    flex: 1 0 auto;
+  }
+}
+@media (pointer: coarse) {
+  .project-desk .project-tree .mk-dots {
+    width: 42px;
+  }
+  .project-desk .project-tree section > span > button:first-child {
+    padding-right: 42px;
+  }
+  .project-tree .project-actions button,
+  .project-tree .project-pages button,
+  .project-desk .mk-tree-tools button {
+    min-height: 42px;
+  }
+}

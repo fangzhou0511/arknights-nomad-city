@@ -1,0 +1,59 @@
+.mk-eco,
+.mk-eco details {
+  min-width: 0;
+}
+.mk-eco summary {
+  cursor: pointer;
+  color: var(--mk-ink);
+  padding: 6px 0;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+.mk-eco details {
+  border-left: 2px solid var(--mk-line);
+  padding-left: 9px;
+  background: var(--mk-sheet);
+}
+.mk-eco details > *:not(summary),
+.mk-eco > small {
+  margin-block: 8px;
+}
+.mk-eco small {
+  display: block;
+  line-height: 1.5;
+}
+.mk-eco i {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  font-style: normal;
+  border-radius: 4px;
+  padding: 3px;
+  margin-right: 6px;
+}
+.mk-eco-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+}
+.mk-eco-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-block: 6px;
+  overflow-wrap: anywhere;
+}
+.mk-eco-line input:not([type="color"]) {
+  flex: 1 1 90px;
+  width: 7em;
+}
+.mk-eco-line input[type="color"] {
+  width: 42px;
+}
+.mk-eco-line :is(input, select) {
+  max-width: 100%;
+}
+.mk-eco .mk-step input {
+  width: 4em;
+}

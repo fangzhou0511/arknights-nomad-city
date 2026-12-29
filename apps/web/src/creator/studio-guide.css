@@ -1,0 +1,132 @@
+.mk-studio-guide .mk-setup-body {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  overflow: auto;
+  max-width: 50em;
+  margin: auto;
+}
+.mk-studio-guide :is(nav, footer, section > div),
+.mk-guide-links,
+.mk-mobile-tools {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.mk-studio-guide section {
+  padding: 14px;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  border-inline-start: 4px solid #bf995d;
+}
+.mk-studio-guide :is(h3, p) {
+  margin: 0 0 0.8em;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.mk-studio-guide nav [aria-current="step"] {
+  background: #204840;
+  color: #ffe6b0;
+  border-color: #d1a557;
+}
+.mk-studio-guide footer {
+  justify-content: end;
+}
+.mk-guide-links {
+  justify-content: center;
+}
+.mk-add .mk-add-body .mk-none {
+  overflow: auto;
+  gap: 8px;
+  padding: 10px;
+  align-content: safe center;
+}
+.mk-guide-links small {
+  flex-basis: 100%;
+}
+.project-desk .mk-mobile-tools {
+  display: none;
+}
+.project-desk .mk-work.mk-none {
+  overflow: auto;
+  align-content: safe center;
+}
+.project-desk .mk-field .mk-field-note {
+  display: inline;
+  position: relative;
+  font-size: 0.9em;
+  cursor: pointer;
+  padding: 0 4px;
+  width: auto;
+  min-height: 0;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+}
+.project-desk .mk-field .mk-field-tip {
+  padding: 5px 8px;
+  border-inline-start: 2px solid #ac8a49;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.project-desk .mk-stack .mk-empty-effect {
+  color: #ffebbe;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  padding: 6px 0;
+}
+.project-desk .mk-stack .mk-empty-effect button {
+  background: #234a41;
+  color: #ffedc7;
+  border: 1px solid #ddb97988;
+}
+.project-desk .mk-tabs button.mk-guide-step {
+  border-radius: 5px;
+  margin: 0 3px 4px 0;
+  color: #305047;
+  border: 1px solid #6f9385;
+}
+.project-desk .project-photos figure {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
+}
+@media (max-width: 760px), (max-height: 520px) {
+  .project-desk .mk-work > .mk-mobile-tools {
+    display: flex;
+    flex: none;
+    padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
+    gap: 4px;
+    background: #e9e2d0;
+    border-top: 1px solid #bba77d;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .project-desk .mk-mobile-tools button {
+    flex: 1 0 auto;
+    min-height: 34px;
+    padding: 3px 8px;
+    font-size: 13px;
+  }
+  .project-desk
+    .mk-work:has(:is(input, textarea, [contenteditable]):focus)
+    > .mk-mobile-tools {
+    display: none;
+  }
+  .project-desk .mk-tabs .mk-guide-step {
+    display: none;
+  }
+  .mk-studio-guide button {
+    min-height: 34px;
+  }
+}
+@media (max-height: 370px) {
+  .project-desk .mk-work > .mk-mobile-tools {
+    display: none;
+  }
+}

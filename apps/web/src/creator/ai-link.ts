@@ -13,7 +13,7 @@ import { comparePacks, summary } from "./changes.ts";
 import { looseDraft } from "./draft-file.ts";
 import { newId, type Draft } from "./model.ts";
 import { withoutDrawn } from "./pictures.ts";
-import { keepVersion, mark } from "./versions.ts";
+import { mark } from "./versions.ts";
 
 /** What a draft remembers of its copy on the desk. */
 export type AiLink = {
@@ -175,7 +175,7 @@ export function newsOf(
 let line: Promise<unknown> = Promise.resolve();
 /**
  * Brings the drafts on the shelf in step with the desk: new cards become
- * drafts, changed ones are taken over with the state before kept, and what
+ * drafts, changed ones are flagged for review, and what
  * the player changed is sent. Answers how many drafts are different now, and
  * whether something is left that is worth another try.
  */
@@ -217,28 +217,18 @@ async function bringIn(list: DeskEntry[]) {
         if (link.rev === entry.rev) {
           if (!changed) continue;
           const ai = await desk.put(link, draft.pack);
-          await shelf.put("drafts", draft.id, { ...draft, ai });
+          await shelf.compareDraft(draft.id, draft, { ...draft, ai });
           count++;
           // Changed on both sides: the player decides once it is open.
-        } else if (!changed) {
-          const kept = await desk.get(entry.id);
-          await keepVersion(
-            draft.id,
-            "AI 改之前",
-            draft.pack,
-            draft.tests ?? [],
-            true,
-          );
-          await shelf.put("drafts", draft.id, {
+        } else if (entry.rev > link.rev) {
+          // Do not silently replace a closed draft. Keep the local revision
+          // until its author has reviewed the incoming changes.
+          const news =
+            (entry.by === "ai" ? "AI" : "另一窗口") + " 有新版，打开核对";
+          if (link.news === news) continue;
+          await shelf.compareDraft(draft.id, draft, {
             ...draft,
-            pack: kept.pack,
-            updated: kept.at,
-            ai: {
-              id: kept.id,
-              rev: kept.rev,
-              mark: markOf(kept.pack),
-              news: newsOf(kept, draft.pack, kept.pack),
-            },
+            ai: { ...link, news },
           } satisfies Draft);
           count++;
         }
@@ -256,8 +246,8 @@ async function bringIn(list: DeskEntry[]) {
 /** Notes what the desk answered in a draft that is no longer open. */
 export async function remember(draft: string, link: AiLink) {
   const kept = await shelf.get<Draft>("drafts", draft);
-  if (kept?.ai?.id === link.id)
-    await shelf.put("drafts", draft, { ...kept, ai: link });
+  if (kept?.ai?.id === link.id && kept.ai.rev < link.rev)
+    await shelf.compareDraft(draft, kept, { ...kept, ai: link });
 }
 /** The game's address as an AI on this computer reaches it. */
 export const here = () => location.origin.replace("//localhost", "//127.0.0.1");

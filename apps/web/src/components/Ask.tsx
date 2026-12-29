@@ -9,6 +9,7 @@ type Question = {
   /** The button that goes ahead, named for what it does. */
   yes: string;
   no?: string;
+  extra?: { label: string; run: () => void };
 };
 type Asked = Question & { answer: (yes: boolean) => void };
 let show: ((asked: Asked) => void) | undefined;
@@ -42,7 +43,7 @@ export function AskWindow() {
     />
   );
 }
-function Sheet({ title, text, yes, no = "取消", answer }: Asked) {
+function Sheet({ title, text, yes, no = "取消", extra, answer }: Asked) {
   const ref = useRef<HTMLDialogElement>(null);
   const go = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -69,6 +70,13 @@ function Sheet({ title, text, yes, no = "取消", answer }: Asked) {
     >
       <h2 id={id}>{title}</h2>
       {text && <p id={`${id}-text`}>{text}</p>}
+      {extra && (
+        <p>
+          <button type="button" onClick={extra.run}>
+            {extra.label}
+          </button>
+        </p>
+      )}
       <div>
         <button type="button" onClick={() => answer(false)}>
           {no}

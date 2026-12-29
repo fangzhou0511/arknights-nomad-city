@@ -85,20 +85,9 @@ export const KINDS: {
     hint: "改整局的玩法：地图、规则数值、计分、新阶段、探索事件和授勋",
   },
 ];
-/**
- * On a phone only cards are made. Scenarios with their maps, sounds and
- * what several players do at once take a mouse and a large screen; a pack
- * that has them keeps them and can be played all the same.
- */
-export const kindsOn = (phone: boolean) =>
-  phone ? KINDS.filter((k) => k.id !== "scenario") : KINDS;
-export const DESK_BLOCKS: readonly string[] = [
-  "together",
-  "auction",
-  "sound",
-  "gainGood",
-  "payGood",
-];
+/** The same card and scenario types can be opened on both layouts. */
+export const kindsOn = (_phone: boolean) => KINDS;
+export const DESK_BLOCKS: readonly string[] = ["together", "auction", "sound"];
 export const kindName = (kind: Kind) => KINDS.find((v) => v.id === kind)!.name;
 
 export type Draft = {
@@ -546,6 +535,7 @@ export function namesAt(def: ModuleDef, path: string): string[] {
     list.slice(0, index).forEach((b: any) => {
       if (b?.do === "set") add(b.name);
       if (b?.do === "dice") add(b.as || "die");
+      if (b?.do === "createEntity") add(b.as || "entity");
       if (b?.do === "together") add(b.as || "answers");
     });
     const here = list[index];
@@ -624,7 +614,10 @@ export function misplacedIn(def: ModuleDef) {
 }
 /** What the pack's scenarios call their own resources, by id. */
 export const goodsIn = (pack: CardPack) =>
-  pack.cards.flatMap((c) => c.scenario?.goods ?? []);
+  pack.cards.flatMap((c) => [
+    ...(c.scenario?.goods ?? []),
+    ...(c.economy?.goods ?? []),
+  ]);
 /** Small effects many cards share, ready to be changed. */
 export const RECIPES: {
   /** Stays the same for good: authors arrange them. */

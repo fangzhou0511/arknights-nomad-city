@@ -1,4 +1,4 @@
-import { defaults, installed, install } from "./diy.ts";
+import { defaults, availableForRoom, install } from "./diy.ts";
 import {
   clientRoot,
   online,
@@ -278,7 +278,7 @@ function App({ android }: { android?: LocalClient }) {
         setToken(saved);
         return;
       }
-      const local = installed();
+      const local = availableForRoom();
       if (!join && fanCards.some((id) => !local.includes(id)))
         install({
           format: "nomad-diy/1",

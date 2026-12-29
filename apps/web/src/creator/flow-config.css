@@ -1,0 +1,37 @@
+.mk-flow-config {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+.mk-flow-config :is(fieldset, .mk-flow-arg) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 8px;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+}
+.mk-flow-config label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.mk-flow-config :is(select, input, button) {
+  max-width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  box-sizing: border-box;
+}
+.mk-flow-config input[type="number"] {
+  width: 6em;
+}
+.mk-flow-config small {
+  line-height: 1.5;
+  flex-basis: 100%;
+}

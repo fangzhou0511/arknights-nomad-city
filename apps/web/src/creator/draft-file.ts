@@ -13,12 +13,14 @@ import {
 import { CLIP_FORMAT, type Clip, type Favourite } from "./clip.ts";
 import { newId, withoutSpare } from "./model.ts";
 import { withFaces, withoutDrawn } from "./pictures.ts";
+import { checkVersionCount, mark, type DraftHistory } from "./versions.ts";
 
 export { checkDraft };
 export const DRAFT_FORMAT = "nomad-draft/1";
 export type Brought = {
   pack: CardPack;
   tests: SavedTest[];
+  history?: DraftHistory;
   /** A draft may be unfinished; a finished pack is not. */
   draft: boolean;
 };
@@ -29,7 +31,7 @@ export type Reading = {
   /** What could not be opened, while the rest could. */
   wrong: string[];
 };
-const MOST = 200 * 1024 * 1024;
+export const MAX_BACKUP_BYTES = 200 * 1024 * 1024;
 
 /** The pack as others get it: drawn faces, no marks, nothing unused. */
 export const finishDraft = async (pack: CardPack): Promise<CardPack> =>
@@ -37,15 +39,16 @@ export const finishDraft = async (pack: CardPack): Promise<CardPack> =>
 
 /** Drafts just as they are: with mistakes, tests and remarks. */
 export const draftFile = (
-  drafts: { pack: CardPack; tests?: SavedTest[] }[],
+  drafts: { pack: CardPack; tests?: SavedTest[]; history?: DraftHistory }[],
   mine: readonly Favourite[] = [],
 ) =>
   JSON.stringify({
     format: DRAFT_FORMAT,
     saved: Date.now(),
-    drafts: drafts.map(({ pack, tests }) => ({
+    drafts: drafts.map(({ pack, tests, history }) => ({
       pack,
       ...(tests?.length ? { tests } : {}),
+      ...(history ? { history } : {}),
     })),
     ...(mine.length ? { favourites: mine } : {}),
   });
@@ -63,7 +66,7 @@ export function looseDraft(value: unknown): CardPack {
   const pack = value as CardPack;
   let problems;
   try {
-    problems = pack.cards.length ? checkDraft(pack) : [];
+    problems = checkDraft(pack);
   } catch {
     throw broken;
   }
@@ -88,6 +91,66 @@ const tidyTests = (v: unknown): SavedTest[] =>
       Array.isArray(t.moves) &&
       Array.isArray(t.expect),
   );
+/** History addresses data by content. Never trust imported database keys. */
+function readHistory(raw: unknown): DraftHistory {
+  const bad = Error("历史版本格式不完整");
+  if (!isRecord(raw) || !Array.isArray(raw.versions) || !isRecord(raw.media))
+    throw bad;
+  const { versions, media } = raw;
+  checkVersionCount(versions);
+  const used: Record<string, string> = {};
+  const times = new Set<number>();
+  const checked = versions.map((v) => {
+    if (
+      !isRecord(v) ||
+      !Number.isSafeInteger(v.at) ||
+      v.at <= 0 ||
+      v.at >= 1e15 ||
+      times.has(v.at) ||
+      typeof v.name !== "string" ||
+      (v.auto !== undefined && typeof v.auto !== "boolean") ||
+      !isRecord(v.pack) ||
+      !Array.isArray(v.tests)
+    )
+      throw bad;
+    times.add(v.at);
+    const tests = tidyTests(v.tests);
+    if (tests.length !== v.tests.length) throw Error("历史版本里的测试有损坏");
+    let bytes = 0;
+    const expand = (files: unknown) => {
+      if (!isRecord(files)) throw bad;
+      return Object.fromEntries(
+        Object.entries(files).map(([name, ref]) => {
+          if (typeof ref !== "string" || !Object.hasOwn(media, ref))
+            throw Error("历史版本缺少图片或音效");
+          const data = media[ref];
+          if (!Object.hasOwn(used, ref)) {
+            if (typeof data !== "string" || mark(data) !== ref)
+              throw Error("历史版本里的图片或音效有损坏");
+            used[ref] = data;
+          }
+          bytes += data.length;
+          if (bytes > MAX_BACKUP_BYTES) throw Error("历史版本展开后太大");
+          return [name, data];
+        }),
+      );
+    };
+    const { pack } = v;
+    looseDraft({
+      ...pack,
+      images: expand(pack.images),
+      ...(pack.sounds !== undefined ? { sounds: expand(pack.sounds) } : {}),
+    });
+    return {
+      at: v.at,
+      name: v.name,
+      ...(v.auto ? { auto: true } : {}),
+      pack: pack as CardPack,
+      tests,
+    };
+  });
+  return { versions: checked, media: used };
+}
 function readClip(v: Record<string, any>): Clip {
   const { format: _, ...clip } = v;
   const files = (list: unknown) =>
@@ -111,7 +174,7 @@ function readClip(v: Record<string, any>): Clip {
 }
 /** Reads a pack, a draft, a backup, several packs, or something copied. */
 export function readBrought(text: string): Reading {
-  if (text.length > MOST) throw new Error("文件太大");
+  if (text.length > MAX_BACKUP_BYTES) throw new Error("文件太大");
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -126,11 +189,26 @@ export function readBrought(text: string): Reading {
       const drafts = Array.isArray(item.drafts) ? item.drafts : [];
       for (const draft of drafts)
         try {
-          out.packs.push({
+          const brought: Brought = {
             pack: withoutDrawn(looseDraft(draft?.pack)),
             tests: tidyTests(draft?.tests),
             draft: true,
-          });
+          };
+          if (
+            draft.tests !== undefined &&
+            (!Array.isArray(draft.tests) ||
+              draft.tests.length !== brought.tests.length)
+          )
+            out.wrong.push(`${brought.pack.name}：损坏的测试没有恢复`);
+          if (draft.history !== undefined)
+            try {
+              brought.history = readHistory(draft.history);
+            } catch (e) {
+              out.wrong.push(
+                `${brought.pack.name}：${(e as Error).message}，历史版本未恢复`,
+              );
+            }
+          out.packs.push(brought);
         } catch (e) {
           // One broken draft must not cost a whole backup.
           if (drafts.length === 1) throw e;

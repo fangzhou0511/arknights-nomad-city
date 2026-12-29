@@ -1,0 +1,53 @@
+.mk-project-wizard fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.mk-project-wizard :is(select, input) {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.mk-project-systems,
+.mk-project-numbers {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.mk-project-numbers {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.mk-project-numbers label {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mk-project-systems label {
+  cursor: pointer;
+  grid-template-columns: auto minmax(0, 1fr);
+  padding: 8px;
+  border: 1px solid #5a493940;
+  border-radius: 5px;
+  min-height: 42px;
+}
+.mk-project-systems label:has(input:checked) {
+  border-color: #255a4d;
+  background: #e0eee5;
+  color: #184b40;
+}
+.mk-project-systems small {
+  display: block;
+  line-height: 1.45;
+}
+.mk-project-wizard .recipe-end {
+  position: sticky;
+  bottom: 0;
+  background: #fffcf4;
+  padding: 8px 0;
+}
+@media (max-width: 380px) {
+  .mk-project-systems {
+    grid-template-columns: 1fr;
+  }
+}

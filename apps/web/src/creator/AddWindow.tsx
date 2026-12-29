@@ -33,6 +33,8 @@ export function AddWindow({
   brought,
   phone,
   onAdd,
+  onProject,
+  onGuide,
   onBring,
   onClose,
 }: {
@@ -45,6 +47,8 @@ export function AddWindow({
   phone: boolean;
   onBring: (clip: CardClip) => void;
   onAdd: (card: ModuleDef) => void;
+  onProject?: () => void;
+  onGuide?: () => void;
   onClose: () => void;
 }) {
   const [kind, setKind] = useState(first);
@@ -111,12 +115,7 @@ export function AddWindow({
           ))}
         </div>
         {source === "other" ? (
-          <OtherPacks
-            draft={draft}
-            brought={brought}
-            phone={phone}
-            onBring={onBring}
-          />
+          <OtherPacks draft={draft} brought={brought} onBring={onBring} />
         ) : source === "blank" ? (
           <div className="mk-none">
             <p>
@@ -131,6 +130,14 @@ export function AddWindow({
             >
               新建{kindName(kind)}
             </button>
+            {onGuide && (
+              <button type="button" onClick={onGuide}>新手引导与可编辑示例</button>
+            )}
+            {onProject && (
+              <button type="button" onClick={onProject}>
+                从玩法向导开始 · 组合项目
+              </button>
+            )}
           </div>
         ) : (
           <>
@@ -216,12 +223,10 @@ type Offer = { key: string; name: string; pack: CardPack };
 function OtherPacks({
   draft,
   brought,
-  phone,
   onBring,
 }: {
   draft: string;
   brought: Brought[];
-  phone: boolean;
   onBring: (clip: CardClip) => void;
 }) {
   const [own, setOwn] = useState<Offer[]>([]);
@@ -283,12 +288,6 @@ function OtherPacks({
     ...own,
     ...shop,
   ];
-  for (const v of all)
-    if (phone)
-      v.pack = {
-        ...v.pack,
-        cards: v.pack.cards.filter((c) => c.kind !== "scenario"),
-      };
   const from = all.find((v) => v.key === key) ?? all[0];
   /** With drawn faces, so that every card can be told from the next. */
   const [faces, setFaces] = useState<CardPack>();

@@ -1,0 +1,27 @@
+.mk-targets {
+  display: grid;
+  flex: 1 0 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  gap: 8px 12px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-inline-start: 3px solid currentColor;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+.mk-targets :is(strong, small) {
+  grid-column: 1 / -1;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.mk-targets label {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.mk-targets :is(select, input) {
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 34px;
+}

@@ -1,3 +1,19 @@
+import { variableOps } from "../../../../packages/rules/src/mods/variable-data.ts";
+import { Glyphs, ChildSummary } from "./BlockGlyphs.tsx";
+import { studioPulse } from "./StudioFeedback.tsx";
+import { ErrorBoundary } from "../components/ErrorBoundary.tsx";
+import {
+  Caption,
+  FieldShortcuts,
+  PeerSelect,
+  ReferenceStrip,
+  family,
+  foldedWords,
+  references,
+  useBlockView,
+} from "./BlockDisplay.tsx";
+import { QuickTrial } from "./QuickTrial.tsx";
+import { SkillBookWindow } from "./SkillBookWindow.tsx";
 import {
   Fragment,
   useEffect,
@@ -15,6 +31,10 @@ import {
   type Block,
   type Choice,
 } from "../../../../packages/rules/src/mods/blocks.ts";
+import {
+  RESOURCES,
+  RESOURCE_NAMES,
+} from "../../../../packages/rules/src/data.ts";
 import type { ModuleDef } from "../../../../packages/rules/src/mods/compile.ts";
 import {
   BlockField,
@@ -81,6 +101,9 @@ import {
   speaking,
   voiceOf,
 } from "./words.ts";
+import { Modal } from "../components/Modal.tsx";
+import { BlockNavigator } from "./BlockNavigator.tsx";
+import { swapBranches } from "./block-navigation.ts";
 import { optionWords, questionWords } from "./say-card.ts";
 
 /** The block the whole skill is, whichever that is at the moment. */
@@ -89,6 +112,10 @@ const MAIN = "main";
 const BESIDE = "(min-width: 1101px)";
 type Press = { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean };
 type Tools = {
+  size: ReturnType<typeof useBlockView>["view"]["size"];
+  peers: Map<string, string>;
+  editField: (path: string, field: string) => void;
+  choosing: boolean;
   picked: readonly string[];
   select: (path: string, e?: Press) => void;
   menu: (path: string, e: Parameters<OpenMenu>[0]) => void;
@@ -154,7 +181,7 @@ function Gap({
         tools.drop(list, index, e.ctrlKey || e.altKey);
       }}
     >
-      <span>{last ? "＋ 加积木" : "＋"}</span>
+      <span>{last ? "＋ 加积木" : <>＋<small> 在第 {index+1} 块前插入</small></>}</span>
     </button>
   );
 }
@@ -196,15 +223,21 @@ function Item({
 }) {
   const def = BLOCKS[block.do];
   const wrong = block.off ? undefined : misplaced(block, path);
+  const { def: card, set, problems, base, goTo } = useEditing();
+  const issues = useProblemsIn(path);
   const bad = [
-    ...useProblemsIn(path).map((p) => p.text),
+    ...issues.filter((p) => p.at === base + "." + path).map((p) => p.text),
     ...(wrong ? [wrong] : []),
   ];
   const chosen = tools.picked.includes(path);
-  const { def: card, set } = useEditing();
+  const hiddenIssue =
+    block.fold &&
+    problems.find(
+      (p) => p.at.startsWith(base + "." + path + ".") && !issues.includes(p),
+    );
+  const kind = family(block);
   const [list, place] = parent(path);
   const next = at(card, `${list}.${place + 1}`) as Block | undefined;
-  // Blocks that hold others take a colour by how deep they sit (creator.css).
   const nested = holds(block);
   const voice = voiceAt(card, path);
   const within = nested ? countInside(block) : 0;
@@ -212,6 +245,9 @@ function Item({
     <li
       className={`mk-block ${nested ? "holds" : ""} g-${GROUPS.indexOf(def?.group ?? "")} ${chosen ? "chosen" : ""} ${block.off ? "off" : ""} ${tools.dragging.includes(path) ? "dragged" : ""} ${aimed(path, tools)}`}
       data-path={path}
+      data-category={kind}
+      data-problem={issues.length || hiddenIssue || wrong || !def ? "true" : undefined}
+      data-linked={!chosen && tools.peers.has(path) ? "true" : undefined}
       {...target(path, tools)}
       draggable
       onDragStart={(e) => {
@@ -232,6 +268,7 @@ function Item({
           <button
             type="button"
             aria-label={block.fold ? "展开里面的积木" : "收起里面的积木"}
+            aria-expanded={!block.fold}
             title={block.fold ? "展开" : "收起"}
             onClick={() => tools.fold(path, !block.fold)}
           >
@@ -253,8 +290,13 @@ function Item({
         aria-pressed={chosen}
         onClick={(e) => tools.select(path, e)}
       >
-        <i>{def?.label ?? block.do}</i>
+        <Caption kind={kind} label={def?.label ?? block.do} />
+        {tools.size!=="紧凑" || chosen ? <Glyphs block={block} path={path} /> : null}
+        {!chosen && tools.peers.has(path) && (
+          <u className="mk-shared">同一引用</u>
+        )}
         {block.off && <u className="off">停用</u>}
+        {block.bookRef && <u className="when">公共技能</u>}
         {block.when !== undefined && (
           <u className="when">
             如果 {speaking(voice, () => explainField(block.when))}
@@ -272,6 +314,30 @@ function Item({
           </em>
         )}
       </button>
+      {!tools.choosing &&
+        (!block.fold || issues.length > 0) &&
+        (issues.length > 0 || chosen || tools.size !== "紧凑") && (
+          <FieldShortcuts
+            block={block}
+            path={path}
+            size={tools.size}
+            selected={chosen}
+            issues={issues}
+            edit={tools.editField}
+          />
+        )}
+      {tools.choosing && issues.length > 0 && (
+        <p className="mk-how">{issues[0].text}</p>
+      )}
+      {hiddenIssue && goTo && (
+        <button
+          className="mk-more mk-edit-error"
+          type="button"
+          onClick={() => goTo(hiddenIssue.at)}
+        >
+          里面有问题 · {hiddenIssue.text}
+        </button>
+      )}
       {paysBlindly(card, path) && !block.off && (
         <p className="mk-how">
           直接付，不问玩家。付不起的话，后面的积木也都不做。
@@ -296,71 +362,78 @@ function Item({
           className="mk-more"
           onClick={() => tools.fold(path, false)}
         >
-          ▸ 收起了 {within} 块积木
+          ▸ 收起了 {within} 块积木{" "}
+          <ChildSummary block={block} />
+          <span className="mk-fold-words">
+            {foldedWords(card, block, path)}
+          </span>
         </button>
       )}
       {block.do === "choose" && !block.fold && (
         <Options path={`${path}.options`} tools={tools} />
       )}
-      {Object.entries(block.fold ? {} : NEST).map(([key, usual]) => {
-        let label = usual;
-        if (BLOCKS[block.do]?.fields[key]?.type !== "blocks") return null;
-        const has = Array.isArray(block[key]) && block[key].length;
-        const optional = key === "else" || key === "none";
-        if (key === "none" && block.do === "auction") label = "没人出价时";
-        if (block.do === "letDo")
-          label = `由${voiceOf(block.who, voice) ?? "我"}依次做`;
-        if (block.do === "if")
-          label = key === "then" ? "满足时，依次做" : "不满足时，改做";
-        if (block.do === "if" && key === "else" && !has)
+      <div className={block.do === "if" ? "mk-branches" : "mk-flow-children"}>
+        {Object.entries(block.fold ? {} : NEST).map(([key, usual]) => {
+          let label = usual;
+          if (BLOCKS[block.do]?.fields[key]?.type !== "blocks") return null;
+          const has = Array.isArray(block[key]) && block[key].length;
+          const optional = key === "else" || key === "none";
+          if (key === "none" && block.do === "auction") label = "没人出价时";
+          if (block.do === "letDo")
+            label = `由${voiceOf(block.who, voice) ?? "我"}依次做`;
+          if (block.do === "if")
+            label = key === "then" ? "满足时，依次做" : "不满足时，改做";
+          if (block.do === "if" && key === "else" && !has)
+            return (
+              <div
+                key={key}
+                className={`mk-how ${aimed(`${path}.${key}`, tools)}`}
+                {...target(`${path}.${key}`, tools)}
+              >
+                不满足时：只跳过这一块，
+                {next?.do
+                  ? `接着做「${speaking(voice, () => sayBlock(next))}」`
+                  : "后面还有积木的话照常做"}
+                。
+                <button
+                  type="button"
+                  onClick={() => tools.add(`${path}.${key}`, 0)}
+                >
+                  ＋ 不满足时改做别的
+                </button>
+                <button
+                  type="button"
+                  onClick={() => set(`${path}.${key}`, [{ do: "stop" }])}
+                >
+                  不满足就结束整个效果
+                </button>
+              </div>
+            );
+          if (optional && !has)
+            return (
+              <button
+                key={key}
+                type="button"
+                className={`mk-more ${aimed(`${path}.${key}`, tools)}`}
+                {...target(`${path}.${key}`, tools)}
+                onClick={() => tools.add(`${path}.${key}`, 0)}
+              >
+                ＋ {label}…
+              </button>
+            );
           return (
             <div
               key={key}
-              className={`mk-how ${aimed(`${path}.${key}`, tools)}`}
+              data-arm={key}
+              className={`mk-nest ${aimed(`${path}.${key}`, tools)}`}
               {...target(`${path}.${key}`, tools)}
             >
-              不满足时：只跳过这一块，
-              {next?.do
-                ? `接着做「${speaking(voice, () => sayBlock(next))}」`
-                : "后面还有积木的话照常做"}
-              。
-              <button
-                type="button"
-                onClick={() => tools.add(`${path}.${key}`, 0)}
-              >
-                ＋ 不满足时改做别的
-              </button>
-              <button
-                type="button"
-                onClick={() => set(`${path}.${key}`, [{ do: "stop" }])}
-              >
-                不满足就结束整个效果
-              </button>
+              {label && <span>{label}{has ? <small className="mk-arm-size"> · {has} 块</small>:null}</span>}
+              <List path={`${path}.${key}`} tools={tools} />
             </div>
           );
-        if (optional && !has)
-          return (
-            <button
-              key={key}
-              type="button"
-              className={`mk-more ${aimed(`${path}.${key}`, tools)}`}
-              {...target(`${path}.${key}`, tools)}
-              onClick={() => tools.add(`${path}.${key}`, 0)}
-            >
-              ＋ {label}…
-            </button>
-          );
-        return (
-          <div
-            key={key}
-            className={`mk-nest ${aimed(`${path}.${key}`, tools)}`}
-            {...target(`${path}.${key}`, tools)}
-          >
-            {label && <span>{label}</span>}
-            <List path={`${path}.${key}`} tools={tools} />
-          </div>
-        );
-      })}
+        })}
+      </div>
       {block.exchange && !block.fold && (
         <div className="mk-nest">
           <span>成批兑换以后</span>
@@ -514,7 +587,7 @@ function Pinned({
         aria-pressed={chosen}
         onClick={onSelect}
       >
-        <i>{pin.label}</i>
+        <Caption kind="timing" label={pin.label} />
         <b>{pin.text}</b>
         {bad && (
           <em className="mk-bad" title={bad}>
@@ -614,6 +687,7 @@ function OptionRow({
 }
 
 export type EffectHandle = {
+  picked: readonly string[];
   paste: (clip: BlockClip) => void;
 };
 const useClip = () => {
@@ -660,17 +734,22 @@ export function EffectEditor({
   /** What sets the blocks off, shown above them. */
   starts: ReactNode;
   /** A block to show first, such as one found by searching. */
-  focus?: { path: string };
+  focus?: { path: string; field?: string };
   handle?: MutableRefObject<EffectHandle | null>;
 }) {
-  const { pack, def, set, say, addSound } = useEditing();
+  const { pack, def, set, say, addSound, phone, history } = useEditing();
+  const [expanded, expand] = useState(false);
   const listOf = (list: string) => {
     const by = doer && doerIn(def, list);
     return by ? `${list}.${by.at}` : list;
   };
   const path = listOf(whole);
+  const { view, controls } = useBlockView();
+  const effect = at(def, path);
   const [picked, pick] = useState<readonly string[]>([]);
   const [many, setMany] = useState(false);
+  const [book, openBook] = useState(false);
+  const [navigation, navigate] = useState<"outline" | "batch" | null>(null);
   // Beside the blocks there is room to show at once how it is set.
   const [pinOn, setPinOn] = useState(() =>
     (pin || pays.length) && matchMedia(BESIDE).matches ? MAIN : "",
@@ -711,6 +790,7 @@ export function EffectEditor({
   const after = (done: { root: typeof def; paths: string[] }) => {
     change(done.root);
     pick(done.paths);
+    if (done.paths.length) studioPulse("block");
     setPinOn("");
   };
   const insert = (
@@ -723,7 +803,37 @@ export function EffectEditor({
       ? pays[0].fill(root, blocks, list === path)
       : after(insertAll(root, list, index, blocks));
   const isBlock = (p: string) => !!at(def, p)?.do;
+  const selectedPath = picked.length === 1 ? picked[0] : "";
+  const indexing = !!selectedPath;
+  const links = useMemo(
+    () =>
+      indexing ? references(def, effect, path) : new Map<string, Set<string>>(),
+    [def, effect, path, indexing],
+  );
+  const refs = links.get(selectedPath);
+  const peers = useMemo(() => {
+    const results = new Map<string, string>();
+    if (refs?.size)
+      for (const [other, names] of links) {
+        if (
+          other === selectedPath ||
+          !Array.from(names).some((v) => refs.has(v))
+        )
+          continue;
+        const block = at(def, other);
+        if (block)
+          results.set(
+            other,
+            speaking(voiceAt(def, other), () => sayBlock(block)) || block.do,
+          );
+      }
+    return results;
+  }, [def, links, selectedPath, refs]);
   const tools: Tools = {
+    size: view.size,
+    choosing: !!gather || many || picked.length > 1,
+    peers,
+    editField: (p, key) => jump(p, key),
     picked,
     select: (p, e) => {
       setPinOn("");
@@ -802,19 +912,66 @@ export function EffectEditor({
   useEffect(() => {
     if (alive.length !== picked.length) pick(alive);
   });
-  useEffect(() => {
-    if (!focus) return;
-    pick([focus.path]);
+  const fieldFocus = useRef<string | undefined>(undefined);
+  const jump = (path: string, field?: string) => {
+    fieldFocus.current = field;
+    const parts = path.split(".");
+    const closed = parts
+      .map((_, i) => parts.slice(0, i + 1).join("."))
+      .filter((p) => at(def, p)?.fold);
+    if (closed.length) change(mark(def, closed, "fold", false), true);
+    pick([path]);
+    setPinOn("");
     follow.current = true;
+  };
+  useEffect(() => {
+    if (focus) jump(focus.path, focus.field);
   }, [focus]);
   useEffect(() => {
     if (!follow.current || !picked.length) return;
     follow.current = false;
-    const el = holder.current?.querySelector<HTMLElement>(
-      `[data-path="${picked.at(-1)}"] > .mk-say`,
-    );
+    const el = Array.from(
+      holder.current?.querySelectorAll<HTMLElement>(".mk-stack [data-path]") ??
+        [],
+    )
+      .find((v) => v.dataset.path === picked.at(-1))
+      ?.querySelector<HTMLElement>(":scope > .mk-say");
     el?.focus({ preventScroll: true });
     el?.scrollIntoView({ block: "nearest" });
+    const request = fieldFocus.current;
+    fieldFocus.current = undefined;
+    if (request && request !== picked.at(-1)) {
+      const rows = Array.from(
+        holder.current?.querySelectorAll<HTMLElement>(
+          ".mk-side .mk-field[data-path]",
+        ) ?? [],
+      );
+      const row = rows
+        .filter(
+          (v) =>
+            v.dataset.path &&
+            (request === v.dataset.path ||
+              request.startsWith(v.dataset.path + ".")),
+        )
+        .sort((a, b) => b.dataset.path!.length - a.dataset.path!.length)[0];
+      if (!row) return;
+      const key = request.slice(row.dataset.path!.length + 1);
+      const resource = RESOURCES.find((r) => r === key);
+      const data =
+        resource &&
+        Array.from(row.querySelectorAll<HTMLElement>(".mk-res > span")).find(
+          (v) => v.querySelector("b")?.textContent === RESOURCE_NAMES[resource],
+        );
+      const parent = data || row;
+      const control =
+        parent.querySelector<HTMLElement>(
+          "input:not([type=hidden]):enabled,textarea:enabled,select:enabled",
+        ) ?? parent.querySelector<HTMLElement>("button:enabled");
+      control?.focus({ preventScroll: true });
+      if (control instanceof HTMLInputElement && control.type === "text")
+        control.select();
+      parent.scrollIntoView({ block: "nearest" });
+    }
   }, [picked]);
   const selected = alive.length === 1 ? alive[0] : "";
   const target = selected ? at(def, selected) : undefined;
@@ -892,6 +1049,7 @@ export function EffectEditor({
     if (pin && !pin.inside)
       return say("规则一直管用，后面不用接积木。要做别的，请另加一个技能");
     const placed = placeBlocks(pack, def, what);
+    if (placed.problem) return say(placed.problem);
     for (const [name, data] of Object.entries(placed.pack.sounds ?? {}))
       if (pack.sounds?.[name] !== data) addSound(name, data);
     let [home, place] = [list ?? path, index ?? 0];
@@ -913,7 +1071,7 @@ export function EffectEditor({
   };
   useEffect(() => {
     if (!handle) return;
-    handle.current = { paste };
+    handle.current = { paste, picked: alive };
     return () => void (handle.current = null);
   });
   const remove = (paths: readonly string[]) => {
@@ -1004,6 +1162,18 @@ export function EffectEditor({
       ...(real
         ? [
             null,
+            {
+              label: "批改数量…",
+              run: () => {
+                pick(paths);
+                navigate("batch");
+              },
+            },
+            one?.do === "if" && {
+              label: "交换满足与不满足的效果",
+              hint: "只交换两条分支，条件和累计次数保持原样",
+              run: () => set(paths[0], swapBranches(one)),
+            },
             ...WRAPS.map(([kind, label]) => ({
               label,
               run: () => after(wrap(def, paths, kind)),
@@ -1066,6 +1236,7 @@ export function EffectEditor({
       if (
         document.querySelector("dialog[open], .mk-menu") ||
         from.matches?.("input, textarea, select, [contenteditable]") ||
+        from.closest?.(".mk-quick-trial,.mk-block-view,.mk-block-fields") ||
         // Another part of the desk, such as the list of cards, has the focus.
         (from !== document.body && !holder.current?.contains(from))
       )
@@ -1111,7 +1282,6 @@ export function EffectEditor({
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
   });
-  const effect = at(def, path);
   const lines = useMemo(
     () =>
       Array.isArray(effect)
@@ -1127,6 +1297,31 @@ export function EffectEditor({
   const bar = (text: ReactNode) => (
     <div className="mk-starts">
       <span>{text}</span>
+      {controls}
+      {(!pin || pin.inside) && (
+        <button type="button" onClick={() => openBook(true)}>
+          技能库
+        </button>
+      )}
+      {phone && !expanded && (
+        <button
+          type="button"
+          onClick={() => expand(true)}
+          aria-label="全屏编辑积木"
+        >
+          全屏
+        </button>
+      )}
+      {!!lines.length && (
+        <button
+          type="button"
+          title="查看嵌套积木、引用或批改资源数量"
+          aria-label="积木导航"
+          onClick={() => navigate("outline")}
+        >
+          导航
+        </button>
+      )}
       {deep && (
         <button
           type="button"
@@ -1160,8 +1355,13 @@ export function EffectEditor({
     const part = onPin?.(id);
     if (part) setPinOn(part);
   };
-  return (
-    <div className="mk-effect" ref={holder}>
+  const editor = (
+    <div
+      className="mk-effect mk-flow"
+      ref={holder}
+      data-density={view.size}
+      data-across={view.across}
+    >
       <div
         className="mk-stack"
         onClick={(e) => e.target === e.currentTarget && pick([])}
@@ -1221,6 +1421,16 @@ export function EffectEditor({
           ) : (
             starts
           ),
+        )}
+        {!pin && Array.isArray(effect) && !effect.length && !gather && !many && !pays.length && (
+          <div className="mk-empty-effect">
+            <span>先加一个效果，再按需要设置条件。</span>
+            <button type="button" onClick={()=>insert(def,path,0,[{do:"gain",res:{cash:1}}])}>示例 · 获得 1 金券</button>
+            <button type="button" onClick={()=>tools.add(path,0)}>浏览推荐</button>
+          </div>
+        )}
+        {(!pin || pin.inside) && Array.isArray(effect) && (
+          <QuickTrial path={path} />
         )}
         {pin ? (
           <ol className="mk-blocks">{pinned(pin)}</ol>
@@ -1330,10 +1540,12 @@ export function EffectEditor({
                 更多 ▾
               </button>
             </div>
+            <ReferenceStrip refs={refs} onOpen={() => navigate("outline")} />
+            {peers.size > 0 && <PeerSelect items={peers} jump={jump} />}
             {single ? (
               <BlockSettings path={selected} block={target} more={more} />
             ) : (
-              <OptionSettings path={selected} choice={target} />
+              <OptionSettings key={selected} path={selected} choice={target} />
             )}
           </>
         ) : pinOpen ? (
@@ -1411,6 +1623,28 @@ export function EffectEditor({
       )}
       {menu}
       {asking && <AskWindow {...asking} onClose={() => setAsking(null)} />}
+      {book && (
+        <ErrorBoundary label="公共技能库" onClose={() => openBook(false)}>
+          <SkillBookWindow
+            path={path}
+            picked={alive}
+            close={() => openBook(false)}
+          />
+        </ErrorBoundary>
+      )}
+      {navigation && (
+        <BlockNavigator
+          path={path}
+          selection={alive}
+          batch={navigation === "batch"}
+          jump={jump}
+          apply={(next) => {
+            change(next);
+            navigate(null);
+          }}
+          close={() => navigate(null)}
+        />
+      )}
       {adding && (
         <Palette
           clip={clip}
@@ -1433,6 +1667,7 @@ export function EffectEditor({
               : undefined
           }
           path={adding.list}
+          index={adding.index}
           offers={offers.filter((v) => !v.old)}
           onPin={(id) => {
             setAdding(null);
@@ -1452,6 +1687,51 @@ export function EffectEditor({
       )}
     </div>
   );
+  if (!expanded) return editor;
+  return (
+    <Modal
+      className="dossier-window mk-expanded"
+      title="编辑积木"
+      paged={false}
+      onClose={() => expand(false)}
+      aside={
+        <div className="mk-hand-tools">
+          <button
+            type="button"
+            disabled={!history?.undo}
+            onClick={history?.undo}
+            aria-label="撤销"
+          >
+            ↶
+          </button>
+          <button
+            type="button"
+            disabled={!history?.redo}
+            onClick={history?.redo}
+            aria-label="重做"
+          >
+            ↷
+          </button>
+          <button
+            type="button"
+            disabled={!alive.length || !alive.every(isBlock)}
+            onClick={() => copy(alive)}
+          >
+            复制
+          </button>
+          <button
+            type="button"
+            disabled={!clip || !!(pin && !pin.inside)}
+            onClick={() => clip && paste(clip)}
+          >
+            粘贴
+          </button>
+        </div>
+      }
+    >
+      {editor}
+    </Modal>
+  );
 }
 
 function BlockSettings({
@@ -1463,20 +1743,47 @@ function BlockSettings({
   block: Block;
   more?: (path: string, block: Block) => ReactNode;
 }) {
-  const { def, set } = useEditing();
+  const { def, set, base } = useEditing();
   const names = useMemo(() => namesAt(def, path), [def, path]);
   const settled = useMemo(() => settledAt(def, path), [def, path]);
   const known = BLOCKS[block.do];
+  const issues = useProblemsIn(path);
   const [more, setMore] = useState(false);
   if (!known) return <p className="mk-bad">这块积木不认识，请删掉。</p>;
+  const zone = block.do === "variable" ? def.zones?.[block.name] : undefined;
+  const variable = zone?.variable;
   const fields = Object.entries(known.fields).filter(
-    ([, f]) => f.type !== "blocks" && f.type !== "choices",
+    ([key, f]) =>
+      f.type !== "blocks" &&
+      f.type !== "choices" &&
+      !(
+        block.do === "variable" &&
+        key === "to" &&
+        ["reset", "remove"].includes(block.op)
+      ) &&
+      !(
+        block.do === "variable" &&
+        key === "key" &&
+        !["put", "remove"].includes(block.op)
+      ) &&
+      !(
+        variable &&
+        key === "who" &&
+        !block.who &&
+        (variable.scope === "table" || zone.see === "self")
+      ),
   );
   // With somebody else taking part, whose doing it is comes first.
   const plainly = ([key, f]: (typeof fields)[number]) =>
     !f.optional ||
+    issues.some(
+      (p) =>
+        p.at === base + "." + path + "." + key ||
+        p.at.startsWith(base + "." + path + "." + key + "."),
+    ) ||
     block[key] !== undefined ||
     key === "count" ||
+    (block.do === "variable" && (key === "to" || key === "key")) ||
     (key === "who" && f.type === "who" && names.includes("actor"));
   const [shown, hidden] = [
     fields.filter(plainly),
@@ -1489,8 +1796,69 @@ function BlockSettings({
       hint={f.hint}
       path={`${path}.${key}`}
     >
+      {variable?.type === "enum" &&
+        key === "to" &&
+        Array.isArray(variable.options) && (
+          <div className="mk-goto">
+            {variable.options.map((s: string, i: number) => {
+              if (typeof s !== "string") return null;
+              const quote = s.includes("'") ? '"' : "'";
+              const literal = quote + s + quote;
+              return (
+                <button
+                  type="button"
+                  key={i}
+                  aria-pressed={block.to === literal}
+                  disabled={s.includes(quote)}
+                  onClick={() => set(path + ".to", literal)}
+                >
+                  {s}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      {variable?.type === "object" &&
+        key === "key" &&
+        Array.isArray(variable.fields) && (
+          <div className="mk-goto">
+            {variable.fields.map((f: { name: string }, i: number) => (
+              <button
+                key={i}
+                type="button"
+                aria-pressed={block.key === "'" + f?.name + "'"}
+                onClick={() => set(path + ".key", "'" + f?.name + "'")}
+              >
+                {String(f?.name)}
+              </button>
+            ))}
+          </div>
+        )}
+      {variable?.type === "bool" && key === "to" && (
+        <div className="mk-goto">
+          {[true, false].map((value) => (
+            <button
+              type="button"
+              key={String(value)}
+              aria-pressed={block.to === value}
+              onClick={() => set(path + ".to", value)}
+            >
+              {value ? "设为是" : "设为否"}
+            </button>
+          ))}
+        </div>
+      )}
       <BlockField
-        def={f}
+        def={
+          variable && key === "op"
+            ? {
+                ...f,
+                options: f.options?.filter(([op]) =>
+                  variableOps(variable).includes(op),
+                ),
+              }
+            : f
+        }
         name={key}
         names={names}
         value={block[key]}
@@ -1499,8 +1867,32 @@ function BlockSettings({
             ? speaking(voiceAt(def, path), () => questionWords(def, block))
             : undefined
         }
-        onChange={(v) => set(`${path}.${key}`, v)}
+        onChange={(v) => {
+          if (block.do === "variable" && (key === "op" || key === "name")) {
+            const next: Block = { ...block, [key]: v };
+            const chosen = def.zones?.[next.name]?.variable;
+            if (chosen && !variableOps(chosen).includes(next.op))
+              next.op = "set";
+            if (next.op === "reset" || next.op === "remove") delete next.to;
+            if (next.op !== "put" && next.op !== "remove") delete next.key;
+            if (
+              chosen?.scope === "table" ||
+              def.zones?.[next.name]?.see === "self"
+            )
+              delete next.who;
+            set(path, next);
+            return;
+          }
+          set(`${path}.${key}`, v);
+        }}
       />
+      {issues
+        .filter((p) => p.at.startsWith(base + "." + path + "." + key + "."))
+        .map((p, i) => (
+          <em className="mk-bad" key={i}>
+            {p.text}
+          </em>
+        ))}
     </Row>
   );
   return (

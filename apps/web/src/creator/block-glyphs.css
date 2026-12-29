@@ -1,0 +1,178 @@
+.mk-flow .mk-stack .mk-glyphs,
+.mk-flow .mk-stack .mk-glyphs > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  flex-wrap: wrap;
+  vertical-align: middle;
+}
+.mk-flow .mk-stack .mk-glyphs > span {
+  color: #fff4d8;
+  font-size: 12px;
+  font-weight: 600;
+  background: #091c1a66;
+  border: 1px solid #fff3;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.mk-flow .mk-stack .mk-glyphs img {
+  width: 21px;
+  height: 21px;
+  object-fit: contain;
+  border-radius: 3px;
+}
+.mk-flow .mk-stack .mk-glyphs img.stock-token {
+  width: 17px;
+  height: 17px;
+}
+.mk-flow .mk-stack .mk-fold-counts {
+  display: inline-block;
+  font-size: 12px;
+  line-height: 1.65;
+  margin-inline: 3px;
+  padding: 0 7px;
+  color: var(--flow-tone);
+  background: #0003;
+  border-radius: 4px;
+}
+.mk-flow .mk-stack .mk-gap:not(.last) {
+  position: relative;
+  isolation: isolate;
+}
+.mk-flow .mk-stack .mk-gap:not(.last)::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 12px;
+  border-left: 2px solid #e6dcb667;
+  pointer-events: none;
+}
+.mk-flow .mk-stack .mk-gap:not(.last) small {
+  display: none;
+}
+.mk-flow .mk-stack .mk-gap:not(.last):is(:hover, :focus-visible, .over) {
+  z-index: 2;
+  background: linear-gradient(
+    transparent calc(50% - 1px),
+    #f8cf84 calc(50% - 1px),
+    #f8cf84 calc(50% + 1px),
+    transparent calc(50% + 1px)
+  );
+}
+.mk-flow .mk-stack .mk-gap:not(.last):is(:hover, :focus-visible, .over) span {
+  position: relative;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #f8d590;
+  color: #2d291c;
+  line-height: 20px;
+  border-radius: 5px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.mk-flow .mk-stack .mk-gap:not(.last):is(:hover, :focus-visible, .over) small {
+  display: inline;
+}
+.mk-flow .mk-stack .mk-nest[data-arm="then"] {
+  --flow-line: #8bdbb498;
+}
+.mk-flow .mk-stack .mk-nest[data-arm="else"] {
+  --flow-line: #ffbc9698;
+  border-left-style: dashed;
+}
+.mk-flow .mk-stack .mk-arm-size {
+  font-weight: normal;
+  color: #f2e3c9;
+}
+.mk-flow .mk-stack .mk-nest:has(.mk-block.chosen) {
+  border-left-color: #fff1aa;
+}
+.mk-flow .mk-stack .mk-block[data-problem="true"] {
+  border-inline-start: 4px dashed #ffab95;
+}
+.mk-flow
+  .mk-stack
+  .mk-block[data-problem="true"]:not(.chosen)
+  > .mk-say
+  > :is(b, i) {
+  opacity: 0.74;
+}
+.mk-flow .mk-stack .mk-block-fields .mk-field-keys {
+  align-items: stretch;
+  flex-wrap: wrap;
+}
+.mk-flow .mk-stack .mk-field-keys[data-problem="true"] > button {
+  border-color: #ffab95;
+  border-bottom-style: dashed;
+}
+.mk-flow .mk-stack .mk-inline-edit {
+  display: inline-flex;
+  max-width: 100%;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.mk-flow .mk-stack .mk-block-fields :is(input, select) {
+  color: #fff8db;
+  background: #1d2c2b;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 13px;
+  width: auto;
+  border: 1px solid var(--flow-tone);
+  border-radius: 4px;
+  padding: 4px;
+}
+.mk-flow .mk-stack .mk-inline-edit input {
+  width: 15ch;
+  flex: 1 1 9ch;
+}
+.mk-flow .mk-stack .mk-inline-edit input[aria-invalid="true"] {
+  border-color: #ffab95;
+}
+.mk-flow .mk-stack .mk-block-fields :is(button, input, select):focus-visible {
+  outline: 2px solid #fff3ac;
+  outline-offset: 2px;
+}
+@media (pointer: coarse), (max-width: 680px) {
+  .mk-flow .mk-stack .mk-block-fields :is(button, input, select) {
+    min-height: 35px;
+    min-width: min(34px, 100%);
+  }
+  .mk-flow .mk-stack .mk-gap:not(.last) {
+    height: 25px;
+    justify-items: start;
+  }
+  .mk-flow .mk-stack .mk-gap:not(.last) span {
+    opacity: 1;
+    margin-inline-start: 24px;
+    padding: 1px 10px;
+    border: 1px dashed #ebdaab9c;
+    border-radius: 5px;
+  }
+  .mk-flow .mk-stack .mk-nest .mk-nest {
+    --flow-gutter: 6px;
+  }
+}
+@media (forced-colors: active) {
+  .mk-flow .mk-stack .mk-block[data-problem="true"] {
+    outline: 2px dashed LinkText;
+  }
+  .mk-flow .mk-stack .mk-block.chosen {
+    outline: 3px solid Highlight;
+  }
+  .mk-flow
+    .mk-stack
+    .mk-block[data-problem="true"]:not(.chosen)
+    > .mk-say
+    > :is(b, i) {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mk-flow .mk-stack .mk-block,
+  .mk-flow .mk-stack .mk-gap {
+    transition: none;
+    animation: none;
+  }
+}

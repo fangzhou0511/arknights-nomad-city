@@ -210,6 +210,7 @@ export default function GameRoom({
   training,
   trainingHint,
   bench = false,
+  campaign = false,
   phone = false,
   overview = false,
   onBack,
@@ -222,6 +223,7 @@ export default function GameRoom({
   trainingHint?: string;
   /** The card workshop's test table rather than a lesson. */
   bench?: boolean;
+  campaign?: boolean;
   phone?: boolean;
   overview?: boolean;
   onBack: () => void;
@@ -993,6 +995,7 @@ export default function GameRoom({
             aria-label={
               bench
                 ? "返回创作台"
+                : campaign ? "返回战役档案"
                 : training
                   ? "返回练习前页面"
                   : game && !overview
@@ -1006,6 +1009,7 @@ export default function GameRoom({
             <span>
               {bench
                 ? "创作台"
+                : campaign ? "战役档案"
                 : training
                   ? "返回"
                   : game && !overview
@@ -1014,8 +1018,7 @@ export default function GameRoom({
             </span>
           </button>
           <span className="eyebrow">
-            {offline
-              ? "LOCAL EXPEDITION"
+            {campaign ? "CAMPAIGN" : offline ? "LOCAL EXPEDITION"
               : room.isPublic
                 ? "PUBLIC EXPEDITION"
                 : "PRIVATE EXPEDITION"}
@@ -1033,7 +1036,7 @@ export default function GameRoom({
           )}
           {training && (
             <span className="practice-room-note">
-              {bench ? "试玩台" : "独立练习桌"}
+              {bench ? "试玩台" : campaign ? "本地战役" : "独立练习桌"}
             </span>
           )}
           {tableOpen && (
@@ -1062,6 +1065,7 @@ export default function GameRoom({
             <span className="table-request">本局已结束</span>
           )}
         </div>
+        {campaign && training}
         <div className="room-meta">
           {!training && (
             <span>
@@ -1266,7 +1270,7 @@ export default function GameRoom({
               } as React.CSSProperties
             }
           >
-            {training}
+            {!campaign && training}
             {!training && !offline && (
               <RoomChat
                 key={live.id}

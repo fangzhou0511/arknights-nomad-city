@@ -1,0 +1,41 @@
+.mk-experiment,
+.mk-experiment fieldset,
+.mk-ex-metrics {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.mk-experiment fieldset,
+.mk-ex-metrics {
+  padding: 10px;
+  border: 1px solid #8886;
+  border-radius: 6px;
+}
+.mk-ex-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.mk-ex-row label {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.mk-ex-row :is(input, select, button) {
+  min-height: 32px;
+  max-width: 100%;
+  min-width: 0;
+}
+.mk-ex-row input[type="number"] {
+  width: 8em;
+}
+.mk-ex-metrics p {
+  margin: 0;
+}
+.mk-experiment summary {
+  font-weight: 600;
+  cursor: pointer;
+}

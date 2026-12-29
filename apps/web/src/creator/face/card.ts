@@ -6,6 +6,7 @@ import type {
   RoleDef,
 } from "../../../../../packages/rules/src/mods/compile.ts";
 import type { CardPack } from "../../../../../packages/rules/src/mods/pack.ts";
+import { resolveDesign } from "../../../../../packages/rules/src/mods/design.ts";
 import { RESOURCE_NAMES } from "../../../../../packages/rules/src/data.ts";
 import { assetUrl } from "../../resource-media.ts";
 import { describe, plain } from "../words.ts";
@@ -35,6 +36,21 @@ export const addressOf = (
   images: Record<string, string>,
   key: string | undefined,
 ) => (!key ? undefined : key.startsWith("/") ? assetUrl(key) : images[key]);
+
+export function withLayout(
+  p: Painting,
+  images: Record<string, string>,
+  layout = p.style.layout,
+): Painting {
+  if (!layout) return p;
+  return {
+    ...p,
+    style: { ...p.style, layout },
+    frames: layout.layers.map((l) =>
+      l.field === "image" ? addressOf(images, l.image) : undefined,
+    ),
+  };
+}
 
 /** The author's own picture for the background; the built ones have names. */
 export type { FaceKind };
@@ -205,7 +221,32 @@ export function sidesOf(pack: CardPack, def: ModuleDef): Side[] {
   const add = (
     side: Omit<Side, "painting" | "kind">,
     painting: Painting,
-  ): void => void out.push({ ...side, kind: painting.kind, painting });
+  ): void => {
+    // Paint from a copy. Keep authored styles separate from inherited defaults.
+    const design = resolveDesign(pack.design, painting.style.design);
+    if (design) {
+      const backdrop = addressOf(pack.images, design.backdrop);
+      painting = {
+        ...painting,
+        style: {
+          ...painting.style,
+          design,
+          tint: painting.style.tint ?? design.accent,
+          ink: painting.style.ink ?? design.ink,
+        },
+        scene: painting.style.scene
+          ? painting.scene
+          : (backdrop ?? painting.scene),
+        logo: addressOf(pack.images, design.icon),
+        backdrop,
+      };
+    }
+    out.push({
+      ...side,
+      kind: painting.kind,
+      painting: withLayout(painting, pack.images),
+    });
+  };
 
   const e = def.expert;
   if (e) {
@@ -246,6 +287,9 @@ export function sidesOf(pack: CardPack, def: ModuleDef): Side[] {
               figure: common.style.figure,
               scene: common.style.scene,
               ...d.face,
+              layout:
+                (half === "a" ? d.face?.layoutA : d.face?.layoutB) ??
+                d.face?.layout,
               ...(story ? { print: { story } } : {}),
             },
             avatar:
@@ -373,6 +417,9 @@ export const needs = ({ painting: p }: Side) =>
   [
     p.art,
     p.scene,
+    p.logo,
+    p.backdrop,
     p.kind === "dilemma" ? p.avatar : undefined,
     ...(p.goods ?? []).map((v) => v.src),
+    ...(p.frames ?? []),
   ].filter((v): v is string => !!v);

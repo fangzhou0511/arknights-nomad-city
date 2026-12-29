@@ -1,0 +1,313 @@
+/* A block keeps its meaning at every depth. Nesting and the current branch use lines. */
+.mk-flow .mk-stack {
+  --flow-gutter: 13px;
+  --flow-pad: 8px;
+  --flow-line: #ecd79a54;
+  --flow-control: 29px;
+  background:
+    radial-gradient(circle at 1px 1px, #e7cf9733 1px, transparent 1.1px) 0 0 /
+      18px 18px,
+    linear-gradient(140deg, #213430, #192925);
+  min-width: 0;
+}
+.mk-flow[data-density="紧凑"] .mk-stack {
+  --flow-gutter: 7px;
+  --flow-pad: 4px;
+}
+.mk-flow[data-density="详细"] .mk-stack {
+  --flow-gutter: 16px;
+  --flow-pad: 11px;
+}
+.mk-flow .mk-stack .mk-starts {
+  --tint: #e38064;
+  --fill: #50352d;
+}
+.mk-effect.mk-flow .mk-starts > .mk-block-view {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.mk-flow .mk-stack .mk-starts .mk-block-view select {
+  background: #342722;
+  color: #fff1d6;
+  border: 1px solid #c7ab7466;
+  width: auto;
+  max-width: 100%;
+  border-radius: 3px;
+  padding: 3px 5px;
+  min-height: 27px;
+  font-size: 12px;
+}
+.mk-flow [data-category="timing"] {
+  --flow-tone: #fa997d;
+  --flow-ground: #4c322f;
+}
+.mk-flow [data-category="condition"] {
+  --flow-tone: #fac36b;
+  --flow-ground: #443923;
+}
+.mk-flow [data-category="resource"] {
+  --flow-tone: #7be0b6;
+  --flow-ground: #234738;
+}
+.mk-flow [data-category="choice"] {
+  --flow-tone: #b6c5ff;
+  --flow-ground: #2a3652;
+}
+.mk-flow [data-category="status"] {
+  --flow-tone: #d6b0fc;
+  --flow-ground: #40304f;
+}
+.mk-flow [data-category="map"] {
+  --flow-tone: #84d8e8;
+  --flow-ground: #203f48;
+}
+.mk-flow [data-category="loop"] {
+  --flow-tone: #ffac75;
+  --flow-ground: #4b3527;
+}
+.mk-flow [data-category="template"] {
+  --flow-tone: #ffdc78;
+  --flow-ground: #453c21;
+}
+.mk-flow [data-category="record"] {
+  --flow-tone: #c0cdd3;
+  --flow-ground: #334048;
+}
+.mk-flow [data-category="deck"] {
+  --flow-tone: #e8c4a1;
+  --flow-ground: #4a3831;
+}
+.mk-flow [data-category="action"] {
+  --flow-tone: #a0d8cd;
+  --flow-ground: #32413c;
+}
+.mk-flow .mk-stack .mk-block[data-category] {
+  color: #fffaed;
+  border-left: 4px solid var(--flow-tone);
+  background: var(--flow-ground);
+  border-radius: 5px;
+  box-shadow: 0 1px 2px #12181338;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.mk-flow .mk-stack .mk-block[data-linked="true"] {
+  box-shadow: inset 0 0 0 1px #eed595;
+}
+.mk-flow .mk-stack .mk-say .mk-shared {
+  color: #ffe09b;
+}
+.mk-flow .mk-stack .mk-block[data-category] > .mk-say i,
+.mk-flow .mk-stack .mk-option > .mk-say i {
+  color: var(--flow-tone);
+}
+.mk-flow .mk-stack .mk-block[data-category] > .mk-say {
+  padding: var(--flow-pad) calc(2 * var(--flow-control) + 6px) var(--flow-pad)
+    10px;
+  min-height: calc(var(--flow-control) + 4px);
+  overflow-wrap: anywhere;
+}
+.mk-flow .mk-stack .mk-block.pinned > .mk-say {
+  padding-right: calc(var(--flow-control) + 7px);
+}
+.mk-flow .mk-stack .mk-block-tools button {
+  width: var(--flow-control);
+  height: var(--flow-control);
+}
+.mk-flow .mk-stack .mk-say > :is(b, u, small, em) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mk-flow .mk-stack .mk-blocks > .mk-gap:not(.last) {
+  height: var(--flow-gap, 13px);
+}
+.mk-flow[data-density="紧凑"] .mk-stack {
+  --flow-gap: 9px;
+}
+.mk-flow[data-density="详细"] .mk-stack {
+  --flow-gap: 17px;
+}
+.mk-flow .mk-stack .mk-nest,
+.mk-flow .mk-stack .mk-options {
+  margin-left: var(--flow-gutter);
+  border-left: 1px solid var(--flow-line);
+  padding: 1px var(--flow-gutter) var(--flow-pad) var(--flow-gutter);
+  min-width: 0;
+}
+.mk-flow .mk-nest > span:not(.mk-doer) {
+  display: block;
+  position: relative;
+  padding-left: 3px;
+  font-weight: bold;
+  color: #f6e3b8;
+}
+.mk-flow .mk-nest > span:not(.mk-doer)::before,
+.mk-flow :is(.mk-nest, .mk-option) > .mk-blocks > .mk-block::before {
+  content: "";
+  position: absolute;
+  top: 11px;
+  right: 100%;
+  width: var(--flow-gutter);
+  border-top: 1px solid var(--flow-line);
+  pointer-events: none;
+}
+.mk-flow :is(.mk-nest, .mk-option) > .mk-blocks > .mk-block::before {
+  top: 16px;
+  margin-right: 4px;
+}
+.mk-flow .mk-stack .mk-option {
+  border-color: var(--flow-tone);
+}
+.mk-flow .mk-option > .mk-blocks {
+  margin-left: var(--flow-gutter);
+  padding-right: var(--flow-gutter);
+}
+.mk-flow .mk-flow-children {
+  display: contents;
+}
+.mk-flow .mk-branches {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.mk-flow .mk-branches > .mk-how {
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+.mk-flow .mk-branches > .mk-how button {
+  white-space: normal;
+  max-width: 100%;
+}
+.mk-flow[data-across="true"] .mk-block[data-category] {
+  container-type: inline-size;
+  container-name: flowblock;
+}
+@container flowblock (min-width: 485px) {
+  .mk-flow[data-across="true"] .mk-branches {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.mk-flow .mk-stack .mk-block-fields {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding: 0 9px var(--flow-pad);
+}
+.mk-flow .mk-stack .mk-field-keys {
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+  gap: 2px;
+}
+.mk-flow .mk-stack .mk-field-keys > button:only-child {
+  min-width: 0;
+}
+.mk-flow .mk-stack .mk-field-keys > button:nth-child(2) {
+  min-width: 0;
+}
+.mk-flow .mk-stack .mk-field-keys > button:disabled {
+  opacity: 0.55;
+}
+.mk-flow .mk-stack .mk-block-fields button {
+  padding: 3px 8px;
+  max-width: 100%;
+  font-size: 12px;
+  border-radius: 4px;
+  border: 1px solid #faeaca48;
+  background: #101d1c52;
+  color: #f2e6cd;
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.mk-flow .mk-stack .mk-block-fields button:is(:hover, :focus-visible) {
+  border-color: var(--flow-tone);
+  background: #192822;
+}
+.mk-flow .mk-stack .mk-block-fields strong {
+  margin-left: 6px;
+  color: var(--flow-tone);
+}
+.mk-flow .mk-stack .mk-block .mk-edit-error {
+  color: #ffe1d8;
+  background: #6b3027;
+  border: 1px solid #efa08b;
+}
+.mk-flow .mk-stack .mk-more {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  max-width: calc(100% - 20px);
+}
+.mk-flow .mk-fold-words {
+  color: #fff3d6;
+  margin-left: 5px;
+}
+.mk-flow .mk-link-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  margin: 10px 12px 0;
+}
+.mk-flow .mk-link-strip span {
+  color: #245249;
+  background: #dce8dc;
+  padding: 3px 7px;
+  border-radius: 3px;
+  overflow-wrap: anywhere;
+}
+.mk-flow .mk-link-strip button {
+  font-size: 12px;
+  padding: 3px 6px;
+  color: #7a301f;
+  border-color: #aa765b77;
+}
+.mk-flow .mk-side .mk-peer {
+  margin: 7px 12px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mk-soft);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.mk-flow .mk-side .mk-peer select {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  font-size: 12px;
+}
+.mk-flow .mk-settings .mk-field:has(.mk-bad) {
+  border-left: 3px solid var(--mk-red);
+  padding-left: 7px;
+}
+.mk-flow .mk-settings .mk-field:focus-within {
+  outline: 2px solid #b08b46;
+  outline-offset: 4px;
+  border-radius: 3px;
+}
+.mk-flow .mk-side .mk-field {
+  scroll-margin-block: 58px 12px;
+}
+@media (pointer: coarse), (max-width: 740px) {
+  .mk-flow .mk-stack {
+    --flow-control: 36px;
+  }
+  .mk-flow .mk-stack .mk-block-fields button,
+  .mk-flow .mk-stack .mk-starts :is(select, button),
+  .mk-flow .mk-stack .mk-more {
+    min-height: 35px;
+  }
+  .mk-flow .mk-stack .mk-blocks > .mk-gap:not(.last) {
+    height: 17px;
+  }
+  .mk-flow .mk-stack :is(.mk-nest, .mk-options) {
+    --flow-gutter: 6px;
+  }
+  .mk-flow .mk-nest .mk-nest .mk-nest {
+    --flow-gutter: 3px;
+  }
+}

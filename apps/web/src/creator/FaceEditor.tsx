@@ -1,4 +1,5 @@
 /** Dressing a card: its template, illustration, colours and printed words. */
+import { studioPulse } from "./StudioFeedback.tsx";
 import {
   useEffect,
   useMemo,
@@ -14,6 +15,7 @@ import type {
 } from "../../../../packages/rules/src/mods/compile.ts";
 import { originals } from "../../../../packages/rules/src/mods/originals.ts";
 import { ask } from "../components/Ask.tsx";
+import { LayoutButton } from "./face/LayoutEditor.tsx";
 import { Modal } from "../components/Modal.tsx";
 import { assetUrl } from "../resource-media.ts";
 import { addressOf, needs, sideOf, sidesOf, type Side } from "./face/card.ts";
@@ -512,6 +514,7 @@ export function FaceWindow({
   const go = (n: number) => {
     setLook(undefined);
     const next = sides[(index + n + sides.length) % sides.length];
+    if (side !== next) studioPulse("flip");
     setOpen({ path: next.path, half: next.half });
   };
   const own =
@@ -619,13 +622,15 @@ export function FaceWindow({
                 side={side}
                 onLook={setLook}
                 onFit={
-                  side.kind === "dilemma" || side.kind === "pattern"
+                  side.painting.style.layout ||
+                  side.kind === "dilemma" ||
+                  side.kind === "pattern"
                     ? undefined
                     : (fit) => set(`${side.path}.face.fit`, plainFit(fit))
                 }
                 apart={apart}
                 onPlace={
-                  side.half
+                  !side.painting.style.layout && side.half
                     ? (place) =>
                         set(
                           `${side.path}.face.place.${side.half!.toUpperCase()}`,
@@ -649,6 +654,7 @@ export function FaceWindow({
               <>
                 <button
                   type="button"
+                  data-sound="none"
                   aria-label="上一张牌面"
                   onClick={() => go(-1)}
                 >
@@ -667,6 +673,7 @@ export function FaceWindow({
                 </select>
                 <button
                   type="button"
+                  data-sound="none"
                   aria-label="下一张牌面"
                   onClick={() => go(1)}
                 >
@@ -861,6 +868,7 @@ function Controls({
   const options = side.painting.kind === "event" ? side.painting.options : [];
   return (
     <div className="mk-form">
+      <LayoutButton side={side} />
       {kind !== "dilemma" ? (
         <Row label="名字" path={`${path}.name`}>
           <Text
