@@ -496,6 +496,67 @@ async function putSnapshot(t, snap, mutateFn, mutateArg) {
   await t.page.waitForTimeout(600);
 }
 
+// WebView 101 曾只显示探索事件标题，分页区高度为零。模拟触屏选择并检查存档中的资源。
+async function checkEvent({ t, stage, snaps }) {
+  let actor;
+  await putSnapshot(t, snaps.actions, (room) => {
+    const g = getGame(room);
+    const me = g.players[g.active];
+    actor = me.id;
+    me.wallet.rock = 0;
+    g.decision = {
+      id: "fx-event",
+      kind: "event",
+      playerId: me.id,
+      title: "外露矿床 · 选择事件结果",
+      options: ["rock", "ore"].map((resource, i) => ({
+        id: String(i),
+        label: i ? "获得 3 源石" : "获得 4 源岩",
+        image: "/assets/cards-154/2.webp",
+        steps: [
+          {
+            kind: "gain",
+            actor: me.id,
+            data: { reward: { [resource]: 4 - i } },
+          },
+        ],
+      })),
+    };
+    return room;
+  });
+  const page = t.page;
+  const ready = await waitFor(page, () => {
+    const modal = document.querySelector("dialog.event-card-window[open]");
+    return (
+      modal?.querySelector(".phone-pages")?.clientHeight > 0 &&
+      modal.querySelectorAll(".event-option").length === 2
+    );
+  });
+  check(stage, "探索事件显示两个选项，分页区高度正常", ready);
+  if (!ready) return;
+  await tapVisible(page, ".event-option");
+  const selected = await page.evaluate(
+    () =>
+      document.querySelector(".event-option")?.getAttribute("aria-pressed") ===
+      "true",
+  );
+  check(stage, "探索事件触屏选中第一项", selected);
+  await tapVisible(page, ".event-choice-panel .primary-button");
+  const closed = await waitFor(
+    page,
+    () => !document.querySelector("dialog.event-card-window[open]"),
+  );
+  const saved = getGame(
+    JSON.parse((await readSnapshot(page, snaps.actions.id)).raw),
+  );
+  const player = saved.players.find((p) => p.id === actor);
+  check(
+    stage,
+    "探索事件确认后关闭并获得 4 源岩",
+    closed && !saved.decision && player?.wallet.rock === 4,
+  );
+}
+
 async function putBuildFixture(t, snap, kind) {
   await putSnapshot(t, snap, makeBuildFixture, kind);
   // 若偶发未立即挂载决策（如前一次弹窗关闭残留），再等待/重访一次确保干净加载
@@ -774,6 +835,7 @@ try {
           outDir,
           shots: process.env.ONLY === "layers",
         };
+        await checkEvent(kit);
         await checkPicture(kit);
         await checkSheets(kit);
         await checkMapButtons(kit);

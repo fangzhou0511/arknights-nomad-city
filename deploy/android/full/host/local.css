@@ -86,3 +86,14 @@ html:root {
   background: #862e21;
   color: white;
 }
+
+/* WebView 101 会把按内容定高的探索事件分页区压缩到零。 */
+:root dialog.modal.event-card-window[open] {
+  height: calc(100vh - 24px);
+  max-height: calc(100vh - 16px);
+}
+:root dialog.event-card-window .phone-pages {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
