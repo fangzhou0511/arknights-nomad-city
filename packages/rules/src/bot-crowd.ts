@@ -1,5 +1,6 @@
 import { regionCounts } from "./bot-choices.ts";
-import { regionStandings, type RegionPosition } from "./engine.ts";
+import { teamRegionDelta } from "./bot-teams.ts";
+import { regionStandings } from "./engine.ts";
 import type { PlayerView } from "./types.ts";
 
 /**
@@ -99,11 +100,6 @@ export function removalNeed(view: PlayerView) {
   return crowd / 2 ** Math.min(2, roles + companies);
 }
 
-function regionAward(position: RegionPosition, region: string) {
-  const result = regionStandings(position).find((r) => r.region === region);
-  return new Map(result?.winner ? [[result.winner, result.points]] : []);
-}
-
 /**
  * Region points that taking the piece in a slot off the map (and, when
  * replacing, putting this seat's own there) moves: what this seat gains,
@@ -115,6 +111,7 @@ export function removalSwing(
   site: string | undefined,
   slot: number,
   replace: boolean,
+  tactical = true,
 ) {
   if (!site) return 0;
   const owner = view.sites[site]?.slots[slot];
@@ -122,10 +119,46 @@ export function removalSwing(
     (s) => s.id === site,
   )?.region;
   const key = `${site}:${slot}`;
-  if (!region || (!owner && !view.oripathy?.security.includes(key))) return 0;
-  const before = regionAward(view, region);
-  const after: RegionPosition = {
+  if (
+    !region ||
+    (!owner && !view.oripathy?.security.includes(key) && !view.pieces?.[key])
+  )
+    return 0;
+  const before = regionStandings(view).find((r) => r.region === region);
+  const after = afterRemoval(view, site, slot, replace);
+  const next = regionStandings(after).find((r) => r.region === region);
+  if (!before || !next) return 0;
+  if (tactical && view.script) {
+    const gain = teamRegionDelta(view, before, next);
+    if (gain !== undefined) return gain;
+  }
+  const delta = (id: string) =>
+    (next.winner === id || (tactical && next.shared?.includes(id))
+      ? next.points
+      : 0) -
+    (before.winner === id || (tactical && before.shared?.includes(id))
+      ? before.points
+      : 0);
+  const rivals = view.players.filter((p) => p.id !== view.me);
+  const theirs = rivals.reduce((n, p) => n + delta(p.id), 0);
+  return delta(view.me) - theirs / Math.max(1, rivals.length);
+}
+
+/** Continue a public estimate on the updated map without touching live slots. */
+export function afterRemoval(
+  view: PlayerView,
+  site: string,
+  slot: number,
+  replace = false,
+): PlayerView {
+  const key = `${site}:${slot}`;
+  const owner = view.sites[site].slots[slot];
+  const pieces = view.pieces?.[key] ? { ...view.pieces } : view.pieces;
+  if (pieces?.[key]) delete pieces[key];
+  return {
     ...view,
+    pieces,
+    regionStandings: undefined,
     sites: {
       ...view.sites,
       [site]: {
@@ -151,12 +184,4 @@ export function removalSwing(
         }
       : view.oripathy,
   };
-  const next = regionAward(after, region);
-  const rivals = view.players.filter((p) => p.id !== view.me);
-  const mine = (next.get(view.me) ?? 0) - (before.get(view.me) ?? 0);
-  const theirs = rivals.reduce(
-    (n, p) => n + (before.get(p.id) ?? 0) - (next.get(p.id) ?? 0),
-    0,
-  );
-  return mine + theirs / Math.max(1, rivals.length);
 }

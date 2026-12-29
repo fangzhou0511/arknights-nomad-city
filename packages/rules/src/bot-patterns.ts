@@ -1,4 +1,5 @@
 import { FACILITY_BY_ID, PATTERN_BY_ID } from "./data.ts";
+import { permitsInfluenceSite } from "./engine.ts";
 import type { Built, PlayerView } from "./types.ts";
 
 /**
@@ -37,17 +38,26 @@ function bestFit(g: Grid, shape: [number, number, string][]) {
       for (let i = 0; i < rotation; i++) [r, c] = [c, -r];
       return [r, c, color] as const;
     });
-    for (let row = -3; row <= 6; row++)
-      for (let col = -3; col <= 5; col++) {
+    // A rotation fits only where its entire bounding box is on the
+    // 4 x 3 panel. Intersect with the original translation range.
+    let top = -3,
+      bottom = 6,
+      left = -3,
+      right = 5;
+    for (const [r, c] of cells) {
+      top = Math.max(top, Math.ceil(-r));
+      bottom = Math.min(bottom, 3 - r);
+      left = Math.max(left, Math.ceil(-c));
+      right = Math.min(right, 2 - c);
+    }
+    for (let row = top; row <= bottom; row++)
+      for (let col = left; col <= right; col++) {
         let filled = 0;
         let possible = true;
         for (const [r, c, color] of cells) {
           const rr = r + row;
           const cc = c + col;
-          if (rr < 0 || rr > 3 || cc < 0 || cc > 2) {
-            possible = false;
-            break;
-          }
+
           const at = g.get(`${rr},${cc}`);
           if (!at) continue;
           if (
@@ -381,23 +391,11 @@ export function placementRoom(
       : 0;
   const markers = me.availableMarkers + gang;
   if (markers <= 0) return 0;
-  const lock = view.oripathy?.lock?.region;
   const security = view.oripathy?.security ?? [];
   let free = 0;
   for (const [siteId, site] of Object.entries(view.sites)) {
     if (sites && !sites.includes(siteId)) continue;
-    const at = [...view.board.nodes, ...view.board.roads].find(
-      (n) => n.id === siteId,
-    );
-    if (lock && at?.region === lock) continue;
-    const node = view.board.nodes.find((n) => n.id === siteId);
-    if (
-      site.publicRoad ||
-      (node &&
-        (!site.resource ||
-          view.players.some((p) => p.id !== view.me && p.city === siteId)))
-    )
-      continue;
+    if (!permitsInfluenceSite(view, view.me, siteId)) continue;
     site.slots.forEach((owner, i) => {
       const occupied = owner !== null || security.includes(`${siteId}:${i}`);
       if (replace ? occupied && owner !== view.me : !occupied) free++;

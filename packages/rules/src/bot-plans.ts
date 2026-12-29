@@ -6,8 +6,10 @@ import {
   redZoneOpensAt,
 } from "./data.ts";
 import { regionCounts } from "./bot-choices.ts";
-import { regionStandings } from "./engine.ts";
-import { pace, roundsLeft } from "./bot-pace.ts";
+import { teamRegionDelta } from "./bot-teams.ts";
+import { permitsInfluenceSite, regionStandings } from "./engine.ts";
+import { rulesFor } from "./scenario.ts";
+import { pace, roundsLeft, shortDuel } from "./bot-pace.ts";
 import { outlook } from "./bot-map.ts";
 import type { BotPersona, PersonaCurves } from "./bot-personas.ts";
 import type { LegalAction, PlayerView } from "./types.ts";
@@ -124,13 +126,18 @@ function neighbours(view: PlayerView, node: string) {
     .flatMap((r) => r.nodes)
     .filter((n) => n !== node);
 }
-/** 1 on a revealed vein, the hidden-vein odds on an unexplored red site. */
-const veinChance = (view: PlayerView, node: string) =>
-  isPrime(view, node)
-    ? 1
-    : red(view, node) && !view.sites[node]?.resource
-      ? outlook(view, "red").primeChance
-      : 0;
+/** Scenarios may put veins outside the red tier. */
+function veinChance(view: PlayerView, node: string) {
+  if (view.sites[node]?.resource) return Number(isPrime(view, node));
+  const tier = view.board.nodes.find((n) => n.id === node)?.tier;
+  return tier && (tier === "red" || view.script)
+    ? outlook(view, tier).primeChance
+    : 0;
+}
+const otherVeins = (view: PlayerView) =>
+  view.script
+    ? ["yellow", "green"].filter((tier) => outlook(view, tier).primeChance > 0)
+    : [];
 const cityAt = (view: PlayerView, node: string) =>
   view.players.some((p) => p.city === node);
 
@@ -229,20 +236,24 @@ export function reviewPlanState(
   if (state.plan === "prime") {
     const me = view.players.find((p) => p.id === view.me)!;
     // Veins still worth racing for: revealed ones without another city on
-    // them, or hidden ones under unexplored red sites.
+    // them, or hidden ones in tiers with possible veins.
     const takenByOthers = (node: string) =>
       view.players.some((p) => p.id !== view.me && p.city === node);
+    const tiers = ["red", ...otherVeins(view)];
     const veinsLeft =
       view.board.nodes.some(
         (n) => isPrime(view, n.id) && !takenByOthers(n.id),
       ) ||
-      (outlook(view, "red").primeChance > 0 &&
-        view.board.nodes.some(
-          (n) =>
-            n.tier === "red" &&
-            !view.sites[n.id]?.resource &&
-            !takenByOthers(n.id),
-        ));
+      tiers.some(
+        (tier) =>
+          outlook(view, tier).primeChance > 0 &&
+          view.board.nodes.some(
+            (n) =>
+              n.tier === tier &&
+              !view.sites[n.id]?.resource &&
+              !takenByOthers(n.id),
+          ),
+      );
     if (!veinsLeft && !isPrime(view, me.city)) {
       next = { ...next, plan: "perimeter", abandoned: true };
       return { state: next, remark: "矿脉都被占了，转去外围打区控" };
@@ -265,7 +276,7 @@ export function reviewPlanState(
       Object.entries(view.sites).some(
         ([site, s]) => isPrime(view, site) && s.slots.includes(view.me),
       );
-    if (view.round >= opened + 2 && !foothold) {
+    if (view.round >= opened + 2 && !foothold && !otherVeins(view).length) {
       next = { ...next, plan: "perimeter", abandoned: true };
       return { state: next, remark: "矿脉抢不过了，转去外围打区控" };
     }
@@ -325,6 +336,7 @@ export function planBonus(
   view: PlayerView,
   action: LegalAction,
   kind: string,
+  tactical = true,
 ): number {
   if (!state) return 0;
   // On a vein, roles that harvest again turn it into points every round.
@@ -369,15 +381,15 @@ export function planBonus(
           (blockSpots(view).has(site) && !isPrime(view, me.city) ? 12 : 0)
         );
       }
-      // Exploring red sites pays while veins may still be hidden there.
+      // Exploring sites pays while veins may still be hidden there.
       if (kind === "explore")
-        return red(view, site) ? 2 + 10 * veinChance(view, site) : 0;
+        return (red(view, site) ? 2 : 0) + 10 * veinChance(view, site);
       if (["place", "shift-to", "o:normal-place"].includes(kind))
         return (isPrime(view, site) ? 8 : 0) + (red(view, site) ? 2 : 0);
       return 0;
     case "perimeter": {
       if (["place", "shift-to", "o:normal-place"].includes(kind)) {
-        const gain = regionGain(view, regionOf(view, site), 1);
+        const gain = regionGain(view, regionOf(view, site), 1, tactical);
         // Short of markers: only a piece that wins a region is worth it.
         if (state.tight) return gain >= 3 ? 6 : -3;
         return Math.min(6, 1.5 * gain) - (node?.tier === "red" ? 2 : 0);
@@ -386,14 +398,17 @@ export function planBonus(
       if (["city", "starting-city", "initial-node"].includes(kind))
         return node?.tier === "red"
           ? -4
-          : Math.min(6, 1.5 * regionGain(view, regionOf(view, site), 2));
+          : Math.min(
+              6,
+              1.5 * regionGain(view, regionOf(view, site), 2, tactical),
+            );
       return 0;
     }
     case "squatter":
       if (["place", "shift-to", "o:normal-place"].includes(kind))
         return (
           (state.vacated[site] !== undefined ? 7 : 0) +
-          Math.min(4, regionGain(view, regionOf(view, site), 1))
+          Math.min(4, regionGain(view, regionOf(view, site), 1, tactical))
         );
       return 0;
   }
@@ -417,12 +432,14 @@ export function planBudget(
  * End-of-game region points this seat gains by adding `extra` influence to a
  * region: the region's value (4 in the core regions E and F, 3 elsewhere) if
  * that turns a deficit or tie into a lead, and 40% of it for padding a lead
- * of one that a single enemy piece would erase. Ties score nothing.
+ * of one that a single enemy piece would erase. On a team table, count
+ * the points of the actual representatives, including shared awards.
  */
 export function regionGain(
   view: PlayerView,
   region: string | undefined,
   extra: number,
+  tactical = true,
 ) {
   if (!region) return 0;
   const before = regionStandings(view).find((r) => r.region === region)!;
@@ -430,9 +447,28 @@ export function regionGain(
     { region, playerId: view.me, count: extra },
   ]).find((r) => r.region === region)!;
   if (!before || !after) return 0;
+  if (tactical && view.script) {
+    const gain = teamRegionDelta(view, before, after);
+    if (gain !== undefined) return gain;
+  }
   const gain =
-    (after.winner === view.me ? after.points : 0) -
-    (before.winner === view.me ? before.points : 0);
+    (after.winner === view.me || (tactical && after.shared?.includes(view.me))
+      ? after.points
+      : 0) -
+    (before.winner === view.me || (tactical && before.shared?.includes(view.me))
+      ? before.points
+      : 0);
+  // A tie can deny a whole region even when we earn nothing ourselves.
+  // Use the map's real tie rule and count the opponent's loss once.
+  if (
+    tactical &&
+    before.winner &&
+    before.winner !== view.me &&
+    shortDuel(view) &&
+    after.winner !== before.winner &&
+    !after.shared?.includes(before.winner)
+  )
+    return gain + before.points;
   if (gain > 0) return gain;
   const { counts } = regionCounts(view, region);
   const mine = counts.get(view.me) ?? 0;
@@ -443,6 +479,78 @@ export function regionGain(
   const lead = mine - strongest;
   if (before.winner === view.me && lead === 1 && extra > 0)
     return before.points * 0.4;
+  return 0;
+}
+
+/** Incremental safety of an actual placement, relative to regionGain.
+ * Roads constrain city moves, never ordinary deployments. A closed region
+ * can still be attacked by removal or replacement, so keep the bonus bounded. */
+export function placementSafety(
+  view: PlayerView,
+  region: string | undefined,
+  target: string,
+) {
+  if (
+    !region ||
+    view.players[view.active]?.id !== view.me ||
+    view.decision?.kind !== "place" ||
+    view.phase !== "actions" ||
+    !shortDuel(view) ||
+    pace(view) < 3 ||
+    roundsLeft(view) < 2 ||
+    (view.rules?.ties ?? "none") !== "none"
+  )
+    return 0;
+  const row = view.regionStandings?.find((r) => r.region === region);
+  const rival = view.players.find((p) => p.id !== view.me)!;
+  // A neutral region already earns its full capture value in siteValue.
+  if (!row?.points || !row.sites.includes(target) || !rival.availableMarkers)
+    return 0;
+  const lead =
+    row.players.find((p) => p.playerId === view.me)!.total -
+    row.players.find((p) => p.playerId === rival.id)!.total;
+  if (lead < -1 || lead > 1) return 0;
+  const rules = rulesFor(view.rules, view.players.length);
+  const turns = rules.laps - view.lap + Number(view.first !== rival.seat);
+  if (turns <= 0) return 0;
+  let open = 0;
+  for (const site of row.sites)
+    if (permitsInfluenceSite(view, rival.id, site))
+      open += view.sites[site].slots.filter((o) => o === null).length;
+  if (!open) return 0;
+  const remaining = open - Number(permitsInfluenceSite(view, rival.id, target));
+  // An adjacent city can contest even without an empty slot. This is
+  // a public risk estimate, not a prediction of the rival's skill choices.
+  const city = rival.city;
+  const adjacent =
+    city &&
+    !row.sites.includes(city) &&
+    rival.wallet.ore >= rules.cityCost &&
+    view.board.roads.some(
+      (road) =>
+        road.nodes.includes(city) &&
+        road.nodes.some(
+          (id) =>
+            row.sites.includes(id) &&
+            !view.players.some((p) => p.city === id) &&
+            view.board.nodes.some(
+              (n) =>
+                n.id === id &&
+                (n.tier !== "red" || view.round >= rules.redZone),
+            ),
+        ),
+    );
+  const risk = adjacent ? 0.5 : 1;
+  const replies = Math.min(remaining, turns, rival.availableMarkers);
+  if (!remaining) return row.points * 0.45 * risk;
+  // Keep full credit for denying points. Pad a contested lead only
+  // when a second ordinary placement cannot erase it this turn.
+  if (
+    lead === 1 &&
+    replies === 1 &&
+    row.players.some((p) => p.playerId === rival.id && p.total > 0)
+  )
+    return row.points * 0.35 * risk;
   return 0;
 }
 

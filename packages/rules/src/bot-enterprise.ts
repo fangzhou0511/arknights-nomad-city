@@ -1,18 +1,17 @@
 import { ENTERPRISE_TEXT } from "./data.ts";
+import { companyLimit, fanRoleLasting } from "./fan/index.ts";
 import { DEFAULT_WEIGHTS } from "./bot-weights.ts";
 import { rhineGain, labWorthAt } from "./bot-choices.ts";
 import { pace, roundsLeft } from "./bot-pace.ts";
 import { buildNeeds, valuableOffers } from "./bot-traits.ts";
+import type { BotDifficulty } from "./bot-personas.ts";
 import type { PlayerView, Resource } from "./types.ts";
 
 /**
- * What enterprise effects are worth to the company seat, level by level, in
- * the bot's own score units (one point is worth res_score). The standard
- * heuristic scores every effect of a company alike, so it always fires the
- * first listed one (富森银行 at level 5 still takes the 8 金券 of level 1);
- * the company seat reads the effect it actually gets, what a level-up
- * reward pays, and which level unlocks a better effect, so it pushes one
- * company high early and fires its top effect afterwards.
+ * What enterprise effects are worth, level by level, in the bot's own
+ * score units (one point is worth res_score). Normal and hard seats share
+ * the effect and reward estimates. The company persona also uses them
+ * to draft companies and plan which side of a role to play.
  *
  * Companies not listed here (a home-made one, say) fall back to the
  * resources and points their card text names.
@@ -132,6 +131,7 @@ export function effectWorth(
   company: string,
   level: number,
   value: Values,
+  canFireAgain = true,
 ): number {
   const rivals = view.players.length - 1;
   const point = value.score;
@@ -201,7 +201,10 @@ export function effectWorth(
         // Worth it on the way to the 25 金券 that buy three points.
         const cash = me(view).wallet.cash;
         const unlocks =
-          (me(view).enterprise.mama ?? 0) >= 4 && cash < 25 && cash + 20 >= 25;
+          canFireAgain &&
+          (me(view).enterprise.mama ?? 0) >= 4 &&
+          cash < 25 &&
+          cash + 20 >= 25;
         worth = Math.max(0, 20 * value.cash - point + (unlocks ? point : 0));
         break;
       }
@@ -312,6 +315,29 @@ export function upgradeWorth(
   );
   const better = (after - before) * 0.5 + Math.max(0, after - overall) * 0.5;
   return reward + better * triggersLeft(view);
+}
+
+/** A build rollout has already received the immediate level rewards.
+ * Value only the stronger triggers available in later rounds. Several
+ * unlocked companies compete for the same future activation. */
+export function remainingTriggers(
+  view: PlayerView,
+  after: Record<string, number>,
+) {
+  const later = roundsLeft(view) - 1;
+  if (later <= 0) return 0;
+  const before = me(view).enterprise;
+  const value = defaultValues();
+  let best = 0;
+  for (const company of view.activeEnterprises) {
+    const from = before[company] ?? 0;
+    const to = after[company] ?? 0;
+    if (to <= from) continue;
+    const gain =
+      bestAt(view, company, to, value) - bestAt(view, company, from, value);
+    if (Number.isFinite(gain)) best = Math.max(best, gain);
+  }
+  return Math.min(2, (best * later) / (2 * value.score));
 }
 
 /** Every unlocked effect of one company at once (凯尔希's tactic). */
@@ -510,6 +536,151 @@ export function enterpriseScore(
     }
   }
   return undefined;
+}
+
+// Unlike a future unlock, an effect that must be paid for right now
+// cannot earn partial credit when the payment is impossible.
+const TRIGGER_COST: Record<string, ["rock" | "ore" | "iron" | "cash", number]> =
+  {
+    "heide:2": ["rock", 2],
+    "heide:4": ["rock", 6],
+    "raythean:3": ["ore", 2],
+    "mama:4": ["cash", 25],
+    "rim:2": ["cash", 4],
+    "maylander:3": ["iron", 4],
+  };
+
+function fireNow(
+  view: PlayerView,
+  company: string,
+  level: number,
+  value: Values,
+) {
+  const player = me(view);
+  const cost = TRIGGER_COST[company + ":" + level];
+  if (cost) {
+    const [resource, n] = cost;
+    const shortage = n - player.wallet[resource];
+    if (shortage > 0) {
+      if (resource === "cash") return -100;
+      const payer = player.persistent.find(
+        (p) => p.roleId === "passenger" || fanRoleLasting(p.roleId)?.paysBasics,
+      );
+      if (
+        !payer ||
+        shortage >
+          Math.min(payer.markers, fanRoleLasting(payer.roleId)?.paysBasics ?? 2)
+      )
+        return -100;
+      // The ordinary valuation discounts an unaffordable effect. Account
+      // for substitutes before applying it, without changing the table.
+      const paid = { ...player, wallet: { ...player.wallet, [resource]: n } };
+      view = {
+        ...view,
+        players: view.players.map((p) => (p === player ? paid : p)),
+      };
+    }
+  }
+  if (company === "rhodes") {
+    if (
+      level === 1 &&
+      !view.activeEnterprises.some(
+        (c) =>
+          c !== company &&
+          c in player.enterprise &&
+          player.enterprise[c] < companyLimit(c, view.round),
+      )
+    )
+      return -100;
+    if (level === (view.oripathy ? 3 : 4) && !player.discard.length)
+      return -100;
+  }
+  // Keep the setup value during the last action phase, where another
+  // trigger is possible. After that there is no new turn to spend it.
+  const canFireAgain =
+    roundsLeft(view) > 1 ||
+    (view.phase !== "harvest" && view.phase !== "cleanup");
+  return effectWorth(view, company, level, value, canFireAgain);
+}
+
+/** Use the actual action's unlocked level, including borrowed effects.
+ * Unknown companies retain their own fallback and card-pack handling. */
+export function developmentScore(
+  view: PlayerView,
+  kind: string,
+  id: string,
+  label: string,
+  value: Values,
+  difficulty?: BotDifficulty,
+) {
+  if (
+    ![
+      "trigger",
+      "o:low-trigger",
+      "o:borrow-company",
+      "upgrade",
+      "o:distinct-upgrade",
+      "upgrade-trigger",
+      "trigger-all-company",
+    ].includes(kind)
+  )
+    return;
+  const parts = id.split(":");
+  const [company, level] =
+    kind === "o:borrow-company" ? parts.slice(-2) : parts;
+  if (
+    !Object.hasOwn(PICK_EDGE[view.oripathy ? "oripathy" : "expansion"], company)
+  )
+    return;
+  if (
+    kind === "trigger" ||
+    kind === "o:low-trigger" ||
+    kind === "o:borrow-company"
+  )
+    return level ? fireNow(view, company, Number(level), value) : undefined;
+  if (kind === "trigger-all-company")
+    return allEffectsWorth(view, company, value);
+  const player = me(view);
+  const from = player.enterprise[company] ?? 0;
+  // An all-player upgrade may legally offer a company already capped
+  // for this seat, and a double upgrade can stop after just one level.
+  const shown = /(\d+) → (\d+)/.exec(label);
+  const to = shown
+    ? Number(shown[2])
+    : Math.min(companyLimit(company, view.round), from + 1);
+  if (to <= from && kind !== "upgrade-trigger") return -100;
+  let upgrade = to > from ? upgradeWorth(view, company, value, to - from) : 0;
+  // Emma's 7A is recorded before its free upgrade. Only newly capped
+  // ordinary companies add to her final score, even on a double upgrade.
+  if (
+    difficulty === "hard" &&
+    from < 5 &&
+    to === 5 &&
+    player.oripathy?.entrepreneur === "fan-emma" &&
+    company !== player.exclusiveCompany &&
+    player.oripathy.dilemmas.some((d) => d.round === 7 && d.side === "A")
+  )
+    upgrade += 2 * value.score;
+  if (kind !== "upgrade-trigger") return upgrade;
+  // The same company immediately fires after upgrading. Rhine in
+  // particular uses the new level to pay the chosen department.
+  const raised = {
+    ...player,
+    enterprise: { ...player.enterprise, [company]: to },
+  };
+  const next = {
+    ...view,
+    players: view.players.map((p) => (p === player ? raised : p)),
+  };
+  return (
+    upgrade +
+    Math.max(
+      0,
+      ...triggerLevels(view, company)
+        .filter((l) => l <= to)
+        .map((l) => fireNow(next, company, l, value)),
+    )
+  );
 }
 
 /** Resource worth at the default weights, for persona bonuses. */

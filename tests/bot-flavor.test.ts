@@ -83,6 +83,11 @@ describe("人机个性", () => {
     ];
     const always = () => 0;
     expect(humanSlip(close, "normal", always)!.action.id).toBe("explore");
+    expect(humanSlip(close, "normal", () => 0.079)!.action.id).toBe("explore");
+    expect(humanSlip(close, "normal", () => 0.08)!.action.id).toBe("build");
+    expect(humanSlip(close, "normal", () => 0.1, 0.12)!.action.id).toBe(
+      "explore",
+    );
     expect(humanSlip(far, "normal", always)!.action.id).toBe("build");
     expect(humanSlip(close, "hard", always)!.action.id).toBe("build");
     const special = [

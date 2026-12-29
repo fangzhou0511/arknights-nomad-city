@@ -230,7 +230,7 @@ export function humanSlip(
   if (difficulty === "hard") return best;
   const chance =
     slip ??
-    (difficulty === "beginner" ? 0.45 : difficulty === "easy" ? 0.3 : 0.12);
+    (difficulty === "beginner" ? 0.45 : difficulty === "easy" ? 0.3 : 0.08);
   if (roll("slip") >= chance) return best;
   // A beginner seat simply picks among its first few sensible options.
   if (difficulty === "beginner") {

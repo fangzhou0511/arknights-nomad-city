@@ -11,11 +11,49 @@ import type {
 import {
   canLookAhead,
   searchOptions,
+  determinize,
   lookahead,
   type SearchStats,
 } from "./bot-lookahead.ts";
 import { expectedFind } from "./bot-map.ts";
-import { pace } from "./bot-pace.ts";
+import { closingAction } from "./bot-endgame.ts";
+import { openingDenial } from "./bot-region-durability.ts";
+import {
+  finalContest,
+  finishChoice,
+  type FinishStats,
+} from "./bot-final-plan.ts";
+import { pace, shortDuel } from "./bot-pace.ts";
+import { resourcePricing } from "./bot-resources.ts";
+import { buildPriority, facilityEstimates } from "./bot-facilities.ts";
+import { adaptiveEffects, compareScripts } from "./bot-adaptive.ts";
+import { futureBonus } from "./bot-future.ts";
+import { compareDilemmas } from "./bot-native-dilemma.ts";
+import { compareNativeChoices } from "./bot-native-choice.ts";
+import { adjustRegions } from "./bot-region-opportunity.ts";
+import { planRemovals } from "./bot-removal-plan.ts";
+import { adjustMarkerStock } from "./bot-marker-stock.ts";
+import { replacementTargets } from "./bot-replace-target.ts";
+import {
+  entrepreneurPlan,
+  planAdvantages,
+  type EntrepreneurPlan,
+} from "./bot-advantage.ts";
+import { compareExtraActions, turnSamples } from "./bot-extra-action.ts";
+import { compareRecruits } from "./bot-recruit.ts";
+import { compareDualPlans } from "./bot-dual-plan.ts";
+import { adjustHold } from "./bot-hold-region.ts";
+import { compareClosingReplies } from "./bot-closing-reply.ts";
+import { compareActionCombos, comboCover } from "./bot-action-combo.ts";
+import { startingControl } from "./bot-starting-control.ts";
+import { counterChoices } from "./bot-counterplay.ts";
+import {
+  assessGrant,
+  assessRequest,
+  remainingRequests,
+  rememberRequest,
+} from "./bot-requests.ts";
+import { rankShifts } from "./bot-shift.ts";
 import { explainChoice } from "./bot-teach.ts";
 import {
   blocksLayout,
@@ -33,6 +71,7 @@ import {
   planBudget,
   planCurves,
   regionGain,
+  placementSafety,
   reviewPlanState,
   startPlan,
   type PlanState,
@@ -48,6 +87,15 @@ function addCurves(a: PersonaCurves, b: PersonaCurves): PersonaCurves {
   return sum;
 }
 import { rhineGain, scoreChoice } from "./bot-choices.ts";
+import { removalThreat } from "./bot-threat.ts";
+import {
+  teamChoice,
+  teammate,
+  reserveGrant,
+  compareTeamSpend,
+  protectTeamPlacement,
+} from "./bot-teams.ts";
+import { teamsOf } from "./fan/script.ts";
 import {
   flipTargets,
   REMOVAL_COMPANIES,
@@ -69,7 +117,11 @@ import {
   startFlavor,
   type FlavorState,
 } from "./bot-flavor.ts";
-import { enterpriseScore } from "./bot-enterprise.ts";
+import {
+  developmentScore,
+  draftScore,
+  enterpriseScore,
+} from "./bot-enterprise.ts";
 import {
   DEFAULT_BOT_PROFILE,
   personaBonus,
@@ -89,7 +141,9 @@ import {
  * and optionally its own weights (self-play tuning passes candidates here).
  */
 export type BotStyle = {
+  advantages?: EntrepreneurPlan;
   persona: BotPersona;
+  difficulty?: BotDifficulty;
   insight: boolean;
   weights?: BotWeights;
   /** Quirk and grudges of a seat played through planBotTurn. */
@@ -221,6 +275,7 @@ function siteValue(
   value: Record<Resource, number>,
   /** Influence the move adds to the region (a parked city counts as two). */
   extra = 1,
+  tactical = false,
 ) {
   if (!target) return 0;
   const site = view.sites[target];
@@ -239,8 +294,16 @@ function siteValue(
         0,
       ),
   );
-  const mine = counts[me.seat];
-  const strongest = Math.max(...counts.filter((_, i) => i !== me.seat));
+  const teams = tactical && view.script ? teamsOf(view) : undefined;
+  // On shared maps, count the same sides that compete in regionStandings.
+  const sides = teams?.regions
+    ? Array.from({ length: teams.count }, (_, t) =>
+        counts.reduce((sum, n, i) => sum + (i % teams.count === t ? n : 0), 0),
+      )
+    : counts;
+  const side = me.seat % sides.length;
+  const mine = sides[side];
+  const strongest = Math.max(0, ...sides.filter((_, i) => i !== side));
   const control =
     mine <= strongest && mine + 1 >= strongest
       ? w.site_contest
@@ -249,7 +312,9 @@ function siteValue(
         : w.site_behind;
   return (
     control +
-    w.site_region_gain * regionGain(view, region, extra) +
+    w.site_region_gain *
+      (regionGain(view, region, extra, tactical) +
+        (tactical && extra === 1 ? placementSafety(view, region, target) : 0)) +
     (site?.resource ? site.amount * value[site.resource] : 0) -
     (site?.slots.includes(view.me) ? w.site_own : 0)
   );
@@ -259,9 +324,10 @@ function siteValue(
 export function rankBotActions(
   view: PlayerView,
   style: BotStyle = STANDARD,
+  state?: GameState,
 ): { action: LegalAction; index: number; score: number }[] {
-  // Bots always use their moves: giving one up has no score to compare with.
-  if (view.decision?.kind === "shift-from")
+  const tactical = style.difficulty === "normal" || style.difficulty === "hard";
+  if (!tactical && view.decision?.kind === "shift-from")
     view = {
       ...view,
       actions: view.actions.filter((a) => a.command.optionId !== "skip"),
@@ -269,10 +335,33 @@ export function rankBotActions(
   const me = view.players.find((p) => p.id === view.me)!;
   const kind = view.decision?.kind;
   const options = view.decision?.options ?? [];
+  const replacements =
+    tactical && kind === "replace" ? replacementTargets(view) : undefined;
   const w = style.weights
     ? { ...DEFAULT_WEIGHTS, ...style.weights }
     : DEFAULT_WEIGHTS;
   const value = valueOf(w, style.budget);
+  const adaptive = tactical
+    ? adaptiveEffects(view, state, w, value, (position, site) =>
+        siteValue(position, site, w, value, 1, true),
+      )
+    : undefined;
+  const estimate =
+    tactical && (kind === "build" || view.buildTargets?.offers)
+      ? facilityEstimates(view, w, value, (position, site) =>
+          siteValue(position, site, w, value, 1, true),
+        )
+      : undefined;
+  if (tactical && (kind === "shift-from" || kind === "shift-to")) {
+    const shifts = rankShifts(view, value);
+    if (shifts) {
+      const scores = Array<number>(view.actions.length);
+      for (const row of shifts) scores[row.index] = row.score;
+      adjustRegions(view, scores, value);
+      for (const row of shifts) row.score = scores[row.index];
+      return shifts.sort((a, b) => b.score - a.score || a.index - b.index);
+    }
+  }
   const curve = style.curves ?? {};
   const plan = style.patternPlan;
   const layout = plan
@@ -289,8 +378,30 @@ export function rankBotActions(
     return low + (high - low) / (1 + Math.exp(-t));
   };
   const baseScore = (action: LegalAction, id: string) => {
+    // Emma chooses from companies outside the table. Reuse the opening
+    // draft estimate, including the companies already selected by others.
+    if (
+      style.difficulty === "hard" &&
+      kind === "fan-exclusive" &&
+      me.oripathy?.entrepreneur === "fan-emma"
+    )
+      return draftScore(view, id, value);
+    if (tactical && view.script) {
+      const team = teamChoice(view, kind ?? "", id);
+      if (team !== undefined) return team;
+    }
     const option = options.find((o) => o.id === id);
-    // The company seat reads what each enterprise effect actually pays.
+    if (tactical && view.expansion) {
+      const worth = developmentScore(
+        view,
+        kind ?? "",
+        id,
+        action.label,
+        value,
+        style.difficulty,
+      );
+      if (worth !== undefined) return worth;
+    }
     if (style.persona === "company" && view.expansion) {
       const worth = enterpriseScore(view, kind ?? "", id, action.label, value);
       if (worth !== undefined) return worth;
@@ -298,11 +409,12 @@ export function rankBotActions(
     const special = style.insight
       ? scoreChoice({
           view,
+          difficulty: style.difficulty,
           action,
           kind: kind ?? "",
           id,
           value,
-          siteValue: (target) => siteValue(view, target, w, value),
+          siteValue: (target) => siteValue(view, target, w, value, 1, tactical),
         })
       : undefined;
     if (special !== undefined) return special;
@@ -351,12 +463,19 @@ export function rankBotActions(
       return ["trim", "operative-retire"].includes(kind!) ? -worth : worth;
     }
     if (kind === "place" || kind === "shift-to")
-      return siteValue(view, action.target, w, value);
+      return siteValue(view, action.target, w, value, 1, tactical);
     if (kind === "shift-from")
-      return -siteValue(view, action.target, w, value, 0);
+      return -siteValue(view, action.target, w, value, 0, tactical);
     if (kind === "city" || kind === "explore" || kind === "starting-city")
       return (
-        siteValue(view, action.target, w, value, kind === "explore" ? 1 : 2) +
+        siteValue(
+          view,
+          action.target,
+          w,
+          value,
+          kind === "explore" ? 1 : 2,
+          tactical,
+        ) +
         (!view.sites[action.target!]?.resource
           ? w.site_unexplored +
             w.explore_outlook *
@@ -384,7 +503,9 @@ export function rankBotActions(
       ].reduce((n, m) => n + Number(m[1]) * value[resourceNames[m[2]]], 0);
       return card
         ? card.points * w.build_points +
-            (card.effect === "none" ? 0 : w.build_effect) +
+            (estimate?.(card.id)?.score ??
+              adaptive?.entry(action)?.score ??
+              (card.effect === "none" ? 0 : w.build_effect)) +
             builtNeighbors * w.build_neighbour +
             (w.build_pattern
               ? w.build_pattern * patternProgress(view, card.id, cell)
@@ -457,16 +578,29 @@ export function rankBotActions(
       const owner = action.target
         ? view.sites[action.target]?.slots[Number(id.split(":").at(-1))]
         : null;
+      const replaces = kind === "replace" && !replacements?.blocked.has(action);
       return (
-        (owner && owner !== view.me ? w.remove_opponent : w.remove_own) +
+        (owner && owner !== view.me && !(tactical && teammate(view, owner))
+          ? w.remove_opponent
+          : w.remove_own) +
         income(action.label, value) +
+        (action.target && tactical && (kind === "remove" || kind === "replace")
+          ? removalThreat(
+              view,
+              action.target,
+              Number(id.split(":").at(-1)),
+              replaces,
+              value,
+            )
+          : 0) +
         (w.remove_swing
           ? w.remove_swing *
             removalSwing(
               view,
               action.target,
               Number(id.split(":").at(-1)),
-              kind === "replace",
+              replaces,
+              tactical,
             )
           : 0)
       );
@@ -495,6 +629,14 @@ export function rankBotActions(
       );
     }
     if (action.command.type === "main") {
+      if (
+        action.command.action === "build" &&
+        estimate &&
+        view.buildTargets?.offers
+      ) {
+        const priority = buildPriority(view, w, estimate);
+        if (priority !== undefined) return priority;
+      }
       const ranks: Record<string, number> = {
         build:
           w.main_build +
@@ -547,16 +689,73 @@ export function rankBotActions(
     if (["done", "skip", "no", "cancel"].includes(id)) return 0;
     return income(action.label, value);
   };
-  const base = view.actions.map((action) =>
-    baseScore(action, action.command.optionId ?? action.id),
-  );
+  const price = resourcePricing(view, style.difficulty, value);
+  const base = view.actions.map((action) => {
+    if (replacements?.alternative && replacements.blocked.has(action))
+      return -110;
+    const id = action.command.optionId ?? action.id;
+    const score =
+      (adaptive?.skill(action) ?? baseScore(action, id)) +
+      (tactical ? futureBonus(view, action, value) : 0);
+    return price
+      ? price(
+          action,
+          id,
+          score,
+          kind === "build"
+            ? (estimate?.(id.split("@")[0])?.reward ??
+                adaptive?.entry(action)?.reward)
+            : undefined,
+        )
+      : score;
+  });
+  const pricedControl =
+    tactical && adjustRegions(view, base, value, style.difficulty === "normal");
+  if (tactical) {
+    if (
+      kind === "initial-node" &&
+      (style.difficulty === "hard" || shortDuel(view))
+    )
+      startingControl(view, base, value.score);
+    if (kind === "place") openingDenial(view, base, value.score, state);
+    planRemovals(view, base);
+    adjustMarkerStock(view, base);
+    planAdvantages(view, base, value.score, style.advantages);
+    adjustHold(view, base, value.score, !!pricedControl);
+  }
+  adaptive?.opportunity(base);
+  // A publicly revealed prediction can keep paying on repeat hits.
+  // Only shade close alternatives, without guessing unrevealed actions.
+  if (tactical && !kind && view.phase === "actions") {
+    const exposed = new Set(
+      view.players.flatMap((p) =>
+        p.id !== view.me &&
+        p.prediction?.public &&
+        p.availableMarkers > 0 &&
+        !teammate(view, p.id)
+          ? [p.prediction.action]
+          : [],
+      ),
+    );
+    if (exposed.size)
+      view.actions.forEach(({ command }, i) => {
+        const trigger =
+          command.type === "main"
+            ? command.action
+            : command.type === "special"
+              ? "special"
+              : undefined;
+        if (trigger && exposed.has(trigger))
+          base[i] -= Math.min(MAIN_WINDOW / 4, w.res_score / 3);
+      });
+  }
   const top = base.indexOf(Math.max(...base));
   const best = base[top];
   const bestType = view.actions[top]?.command.type;
   // A persona only chooses among actions of the same kind that are close to
   // the best; it never turns a clearly worse action, or a main action over a
   // special action, declaration or role, into the pick.
-  return view.actions
+  const ranked = view.actions
     .map((action, index) => ({
       action,
       index,
@@ -565,7 +764,13 @@ export function rankBotActions(
         (style.gentle && takesOpponent(view, action, kind ?? "") ? -20 : 0) +
         // Where the city goes is the plan's call, so that bonus is not limited.
         (MAP_TARGET_KINDS.includes(kind ?? "")
-          ? planBonus(style.plan ?? undefined, view, action, kind ?? "")
+          ? planBonus(
+              style.plan ?? undefined,
+              view,
+              action,
+              kind ?? "",
+              tactical,
+            )
           : 0) +
         (base[index] >=
           best - (bestType === "main" ? MAIN_WINDOW : PERSONA_WINDOW) &&
@@ -577,6 +782,7 @@ export function rankBotActions(
               kind ?? "",
               action.command.optionId ?? action.id,
               best - base[index],
+              !!price,
             ) *
               (style.personaScale ?? 1) +
             flavorBonus(
@@ -588,13 +794,22 @@ export function rankBotActions(
             ) +
             (MAP_TARGET_KINDS.includes(kind ?? "")
               ? 0
-              : planBonus(style.plan ?? undefined, view, action, kind ?? "")) +
+              : planBonus(
+                  style.plan ?? undefined,
+                  view,
+                  action,
+                  kind ?? "",
+                  tactical,
+                )) +
             // Taste only tips choices that are close; measured unlimited it
             // made base-game seats play roles at the wrong time (0.49 → 0.69).
             tasteBonus(style.taste, view, action, kind ?? "")
           : 0),
     }))
     .sort((a, b) => b.score - a.score || a.index - b.index);
+  if (style.difficulty === "normal" && !pricedControl)
+    counterChoices(view, ranked);
+  return ranked;
 }
 
 /** A deterministic heuristic that reads only this seat's normal player view. */
@@ -767,8 +982,8 @@ function slipRoll(view: PlayerView, seed: string) {
  * quirk and grudges. `seed` (such as the room id) fixes random personas,
  * quirks and slips, so a restored room repeats the same choice. `remarks`
  * are short public lines for the game log, spoken by this seat. Pass the full
- * game state to let hard seats look ahead; the search redraws every hidden
- * card before using it (see bot-lookahead.ts).
+ * game state to compare final cleanup choices on normal and hard, and
+ * for the hard seat's action search (see bot-lookahead.ts).
  */
 export function planBotTurn(
   view: PlayerView,
@@ -787,6 +1002,7 @@ export function planBotTurn(
 } {
   const started = performance.now();
   const start = memory ?? startMemory(view, profile, seed);
+  view = remainingRequests(view, start);
   const remarks: string[] = [];
   const beginner = start.difficulty === "beginner";
   const seen = observe(view, start.flavor ?? startFlavor(view, seed));
@@ -819,6 +1035,9 @@ export function planBotTurn(
   // Muted, see above: if (planned?.remark) remarks.push(planned.remark);
   const next = {
     ...reviewPlan(view, start),
+    ...(start.difficulty === "normal" || start.difficulty === "hard"
+      ? { advantages: entrepreneurPlan(view, start.advantages) }
+      : {}),
     flavor: seen.state,
     plan: waiting && !beginner ? undefined : (planned?.state ?? null),
   };
@@ -830,8 +1049,14 @@ export function planBotTurn(
   // Muted, see above:
   // if (!memory && profile.persona !== "random" && !switched)
   //   remarks.unshift(openingRemark(start.persona));
+  if (state && (next.difficulty === "normal" || next.difficulty === "hard")) {
+    const action = closingAction(state, view);
+    if (action) return { action, memory: next, switched, remarks };
+  }
   const style: BotStyle = {
+    advantages: next.advantages,
     persona: next.persona,
+    difficulty: next.difficulty,
     // Easy seats keep the measured Oripathy choices; without them easy fell
     // to the beginner level in Oripathy games (-32.7 against -34.6).
     insight: !beginner,
@@ -868,34 +1093,171 @@ export function planBotTurn(
   if (tuning?.scale !== undefined) style.personaScale = tuning.scale;
   if (tuning?.curves)
     style.curves = addCurves(style.curves ?? {}, tuning.curves);
-  const ranked = rankBotActions(view, style);
+  if (state && (next.difficulty === "normal" || next.difficulty === "hard")) {
+    const neutral = (v: PlayerView) =>
+      chooseBotAction(v, {
+        difficulty: "hard",
+        persona: "balanced",
+        insight: true,
+      });
+    const response =
+      assessRequest(state, view, neutral) ??
+      assessGrant(state, view, neutral, (unsafe) => {
+        if (view.actions.length > 1)
+          view = {
+            ...view,
+            actions: view.actions.filter((a) => a.id !== unsafe.id),
+          };
+      });
+    if (response) return { action: response, memory: next, switched, remarks };
+    view = reserveGrant(state, view);
+  }
+  const ranked = rankBotActions(view, style, state);
+  if (state && (next.difficulty === "normal" || next.difficulty === "hard")) {
+    const choose = (follow: PlayerView) => chooseBotAction(follow, style);
+    const kind = view.decision?.kind;
+    if (kind?.startsWith("fan-"))
+      compareNativeChoices(state, view, ranked, choose);
+    else if (kind === "o:dilemma") compareDilemmas(state, view, ranked, choose);
+    else compareScripts(state, view, ranked, choose);
+    const hard = next.difficulty === "hard";
+    if (view.script) {
+      let x = Math.floor(slipRoll(view, seed)("team-spend") * 2147483646) + 1;
+      compareTeamSpend(
+        state,
+        view,
+        ranked,
+        () =>
+          determinize(
+            { ...state, log: [], rollback: undefined },
+            view.me,
+            () => (x = (x * 16807) % 2147483647) / 2147483647,
+          ),
+        choose,
+      );
+    }
+    const timedFinal = !hard && finalContest(state, view);
+    const samples =
+      timedFinal &&
+      !kind &&
+      !state.queue.length &&
+      view.actions.some(comboCover)
+        ? turnSamples(state, view.me)
+        : undefined;
+    compareExtraActions(state, view, ranked, choose, hard, samples);
+    compareRecruits(state, view, ranked, choose);
+    compareDualPlans(state, view, ranked, choose, hard);
+    compareClosingReplies(
+      state,
+      view,
+      ranked,
+      choose,
+      next.difficulty,
+      (v) =>
+        chooseBotAction(v, {
+          difficulty: "hard",
+          persona: "balanced",
+          insight: true,
+        }),
+      started + (hard ? 300 : 150),
+    );
+    compareActionCombos(
+      state,
+      view,
+      ranked,
+      choose,
+      next.difficulty,
+      (follow) => rankBotActions(follow, style),
+      timedFinal ? started + 300 : Infinity,
+      samples,
+    );
+  }
   const roll = slipRoll(view, seed);
+  const protect = (pick: LegalAction | null) => {
+    if (
+      !state ||
+      !view.script ||
+      view.decision?.kind !== "place" ||
+      (next.difficulty !== "hard" && next.difficulty !== "normal")
+    )
+      return pick;
+    let x = Math.floor(roll("team-placement") * 2147483646) + 1;
+    return protectTeamPlacement(state, view, pick, ranked, () =>
+      determinize(
+        { ...state, log: [], rollback: undefined },
+        view.me,
+        () => (x = (x * 16807) % 2147483647) / 2147483647,
+      ),
+    );
+  };
   if (next.difficulty === "hard" && state && canLookAhead(state)) {
     const options = searchOptions(view);
-    const action = lookahead(
-      state,
+    const action = protect(
+      lookahead(
+        state,
+        view,
+        ranked,
+        style,
+        chooseBotAction,
+        Math.floor(roll("lookahead") * 4294967295),
+        options,
+        tuning?.prior ?? lookaheadPrior(next.persona, !!view.oripathy),
+        started + options.budgetMs,
+        report,
+      ),
+    );
+    noteRole(next, view, action ?? undefined);
+    rememberRequest(view, next, action);
+    return { action, memory: next, switched, remarks };
+  }
+  if (
+    state &&
+    next.difficulty === "normal" &&
+    finalContest(state, view) &&
+    performance.now() < started + 300
+  ) {
+    let x = Math.floor(roll("final") * 2147483646) + 1;
+    const world = determinize(
+      { ...state, log: [], rollback: undefined },
+      view.me,
+      () => (x = (x * 16807) % 2147483647) / 2147483647,
+    );
+    const finish: FinishStats = { passes: 0, lines: 0, changed: false };
+    const action = finishChoice(
+      [world],
       view,
       ranked,
       style,
       chooseBotAction,
-      Math.floor(roll("lookahead") * 4294967295),
-      options,
-      tuning?.prior ?? lookaheadPrior(next.persona, !!view.oripathy),
-      started + options.budgetMs,
-      report,
+      started + 300,
+      finish,
     );
-    noteRole(next, view, action ?? undefined);
-    return { action, memory: next, switched, remarks };
+    report?.({
+      finish,
+      candidates: finish.lines,
+      samples: finish.passes,
+      target: 1,
+      elapsedMs: Math.round(performance.now() - started),
+    });
+    const i = ranked.findIndex((row) => row.action === action);
+    if (i > 0) {
+      const top = ranked[0].score;
+      ranked[i].score = top;
+      ranked.unshift(...ranked.splice(i, 1));
+    }
   }
-  const pick = humanSlip(ranked, next.difficulty, roll, tuning?.slip);
-  noteRole(next, view, pick?.action);
+  const pick = protect(
+    humanSlip(ranked, next.difficulty, roll, tuning?.slip)?.action ?? null,
+  );
+  noteRole(next, view, pick ?? undefined);
+  rememberRequest(view, next, pick);
   // The teaching tier explains one of its choices each round.
   if (beginner && pick && !next.taught?.includes(view.round)) {
-    const line = explainChoice(view, pick.action, view.decision?.kind ?? "");
+    const line = explainChoice(view, pick, view.decision?.kind ?? "");
     if (line) {
       remarks.push(line);
       next.taught = [...(next.taught ?? []), view.round];
     }
   }
-  return { action: pick?.action ?? null, memory: next, switched, remarks };
+  return { action: pick, memory: next, switched, remarks };
 }
