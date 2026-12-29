@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>离线预览自测</title>
+    <style>
+      body {
+        background: #242321;
+        color: #f6ebd6;
+        font: 16px sans-serif;
+        margin: 2rem;
+      }
+      a,
+      button {
+        color: #ffd087;
+        background: #332d26;
+        padding: 10px;
+        display: inline-block;
+      }
+    </style>
+    <script defer src="/offline/page.js"></script>
+  </head>
+  <body>
+    <h1>离线预览自测</h1>
+    <p id="result">正在检查本地页面、Worker 与 IndexedDB…</p>
+    <a href="/room/A1B2C3">进入房间路径，再按返回</a>
+    <button id="full">全屏</button>
+    <a href="https://example.invalid/">外部链接（应被阻止）</a>
+  </body>
+</html>

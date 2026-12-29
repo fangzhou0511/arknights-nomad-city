@@ -1,0 +1,164 @@
+{
+  "format": "nomad-draft/1",
+  "drafts": [
+    {
+      "pack": {
+        "format": "nomad-diy/2",
+        "name": "我的卡包",
+        "images": {},
+        "cards": [
+          {
+            "id": "role",
+            "kind": "role",
+            "name": "雪原领航员",
+            "roles": [
+              {
+                "id": "role",
+                "name": "雪原领航员",
+                "image": "",
+                "strategyText": "获得 3 金券。",
+                "tacticText": "放置 1 个影响力。",
+                "strategy": [
+                  {
+                    "do": "gain",
+                    "res": {
+                      "cash": 3
+                    }
+                  }
+                ],
+                "tactic": [
+                  {
+                    "do": "place"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "history": {
+        "versions": [
+          {
+            "at": 1798396851163,
+            "name": "打开时的样子",
+            "auto": true,
+            "tests": [],
+            "pack": {
+              "format": "nomad-diy/2",
+              "name": "我的卡包",
+              "images": {},
+              "cards": [
+                {
+                  "id": "role",
+                  "kind": "role",
+                  "name": "新角色",
+                  "roles": [
+                    {
+                      "id": "role",
+                      "name": "新角色",
+                      "image": "",
+                      "strategyText": "获得 3 金券。",
+                      "tacticText": "放置 1 个影响力。",
+                      "strategy": [
+                        {
+                          "do": "gain",
+                          "res": {
+                            "cash": 3
+                          }
+                        }
+                      ],
+                      "tactic": [
+                        {
+                          "do": "place"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "at": 1798396852065,
+            "name": "自己记的",
+            "tests": [],
+            "pack": {
+              "format": "nomad-diy/2",
+              "name": "我的卡包",
+              "images": {},
+              "cards": [
+                {
+                  "id": "role",
+                  "kind": "role",
+                  "name": "雪原信使",
+                  "roles": [
+                    {
+                      "id": "role",
+                      "name": "雪原信使",
+                      "image": "",
+                      "strategyText": "获得 3 金券。",
+                      "tacticText": "放置 1 个影响力。",
+                      "strategy": [
+                        {
+                          "do": "gain",
+                          "res": {
+                            "cash": 3
+                          }
+                        }
+                      ],
+                      "tactic": [
+                        {
+                          "do": "place"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "at": 1798396852908,
+            "name": "自己记的",
+            "tests": [],
+            "pack": {
+              "format": "nomad-diy/2",
+              "name": "我的卡包",
+              "images": {},
+              "cards": [
+                {
+                  "id": "role",
+                  "kind": "role",
+                  "name": "雪原领航员",
+                  "roles": [
+                    {
+                      "id": "role",
+                      "name": "雪原领航员",
+                      "image": "",
+                      "strategyText": "获得 3 金券。",
+                      "tacticText": "放置 1 个影响力。",
+                      "strategy": [
+                        {
+                          "do": "gain",
+                          "res": {
+                            "cash": 3
+                          }
+                        }
+                      ],
+                      "tactic": [
+                        {
+                          "do": "place"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "media": {}
+      }
+    }
+  ]
+}

@@ -14,5 +14,12 @@
     "skipLibCheck": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["apps", "packages", "tests", "tools", "*.config.ts"]
+  "include": [
+    "apps",
+    "packages",
+    "tests",
+    "tools",
+    "deploy/android/host",
+    "*.config.ts"
+  ]
 }

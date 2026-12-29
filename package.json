@@ -1,6 +1,6 @@
 {
   "name": "nomad-city-friends",
-  "version": "0.43.0",
+  "version": "0.44.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,10 +12,15 @@
     "client": "node deploy/windows/launcher.mjs --source --client",
     "client:demo": "node deploy/windows/launcher.mjs --source --client --demo",
     "client:manifest": "node tools/client-manifest.ts",
+    "build:android:web": "node deploy/android/build-web.mjs",
+    "build:android:full": "node deploy/android/full/build-web.mjs",
+    "package:android:full": "pnpm build:android:full && node deploy/android/full/build-apk.mjs",
+    "package:android:preview": "pnpm build:android:web && node deploy/android/build-apk.mjs",
     "build": "tsc --noEmit && vite build --config apps/web/vite.config.ts",
     "start": "node apps/server/src/index.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:android": "node deploy/android/tests/offline.mjs && node deploy/android/tests/phone.mjs",
     "test:mobile": "playwright test --config playwright.mobile.config.ts",
     "audit:fan": "node tools/audit-fan.ts",
     "font:check": "python -X utf8 tools/table-font.py",
@@ -34,15 +39,15 @@
     "package:deploy": "node tools/package-deploy.ts",
     "package:android": "node tools/package-android.ts",
     "package:windows": "node tools/package-windows.ts",
+    "package:windows:full": "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File deploy/windows/portable/build.ps1",
+    "package:windows:native": "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File deploy/windows/native/build.ps1",
     "resource-pack:export": "node tools/export-resource-pack.ts",
     "assets:catalog": "node tools/catalog.ts",
     "assets:check": "node tools/verify-assets.ts",
     "assets:restore": "node tools/restore-assets.ts",
     "public:audit": "node tools/check-public-repo.ts",
     "browsers:prepare": "node tools/prepare-browsers.ts",
-    "format": "prettier --write apps packages tests tools/*.ts tools/*.mjs *.json *.ts",
-    "package:windows:full": "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File deploy/windows/portable/build.ps1",
-    "package:windows:native": "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File deploy/windows/native/build.ps1"
+    "format": "prettier --write apps packages tests tools/*.ts tools/*.mjs *.json *.ts"
   },
   "dependencies": {
     "react": "^19.2.0",
