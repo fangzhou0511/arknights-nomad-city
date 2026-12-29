@@ -14,25 +14,27 @@ cd nomad-ipad
 pnpm install --frozen-lockfile
 ```
 
-若已克隆较早的版本，先检查 `git status --short --branch`。工作区干净且处于 `feat/ipad-client` 时，运行 `git pull --ff-only origin feat/ipad-client` 并重新执行安装命令。依赖已齐全时 pnpm 可能跳过安装脚本，补跑一次 `pnpm assets:ipad` 即可。若有本地改动或分叉，先保留改动并核对差异。
+若已克隆较早的版本，先检查 `git status --short --branch`。工作区干净且处于 `feat/ipad-client` 时，运行 `git pull --ff-only origin feat/ipad-client` 并重新执行安装命令。依赖已齐全时 pnpm 可能跳过安装脚本，补跑一次 `pnpm assets:ipad:full` 即可。若有本地改动或分叉，先保留改动并核对差异。
 
 ### iPad 开发素材
 
-[开发素材 Release](https://github.com/fangzhou0511/arknights-nomad-city/releases/tag/ipad-assets-d6470a4f4170) · [ZIP 下载](https://github.com/fangzhou0511/arknights-nomad-city/releases/download/ipad-assets-d6470a4f4170/nomad-ipad-d6470a4f4170.zip) · [恢复脚本](../tools/ipad-assets.mjs) · [素材来源与权利](../THIRD_PARTY_NOTICES.md)
+[开发素材 Release](https://github.com/fangzhou0511/arknights-nomad-city/releases/tag/ipad-assets-3bbb57bf3cef) · [ZIP 下载](https://github.com/fangzhou0511/arknights-nomad-city/releases/download/ipad-assets-3bbb57bf3cef/nomad-ipad-3bbb57bf3cef.zip) · [恢复脚本](../tools/ipad-assets.mjs) · [素材来源与权利](../THIRD_PARTY_NOTICES.md)
 
 | 项目 | 说明 |
 |---|---|
-| 固定版本 | `nomad-ipad-d6470a4f4170.zip`，91,126,192 字节。固定到此附件，以免其他 Release 更新后拉错版本。 |
-| SHA-256 | `d6470a4f4170d59bf41376b7b9a1dd354ef109deaa3a2dd4b70f9e5bda31e882` |
-| 内容 | 352 张图像（包含 85 张同人图和 V71 手册封面）、9 个操作音效、276 段中日语音。合计 637 个文件。音乐原件、存档和签名不在包内。 |
-| 路径 | ZIP 缓存在 `.data/ipad/cache/`。校验成功后补到 `apps/web/public/` 下的 `assets/`、`audio/sfx/` 和 `audio/voices/`。不要把生成文件加入 Git。 |
+| 固定版本 | `nomad-ipad-3bbb57bf3cef.zip`，108,299,090 字节。固定到此附件，以免其他 Release 更新后拉错版本。 |
+| SHA-256 | `3bbb57bf3cefba85dde59fbd7f92a52c086975fcd8c62d00f09d43d315f005e9` |
+| 内容 | 352 张图像（包含 85 张同人图和 V71 手册封面）、9 个操作音效、276 段中日语音、5 首背景音乐及 5 张封面。合计 647 个文件。存档与签名不在包内。 |
+| 路径 | ZIP 缓存在 `.data/ipad/cache/`。校验成功后补到 `apps/web/public/` 下的 `assets/`、`audio/sfx/`、`audio/voices/` 和 `audio/music/`。不要把生成文件加入 Git。 |
 | 适用范围 | 供源码构建使用。网页内「导入 ZIP」要求另一种[浏览器资源包](resource-pack.md)。勿用旧版网页 ZIP 替换开发包。 |
 
-安装日志出现「iPad 素材校验通过：637 个」即恢复完成。再次执行会校验本地缓存和已装文件，只补缺失项。遇到不同内容的同名文件时，脚本在写入前停止并列出冲突。先备份并移走冲突文件，再执行 `pnpm assets:ipad`。缓存损坏时先将报错中的 ZIP 移出缓存目录再重试。
+**从旧包升级**　旧版 637 个文件的 ZIP 不含背景音乐。已有旧目录时，保留原文件，清除指向旧包的环境变量 `unset NOMAD_IPAD_ZIP`，更新分支后运行 `pnpm assets:ipad:full`。会获取完整新 ZIP，原文件一致时只新增 10 个文件。旧版 ZIP 不能通过新版检查。
 
-- Windows、CI 或禁用生命周期脚本的环境不会自动恢复。需要时手动运行 `pnpm assets:ipad`。在 Mac 仅安装依赖可运行 `NOMAD_SKIP_IPAD_ASSETS=1 pnpm install --frozen-lockfile`。
-- 网络中断时可通过上面的链接另行下载 ZIP，在工程根目录执行 `NOMAD_IPAD_ZIP="$HOME/Downloads/nomad-ipad-d6470a4f4170.zip" pnpm assets:ipad`。此方式直接读取指定文件。离线重复使用时保留该变量或把 ZIP 放入上述缓存目录。
-- 此包按双端测试版制作。原清单中的 `nomad-founders-cover.jpg` 与 `oripathy-poster.jpg` 缺失，现有网页分别使用 V71 手册封面和角色图。缺少 `turn-guide-amiya.png` 时隐藏提示立绘，保留文字和按钮。通用 `pnpm assets:check` 仍检查原图，会报缺图。iPad 开发使用 `pnpm assets:ipad` 校验此包，另用 `pnpm voices:check` 核对语音。不要用替代文件冒充原图。
+安装日志出现「iPad 素材校验通过：647 个」即恢复完成。再次执行会校验本地缓存和已装文件，只补缺失项。遇到不同内容的同名文件时，脚本在写入前停止并列出冲突。先备份并移走冲突文件，再执行 `pnpm assets:ipad:full`。缓存损坏时先将报错中的 ZIP 移出缓存目录再重试。
+
+- Windows、CI 或禁用生命周期脚本的环境不会自动恢复。需要时手动运行 `pnpm assets:ipad:full`。在 Mac 仅安装依赖可运行 `NOMAD_SKIP_IPAD_ASSETS=1 pnpm install --frozen-lockfile`。
+- 网络中断时可通过上面的链接另行下载 ZIP，在工程根目录执行 `NOMAD_IPAD_ZIP="$HOME/Downloads/nomad-ipad-3bbb57bf3cef.zip" pnpm assets:ipad:full`。指定的完整包通过校验后将自动写入新版本缓存。
+- 此包按双端测试版制作。原清单中的 `nomad-founders-cover.jpg` 与 `oripathy-poster.jpg` 缺失，现有网页分别使用 V71 手册封面和角色图。缺少 `turn-guide-amiya.png` 时隐藏提示立绘，保留文字和按钮。通用 `pnpm assets:check` 仍检查原图，会报缺图。iPad 开发使用 `pnpm assets:ipad:full` 校验此包，另用 `pnpm voices:check` 核对语音。不要用替代文件冒充原图。
 
 在已检出的仓库根目录核实工作区，先读本手册及 [16 项计划](ipad-plan.md)，从第一项尚未完成的任务开始。分支应为 `feat/ipad-client`，祖先检查应返回 0。
 
@@ -82,7 +84,7 @@ xcrun simctl list devices available
 git status --short --branch
 node --version
 pnpm --version
-pnpm assets:ipad
+pnpm assets:ipad:full
 pnpm voices:check
 pnpm check
 pnpm test
@@ -93,7 +95,7 @@ git status --short --branch
 
 出现失败时记录具体步骤。最后两项构建相关检查分别覆盖现有安卓宿主类型和通用网页。IP02 起再补 iPad 专用命令、工作目录及日志。不要把通用网页、安卓构建或旧 CI 成绩当作 iPad 结果。
 
-仓库另有两个受版本控制的音频清单。网页构建的资源条目数可为 639，与 ZIP 内的 637 个素材文件分别计数。IP02 在临时构建目录按实际文件筛选曲目，生成摘要前与参照端统一空曲目清单。保留跟踪文件与日常安装目录原样。测试报告注明缺失项，未播放的资源不能算通过。
+仓库另有两个受版本控制的音频清单。完整网页构建的资源清单有 649 项，包含 ZIP 的 647 个文件以及两个音频清单。IP02 起在正式打包前执行 `pnpm assets:ipad:full`。按 [音乐来源清单](../assets/music-manifest.json) 核对五首曲目的标识、标题、路径及 MP3 和封面的 SHA-256。缺少曲目、封面或文件不一致时停止打包，保留本地改动。生成资源摘要前核对目标端实际文件。交付时再从成品确认五首歌均可切换、暂停，封面可显示。
 
 ## 4. 测试环境与证据
 

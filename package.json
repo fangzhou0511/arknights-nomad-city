@@ -10,6 +10,7 @@
   "scripts": {
     "postinstall": "node tools/ipad-assets.mjs --auto",
     "assets:ipad": "node tools/ipad-assets.mjs",
+    "assets:ipad:full": "node tools/ipad-assets.mjs && node tools/import-music.ts --check",
     "dev": "node tools/dev.mjs",
     "client": "node deploy/windows/launcher.mjs --source --client",
     "client:demo": "node deploy/windows/launcher.mjs --source --client --demo",

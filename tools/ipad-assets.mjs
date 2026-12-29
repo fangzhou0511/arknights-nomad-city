@@ -22,8 +22,8 @@ if (
   process.exit(0);
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const sha = "d6470a4f4170d59bf41376b7b9a1dd354ef109deaa3a2dd4b70f9e5bda31e882";
-const size = 91126192;
+const sha = "3bbb57bf3cefba85dde59fbd7f92a52c086975fcd8c62d00f09d43d315f005e9";
+const size = 108299090;
 const id = sha.slice(0, 12);
 const name = `nomad-ipad-${id}.zip`;
 const url = `https://github.com/fangzhou0511/arknights-nomad-city/releases/download/ipad-assets-${id}/${name}`;
@@ -61,7 +61,7 @@ function install(path, bytes) {
 }
 
 async function download() {
-  console.info("正在从 GitHub Releases 获取 iPad 开发素材（约 87 MiB）…");
+  console.info("正在从 GitHub Releases 获取 iPad 开发素材（约 103 MiB）…");
   const res = await fetch(url, { signal: AbortSignal.timeout(300_000) });
   if (!res.ok || !res.body) throw Error("GitHub 下载失败，HTTP " + res.status);
   const buf = Buffer.alloc(size);
@@ -81,15 +81,51 @@ async function restore() {
   if (process.env.NOMAD_IPAD_ZIP && !cached)
     throw Error("本地 ZIP 不存在：" + file);
   const zip = cached ? readFileSync(file) : await download();
+  if (
+    zip.length === 91126192 &&
+    digest(zip) ===
+      "d6470a4f4170d59bf41376b7b9a1dd354ef109deaa3a2dd4b70f9e5bda31e882"
+  )
+    throw Error("旧版 637 项包缺少背景音乐与封面，请改用 " + name);
   if (zip.length !== size || digest(zip) !== sha)
     throw Error("ZIP 大小或 SHA-256 不符，请检查 " + (cached ? file : url));
   const { unzipSync } = await import("fflate");
   const entries = Object.entries(unzipSync(zip));
-  if (entries.length !== 637) throw Error("ZIP 文件数不符");
+  if (entries.length !== 647) throw Error("ZIP 文件数不符");
+  const music = new Map();
+  const manifest = JSON.parse(
+    readFileSync(join(root, "assets/music-manifest.json")),
+  );
+  const { tracks } = JSON.parse(
+    readFileSync(localFile("apps/web/public/audio/music.json")),
+  );
+  if (manifest.length !== 5 || tracks.length !== 5) throw Error("预期五首音乐");
+  for (const entry of manifest) {
+    const track = tracks.find((t) => t.id === entry.id);
+    if (
+      !track ||
+      track.title !== entry.title ||
+      track.src !== "/audio/music/" + entry.id + ".mp3" ||
+      track.cover !== "/audio/music/covers/" + entry.id + ".jpg" ||
+      !/^[a-z0-9-]+$/.test(entry.id)
+    )
+      throw Error("本地歌单与音乐清单不符");
+    for (const [item, src] of [
+      [entry, track.src],
+      [entry.cover, track.cover],
+    ]) {
+      if (item.path !== "apps/web/public" + src) throw Error("曲目路径不符");
+      music.set(src.slice(1), item.sha256);
+    }
+  }
+  if (music.size !== 10) throw Error("曲目或封面重复");
   const pending = [],
     conflicts = [];
   for (const [key, bytes] of entries) {
-    if (
+    if (music.has(key)) {
+      if (digest(bytes) !== music.get(key)) throw Error("音乐校验失败：" + key);
+      music.delete(key);
+    } else if (
       !/^(?:assets\/(?:[\w-]+\/)*[\w-]+\.(?:jpg|png|webp|svg)|audio\/(?:sfx|voices)\/(?:[\w-]+\/)*[\w-]+\.mp3)$/.test(
         key,
       )
@@ -99,9 +135,10 @@ async function restore() {
     if (!stat(dest)) pending.push([dest, bytes]);
     else if (!readFileSync(dest).equals(bytes)) conflicts.push(key);
   }
+  if (music.size) throw Error("完整包缺少音乐或封面");
   if (conflicts.length)
     throw Error("保留已有文件，请先核对差异：\n" + conflicts.join("\n"));
-  if (!cached) install(cache, zip);
+  if (!stat(cache)) install(cache, zip);
   for (const [path, bytes] of pending) install(path, bytes);
   console.info(
     `iPad 素材校验通过：${entries.length} 个，本次补齐 ${pending.length} 个。`,
