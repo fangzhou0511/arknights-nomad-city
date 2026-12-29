@@ -98,6 +98,8 @@ export async function prepareTaskForce(signal: AbortSignal) {
 
 /** Imported packs list every available file. Direct HTTP assets rely on img.onerror. */
 export function optionalAssetUrl(src: string, fallback?: string) {
+  if (fallback && !localFiles.size && import.meta.env.VITE_USE_ROLE_ART && src === "/assets/oripathy-poster.jpg")
+    return assetUrl(import.meta.env.VITE_ROLE_HD ? "/assets/role-1307-hd.webp" : fallback);
   if (
     fallback &&
     localFiles.size &&

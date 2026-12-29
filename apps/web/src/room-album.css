@@ -424,3 +424,5 @@
     display: none;
   }
 }
+
+.is-album .album-photo .edition-dlc[src$="role-1307-hd.webp"] { width: 100%; object-position: center 24%; }

@@ -619,3 +619,5 @@ body:has(dialog[open]) .dusk-cover * {
     object-position: 50% 36%;
   }
 }
+
+.cover-camera .box-art[src$="founders-manual-v71.jpg"] { object-position: 50% 54%; }

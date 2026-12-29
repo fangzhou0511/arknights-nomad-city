@@ -1,3 +1,4 @@
+import { COVER } from "./DuskCover.tsx";
 import { useState, useEffect, type ReactNode } from "react";
 import { CheckError, checks } from "../../../../packages/shared/platform.ts";
 import { online, roomCode } from "../transport.ts";
@@ -55,7 +56,7 @@ export default function ClientEntry({ children }: { children: ReactNode }) {
       <div className="client-desk">
         <figure>
           <img
-            src="/assets/nomad-founders-cover.jpg"
+            src={COVER}
             alt="游城拓荒 · 铸基者"
             onError={(e) => {
               if (!e.currentTarget.dataset.fallback) {
