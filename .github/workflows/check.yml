@@ -26,10 +26,24 @@ jobs:
       - run: pnpm exec vite build --config apps/web/vite.config.ts
       - name: Check Android overlays and build WebView
         run: pnpm build:android:full
+  android:
+    # This image ships the API 35 platform, Build Tools and JDK 21.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - run: npm install -g pnpm@11.25.0
+      - run: pnpm install --frozen-lockfile
       - name: Exercise Android host with test-only identity
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
-          ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0" ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar" node deploy/android/full/build-apk.mjs --self-test
+          export JAVA_HOME="${JAVA_HOME_21_X64:?JDK 21 required}"
+          export ANDROID_BUILD_TOOLS="${ANDROID_HOME:?Android SDK required}/build-tools/35.0.0"
+          export ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          test -x "$ANDROID_BUILD_TOOLS/aapt2"
+          test -f "$ANDROID_JAR"
+          node deploy/android/full/build-apk.mjs --self-test
   docker:
     runs-on: ubuntu-latest
     steps:
