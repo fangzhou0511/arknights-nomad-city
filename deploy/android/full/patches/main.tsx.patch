@@ -1,0 +1,552 @@
+diff --git a/apps/web/src/main.tsx b/apps/web/src/main.tsx
+index 3c80a95..d48ba7b 100644
+--- a/apps/web/src/main.tsx
++++ b/apps/web/src/main.tsx
+@@ -1,3 +1,5 @@
++import {Countdown68, Receive68,type Move68} from "./phone/Flow68.tsx";
++import "./phone/v64.css";
+ import { defaults, availableForRoom, install } from "./diy.ts";
+ import {
+   clientRoot,
+@@ -37,8 +39,17 @@ import {
+ } from "../../../packages/shared/lobby.ts";
+ import type { RoomView } from "./network.ts";
+ import { AskWindow } from "./components/Ask.tsx";
++import {Incoming67} from "./phone/Records67.tsx";
++import {Names67,remember67} from "./phone/Lobby67.tsx";
++import {Hub66} from "./phone/Hub66.tsx";
++import { Inbox65,type Ticket } from "./phone/inbox65.tsx";
+ import { Modal } from "./components/Modal.tsx";
+ import type { GuideMode } from "./components/HelpCenter.tsx";
++import {LinkNotice} from "./components/LinkNotice.tsx";
++import {useSocial,forget} from "./components/Social.tsx";
++import { TogetherWindow } from "./components/TogetherWindow.tsx";
++import { isFar, openTable, table } from "./phone/table-link.ts";
++import { keptKey } from "./phone/far-link.ts";
+ import { usePracticeRoute } from "./usePracticeRoute.ts";
+ import { useMakerRoute } from "./useMakerRoute.ts";
+ import { loadMyPacks, sharePacks } from "./card-packs.ts";
+@@ -93,6 +104,28 @@ import "./dusk.css";
+ import "./room-album.css";
+ import "./voyage-guide.css";
+ import "./event-encounter.css";
++import "./phone-table.css";
++import "./phone-polish.css";
++import "./phone/hand.css";
++import "./phone/map.css";
++import "./phone/actions.css";
++import "./phone/entrepreneurs.css";
++import "./phone/settings.css";
++import "./phone/motion.css";
++import "./phone/search-keys.ts";
++import "./phone/spent.ts";
++import "./phone/layers.css";
++import "./phone/friends.css";
++import "./phone/maker.css";
++import { useCardPreview } from "./useCardPreview.ts";
++import { BotSpeed } from "./components/BotSpeed.tsx";
++import { displayChoices } from "./components/DisplaySettings.tsx";
++import {
++  keepSetup,
++  lastSetup,
++  useQuickStart,
++  type QuickSetup,
++} from "./components/QuickStart.tsx";
+
+ import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
+ const ClientEntry = React.lazy(() => import("./components/ClientEntry.tsx"));
+@@ -112,15 +145,20 @@ function TableLoading() {
+     </main>
+   );
+ }
+-type LocalClient = typeof import("./android/local.ts");
++type LocalClient = undefined;
+ function App({ android }: { android?: LocalClient }) {
+   const display = useDisplayMode();
++  useCardPreview(display.phone);
+   const [code, setCode] = useState(currentCode);
+   const [token, setToken] = useState(() => readCredential(currentCode()));
+   const [name, setName] = useState(
+     () => localStorage.getItem("nomad:nickname") ?? "",
+   );
++  const [conflict67,resolve67]=useState<{value:string;taken:string[];finish:(name:string)=>void}|null>(null);
++  useEffect(()=>{const fn=(e:Event)=>setName((e as CustomEvent).detail);window.addEventListener("name67",fn);return()=>window.removeEventListener("name67",fn)},[]);
+   const [entryCode, setEntryCode] = useState(currentCode);
++  // A phone opens the permit as the last game was set up.
++  const [last] = useState(() => (display.phone ? lastSetup() : null));
+   const [initial] = useState(() => {
+     const ids = defaults();
+     return {
+@@ -128,18 +166,22 @@ function App({ android }: { android?: LocalClient }) {
+       ...fanMode(ids, { expansion: false, oripathy: false, expert: true }),
+     };
+   });
+-  const [expansion, setExpansion] = useState(initial.expansion);
+-  const [oripathy, setOripathy] = useState(initial.oripathy);
+-  const [expert, setExpert] = useState(true);
++  const [expansion, setExpansion] = useState(
++    last?.expansion ?? initial.expansion,
++  );
++  const [oripathy, setOripathy] = useState(last?.oripathy ?? initial.oripathy);
++  const [expert, setExpert] = useState(last?.expert ?? true);
+   // Stays false while the lobby's trial-rulings switch is hidden (see ExpeditionPermit).
+   const [pendingRulings, setPendingRulings] = useState(false);
+-  const [fanCards, setFanCards] = useState<string[]>(initial.ids);
++  const [fanCards, setFanCards] = useState<string[]>(
++    last?.fanCards ?? initial.ids,
++  );
+   function restoreDefaults(ids = defaults()) {
+     setMode(fanMode(ids, { expansion: false, oripathy: false, expert: true }));
+     setFanCards(ids);
+   }
+   useEffect(() => {
+-    if (!code) restoreDefaults();
++    if (!code && !last) restoreDefaults();
+   }, [code]);
+   const [fanWindow, setFanWindow] = useState(false);
+   const [scenario, setScenario] = useState<Scenario | null>(null);
+@@ -172,6 +214,27 @@ function App({ android }: { android?: LocalClient }) {
+     seats: { id: string; name: string }[];
+   } | null>(null);
+   const [loading, setLoading] = useState(false);
++  /** 「和朋友玩」; the text is an address somebody handed over. */
++  const [move68,transfer68]=useState<Move68|null>(null);
++  const [together, setTogether] = useState<string | null>(null);
++  useEffect(() => {
++    const invited = () => {
++      const link = table()?.invited();
++      if(link?.startsWith("image64:")){
++        void import("./phone/photo64.ts").then(m=>m.photo64(link.slice(8))).then(text=>{
++          const host=table()!.readAddress(text);
++          if(!host?.room)throw Error("这张图片里没有游戏房间码");
++          window.dispatchEvent(new CustomEvent("nomad-next",{detail:{id:host.room,base:host.base}}));
++        }).catch(err=>setTogether("badphoto:"+err.message));return;
++      }
++      const to = link && table()!.readAddress(link);
++      if(to&&to.room&&link?.startsWith("nomadcity105:")){const key=new URL(link).searchParams.get("move");if(key&&/^[a-f0-9]{48}$/.test(key)){transfer68({...to,key});return}}
++      if (to&&to.room)window.dispatchEvent(new CustomEvent("nomad-next",{detail:{id:to.room,base:to.base}}));
++    };
++    invited();
++    window.addEventListener("nomad-invited", invited);
++    return () => window.removeEventListener("nomad-invited", invited);
++  }, []);
+   const [help, setHelp] = useState(false);
+   const [guide, setGuide] = useState<GuideMode | null>(null);
+   const [audioSettings, setAudioSettings] = useState(false);
+@@ -184,8 +247,59 @@ function App({ android }: { android?: LocalClient }) {
+   useEffect(() => {
+     if (entryError) void gameAudio.play("error");
+   }, [entryError]);
+-  const useConnection = android?.useOfflineRoom ?? useRoom;
+-  const net = useConnection(code, token);
++  const net = useRoom(code, token);
++  const [wait66,waiting66]=useState(false);
++  const [again,againSet]=useState<number|null>(null);
++  const [offer,offerSet]=useState<Ticket|null>(null);
++  const [branch,branchSet]=useState<{id:string;round:number}|null>(null);
++  const [repeatError,repeatFail]=useState("");
++  const [sending,sendAgain]=useState(false);
++  useEffect(()=>{
++    const show=()=>{repeatFail("");againSet(-1)};
++    const got=(e:Event)=>{repeatFail("");branchSet((e as CustomEvent).detail);againSet(-1)};
++    window.addEventListener("nomad-again",show);window.addEventListener("branch65",got);
++    return ()=>{window.removeEventListener("nomad-again",show);window.removeEventListener("branch65",got)}
++  },[]);
++  useEffect(()=>{againSet(null);offerSet(null);branchSet(null)},[code]);
++  async function nextGame(r:RoomView){
++    if(sending)return;
++    sendAgain(true);repeatFail("");
++    try{
++      const mine=r.seats.find(p=>p.id===r.me)!.name;
++      if(offer){
++        const base=table()?.awayOf(r.id)?.base;
++        if(base)await table()!.reach(base,offer.id,()=>currentCode()===r.id,offer.hostId);
++        else if(table())throw Error("请从原房主的邀请加入");
++        if(offer.branch){if(readCredential(offer.id))return resumeSaved(offer.id);const prior=readCredential(r.id);if(!prior)throw Error("请重新认领原席位");takeSeat(offer.id,prior);return}
++        const error=await enter(true,undefined,{room:offer.id,nickname:mine});if(error)throw Error(error);
++      }else if(again!==null && table() && !isFar(r.id) && r.hostId===r.me){
++        const current=again===-1;
++        const keep=current?r.fanCards??[]:[];
++        const other=table()!.get().room;
++        if(other&&other!==r.id&&!confirm("将关闭正在开放的另一间房，继续吗？"))return;
++        await sharePacks(keep);
++        const res=await fetch("/api/rooms",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
++          name:mine,installed:availableForRoom(),...(branch?{branch65:{id:r.id,token:readCredential(r.id),save:branch.id}}:{again:{id:r.id,token:readCredential(r.id)}}),fanCards:keep,
++          expansion:current?r.expansion:again>0,oripathy:current?r.oripathy:again>=2,expert:current?r.expert:again===3,
++          pendingRulings:current&&r.pendingRulings,scenario:current&&r.scenario?{format:"nomad-scenario/1",...r.scenario}:undefined,targetPlayers:current?r.targetPlayers:null
++        })});
++        const data=await res.json();if(!res.ok)throw Error(data.error);
++        const id=data.room.id;saveCredential(id,data.token);
++        if(currentCode()!==r.id)return;
++        if(r.seats.some(p=>!p.bot&&p.id!==r.me)||other===r.id)table()!.open(id,!!branch,r.id);
++        resumeSaved(id);
++      }
++    }catch(e){repeatFail((e as Error).message)}finally{sendAgain(false)}
++  }
++  useSocial(net,code);
++  const [reclaim,setReclaim]=useState("");
++  const [claimError,setClaimError]=useState("");
++  useEffect(()=>{
++    if(code&&isFar(code)&&(net.status==="replaced"||net.error.includes("凭证失效")))setReclaim(code);
++    else setReclaim("");
++    setClaimError("");
++  },[code,net.status,net.error]);
++  const quick = useQuickStart(net);
+   function takeSeat(id: string, credential: string) {
+     saveCredential(id, credential);
+     localStorage.setItem("nomad:nickname", name.trim());
+@@ -231,6 +345,9 @@ function App({ android }: { android?: LocalClient }) {
+     });
+     localStorage.removeItem(storageKey(`nomad:seat:${code}`));
+     localStorage.removeItem(storageKey(`nomad:pending:${code}`));
++    localStorage.removeItem(keptKey(code));
++    forget(code);
++    table()?.forget(code);
+     history.pushState({}, "", homePath("/?view=lobby"));
+     setCode("");
+     setToken("");
+@@ -262,11 +379,16 @@ function App({ android }: { android?: LocalClient }) {
+     { expansion, oripathy, expert, fanCards },
+     targetPlayers,
+   );
+-  async function enter(join: boolean) {
++  /** Says what went wrong, or null once inside. */
++  async function enter(
++    join: boolean,
++    setup?: QuickSetup,
++    friend?: { room?: string;nickname?:string },
++  ): Promise<string | null> {
+     setLoading(true);
+     setEntryError("");
+     try {
+-      const id = entryCode.trim().toUpperCase();
++      const id = (friend?.room ?? entryCode).trim().toUpperCase();
+       if (join && !/^[A-Z0-9]{6}$/.test(id))
+         throw new Error("房间码需要 6 位字母或数字");
+       if (join) await verifyRoom(id);
+@@ -276,50 +398,65 @@ function App({ android }: { android?: LocalClient }) {
+         setRoomOverview(false);
+         setCode(id);
+         setToken(saved);
+-        return;
++        setTogether(null);
++        return null;
+       }
++      const selected = setup?.fanCards ?? fanCards;
+       const local = availableForRoom();
+-      if (!join && fanCards.some((id) => !local.includes(id)))
++      if (!join && selected.some((id) => !local.includes(id)))
+         install({
+           format: "nomad-diy/1",
+           name:
+             "自选 · " + new Date().toLocaleString("zh-CN", { hour12: false }),
+-          cards: fanCards,
+-        });
+-      if (android) {
+-        const room = await android.create({
+-          name,
+-          expansion,
+-          oripathy,
+-          expert,
+-          fanCards,
+-          scenario,
+-          targetPlayers,
++          cards: selected,
+         });
+-        takeSeat(room, "local");
+-        return;
+-      }
+-      if (!join) await sharePacks(fanCards);
++      if (!join) await sharePacks(selected);
+       const response = await gameFetch(
+         join ? `/api/rooms/${id}/join` : "/api/rooms",
+         {
+           method: "POST",
+           headers: { "Content-Type": "application/json" },
+           body: JSON.stringify({
+-            name,
++            pass66:join?(new URLSearchParams(location.search).get("invite")||sessionStorage.getItem("pass66:"+(table()?.awayOf(id)?.base||location.origin)+"/"+id)):undefined,
++            name: friend?.nickname || name.trim() || (setup ? "拓荒者" : name),
+             expansion,
+             oripathy,
+             expert,
+             pendingRulings,
+-            installed: join ? roomInventory(id) : undefined,
++            installed: join ? roomInventory(id) : availableForRoom(),
+             fanCards: join ? undefined : fanCards,
+-            ...(scenario && !join ? { scenario } : {}),
+-            isPublic,
+-            targetPlayers,
++            ...(scenario && !join && !setup ? { scenario } : {}),
++            isPublic: !setup && isPublic,
++            targetPlayers: setup ? null : targetPlayers,
++            ...setup,
+           }),
+         },
+       );
+-      const result = await response.json();
++      let result = await response.json();
++      if(join&&!response.ok&&Array.isArray(result.taken67)){
++        const value=friend?.nickname||name.trim();
++        const next=await new Promise<string>(finish=>resolve67({value,taken:result.taken67,finish}));
++        if(!next)return "已取消加入";
++        setName(next);
++        return await enter(true,undefined,{room:id,nickname:next});
++      }
++      if(result.wait66){
++        const ticket=result.wait66,limit=Date.now()+65000;waiting66(true);
++        let cancel=false;const withdraw=()=>{cancel=true};window.addEventListener("cancel67",withdraw);
++        try{
++          while(result.wait66&&Date.now()<limit){
++            await new Promise(r=>setTimeout(r,1350));
++            if(cancel){
++              const res=await fetch("/api/rooms/"+id+"/join",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:"申请人",cancel67:ticket})});
++              if(res.ok&&(await res.json()).cancelled)throw Error("申请已撤回");
++              cancel=false;
++            }
++            const update=await fetch("/api/rooms/"+id+"?wait66="+encodeURIComponent(ticket),{cache:"no-store"});
++            result=await update.json();if(!update.ok)throw Error(result.error);
++          }
++          if(!result.token)throw Error("房主未及时确认，请重试");
++        }finally{window.removeEventListener("cancel67",withdraw);waiting66(false)}
++      }
+       if (
+         !response.ok &&
+         join &&
+@@ -327,17 +464,28 @@ function App({ android }: { android?: LocalClient }) {
+         result.claimable.length
+       ) {
+         setClaimTarget({ id, seats: result.claimable });
+-        return;
++        setTogether(null);
++        return null;
+       }
+       if (!response.ok) throw new Error(result.error);
+       saveCredential(result.room.id, result.token);
+-      localStorage.setItem("nomad:nickname", name.trim());
++      if(friend?.nickname||name.trim()) remember67(friend?.nickname||name.trim());
++      localStorage.setItem("nomad:nickname", (friend?.nickname || name).trim());
+       history.pushState({}, "", homePath(`/room/${result.room.id}`));
++      if (setup) {
++        keepSetup(setup);
++        quick.begin({ id: result.room.id, setup });
++      }
++      if (friend && !join) openTable(result.room.id);
+       setCode(result.room.id);
+       setRoomOverview(false);
+       setToken(result.token);
++      setTogether(null);
++      return null;
+     } catch (error) {
+-      setEntryError(error instanceof Error ? error.message : "连接房间失败");
++      const text = error instanceof Error ? error.message : "连接房间失败";
++      if (!friend) setEntryError(text);
++      return text;
+     } finally {
+       setLoading(false);
+     }
+@@ -409,26 +557,27 @@ function App({ android }: { android?: LocalClient }) {
+           <button
+             className="subtle-button audio-entry"
+             onClick={() => setAudioSettings(true)}
+-            aria-label="声音设置"
++            aria-label={
++              display.phone && displayChoices() ? "声音与显示设置" : "声音设置"
++            }
+           >
+-            声音
++            {display.phone && displayChoices() ? "设置" : "声音"}
+           </button>
+           {display.phone && (
+             <>
+-              {!android && (
+-                <button
+-                  className="subtle-button phone-fullscreen"
+-                  onClick={() =>
+-                    void (
+-                      display.nativeFullscreen
+-                        ? exitGameFullscreen()
+-                        : enterGameFullscreen()
+-                    ).catch(() => {})
+-                  }
+-                >
+-                  {display.nativeFullscreen ? "退出全屏" : "全屏"}
+-                </button>
+-              )}
++              <button
++                className="subtle-button phone-fullscreen"
++                onClick={() =>
++                  void (
++                    display.nativeFullscreen
++                      ? exitGameFullscreen()
++                      : enterGameFullscreen()
++                  ).catch(() => {})
++                }
++              >
++                {display.nativeFullscreen ? "退出全屏" : "全屏"}
++              </button>
++              {playing && !isFar(code) && <BotSpeed />}
+               <button
+                 className="subtle-button phone-guide"
+                 onClick={() => setGuide("tutorial")}
+@@ -554,7 +703,13 @@ function App({ android }: { android?: LocalClient }) {
+               expert,
+             })
+           }
+-          onEnter={enter}
++          onEnter={async (join) => void (await enter(join))}
++          onTogether={
++            display.phone && table() ? () => setTogether("") : undefined
++          }
++          onQuick={
++            display.phone ? (setup) => void enter(false, setup) : undefined
++          }
+           onResumeGame={resumeSaved}
+           onHome={home}
+           onGuide={() => setGuide("tutorial")}
+@@ -562,9 +717,16 @@ function App({ android }: { android?: LocalClient }) {
+           onSound={() => setAudioSettings(true)}
+           onRules={() => setHelp(true)}
+           onPractice={() => practice.start()}
+-          paused={!!guide || help || audioSettings || fanWindow || rulesWindow}
++          paused={
++            !!guide ||
++            help ||
++            audioSettings ||
++            fanWindow ||
++            rulesWindow ||
++            together !== null
++          }
+         />
+-      ) : activeRoom ? (
++      ) : activeRoom && !quick.pending ? (
+         <ErrorBoundary key={code} label="联机棋桌">
+           <React.Suspense fallback={<TableLoading />}>
+             <GameRoom
+@@ -575,14 +737,23 @@ function App({ android }: { android?: LocalClient }) {
+               onResume={resumeGame}
+               onLeave={android ? undefined : leaveSeat}
+               onHome={home}
++              onOpenGame={resumeSaved}
+             />
+           </React.Suspense>
+         </ErrorBoundary>
+       ) : (
+         <main className="connection-screen">
++          {isFar(code)&&net.away&&<LinkNotice roomId={code} onHome={home} net={net} mine={false}/>}
+           <span className="brand-mark">▥</span>
+-          <h1>连接拓荒区 {code}</h1>
+-          <p>{net.error || "正在恢复你的玩家席位…"}</p>
++          <h1>{quick.pending ? "正在布置棋桌" : `连接拓荒区 ${code}`}</h1>
++          <p>
++            {net.error ||
++              (quick.pending
++                ? "请人机入座…"
++                : isFar(code)
++                  ? "正在连房主。房主开着房就会自动接上，不用重进"
++                  : "正在恢复你的玩家席位…")}
++          </p>
+           <button className="secondary-button" onClick={roomBack}>
+             ← 返回联机大厅
+           </button>
+@@ -609,6 +780,47 @@ function App({ android }: { android?: LocalClient }) {
+           onClose={() => setRulesWindow(false)}
+         />
+       )}
++      <Incoming67 go={resumeSaved}/>
++      {conflict67&&<Names67 {...conflict67} finish={value=>{resolve67(null);conflict67.finish(value)}}/>}
++      <Hub66 net={net} wait={wait66} start={async p=>{
++        if(!table())throw Error("请在安卓应用内开局");
++        if(table()!.get().room)throw Error("请先关闭正在开放的房间");
++        const cards=availableForRoom();
++        if(p.fanCards.some(id=>!cards.includes(id)))throw Error("缺少方案所需卡包，请先恢复同人卡");
++        await sharePacks(p.fanCards);
++        const res=await fetch("/api/rooms",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...p,targetPlayers:p.targetPlayers??(p.auto68||(p.people+p.bots66.length>=2?p.people+p.bots66.length:null)),installed:cards,name:name.trim()||"拓荒者",scenario:p.scenario?{format:"nomad-scenario/1",...p.scenario}:undefined})});
++        const data=await res.json();if(!res.ok)throw Error(data.error);
++        const id=data.room.id;saveCredential(id,data.token);openTable(id);resumeSaved(id)
++      }}/>
++      <Countdown68 net={net}/>{move68&&<Receive68 to={move68} key={move68.key} take={takeSeat} close={()=>{transfer68(null);setTogether(null)}}/>}
++      <Inbox65 room={activeRoom} name={activeRoom?.seats.find(p=>p.id===activeRoom.me)?.name||name} view={t=>{
++        if(t.from&&t.from===code){setTogether(null);repeatFail("");offerSet(t)}
++        else setTogether("photo:"+t.base+"/room/"+t.id)
++      }}/>
++      {activeRoom && (again!==null || offer?.from===code) && <Modal title={branch?"另开一局":offer?.branch?"加入分局":offer?"房主邀请你再来一局":"再来一局"} className="dossier-window social-window compact64" paged={false} onClose={()=>{if(!sending){againSet(null);offerSet(null);branchSet(null)}}}>
++        <div className="social-body">
++        {branch?<><h3>从第 {branch.round} 回合另开一局</h3><p>原局和存档保持不变。在线朋友会收到邀请，可回原席位。缺席玩家可托管。</p></>:offer?<h3>新房间 {offer.id} · {offer.mode}</h3>:<>
++        <h3>保留 {activeRoom.seats.filter(s=>s.bot).length} 位人机，邀请仍在线的朋友</h3>
++        <div className="social-prefs">{["沿用本局","基础版","扩展版","感染者","感染者专家"].map((label,i)=><button key={i} aria-pressed={again===i-1} onClick={()=>againSet(i-1)}>{label}</button>)}</div>
++        {again!==-1&&<p>切换标准玩法将不沿用本局的剧本与模组。</p>}</>}
++        {!branch&&!offer?.branch&&<p>上一局记录保留。进入新大厅后，真人需要重新准备。</p>}
++        {repeatError&&<p role="alert">{repeatError}</p>}
++        <div className="social-line"><button className="secondary-button" disabled={sending} onClick={()=>{againSet(null);offerSet(null);branchSet(null)}}>留在本局</button><button className="primary-button" disabled={sending} onClick={()=>nextGame(activeRoom)}>{offer?"加入新局":"创建新局"}</button></div></div>
++      </Modal>}
++      {together !== null && (
++        <TogetherWindow key={together}
++          name={name}
++          onName={setName}
++          mode={{ expansion, oripathy, expert }}
++          fanCount={fanCards.length}
++          onMode={setMode}
++          invitation={together}
++          onOpen={() => enter(false, undefined, {})}
++          onResumeTable={(id,panel)=>{if(!readCredential(id)||!openTable(id,true,panel))return;setTogether(null);resumeSaved(id)}}
++          onJoin={(room) => enter(true, undefined, { room })}
++          onClose={() => setTogether(null)}
++        />
++      )}
+       {fanWindow && (
+         <FanCardWindow
+           selected={fanCards}
+@@ -619,6 +831,23 @@ function App({ android }: { android?: LocalClient }) {
+           onClose={() => setFanWindow(false)}
+         />
+       )}
++      {reclaim===code&&!!code&&!claimTarget&&<Modal className="dossier-window social-window" title="原席位已断开" onClose={()=>setReclaim("")}>
++        <div className="social-body"><p>{net.error||"请先核实原席位是否还在另一台设备上使用。"}</p>
++        <p>请先关闭另一端的游戏，再认领自己的离线席位。需要房内玩家同意。</p>
++        {claimError&&<p role="alert">{claimError}</p>}
++        <div className="social-line"><button className="secondary-button" onClick={home}>返回首页</button>
++        <button className="primary-button" onClick={async()=>{
++          try{
++            const res=await fetch("/api/rooms/"+code);
++            if(!res.ok)throw Error("暂时找不到房间，请确认房主已开放");
++            const r=await res.json();
++            if(currentCode()!==code||r.id!==code)return;
++            const seats=r.seats.filter((p:import("./network.ts").RoomView["seats"][number])=>!p.connected&&!p.bot);
++            if(!seats.length||!r.round||r.ended||r.phase==="finished")throw Error("暂无可认领的离线席位");
++            setClaimTarget({id:code,seats});
++          }catch(e){setClaimError((e as Error).message)}
++        }}>重新申请席位</button></div></div>
++      </Modal>}
+       {claimTarget && (
+         <SeatClaimDialog
+           roomId={claimTarget.id}
+@@ -626,6 +855,7 @@ function App({ android }: { android?: LocalClient }) {
+           name={name}
+           onClaimed={(result) => {
+             setClaimTarget(null);
++            if(reclaim===result.room.id){localStorage.removeItem(keptKey(result.room.id));setReclaim("")}
+             takeSeat(result.room.id, result.token);
+           }}
+           onClose={() => setClaimTarget(null)}
+@@ -722,7 +952,9 @@ function App({ android }: { android?: LocalClient }) {
+       {audioSettings && (
+         <Modal
+           className="dossier-window audio-window"
+-          title="声音与音乐"
++          title={
++            display.phone && displayChoices() ? "声音与显示" : "声音与音乐"
++          }
+           onClose={() => setAudioSettings(false)}
+         >
+           <AudioSettings />
+@@ -763,8 +995,6 @@ void Promise.race([
+   new Promise((done) => setTimeout(done, 4000)),
+ ]).then(async () =>
+   start(
+-    import.meta.env.MODE === "android"
+-      ? await import("./android/local.ts")
+-      : undefined,
++    undefined,
+   ),
+ );

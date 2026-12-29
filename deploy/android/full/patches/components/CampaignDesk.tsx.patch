@@ -1,0 +1,36 @@
+diff --git a/apps/web/src/components/CampaignDesk.tsx b/apps/web/src/components/CampaignDesk.tsx
+index de6a673..64afb3a 100644
+--- a/apps/web/src/components/CampaignDesk.tsx
++++ b/apps/web/src/components/CampaignDesk.tsx
+@@ -466,14 +466,14 @@ function CampaignTable({
+     : undefined;
+   const panel = (
+     <aside className="campaign-bar">
+-      <strong>{chapter.title}</strong> ·{" "}
++      <span className="campaign-progress"><strong>{chapter.title} · </strong>
+       {busy
+         ? "正在保存"
+         : error
+           ? "操作未保存"
+           : manual
+             ? "代管人机"
+-            : "已保存"}
++            : "已保存"}</span>
+       {strategy && !finished && (
+         <details className="campaign-strategy">
+           <summary>人机 · {strategyOn ? "自定" : "默认"}</summary>
+@@ -547,6 +547,14 @@ function CampaignTable({
+             })),
+             game: view,
+           },
++          // 单机战役没有联机托管、换位和离席请求。
++          summary: null,
++          dismissSummary: () => {},
++          manage: () => {},
++          relief: () => {},
++          away: null,
++          handedIn: null,
++          knock66: () => {},
+           status: "online",
+           busy,
+           error,

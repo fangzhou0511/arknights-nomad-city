@@ -1,0 +1,19 @@
+diff --git a/apps/web/src/usePractice.ts b/apps/web/src/usePractice.ts
+index 8631134..704aa00 100644
+--- a/apps/web/src/usePractice.ts
++++ b/apps/web/src/usePractice.ts
+@@ -156,10 +156,13 @@ export function usePractice(exit: () => void) {
+       claims: [],
+       chat: [],
+       chatUntil: 0,
+-      sendChat: () => false,
++      knock66:()=>{},sendChat: () => false,
+       decideClaim: () => {},
+       // Practice saves are local and have no server review.
+       review: null,
++      summary:null,dismissSummary:()=>{},manage:()=>{},relief: () => {},
++      away: null,
++      handedIn: null,
+       requestReview: () => {},
+       closeReview: () => {},
+       send: (type: string, extra: Record<string, unknown> = {}) => {

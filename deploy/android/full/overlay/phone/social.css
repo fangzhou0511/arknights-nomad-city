@@ -1,0 +1,253 @@
+.social-body,
+.social-recent,
+.social-ask {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+}
+.social-body {
+  padding: 12px 18px 16px;
+  overflow: auto;
+  color: #352a20;
+  overscroll-behavior: contain;
+  font-size: 14px;
+}
+.social-body p,
+.social-body h3 {
+  margin: 0;
+}
+.social-line,
+.social-seat,
+.social-prefs {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.social-seat,
+.social-recent .social-line,
+.social-ask {
+  padding: 6px 10px;
+  background: #fff9ec;
+  border: 1px solid #c9b68d;
+  border-radius: 5px;
+  min-height: 38px;
+}
+.social-seat {
+  display: grid;
+  grid-template-columns: minmax(110px, 1.5fr) 1fr 1fr minmax(100px, 1fr);
+}
+.social-line > :first-child {
+  margin-right: auto;
+}
+.social-line b,
+.social-seat b,
+.social-line strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.social-line button,
+.social-seat button,
+.social-ask button,
+.social-prefs button {
+  min-height: 36px;
+  padding: 4px 12px;
+  font-size: 14px;
+  flex-shrink: 0;
+  justify-content: center;
+}
+.social-prefs {
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #aa8f60;
+}
+.social-prefs button {
+  border: 1px solid #967b4f;
+  background: #fffaef;
+  color: #513c21;
+  border-radius: 5px;
+}
+.social-prefs button[aria-pressed="true"] {
+  background: #265344;
+  color: white;
+}
+.social-prefs small {
+  color: #72583a;
+}
+.social-body .social-ask {
+  display: block;
+  border-left: 4px solid #b45531;
+}
+.social-body .social-ask p {
+  margin: 6px 0;
+}
+.social-seat .online-ok {
+  color: #22604a;
+}
+.social-seat .online-away {
+  color: #a84721;
+}
+.app-shell.phone-layout .phone-phase-bar > button.social-count,
+.assembly-heading .social-count {
+  background: #234f44;
+  color: #fff0bd;
+  white-space: nowrap;
+  padding: 0 6px;
+  min-width: 60px;
+  width: auto;
+  font-size: 12px;
+  min-height: 32px;
+  border: 1px solid #d2b878;
+}
+.social-fix {
+  pointer-events: auto;
+  white-space: nowrap;
+  border: 1px solid #e0b767;
+  background: #503c22;
+  color: #ffeaac;
+  min-height: 36px;
+  padding: 4px 12px;
+}
+.social-warn {
+  color: #ffd3a2;
+}
+.social-recent h3 {
+  margin: 0;
+}
+.social-recent .social-line {
+  font-size: 14px;
+}
+@media (max-height: 380px) {
+  .social-body {
+    gap: 5px;
+    padding: 7px 12px;
+  }
+  .social-seat {
+    min-height: 32px;
+    padding: 2px 8px;
+  }
+  .social-seat button,
+  .social-line button,
+  .social-prefs button {
+    min-height: 32px;
+  }
+}
+
+.together .together-top .library-tabs button {
+  padding: 5px 12px;
+  min-width: 0;
+  white-space: nowrap;
+  min-height: 38px;
+}
+.together .together-top .library-tabs {
+  display: flex;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.together > .social-prefs {
+  padding: 16px 0;
+  gap: 10px;
+}
+.together > .social-prefs small {
+  flex-basis: 100%;
+}
+@media (max-width: 760px) {
+  .together .together-top {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .together .together-top .library-tabs button {
+    font-size: 14px;
+    padding: 4px 9px;
+  }
+}
+
+.managed-back {
+  position: fixed;
+  top: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  border: 1px solid #e8cb87;
+  border-radius: 4px;
+  padding: 6px 14px;
+  background: #234f44;
+  color: #fff0bd;
+  pointer-events: auto;
+}
+.social-body details summary,
+.batch-picks label,
+.room-note label {
+  cursor: pointer;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.social-body details summary {
+  color: #75351e;
+  font-weight: 700;
+}
+.social-body details summary::before {
+  content: "▸";
+}
+.social-body details[open] summary::before {
+  content: "▾";
+}
+.social-body details p {
+  padding: 5px 0;
+  border-top: 1px solid #92704d40;
+  overflow-wrap: anywhere;
+}
+.batch-picks,
+.room-note {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.batch-picks label {
+  overflow-wrap: anywhere;
+}
+.batch-picks input,
+.room-note input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #285447;
+}
+.room-note {
+  width: 100%;
+}
+.room-note > input {
+  min-width: 100px;
+  flex: 1;
+  background: #fffdf6;
+  border: 1px solid #986f42;
+  padding: 7px;
+  font-size: 16px;
+  color: #352a20;
+}
+.recent-name {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.recent-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.recent-name small {
+  color: #7b5936;
+}
+@media (max-width: 740px) {
+  .social-recent .social-line {
+    gap: 4px;
+    padding: 6px;
+  }
+  .social-recent .social-line button {
+    padding: 4px 7px;
+    white-space: nowrap;
+  }
+}

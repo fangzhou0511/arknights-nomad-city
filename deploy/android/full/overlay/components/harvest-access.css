@@ -1,0 +1,53 @@
+/* The extra line is part of the existing button, including its touch area. */
+.app-shell.phone-layout .placement-panel.target-panel[data-harvest-access] {
+  min-width: 188px;
+  margin-left: min(0px, calc(100% - 188px));
+  max-height: calc(var(--app-height, 100vh) - 88px);
+  gap: 4px;
+}
+.app-shell.phone-layout .target-panel[data-harvest-access] .target-pieces {
+  gap: 4px;
+}
+/* In Android WebView the larger score font extends below the 19px row.
+   Reserve the existing gap inside each row, including the last one. */
+.app-shell.phone-layout .target-panel[data-harvest-access] .influence-changes {
+  row-gap: 0;
+}
+.app-shell.phone-layout
+  .target-panel[data-harvest-access]
+  .influence-changes
+  li {
+  padding-bottom: 3px;
+}
+.app-shell.phone-layout
+  .target-panel[data-harvest-access]
+  .target-pieces
+  button {
+  padding: 4px 5px;
+}
+.app-shell.phone-layout
+  .target-panel[data-harvest-access]
+  .target-pieces
+  button
+  > span {
+  display: block;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+.app-shell.phone-layout .target-panel .harvest-access {
+  display: block;
+  font-size: 11px;
+  line-height: 15px;
+  color: #ffe3a0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.app-shell.phone-layout .target-panel .harvest-access[data-access="kept"] {
+  color: #a4ebc2;
+}
+.app-shell.phone-layout .target-panel .harvest-access[data-access="lost"] {
+  color: #ffba98;
+}
+.app-shell.phone-layout .target-panel[data-harvest-access] .placement-controls {
+  background: #2d241a;
+}

@@ -1,0 +1,23 @@
+diff --git a/apps/web/src/creator/Bench.tsx b/apps/web/src/creator/Bench.tsx
+index 0717945..6f7f330 100644
+--- a/apps/web/src/creator/Bench.tsx
++++ b/apps/web/src/creator/Bench.tsx
+@@ -651,6 +651,9 @@ export function Bench({
+           training={panel}
+           net={{
+             room,
++            summary:null,dismissSummary:()=>{},manage:()=>{},relief: () => {},
++            away: null,
++            handedIn: null,
+             status: "online" as const,
+             busy: false,
+             error,
+@@ -658,7 +661,7 @@ export function Bench({
+             claims: [],
+             chat: [],
+             chatUntil: 0,
+-            sendChat: () => false,
++            knock66:()=>{}, sendChat: () => false,
+             decideClaim: () => {},
+             review: null,
+             requestReview: () => {},

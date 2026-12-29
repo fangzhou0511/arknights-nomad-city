@@ -1,0 +1,60 @@
+diff --git a/apps/web/src/components/ExpeditionPermit.tsx b/apps/web/src/components/ExpeditionPermit.tsx
+index 5c01e4d..1221cf1 100644
+--- a/apps/web/src/components/ExpeditionPermit.tsx
++++ b/apps/web/src/components/ExpeditionPermit.tsx
+@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
+ import { useDisplayMode } from "../display-mode.ts";
+ import { BoxArt } from "./DuskCover.tsx";
+ import { optionalAssetUrl } from "../resource-media.ts";
+-import { MyGames, type OwnGame } from "./MyGames.tsx";
++import { MyGames } from "./MyGames.tsx";
+ import { RecruitmentOptions } from "./RecruitmentOptions.tsx";
+ import type { PlayerCount } from "../../../../packages/shared/lobby.ts";
+ import {
+@@ -15,9 +15,9 @@ import {
+   seatsOf,
+   type Scenario,
+ } from "../../../../packages/rules/src/scenario.ts";
++import { isGuest } from "../phone/table-link.ts";
+
+ export function ExpeditionPermit({
+-  games,
+   joinDock,
+   code,
+   name,
+@@ -48,7 +48,7 @@ export function ExpeditionPermit({
+   onPlayers,
+   onDiscover,
+ }: {
+-  games: OwnGame[];
++
+   joinDock: HTMLElement | null;
+   code: string;
+   name: string;
+@@ -177,6 +177,17 @@ export function ExpeditionPermit({
+           <small>入座后查看本局配置</small>
+         </div>
+       )}
++      {code && isGuest() && /Android/.test(navigator.userAgent) && (
++        <p className="permit-app">
++          <a href={`nomadcity105://join?at=${location.host}&room=${code}&invite=${encodeURIComponent(new URLSearchParams(location.search).get("invite")||"")}`}>
++            用 App 打开
++          </a>
++          <a href="/app.apk" download="游城拓荒.apk">
++            没装？从房主手机下载
++          </a>
++          <span>也可以就在浏览器里玩</span>
++        </p>
++      )}
+       <form
+         id="room-form"
+         onSubmit={(e) => {
+@@ -446,7 +457,7 @@ export function ExpeditionPermit({
+         </button>
+       )}
+       {!code && onResumeGame && (
+-        <MyGames games={games} onResume={onResumeGame} />
++        <MyGames onResume={onResumeGame} />
+       )}
+       <div className="permit-bottom">
+         <span aria-hidden="true">◇</span>

@@ -1,0 +1,407 @@
+/* 和朋友玩：开房、加入、二维码和断线提示 */
+.together {
+  display: grid;
+  gap: 12px;
+  padding: 12px 20px 18px;
+}
+.together .primary-button,
+.together .secondary-button,
+.host-panel button {
+  justify-content: center;
+  text-align: center;
+}
+.together-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.together .library-tabs {
+  margin: 0;
+  border: 0;
+}
+.together-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.together input {
+  min-width: 0;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 6px 12px;
+  border: 1px solid #a08a64;
+  background: #fffaf0;
+  color: #2b2720;
+  font: inherit;
+}
+.together-name input {
+  width: 170px;
+}
+.together-join {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 20px;
+}
+.together h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.together h3 small {
+  margin-left: 6px;
+  font-weight: 400;
+  opacity: 0.7;
+}
+.together ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.together li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid #c4ad82;
+  background: #fff8e8;
+}
+.together li div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.together li strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.together li button {
+  flex: none;
+  min-width: 88px;
+}
+.together-empty {
+  margin: 0;
+  padding: 14px;
+  border: 1px dashed #b9a37b;
+  line-height: 1.6;
+}
+.together form {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.together form h3 {
+  margin-bottom: 0;
+}
+.together form div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+.together form button {
+  min-width: 76px;
+}
+.together .together-scan {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.together-scan svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.scan-view {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #171613;
+  color: #f6ecd6;
+}
+.scan-view video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.scan-view.is-live video {
+  opacity: 1;
+}
+/* 四个角，中间透亮，四周压暗 */
+.scan-frame {
+  --corner: linear-gradient(#e0b358 0 0);
+  position: relative;
+  width: min(62%, 58vh);
+  aspect-ratio: 1;
+  max-height: 72%;
+  background:
+    var(--corner) 0 0 / 26px 3px,
+    var(--corner) 0 0 / 3px 26px,
+    var(--corner) 100% 0 / 26px 3px,
+    var(--corner) 100% 0 / 3px 26px,
+    var(--corner) 0 100% / 26px 3px,
+    var(--corner) 0 100% / 3px 26px,
+    var(--corner) 100% 100% / 26px 3px,
+    var(--corner) 100% 100% / 3px 26px;
+  background-repeat: no-repeat;
+  box-shadow: 0 0 0 100vmax rgb(16 15 12 / 45%);
+}
+.scan-view > p {
+  position: absolute;
+  bottom: 10px;
+  margin: 0;
+  padding: 4px 14px;
+  background: rgb(16 15 12 / 70%);
+}
+.scan-trouble {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 20px;
+  text-align: center;
+}
+.scan-trouble p {
+  margin: 0;
+}
+.together-open {
+  display: grid;
+  gap: 14px;
+}
+.together-open fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.together-open legend {
+  float: left;
+  margin-right: 6px;
+  font-weight: 700;
+}
+.together-open fieldset button {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid #a08a64;
+  background: #fff8e8;
+  color: #3a3226;
+}
+.together-open fieldset button[aria-pressed="true"] {
+  border-color: #7a3d23;
+  background: #7a3d23;
+  color: #fff6e2;
+}
+.together-open p {
+  margin: 0;
+  line-height: 1.65;
+}
+.together-open > .primary-button {
+  justify-self: end;
+  min-width: 180px;
+}
+.together-trouble {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid #a8321f;
+  background: #f6dfd3;
+  color: #6d1f12;
+}
+.together-trouble button {
+  flex: none;
+}
+
+.host-panel {
+  display: grid;
+  grid-template-columns: 190px 1fr;
+  gap: 18px;
+  align-items: start;
+  padding: 4px 0;
+  text-align: left;
+}
+.host-panel.host-closed {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+/* 二维码和进房办法要一屏看完，人数在窗口里另有一行 */
+.phone-layout .invitation-pass.by-code {
+  padding: 10px 24px 14px;
+}
+.phone-layout .invitation-pass.by-code .invitation-ticket {
+  display: none;
+}
+/* 加人机：入座情况只占一行，风格、难度和按钮一屏看完 */
+.phone-layout .invitation-window .invitation-pass,
+.phone-layout.invitation-window .invitation-pass {
+  display: block;
+}
+.phone-layout .invitation-pass .invitation-ticket {
+  display: block;
+  padding: 4px 24px;
+  border: 0;
+}
+.phone-layout .invitation-ticket .invitation-seats {
+  flex-direction: row;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.phone-layout .invitation-pass .invitation-controls {
+  padding: 6px 24px 10px;
+}
+.phone-layout .invitation-pass.by-code .invitation-mode-tabs {
+  margin: 0 0 12px;
+}
+.phone-layout .invitation-pass.by-code .invitation-mode-tabs button {
+  min-height: 40px;
+  padding-block: 4px;
+}
+.phone-layout .invitation-pass.by-code .invitation-mode-tabs button span {
+  display: none;
+}
+.host-panel p {
+  margin: 0;
+  line-height: 1.6;
+}
+.host-code {
+  display: grid;
+  place-items: center;
+  width: 190px;
+  height: 190px;
+  background: #fff;
+}
+.host-code p {
+  padding: 14px;
+  color: #4a3f2f;
+}
+.qr-code {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.host-ways {
+  display: grid;
+  gap: 8px;
+}
+.host-ways > p:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.host-ways > p:first-child strong {
+  font-size: 22px;
+  letter-spacing: 0.08em;
+}
+.host-ways > p:first-child span {
+  margin-left: auto;
+}
+.host-ways ol {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.5;
+}
+.host-address,
+.host-trust,
+.host-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.host-address > span {
+  font-family: monospace;
+  user-select: text;
+}
+.host-actions .primary-button {
+  min-width: 130px;
+}
+
+.permit-app {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin: 8px 0;
+}
+.permit-app a {
+  padding: 8px 0;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.link-notice {
+  position: fixed;
+  z-index: 1200;
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(560px, 80vw);
+  margin: 0;
+  padding: 7px 16px;
+  border: 1px solid #d2a75c;
+  background: #2a2520;
+  color: #f4e7cc;
+  font-size: 13px;
+  line-height: 1.4;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+.link-notice[data-back] {
+  border-color: #7fae78;
+}
+.link-notice strong {
+  margin-right: 10px;
+}
+.link-notice i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #e0a53f;
+  animation: link-seeking 1.1s ease-in-out infinite alternate;
+}
+@keyframes link-seeking {
+  from {
+    opacity: 0.25;
+  }
+}
+@media (max-width: 760px) {
+  .together-join {
+    gap: 14px;
+  }
+  .together-name input {
+    width: 130px;
+  }
+}
+@media (orientation: portrait) and (max-width: 640px) {
+  .together-join,
+  .host-panel {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/frontier-stationery.css b/apps/web/src/frontier-stationery.css
+index 1afcab5..1b475f7 100644
+--- a/apps/web/src/frontier-stationery.css
++++ b/apps/web/src/frontier-stationery.css
+@@ -444,7 +444,7 @@
+     padding-inline: 0;
+   }
+ }
+-@media (pointer: coarse) {
++@media all {
+   .founder-card-label {
+     padding: 20px 7px 7px;
+   }

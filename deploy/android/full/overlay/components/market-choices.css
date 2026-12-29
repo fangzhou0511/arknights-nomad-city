@@ -1,0 +1,96 @@
+/* Keep the usual six offers side by side. The whole lower caption, including
+   the outcome, remains part of the same tap target as the name. */
+html.phone-device
+  .app-shell.phone-layout
+  .modal.interaction-window
+  .market-choices
+  .build-cards.facility-choice-cards {
+  gap: 5px;
+}
+html.phone-device .app-shell.phone-layout .market-choices {
+  gap: 6px;
+  min-width: 0;
+}
+html.phone-device .app-shell.phone-layout .market-choices button {
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .market-choices
+  .build-card.facility-choice {
+  flex: 1 1 78px;
+  min-width: 0;
+  max-width: 145px;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .market-choices
+  .build-card.facility-choice
+  > button:first-child {
+  gap: 1px;
+  padding: 4px 2px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .market-choices
+  .build-card.facility-choice
+  img {
+  height: clamp(83px, calc(100vh - 251px), 152px);
+}
+html.phone-device
+  .app-shell.phone-layout
+  .market-choices[data-optional]
+  .build-card.facility-choice
+  img {
+  height: clamp(72px, calc(100vh - 289px), 130px);
+}
+html.phone-device
+  .app-shell.phone-layout
+  .market-choices
+  .build-card.facility-choice
+  strong {
+  padding: 2px 0;
+  min-height: 21px;
+  font-size: 13px;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+html.phone-device .app-shell.phone-layout .market-choices .facility-copies {
+  padding-inline: 4px;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .market-choices
+  :is(.market-next, .market-deeper) {
+  width: 100%;
+  font-size: 12px;
+  white-space: normal;
+  font-weight: 500;
+  color: #684c2b;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .market-choices
+  .market-next[data-reveal] {
+  font-weight: 700;
+  color: #155b4c;
+}
+@media (max-width: 760px) {
+  html.phone-device
+    .app-shell.phone-layout
+    .market-choices
+    .build-card.facility-choice
+    strong {
+    font-size: 12px;
+  }
+  html.phone-device
+    .app-shell.phone-layout
+    .market-choices
+    :is(.market-next, .market-deeper) {
+    font-size: 11px;
+  }
+}

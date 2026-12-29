@@ -1,0 +1,306 @@
+diff --git a/apps/web/src/components/SupplyWindow.tsx b/apps/web/src/components/SupplyWindow.tsx
+index 28335ac..2a0a046 100644
+--- a/apps/web/src/components/SupplyWindow.tsx
++++ b/apps/web/src/components/SupplyWindow.tsx
+@@ -2,6 +2,7 @@ import { assetUrl } from "../resource-media.ts";
+ import {
+   useEffect,
+   useLayoutEffect,
++  useMemo,
+   useRef,
+   useState,
+   type CSSProperties,
+@@ -20,10 +21,14 @@ import type {
+   Resource,
+ } from "../../../../packages/rules/src/types.ts";
+ import type { CardDetail } from "./ActionComposer.tsx";
++import type { BuildPlan } from "./BuildPlan.tsx";
++import { patternOutlook } from "./pattern-outlook.ts";
++import "./pattern-outlook.css";
+ import { PatternScoreBadge, ResourceToken, ScoreHex } from "./TablePieces.tsx";
+ import { useHoverTip } from "./HoverTip.tsx";
+ import { HubsLeft, buildsHub, facilityDetail } from "./HubsLeft.tsx";
+ import { OwnWallet } from "./ResourceStock.tsx";
++import { useDisplayMode } from "../display-mode.ts";
+ import { uniqueConflict } from "../../../../packages/rules/src/unique.ts";
+ import {
+   fanDeclaredText,
+@@ -36,11 +41,15 @@ export function SupplyWindow({
+   disabled,
+   onDetail,
+   onAction,
++  plan,
++  onBuild,
+ }: {
+   game: PlayerView;
+   disabled: boolean;
+   onDetail: (d: CardDetail) => void;
+   onAction: (a: LegalAction, instance?: string) => void;
++  plan?: BuildPlan;
++  onBuild?: (a: LegalAction) => void;
+ }) {
+   const build = game.actions.find(
+     (a) => a.command.type === "main" && a.command.action === "build",
+@@ -53,6 +62,7 @@ export function SupplyWindow({
+     effect.stash.map((instance) => ({ instance, roleId: effect.roleId })),
+   );
+   const [peek, setPeek] = useState(false);
++  const { phone } = useDisplayMode();
+   const section = useRef<HTMLElement>(null);
+   // The window's title bar stays pinned while the cards scroll; the header
+   // sticks just under it, so it needs the bar's height. Phone pages scroll
+@@ -76,15 +86,34 @@ export function SupplyWindow({
+   return (
+     <section className="supply-workshop" ref={section}>
+       <header className="supply-intro">
+-        <div>
+-          <small>公共设施供应</small>
+-          <h3>为城市挑选下一座设施</h3>
+-        </div>
++        {plan?.instance && plan.status ? (
++          <button
++            type="button"
++            className="build-plan-notice"
++            onClick={plan.clear}
++            aria-label={`${plan.name}${plan.status}，取消预选`}
++          >
++            <b>{plan.status} ×</b>
++            <span>{plan.name}</span>
++          </button>
++        ) : (
++          <div>
++            <small>公共设施供应</small>
++            <h3>
++              {plan?.canMark ? "预选建设 · 不占牌" : "为城市挑选下一座设施"}
++            </h3>
++          </div>
++        )}
+         {me && (
+           <button
+             className={`supply-city-toggle${peek ? " is-open" : ""}`}
+             aria-expanded={peek}
+-            onClick={() => setPeek(!peek)}
++            onClick={() => {
++              setPeek(!peek);
++              // It opens at the top, wherever the cards were scrolled to.
++              if (phone && !peek)
++                section.current?.scrollIntoView({ block: "start" });
++            }}
+           >
+             <span aria-hidden="true">▦</span>
+             {peek ? "收起城市" : "我的城市"}
+@@ -93,8 +122,10 @@ export function SupplyWindow({
+         {/* What you hold, beside the prices, and still there scrolled down. */}
+         {me && <OwnWallet wallet={me.wallet} game={game} />}
+         <span>牌堆 {game.deckCounts.facility} 张</span>
+-        {me && peek && <CityPeek built={me.built} />}
++        {me && peek && !phone && <CityPeek built={me.built} />}
+       </header>
++      {/* Outside the bar that stays on top: it is taller than a phone. */}
++      {me && peek && phone && <CityPeek built={me.built} />}
+       <p>
+         查看费用与能力，选定设施后依次安排城市格和付款。建设完成后展示补入的新牌。
+       </p>
+@@ -104,10 +135,13 @@ export function SupplyWindow({
+             const holder = held.find((v) => v.instance === instance);
+             const card = FACILITY_BY_ID[instance.split("@")[0]];
+             const blocked = me && uniqueConflict(me.built, card.id);
++            const marked =
++              instance === plan?.instance && i < game.market.length;
+             return (
+               <article
+                 className={`supply-card ${card.color} ${blocked ? "unique-blocked" : ""}`}
+                 key={instance}
++                data-planned={marked || undefined}
+                 style={{ animationDelay: `${i * 65}ms` }}
+               >
+                 <button
+@@ -178,19 +212,41 @@ export function SupplyWindow({
+                   ))}
+                   <small>或 {card.cashCost} 金券</small>
+                 </div>
+-                <button
+-                  className="secondary-button"
+-                  disabled={disabled || !build || !!blocked}
+-                  onClick={() => build && onAction(build, instance)}
+-                >
+-                  {blocked ? "已建同名唯一设施" : "筹建这座设施 →"}
+-                </button>
++                {plan?.canMark && i < game.market.length && !blocked ? (
++                  <button
++                    type="button"
++                    className="secondary-button build-plan-mark"
++                    disabled={disabled}
++                    aria-pressed={marked}
++                    aria-label={`${marked ? "取消预选" : "预选建设"}：${card.name}`}
++                    onClick={() => plan.toggle(instance)}
++                  >
++                    {marked ? "✓ 取消预选" : "预选建设"}
++                  </button>
++                ) : marked && plan?.ready && onBuild ? (
++                  <button
++                    type="button"
++                    className="secondary-button build-plan-start"
++                    disabled={disabled}
++                    onClick={() => plan.start(onBuild)}
++                  >
++                    选建设位置 →
++                  </button>
++                ) : (
++                  <button
++                    className="secondary-button"
++                    disabled={disabled || !build || !!blocked}
++                    onClick={() => build && onAction(build, instance)}
++                  >
++                    {blocked ? "已建同名唯一设施" : "筹建这座设施 →"}
++                  </button>
++                )}
+               </article>
+             );
+           },
+         )}
+       </div>
+-      <header className="supply-intro">
++      <header className="supply-intro is-second">
+         <div>
+           <small>公共城市样式</small>
+           <h3>用设施组合宣告城市成就</h3>
+@@ -349,8 +405,24 @@ export function PatternPicker({
+   const card = patternId ? PATTERN_BY_ID[patternId] : undefined;
+   const cells = option?.preview?.cells ?? [];
+   const me = game.players.find((p) => p.id === game.me)!;
++  const outlook = useMemo(
++    () => patternOutlook(game, patternId),
++    [game, patternId],
++  );
++  const [sortByKeep, setSortByKeep] = useState(false);
++  const rows = game.actions.map((action, index) => ({
++    action,
++    index,
++    impact: outlook?.get(action.id),
++  }));
++  const sortable = new Set(rows.map((row) => row.impact?.keep.length)).size > 1;
++  if (sortable && sortByKeep)
++    rows.sort(
++      (a, b) =>
++        b.impact!.keep.length - a.impact!.keep.length || a.index - b.index,
++    );
+   return (
+-    <div className="pattern-picker">
++    <div className="pattern-picker" data-comparing={outlook ? "" : undefined}>
+       {card && (
+         <aside>
+           <button
+@@ -371,7 +443,28 @@ export function PatternPicker({
+         </aside>
+       )}
+       <div>
+-        <h3>选择使用的设施组合</h3>
++        {outlook ? (
++          <div className="pattern-outlook-heading">
++            <div>
++              <strong>其他样式 · 只看剩余设施</strong>
++              {me.availableMarkers <= 1 && (
++                <small>标记将用完，补回后才能再宣告</small>
++              )}
++            </div>
++            {sortable && (
++              <button
++                type="button"
++                className="pattern-outlook-sort"
++                aria-pressed={sortByKeep}
++                onClick={() => setSortByKeep(!sortByKeep)}
++              >
++                {sortByKeep ? "✓ " : ""}保留多的在前
++              </button>
++            )}
++          </div>
++        ) : (
++          <h3>选择使用的设施组合</h3>
++        )}
+         <p>高亮的设施将在确认后用于本次宣告，已经用过的设施不能再次参与。</p>
+         <div className="pattern-city-grid" aria-label="宣告使用的城市格">
+           {Array.from({ length: 12 }, (_, i) => {
+@@ -401,16 +494,37 @@ export function PatternPicker({
+           })}
+         </div>
+         <div className="pattern-combinations">
+-          {game.actions.map((a, i) => (
++          {rows.map(({ action: a, index, impact }) => (
+             <button
+               key={a.id}
++              data-combination={a.id}
+               disabled={disabled}
+               className={`action-button ${selected?.id === a.id ? "picked" : ""}`}
+               aria-pressed={selected?.id === a.id}
+               onClick={() => onSelect(a)}
+             >
+-              <b>组合 {i + 1}</b>
+-              {a.label}
++              {impact ? (
++                <>
++                  <b>
++                    组合 {index + 1} · {a.label}
++                  </b>
++                  {impact.keep.length > 0 && (
++                    <span className="pattern-keep">
++                      保留　{impact.keep.join("、")}
++                    </span>
++                  )}
++                  {impact.lose.length > 0 && (
++                    <span className="pattern-lose">
++                      失去　{impact.lose.join("、")}
++                    </span>
++                  )}
++                </>
++              ) : (
++                <>
++                  <b>组合 {index + 1}</b>
++                  {a.label}
++                </>
++              )}
+             </button>
+           ))}
+         </div>
+@@ -445,7 +559,7 @@ export function useTableReceipt(game?: PlayerView | null, quiet = false) {
+       !before ||
+       !game ||
+       before.me !== game.me ||
+-      before.revision === game.revision
++      before.revision >= game.revision
+     )
+       return;
+     const old = before.players.find((p) => p.id === game.me)!;
+@@ -474,9 +588,10 @@ export function useTableReceipt(game?: PlayerView | null, quiet = false) {
+       image: card.image,
+       name: card.name,
+       cells: claim
+-        ? Object.keys(me.built).filter(
++        ? (claim.cells?.map(String) ??
++          Object.keys(me.built).filter(
+             (c) => me.built[c].used && !old.built[c]?.used,
+-          )
++          ))
+         : cells,
+       changes: (Object.keys(me.wallet) as Resource[])
+         .filter((r) => me.wallet[r] !== old.wallet[r])
+@@ -495,7 +610,9 @@ export function ReceiptContents({
+   onClose: () => void;
+ }) {
+   return (
+-    <div className="table-receipt">
++    <div
++      className={`table-receipt ${receipt.incoming.length && !receipt.cells.length ? "is-refill" : ""}`}
++    >
+       <img
+         className="receipt-main-card"
+         src={assetUrl(receipt.image)}
+@@ -511,7 +628,7 @@ export function ReceiptContents({
+         )}
+         <div className="receipt-changes">
+           {receipt.changes.map((c) => (
+-            <span key={c.type}>
++            <span key={c.type} data-balance={c.type}>
+               {receipt.pattern && c.type === "score" ? (
+                 <PatternScoreBadge image={receipt.image} />
+               ) : c.type === "score" ? (

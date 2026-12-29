@@ -1,0 +1,137 @@
+/* The card workshop's desk on a phone: clear of the cutout, header to the edge. */
+.phone-layout .mk {
+  padding: 0 var(--safe-right) 0 var(--safe-left);
+}
+.phone-layout .mk > header {
+  margin: 0 calc(-1 * var(--safe-right)) 0 calc(-1 * var(--safe-left));
+  padding-right: calc(8px + var(--safe-right));
+  padding-left: calc(8px + var(--safe-left));
+}
+.phone-layout .mk > header button {
+  min-height: 34px;
+}
+.phone-layout .mk-desk > header .mk-name {
+  margin-right: auto;
+}
+/* The header has no room for a sentence: it hangs below for a while. */
+.phone-layout .mk-desk > header [role="status"]:not(:empty) {
+  position: fixed;
+  top: 50px;
+  right: calc(8px + var(--safe-right));
+  z-index: 5;
+  max-width: 60vw;
+  padding: 8px 14px;
+  background: #2b3532;
+  box-shadow: 0 6px 18px #0006;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  animation: mk-told 7s forwards;
+}
+/* What it offers can be tapped: 「撤销」 after a card was removed. */
+.phone-layout .mk-desk > header [role="status"] button {
+  pointer-events: auto;
+}
+/* Old WebViews cannot ask what is inside. */
+.phone-device .mk-art {
+  flex-wrap: wrap;
+}
+@keyframes mk-told {
+  90% {
+    opacity: 1;
+  }
+  to {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+
+/* WebView 101 无法从子节点判断状态。由创建提示、玩法勾选与面板的组件直接标记。 */
+.phone-layout .mk.project-desk[data-directory][data-strip] {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.phone-device .mk-project-systems label[data-selected] {
+  border-color: #255a4d;
+  background: #e0eee5;
+}
+.phone-device .wm-panel-result[data-full] {
+  flex-basis: 100%;
+}
+.phone-device .wm-player-panel .wm-part[data-boxed="true"] {
+  background: var(--wm-paper, #ede0c6);
+}
+.phone-device .mk-piles .mk-pile-row,
+.phone-device .mk-deps details,
+.phone-device .mk-player-panel .mk-player-widget {
+  border-top: 1px solid #59432936;
+}
+.phone-device .mk-flow .mk-settings .mk-field .mk-bad {
+  border-left: 3px solid var(--mk-red);
+  padding-left: 7px;
+}
+.phone-device .mk-flow .mk-stack .mk-nest .mk-block.chosen {
+  border-left-color: #fff1aa;
+}
+.phone-device .mk-targets,
+.phone-device .mk-flow-config :is(fieldset, .mk-flow-arg),
+.phone-device .mk-studio-guide section,
+.phone-device .project-desk .mk-field .mk-field-tip,
+.phone-device .wm-player-panel .wm-player-items p[data-tone] {
+  background-color: #8c662214;
+}
+
+/* 战役放在日志下方，给右边的游戏盒、弃牌区和上方资源栏留出位置。 */
+.campaign-table.phone-layout .map-dock .campaign-bar {
+  /* The desktop toolbar uses column two. Keep the phone dock single-column. */
+  grid-column: auto;
+  flex-wrap: nowrap;
+  position: relative;
+  inset: auto;
+  transform: none;
+  width: 112px;
+  max-width: none;
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 4px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.35;
+  pointer-events: auto;
+}
+.campaign-table.phone-layout .map-dock .campaign-progress {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.campaign-table.phone-layout .map-dock .campaign-progress strong {
+  font: inherit;
+  vertical-align: bottom;
+  max-width: 46px;
+}
+.campaign-table.phone-layout .map-dock .campaign-bar :is(button, summary) {
+  min-height: 32px;
+  height: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 2px;
+  box-sizing: border-box;
+  font: inherit;
+}
+.campaign-table.phone-layout .map-dock .campaign-strategy > div {
+  inset: 0 auto auto calc(100% + 6px);
+  transform: none;
+  max-height: 38vh;
+  overflow-y: auto;
+  text-align: left;
+}
+.campaign-table.phone-layout .map-dock .campaign-strategy small {
+  display: block;
+}
+@media (max-width: 720px) {
+  .campaign-table.phone-layout .map-dock .campaign-bar {
+    width: 96px;
+  }
+}

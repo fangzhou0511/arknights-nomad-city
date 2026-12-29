@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/script-parts.css b/apps/web/src/script-parts.css
+index f79455f..6e72f43 100644
+--- a/apps/web/src/script-parts.css
++++ b/apps/web/src/script-parts.css
+@@ -3,6 +3,7 @@
+   padding: 0 6px;
+   border: 1px solid var(--team);
+   border-radius: 8px;
++  background: #2b3a38;
+   background: color-mix(in srgb, var(--team) 26%, #1c2523);
+   color: #fff3d6;
+   font-size: 10px;

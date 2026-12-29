@@ -1,0 +1,1643 @@
+/* 手机端 · 地图目标（V15）、对手反馈（V12）、对手常驻（V16）、地点详情（V18）与摘要（V19） */
+/* 第 12 版：对手刚做了什么。每位对手一行固定高度，第三、四行写最近的动作，
+   内容变化时上下不会挪动；飘字、小图和地图闪光都不接触摸。 */
+.phone-opponents button {
+  position: relative;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / 29px minmax(0, 1fr) auto;
+  column-gap: 7px;
+  align-content: center;
+  height: 70px;
+  text-align: left;
+}
+.phone-opponents .entrepreneur-image {
+  grid-row: 1 / -1;
+  height: 62px;
+}
+.phone-opponents button > b {
+  position: relative;
+}
+.phone-opponents .rival-deed {
+  grid-column: 2 / -1;
+  align-self: center;
+  min-width: 0;
+  gap: 0;
+  /* 正好两行：最近一条太长就占两行，前面的让位。 */
+  max-height: 30px;
+  line-height: 15px;
+  white-space: normal;
+}
+.phone-opponents .rival-deed small {
+  white-space: nowrap;
+}
+/* 三位对手：按剩下的高度分，不压到下面的「选择行动」。 */
+.app-shell.phone-layout
+  .entrepreneur-station
+  .map-prompt.is-tight
+  > div
+  > span {
+  display: none;
+}
+/* 操作标题沿用按钮前景色。小屏隐藏的仅是上方状态提示。 */
+.app-shell.phone-layout .entrepreneur-station .map-prompt > button > span {
+  display: block;
+  color: inherit;
+  font: inherit;
+  letter-spacing: normal;
+}
+/* 两个按钮并排，高度才和一个按钮时一样。 */
+.app-shell.phone-layout
+  .entrepreneur-station
+  .map-prompt.is-tight:not(.is-on-map) {
+  display: flex;
+  flex-flow: row wrap;
+}
+.app-shell.phone-layout
+  .entrepreneur-station
+  .map-prompt.is-tight:not(.is-on-map)
+  > div {
+  flex: 0 0 100%;
+}
+.app-shell.phone-layout
+  .entrepreneur-station
+  .map-prompt.is-tight:not(.is-on-map)
+  > button {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  padding-inline: 2px;
+}
+.app-shell.phone-layout
+  .entrepreneur-station
+  .map-prompt.is-tight:not(.is-on-map)
+  > button:not(:last-child) {
+  font-size: 13px;
+}
+.app-shell.phone-layout
+  .entrepreneur-station
+  .map-prompt.is-tight:not(.is-on-map)
+  > button
+  + button {
+  font-size: 13px;
+}
+.phone-opponents[data-many] button {
+  height: min(70px, calc((var(--app-height, 100vh) - 214px) / 3));
+}
+.phone-opponents[data-many] .entrepreneur-image {
+  height: calc(min(70px, (var(--app-height, 100vh) - 214px) / 3) - 8px);
+}
+.phone-opponents .rival-deed > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.phone-opponents .rival-deed strong {
+  color: #ffdf9c;
+  font-size: 12px;
+  font-weight: 600;
+  animation: rival-deed-in 420ms ease-out;
+}
+.phone-opponents .rival-deed small {
+  color: #b9a684;
+  font-size: 11px;
+}
+@keyframes rival-deed-in {
+  from {
+    color: #fff;
+    opacity: 0.2;
+    transform: translateX(8px);
+  }
+}
+.rival-float {
+  position: absolute;
+  z-index: 2;
+  right: 50px;
+  top: 25px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: #1d1915e8;
+  color: #9fe3b4;
+  font: 700 14px/18px sans-serif;
+  pointer-events: none;
+  animation: rival-float 1400ms ease-out both;
+}
+.phone-opponents b > .rival-float {
+  right: calc(100% + 3px);
+  top: 0;
+  font-size: 16px;
+  line-height: 20px;
+}
+.rival-float.is-loss {
+  color: #ff9d86;
+}
+@keyframes rival-float {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  15%,
+  65% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+.rival-build {
+  position: absolute;
+  z-index: 3;
+  right: calc(100% + 8px);
+  top: 0;
+  width: 76px;
+  border: 2px solid var(--seat-color);
+  border-radius: 4px;
+  box-shadow: 0 6px 16px #000a;
+  pointer-events: none;
+  animation: rival-build 1500ms ease-out both;
+}
+@keyframes rival-build {
+  0% {
+    opacity: 0;
+    transform: translateX(14px) scale(0.9);
+  }
+  14%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.rival-sites rect {
+  fill: #fff2c81f;
+  stroke-width: 5;
+  opacity: 0.92;
+}
+@media (max-width: 740px) {
+  .app-shell.phone-layout
+    .entrepreneur-station
+    .map-prompt.is-tight:not(.is-on-map)
+    > button:nth-last-child(-n + 2):not(:only-of-type) {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  /* 窄屏：名字占满一行才认得出是谁，手牌和标记数点开看。 */
+  .phone-opponents {
+    display: grid;
+  }
+  .phone-opponents button {
+    grid-template: auto auto minmax(0, 1fr) / 29px minmax(0, 1fr);
+    column-gap: 5px;
+  }
+  .phone-opponents button > span:first-of-type {
+    grid-column: 2;
+    font-size: 11px;
+  }
+  .phone-opponents button > span:first-of-type small,
+  .phone-opponents button > .rival-float {
+    display: none;
+  }
+  .phone-opponents button > b {
+    grid-area: 2 / 2;
+    justify-self: start;
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.1;
+  }
+  .phone-opponents b > .rival-float {
+    right: auto;
+    left: calc(100% + 3px);
+  }
+  .phone-opponents .rival-deed strong {
+    font-size: 11px;
+  }
+  .phone-opponents .rival-deed small {
+    font-size: 10px;
+  }
+  .rival-build {
+    width: 66px;
+  }
+}
+@media (max-height: 405px) {
+  .phone-opponents[data-many] .rival-deed {
+    max-height: 15px;
+    white-space: nowrap;
+  }
+}
+@media (max-height: 345px) {
+  .phone-opponents {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rival-float,
+  .rival-build,
+  .rival-sites {
+    display: none;
+  }
+  .phone-opponents .rival-deed strong {
+    animation: none;
+  }
+}
+
+/* ==== 第 15 版：选地图目标 ==== */
+/* The corner panel says what the choice changes, biggest first. */
+.influence-changes {
+  display: grid;
+  gap: 3px;
+  margin: 2px 0;
+  padding: 0;
+  list-style: none;
+}
+.influence-changes li {
+  display: flex;
+  /* A long name keeps its line; the numbers move below it. */
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 6px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: #f3e4c6;
+}
+.influence-changes span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.influence-changes b {
+  flex: none;
+  margin-left: auto;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.influence-changes .is-up {
+  color: #9fe08b;
+}
+.influence-changes .is-down {
+  color: #ffab8a;
+}
+.target-panel i,
+.influence-changes i {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 50%;
+}
+.app-shell.phone-layout .placement-panel .target-piece {
+  font-size: 13px;
+  line-height: 18px;
+}
+.app-shell.phone-layout .target-panel h3 {
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+/* Both answers stay in one row and in sight, whatever stands above them. */
+.app-shell.phone-layout .placement-panel {
+  overflow-y: auto;
+}
+.app-shell.phone-layout .placement-panel .placement-controls {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: 6px;
+}
+.app-shell.phone-layout .placement-panel .placement-controls button {
+  flex: 1 1 auto;
+  min-height: 48px;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+.app-shell.phone-layout .placement-panel .placement-controls .secondary-button {
+  flex: 0 0 48px;
+}
+@media (max-width: 700px) {
+  .app-shell.phone-layout .placement-panel .placement-controls {
+    gap: 4px;
+  }
+  .app-shell.phone-layout .placement-panel .placement-controls button {
+    padding: 0 2px;
+    font-size: 13px;
+  }
+  .influence-changes li {
+    gap: 0 4px;
+    font-size: 12px;
+  }
+  .influence-changes b {
+    font-size: 14px;
+  }
+}
+.app-shell.phone-layout .placement-panel .target-warning {
+  font-size: 12px;
+  line-height: 16px;
+  color: #ffc08a;
+}
+.target-pieces {
+  display: grid;
+  gap: 5px;
+}
+.app-shell.phone-layout
+  .placement-panel:is(.shift-pick, .influence-preview)
+  button {
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+.app-shell.phone-layout
+  .placement-panel:is(.shift-pick, .influence-preview)
+  header
+  small {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shift-hint {
+  align-self: center;
+  flex: 1;
+  color: #ffe3a0;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+.shift-hint small {
+  display: block;
+  margin-top: 2px;
+  color: #d6c6a6;
+  font-size: 11px;
+  font-weight: 400;
+}
+.shift-dots circle:not(.influence-landing) {
+  fill: #ffe09a;
+  stroke: #4d3113;
+  stroke-width: 2.5px;
+}
+.app-shell.phone-layout .placement-panel .target-pieces button {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 1px solid #8a7350;
+  border-radius: 3px;
+  background: #2b241a;
+  color: #f3e4c6;
+  font-size: 13px;
+  text-align: left;
+}
+.target-pieces button span {
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 16px;
+}
+@media (max-height: 340px) {
+  /* Two pieces to pick from need the height the zoom button stands in. */
+  .app-shell.phone-layout .phone-zoom.gives-way {
+    display: none;
+  }
+  .app-shell.phone-layout .placement-panel.target-panel {
+    max-height: calc(var(--app-height, 100vh) - 64px);
+    gap: 4px;
+    padding: 5px 6px;
+  }
+  .app-shell.phone-layout .placement-panel .target-pieces {
+    gap: 4px;
+  }
+  .app-shell.phone-layout .placement-panel .target-pieces button {
+    min-height: 40px;
+  }
+}
+.app-shell.phone-layout
+  .placement-panel
+  .target-pieces
+  button[aria-pressed="true"] {
+  border-color: #ffd98a;
+  background: #4b3a1e;
+  box-shadow: inset 0 0 0 1px #ffd98a;
+}
+
+/* Places too close together: that piece of the map, enlarged. */
+.phone-loupe {
+  position: fixed;
+  right: auto;
+  bottom: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid #e2bd78;
+  border-radius: 8px;
+  background: #17120c;
+  color: #f7e9cd;
+  box-shadow: 0 12px 40px #000c;
+}
+.phone-loupe::backdrop {
+  background: #0a0704b8;
+}
+.phone-loupe header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  padding-left: 12px;
+  background: #2b2116;
+}
+.phone-loupe header strong {
+  font-size: 14px;
+  white-space: nowrap;
+}
+.phone-loupe header button {
+  width: 48px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 22px;
+}
+.phone-loupe-view {
+  position: relative;
+  height: calc(100% - 44px);
+  overflow: hidden;
+}
+.phone-loupe-map,
+.phone-loupe-map * {
+  pointer-events: none !important;
+  animation: none !important;
+}
+.phone-loupe-view > button {
+  position: absolute;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  border: 3px solid #ffe099;
+  border-radius: 6px;
+  background: #ffce6522;
+  box-shadow: 0 0 0 2px #1a1208;
+}
+.phone-loupe-view > button:active {
+  background: #ffce6577;
+}
+.phone-loupe-view > button.is-small b {
+  border-radius: 0 0 4px 4px;
+  transform: translateY(100%);
+}
+.phone-loupe-view > button b {
+  margin-bottom: -2px;
+  padding: 0 6px;
+  border-radius: 4px 4px 0 0;
+  background: #1a1208e6;
+  color: #ffe6ae;
+  font-size: 14px;
+  line-height: 19px;
+  white-space: nowrap;
+}
+
+/* ==== 第 16 版：对手信息常驻 ==== */
+/* 名字一行，数目自己一行，能一直写到分数下面。 */
+.phone-opponents button {
+  /* 行高写死：安卓字体的默认行高比电脑大一截，会把动作挤出格子。 */
+  grid-template: 16px 14px minmax(0, 1fr) / 29px minmax(0, 1fr) auto;
+  row-gap: 0;
+  padding-block: 2px;
+}
+.phone-opponents button > span:first-of-type,
+.phone-opponents button > b {
+  line-height: 16px;
+}
+.phone-opponents button > b {
+  grid-area: 1 / 3;
+}
+.phone-opponents .rival-deed {
+  max-height: 28px;
+  line-height: 14px;
+}
+.phone-opponents .rival-stats {
+  grid-area: 2 / 2 / auto / -1;
+  line-height: 14px;
+  display: flex;
+  gap: 0;
+  overflow: hidden;
+}
+.phone-opponents .rival-stats small {
+  flex: none;
+}
+.phone-opponents .rival-stats small + small::before {
+  content: "·";
+  margin: 0 3px;
+}
+.phone-opponents .rival-stats .rival-mark {
+  color: #ffdf9c;
+}
+/* 第五号企业家只有剪影：方框才看得出帽子和侧脸，长条里全是灰。 */
+.phone-opponents svg.entrepreneur-image,
+.phone-opponents[data-many] svg.entrepreneur-image {
+  align-self: center;
+  height: auto;
+  aspect-ratio: 1;
+}
+@media (max-height: 405px) {
+  /* 一行只有 49 像素高，三行字要贴着排。 */
+  .phone-opponents[data-many] button {
+    grid-template-rows: 15px 13px minmax(0, 1fr);
+  }
+  .phone-opponents[data-many] button > span:first-of-type,
+  .phone-opponents[data-many] button > b {
+    line-height: 15px;
+  }
+  .phone-opponents[data-many] .rival-stats,
+  .phone-opponents[data-many] .rival-deed {
+    line-height: 13px;
+  }
+  .phone-opponents[data-many] .rival-deed {
+    max-height: 13px;
+  }
+}
+@media (max-width: 820px) {
+  /* 放不下三样时，自己的标记比手牌数要紧。 */
+  .phone-opponents .has-marks .rival-hand {
+    display: none;
+  }
+  .phone-opponents .has-marks .rival-markers::before {
+    content: none !important;
+  }
+}
+@media (max-width: 740px) {
+  .phone-opponents button,
+  .phone-opponents[data-many] button {
+    grid-template: 14px 16px minmax(0, 1fr) / 29px minmax(0, 1fr);
+  }
+  .phone-opponents button > span:first-of-type,
+  .phone-opponents[data-many] button > span:first-of-type {
+    line-height: 14px;
+  }
+  .phone-opponents button > b,
+  .phone-opponents[data-many] button > b {
+    grid-area: 2 / 2;
+    line-height: 16px;
+  }
+  /* 窄屏只留自己的标记，和分数同一行。 */
+  .phone-opponents .rival-stats {
+    grid-area: 2 / 2;
+    justify-self: end;
+    align-self: center;
+  }
+  .phone-opponents .rival-stats small:not(.rival-mark) {
+    display: none;
+  }
+  .phone-opponents .rival-stats .rival-mark {
+    font-size: 10px;
+  }
+  .phone-opponents .rival-stats .rival-mark + .rival-mark {
+    margin-left: 5px;
+  }
+  .phone-opponents .rival-stats .rival-mark::before {
+    content: none !important;
+  }
+  .phone-opponents .has-marks ~ b > small {
+    display: none;
+  }
+}
+@media (max-height: 345px) {
+  /* 很矮的屏幕：并排一条，头像、分数、自己的标记从上到下，其余点开看。 */
+  .phone-opponents {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .phone-opponents button,
+  .phone-opponents[data-many] button {
+    grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
+    justify-items: center;
+    gap: 0;
+    height: clamp(48px, calc(var(--app-height, 100vh) - 212px), 100px);
+    padding: 3px 1px;
+  }
+  .phone-opponents .entrepreneur-image,
+  .phone-opponents[data-many] .entrepreneur-image {
+    grid-area: 1 / 1;
+    width: 34px;
+    height: 100%;
+    min-height: 0;
+  }
+  .phone-opponents[data-many] svg.entrepreneur-image {
+    height: auto;
+  }
+  .phone-opponents button > span:not(.rival-stats, .rival-float),
+  .phone-opponents button > b > small,
+  .phone-opponents .rival-stats small:not(.rival-mark) {
+    display: none;
+  }
+  .phone-opponents button > b,
+  .phone-opponents[data-many] button > b {
+    grid-area: 2 / 1;
+    justify-self: center;
+    margin: 0;
+    font-size: 15px;
+    line-height: 17px;
+  }
+  .phone-opponents .rival-stats {
+    grid-area: 3 / 1;
+    justify-self: center;
+    display: block;
+    text-align: center;
+  }
+  .phone-opponents .rival-stats .rival-mark {
+    display: block;
+    margin: 0 !important;
+    font-size: 10px;
+    line-height: 11px;
+    white-space: normal;
+  }
+  .phone-opponents .rival-stats .rival-mark::before {
+    content: none !important;
+  }
+  .phone-opponents b > .rival-float {
+    right: 0;
+    left: auto;
+    top: -20px;
+    font-size: 13px;
+  }
+}
+
+/* V18: a public map key, independent from the action confirmation. */
+.phone-site-readout {
+  position: absolute;
+  left: var(--phone-left);
+  top: 8px;
+  width: var(--phone-side);
+  max-height: calc(100% - 86px);
+  overflow: auto;
+  pointer-events: auto;
+  z-index: 13;
+  color: #f6ead5;
+  background: linear-gradient(125deg, #3b3025fa, #1e1b17fa);
+  border: 1px solid #967953;
+  border-top: 3px solid #deb26a;
+  border-radius: 4px;
+  box-shadow: 0 4px 16px #0005;
+  font-size: 14px;
+}
+[data-map-focus] .phone-site-readout {
+  top: 66px;
+  max-height: calc(100% - 74px);
+}
+.phone-site-readout > div {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+}
+.phone-site-readout header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #dbc397;
+  border-bottom: 1px solid #927d584d;
+  padding-bottom: 6px;
+}
+.phone-site-readout strong {
+  font-size: 19px;
+  color: #ffda89;
+}
+.phone-site-readout b {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.phone-site-readout .site-risk {
+  color: #ffad85;
+}
+.site-owner {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.site-occupation {
+  color: #dbcbac;
+}
+.site-markers {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.site-markers:empty {
+  display: none;
+}
+.site-markers i {
+  font-style: normal;
+}
+.app-shell.phone-layout .phone-site-readout button {
+  height: 46px;
+  width: 100%;
+  background: #594127;
+  border: 0;
+  border-top: 1px solid #ac8a54;
+  font-size: 14px;
+  color: #ffdf9f;
+  font-weight: 600;
+}
+.app-shell.phone-layout .board-viewport.can-pan .board-stage {
+  padding-block: 54px;
+}
+
+.app-shell.phone-layout .map-dock button.phone-last {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0;
+  align-content: center;
+  text-align: left;
+  padding: 2px 5px;
+  width: var(--phone-side);
+  background: #203632f7;
+  border: 1px solid #618982;
+  border-left: 3px solid #89d4be;
+  font: 13px/1.4 sans-serif;
+  color: #fff1cf;
+}
+.map-dock button.phone-last span,
+.map-dock button.phone-last b {
+  display: block;
+  width: 100%;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-dock button.phone-last span {
+  color: #a9e2d4;
+  font-size: 12px;
+}
+/* On the lowest screens this line must end above the covered role. */
+@media (max-height: 380px) {
+  .app-shell.phone-layout .map-dock {
+    gap: 3px;
+  }
+  .app-shell.phone-layout .map-dock button.phone-last {
+    height: 38px;
+    min-height: 38px;
+    padding-block: 0;
+  }
+}
+.phone-last-note {
+  border-left: 3px solid #578175;
+  padding: 8px;
+  background: #568c7c22;
+}
+
+.app-shell.phone-layout .placement-panel p span {
+  font: 600 13px/1.4 sans-serif;
+  white-space: nowrap;
+  color: #ffe3ae;
+}
+
+/* N3: 对手回顾里的可定位坐标按钮 */
+.opponent-recap button.recap-locate {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 2px 7px;
+  min-height: 28px;
+  border: 1px solid #72a59b;
+  border-radius: 3px;
+  background: #213c37;
+  color: #bdf0e2;
+  font-size: 12px;
+  line-height: 16px;
+  vertical-align: middle;
+}
+
+/* N5: 「态势」的半透明区域徽章叠层（按钮在 phone-polish.css 的 .region-influence-pair） */
+.phone-tactical-layer .tactical-badge rect {
+  fill: #1b1713dc;
+  stroke: #d4b274;
+  stroke-width: 2;
+}
+.phone-tactical-layer .tactical-badge.is-lead rect {
+  fill: #1a3c29e6;
+  stroke: #7cd49c;
+}
+.phone-tactical-layer .tactical-badge.is-lag rect {
+  fill: #47201be6;
+  stroke: #f08e7d;
+}
+.phone-tactical-layer .tactical-badge.is-tie rect {
+  fill: #42361ae6;
+  stroke: #f0c96e;
+}
+.phone-tactical-layer .tactical-badge text {
+  fill: #fff6e3;
+  font: 700 22px/1 sans-serif;
+}
+
+/* N8: 终局 20:9 横屏一屏战报摘要卡 */
+.phone-finish-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px max(12px, var(--safe-right)) 10px max(12px, var(--safe-left));
+  background: #120f0bc8;
+}
+.phone-finish-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(640px, 100%);
+  max-height: calc(var(--app-height, 100vh) - 20px);
+  padding: 12px 16px;
+  border: 1px solid #d4b06b;
+  border-top: 3px solid #f0c56f;
+  border-radius: 6px;
+  background: linear-gradient(155deg, #2d261e, #1b1713);
+  color: #f6ebd4;
+  box-shadow: 0 12px 32px #000b;
+  font-variant-numeric: tabular-nums;
+}
+.phone-finish-card header small {
+  display: block;
+  font-size: 12px;
+  color: #cfb98f;
+}
+.phone-finish-card header h2 {
+  margin: 0;
+  font-size: 20px;
+  color: #ffde96;
+}
+.phone-finish-card ol {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.phone-finish-card li {
+  display: grid;
+  grid-template-columns: 24px 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 1px solid #8c775255;
+  border-radius: 4px;
+  background: #27221b;
+}
+.phone-finish-card li.is-winner {
+  border-color: #e6ba62;
+  background: #3d311a;
+}
+.phone-finish-card li.is-me {
+  box-shadow: inset 3px 0 0 #7cd49c;
+}
+.phone-finish-card .finish-rank {
+  text-align: center;
+  font-size: 16px;
+  font-weight: 700;
+  color: #f0ca7d;
+}
+.phone-finish-card .entrepreneur-image {
+  width: 36px;
+  height: 36px;
+  border-radius: 3px;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+.phone-finish-card .finish-player {
+  min-width: 0;
+}
+.phone-finish-card .finish-player strong {
+  display: block;
+  font-size: 14px;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.phone-finish-card .finish-player em {
+  margin-left: 4px;
+  font-style: normal;
+  font-size: 12px;
+  color: #9fe3b4;
+}
+.phone-finish-card .finish-player small {
+  display: block;
+  font-size: 11.5px;
+  line-height: 15px;
+  color: #d6c5a3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.phone-finish-card .finish-total {
+  font-size: 18px;
+  color: #ffe099;
+  white-space: nowrap;
+}
+.phone-finish-card footer {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.phone-finish-card footer button {
+  min-height: 44px;
+  min-width: 96px;
+  font-size: 14px;
+}
+@media (max-width: 720px), (max-height: 365px) {
+  .phone-finish-card {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  .phone-finish-card header h2 {
+    font-size: 17px;
+  }
+  .phone-finish-card li {
+    padding: 3px 6px;
+    gap: 6px;
+  }
+  .phone-finish-card .entrepreneur-image {
+    width: 30px;
+    height: 30px;
+  }
+  .phone-finish-card .finish-total {
+    font-size: 16px;
+  }
+  .phone-finish-card footer button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 42px;
+    font-size: 13px;
+  }
+}
+
+/* M1: 拓荒日志顶部筛选胶囊 */
+.journal-filter-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 5px;
+  margin: 4px 0 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.journal-filter-chips > button {
+  flex: 0 0 auto;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid #9c865b;
+  border-radius: 15px;
+  background: #f5ebd5;
+  color: #4c3b22;
+  font-size: 12px;
+  line-height: 28px;
+  white-space: nowrap;
+}
+.journal-filter-chips > button[aria-pressed="true"] {
+  border-color: #2f5b3a;
+  background: #2f5b3a;
+  color: #eff7ee;
+  font-weight: 600;
+}
+.journal-filter-empty {
+  padding: 16px 8px;
+  font-size: 13px;
+  color: #6b5636;
+  text-align: center;
+}
+
+/* M4: 一屏速查卡 */
+dialog.phone-quick-ref {
+  width: min(740px, calc(100vw - 20px));
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid #c9a25e;
+  border-radius: 10px;
+  background: #241f18;
+  color: #f6ebd4;
+  box-shadow: 0 14px 40px #000c;
+  overflow: hidden;
+}
+dialog.phone-quick-ref::backdrop {
+  background: #0b0907b8;
+}
+.quick-ref-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 12px;
+}
+.quick-ref-card > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid #6b5636;
+  padding-bottom: 6px;
+}
+.quick-ref-card > header strong {
+  font-size: 16px;
+  color: #ffe099;
+}
+.quick-ref-card > header small {
+  font-size: 12px;
+  color: #d6c5a3;
+}
+.quick-ref-close {
+  margin-left: auto;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid #8a7350;
+  border-radius: 6px;
+  background: #332b22;
+  color: #ffe3ac;
+  font-size: 22px;
+  line-height: 1;
+}
+.quick-ref-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.quick-ref-col h3 {
+  margin: 0 0 5px;
+  font-size: 13px;
+  color: #f0c878;
+}
+.quick-ref-rates,
+.quick-ref-experts,
+.quick-ref-actions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 5px;
+}
+.quick-ref-rates {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  font-variant-numeric: tabular-nums;
+}
+.quick-ref-rates li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: #322b21;
+  font-size: 12px;
+}
+.quick-ref-rates .stock-token {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+.quick-ref-note {
+  margin: 6px 0 8px;
+  font-size: 11.5px;
+  line-height: 16px;
+  color: #d6c5a3;
+}
+.quick-ref-icons {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  font-size: 11.5px;
+  color: #e6d7b8;
+}
+.quick-ref-icons b {
+  color: #ffd584;
+}
+.quick-ref-experts li {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: #322b21;
+}
+.quick-ref-experts .entrepreneur-image {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+.quick-ref-experts strong {
+  display: block;
+  font-size: 12px;
+  color: #ffe3ac;
+}
+.quick-ref-experts small {
+  display: block;
+  font-size: 11px;
+  line-height: 14px;
+  color: #d6c5a3;
+}
+.quick-ref-actions li {
+  display: flex;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: #322b21;
+  font-size: 12px;
+}
+.quick-ref-actions b {
+  flex: none;
+  color: #ffd584;
+}
+@media (max-width: 720px), (max-height: 365px) {
+  .quick-ref-card {
+    padding: 8px 10px 9px;
+    gap: 6px;
+  }
+  .quick-ref-close {
+    width: 36px;
+    height: 36px;
+  }
+  .quick-ref-grid {
+    gap: 8px;
+  }
+  .quick-ref-rates li,
+  .quick-ref-experts li,
+  .quick-ref-actions li {
+    padding: 3px 5px;
+    font-size: 11px;
+  }
+  .quick-ref-experts .entrepreneur-image {
+    width: 24px;
+    height: 24px;
+  }
+  .quick-ref-note,
+  .quick-ref-icons {
+    font-size: 10.5px;
+    line-height: 14px;
+  }
+}
+
+/* M4: 640px 窄屏顶部展开菜单紧凑化，保证「速查卡」始终露出 */
+@media (max-width: 720px) {
+  html.phone-menu .app-shell.phone-layout.playing-table .room-toolbar.in-game {
+    right: 248px;
+  }
+  html.phone-menu
+    .app-shell.phone-layout.playing-table
+    .room-toolbar.in-game
+    > div {
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  html.phone-menu
+    .app-shell.phone-layout.playing-table
+    .room-toolbar.in-game
+    button,
+  html.phone-menu .app-shell.phone-layout.playing-table > .topbar button {
+    padding-inline: 7px;
+    font-size: 13px;
+  }
+  html.phone-menu
+    .app-shell.phone-layout.playing-table
+    .room-toolbar.in-game
+    .phone-quick-ref-btn {
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+/* 菜单一行放得下全部按钮：窄屏先让出左上角的标志，「存档」「导出记录」「结束游戏」都要看得到 */
+@media (max-width: 780px) {
+  html.phone-menu .app-shell.phone-layout.playing-table > .topbar .brand {
+    visibility: hidden;
+  }
+  html.phone-menu .app-shell.phone-layout.playing-table .room-toolbar.in-game {
+    right: 240px;
+    left: var(--phone-left);
+    padding: 0 0 0 4px;
+  }
+  html.phone-menu
+    .app-shell.phone-layout.playing-table
+    .room-toolbar.in-game
+    > div:first-child {
+    justify-content: flex-start;
+  }
+  html.phone-menu
+    .app-shell.phone-layout.playing-table
+    .room-toolbar.in-game
+    .subtle-button {
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+.score-forecast {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.score-forecast b {
+  color: #abebc7;
+  font-variant-numeric: tabular-nums;
+}
+.quick-ref-rates li > div {
+  display: grid;
+  gap: 2px;
+  line-height: 1.15;
+}
+.quick-ref-rates li strong {
+  font: 700 14px/1.2 sans-serif;
+  color: #ffdfa2;
+}
+.quick-ref-rates li small {
+  color: #addbc6;
+  font-size: 12px;
+}
+.quick-ref-rates li span {
+  color: #e2d7c0;
+}
+.quick-ref-rates li {
+  background: linear-gradient(115deg, #423728, #302a21);
+  border-left: 2px solid #a38551;
+}
+dialog.phone-quick-ref {
+  overflow-y: auto;
+}
+
+.journal-window .journal .recap-locate {
+  min-height: 36px;
+  padding: 3px 8px;
+  margin: 3px;
+  white-space: nowrap;
+  border: 1px solid #80613866;
+  border-radius: 5px;
+  background: #ede1c7;
+  color: #543a18;
+}
+
+.recent-turns {
+  margin: 0 0 12px;
+  background: #efe4cd;
+  color: #392f22;
+  border-left: 4px solid #42746d;
+  padding: 6px 12px;
+}
+.recent-turns h3 {
+  font-size: 15px;
+  color: #265c54;
+  margin: 0 0 3px;
+}
+.recent-turns > div {
+  display: grid;
+  grid-template-columns: 24% 1fr auto;
+  align-items: center;
+  border-top: 1px solid #c9b897;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.recent-turns strong {
+  color: #88421d;
+  margin-left: 8px;
+}
+.recent-turns button {
+  border: 1px solid #587f74;
+  background: #285449;
+  color: #fff6dc;
+  border-radius: 4px;
+  padding: 5px 10px;
+  min-height: 40px;
+}
+.rival-sites > g {
+  animation: map-trace 2600ms ease-out both;
+}
+@keyframes map-trace {
+  0%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+html.still .rival-sites > g {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rival-sites {
+    display: inline;
+  }
+  .rival-sites > g {
+    animation: none;
+  }
+}
+
+/* V29 U1: 对手栏左滑打开「玩家·城市」完整面板，并防末字裁切 */
+.phone-opponents {
+  touch-action: pan-y;
+}
+.phone-opponents button {
+  padding-inline: 4px 5px;
+  column-gap: 5px;
+}
+.phone-opponents .rival-stats {
+  font-size: 11px;
+  letter-spacing: -0.2px;
+}
+.phone-opponents .rival-stats small + small::before {
+  margin: 0 2px;
+}
+
+/* V29 U6: 左侧三按钮全程固定图1短宽，绿框左边缘对齐上方按钮 */
+.app-shell.phone-layout .map-dock {
+  width: auto;
+  justify-items: start;
+}
+.app-shell.phone-layout .map-dock > button:not(.phone-last) {
+  width: 112px;
+  min-width: 112px;
+  max-width: 112px;
+}
+.app-shell.phone-layout .map-dock button.phone-last {
+  margin-left: 0;
+  width: clamp(112px, calc(var(--phone-side) - 18px), 182px);
+  max-width: var(--phone-side);
+  box-sizing: border-box;
+}
+@media (max-width: 720px) {
+  .app-shell.phone-layout .map-dock > button:not(.phone-last) {
+    width: 96px;
+    min-width: 96px;
+    max-width: 96px;
+  }
+  .app-shell.phone-layout .map-dock button.phone-last {
+    width: max(96px, calc(var(--phone-side) - 8px));
+  }
+}
+
+/* 右边有玩家栏时，提示的标题只占一行，不往上压住人；全文在窗口标题里 */
+.app-shell.phone-layout .phone-opponents ~ .map-prompt .map-decision-title,
+.app-shell.phone-layout .phone-opponents ~ * .map-prompt .map-decision-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 点了去不了的地点：说明为什么 */
+.site-why {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid #ffffff2e;
+}
+.site-why > div {
+  display: grid;
+  gap: 1px;
+}
+.site-why dt {
+  color: #ffb27d;
+  font-size: 12px;
+  font-weight: 700;
+}
+.site-why dd {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.site-action-why {
+  margin: 0;
+  padding: 2px 4px;
+  color: #8a4b22;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* 游戏盒和弃牌区：竖排在左侧三按钮右边，不压下面的「对手刚才」和盖放的牌 */
+.app-shell.phone-layout .map-dock .role-zones {
+  top: 0;
+  left: 120px;
+  width: clamp(40px, calc(var(--phone-side) - 124px), 66px);
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+.app-shell.phone-layout .map-dock .role-zones button[data-zone] {
+  position: relative;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 62px;
+}
+.app-shell.phone-layout .role-zones .zone-object {
+  width: 40px;
+  max-width: none;
+}
+.app-shell.phone-layout .role-zones .zone-description {
+  display: block;
+  position: static;
+  width: auto;
+  padding: 0;
+  border: 0;
+  font-size: 11px;
+  line-height: 1.3;
+  text-align: center;
+}
+.app-shell.phone-layout .role-zones .zone-description::before {
+  display: none;
+}
+.app-shell.phone-layout .role-zones .zone-description b {
+  margin-left: 3px;
+  font: 700 12px/1 Georgia;
+}
+.app-shell.phone-layout .modal.zone-dialog {
+  --face: clamp(92px, calc(var(--app-height, 100vh) * 0.4), 168px);
+  height: fit-content;
+  overflow-y: auto;
+}
+.app-shell.phone-layout .zone-dialog > .modal-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+@media (max-width: 720px) {
+  .app-shell.phone-layout .map-dock .role-zones {
+    left: 101px;
+  }
+  /* 这一档左边只有四十多像素宽，张数放到图标角上 */
+  .app-shell.phone-layout .role-zones .zone-description b {
+    position: absolute;
+    top: 24px;
+    right: 0;
+    margin: 0;
+    padding: 1px 4px;
+    background: #231a15;
+  }
+}
+@media (max-height: 380px) {
+  .app-shell.phone-layout .map-dock .role-zones {
+    gap: 4px;
+  }
+  .app-shell.phone-layout .role-zones .zone-object {
+    width: 36px;
+  }
+}
+
+/* ==== 第 40 版：五、六人局 ==== */
+/* 四五位对手平分同样的高度：名字和分数一行，最近的动作一行；矮屏只剩第一行。 */
+@media (min-height: 346px) {
+  .phone-opponents[data-crowd] {
+    gap: 2px;
+  }
+  .phone-opponents[data-crowd] button {
+    --row: calc((var(--app-height, 100vh) - 206px) / var(--rivals) - 2px);
+    grid-template: 16px 14px / 24px minmax(0, 1fr) auto;
+    align-content: center;
+    column-gap: 5px;
+    height: min(52px, var(--row));
+    padding: 1px 5px 1px 3px;
+  }
+  .phone-opponents[data-crowd] .entrepreneur-image,
+  .phone-opponents[data-crowd] svg.entrepreneur-image {
+    grid-row: 1 / -1;
+    align-self: center;
+    width: 24px;
+    height: min(44px, calc(var(--row) - 6px));
+    aspect-ratio: auto;
+  }
+  .phone-opponents[data-crowd] button > span:first-of-type {
+    grid-area: 1 / 2;
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .phone-opponents[data-crowd] button > b {
+    grid-area: 1 / 3;
+    font-size: 15px;
+    line-height: 16px;
+  }
+  .phone-opponents[data-crowd] .rival-stats {
+    display: none;
+  }
+  .phone-opponents[data-crowd] .rival-deed {
+    grid-area: 2 / 2 / auto / -1;
+    max-height: 14px;
+    line-height: 14px;
+    white-space: nowrap;
+  }
+}
+@media (min-height: 346px) and (max-height: 405px) {
+  .phone-opponents[data-crowd] button {
+    grid-template: 16px / 20px minmax(0, 1fr) auto;
+  }
+  .phone-opponents[data-crowd] .entrepreneur-image,
+  .phone-opponents[data-crowd] svg.entrepreneur-image {
+    width: 20px;
+  }
+  .phone-opponents[data-crowd] .rival-deed {
+    display: none;
+  }
+}
+@media (max-height: 345px) {
+  .phone-opponents[data-crowd] .entrepreneur-image {
+    width: 24px;
+  }
+}
+/* 集结大厅：六张座位卡跟着屏幕高度走，不伸到出发按钮上。 */
+.phone-layout
+  .assembly-lobby
+  .assembly-seats:is([data-capacity="5"], [data-capacity="6"])
+  .assembly-seat.seat {
+  height: auto;
+}
+.phone-layout
+  .assembly-lobby
+  .assembly-seats:is([data-capacity="5"], [data-capacity="6"])
+  .assembly-seat-top {
+  padding-inline: 5px;
+  white-space: nowrap;
+}
+/* 印章在上、状态在下，矮屏的头像格里也不叠。 */
+.phone-layout .assembly-lobby .assembly-ready-stamp {
+  top: 6px;
+  right: 4px;
+  bottom: auto;
+  padding: 3px 5px;
+  font-size: 11px;
+  letter-spacing: 2px;
+  white-space: nowrap;
+}
+.phone-layout .assembly-lobby .assembly-signal {
+  bottom: 4px;
+  left: 4px;
+  max-width: calc(100% - 8px);
+  padding: 2px 5px;
+  white-space: nowrap;
+}
+.phone-layout
+  .assembly-lobby
+  .assembly-seats:is([data-capacity="5"], [data-capacity="6"])
+  .assembly-signal {
+  gap: 3px;
+  padding-inline: 3px;
+  font-size: 9px;
+}
+/* 分队的名字挂在第二行右端，和手牌数并排。 */
+.phone-opponents button > .team-chip {
+  grid-area: 2 / 2 / auto / -1;
+  z-index: 1;
+  align-self: center;
+  justify-self: end;
+  max-width: 60%;
+  height: 14px;
+  padding: 0 4px;
+  overflow: hidden;
+  font-size: 10px;
+  line-height: 12px;
+  text-overflow: ellipsis;
+}
+@media (max-height: 405px) {
+  /* 只剩一行时，分队用一个色块表示。 */
+  .phone-opponents[data-crowd] button > .team-chip {
+    grid-area: 1 / 1;
+    align-self: end;
+    width: 9px;
+    height: 9px;
+    padding: 0;
+    background: var(--team);
+    font-size: 0;
+  }
+}
+@media (max-height: 345px) {
+  .phone-opponents button > .team-chip {
+    grid-area: 1 / 1;
+    align-self: end;
+    width: 9px;
+    height: 9px;
+    padding: 0;
+    background: var(--team);
+    font-size: 0;
+  }
+}
+/* 窄屏的城市窗口：图标认得出是什么，名字会压到下一格。 */
+@media (max-width: 760px) {
+  .app-shell.phone-layout .city-resource-tray .stock-cell > div > small,
+  .app-shell.phone-layout .city-resource-tray .stock-cell > div > span {
+    display: none;
+  }
+}

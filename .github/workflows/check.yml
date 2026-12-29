@@ -24,6 +24,12 @@ jobs:
       - run: pnpm check
       - run: pnpm test
       - run: pnpm exec vite build --config apps/web/vite.config.ts
+      - name: Check Android overlays and build WebView
+        run: pnpm build:android:full
+      - name: Exercise Android host with test-only identity
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0" ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar" node deploy/android/full/build-apk.mjs --self-test
   docker:
     runs-on: ubuntu-latest
     steps:

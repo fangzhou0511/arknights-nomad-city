@@ -1,0 +1,96 @@
+diff --git a/apps/web/src/components/LabLadder.tsx b/apps/web/src/components/LabLadder.tsx
+index e73405d..8712eb0 100644
+--- a/apps/web/src/components/LabLadder.tsx
++++ b/apps/web/src/components/LabLadder.tsx
+@@ -1,29 +1,67 @@
+-import type { CSSProperties } from "react";
++import { useLayoutEffect, useRef, type CSSProperties } from "react";
+ import type { LadderRow } from "./enterprise-content.ts";
+
+-/** A department's levels, top down, with the players standing on each. */
+-export function LabLadder({ rows }: { rows: LadderRow[] }) {
++const KIND: Record<string, string> = {
++  effect: "特效",
++  reward: "奖励",
++  lab: "奖励",
++};
++/**
++ * A department's levels, top down, with the players standing on each, and
++ * below it the one rule that keeps the table from being misread.
++ */
++export function LabLadder({
++  rows,
++  note,
++  focusLevel,
++}: {
++  rows: LadderRow[];
++  note?: string;
++  focusLevel?: number;
++}) {
++  const focus = useRef<HTMLLIElement>(null);
++  useLayoutEffect(() => {
++    if (focusLevel == null) return;
++    const frame = requestAnimationFrame(() =>
++      focus.current?.scrollIntoView({ block: "nearest" }),
++    );
++    return () => cancelAnimationFrame(frame);
++  }, [focusLevel]);
+   return (
+-    <ol className="lab-ladder">
+-      {rows.map((row) => (
+-        <li
+-          key={row.level}
+-          className={row.players.some((p) => p.me) ? "is-mine" : ""}
+-        >
+-          <b>{row.level}</b>
+-          <span>{row.text}</span>
+-          <span className="lab-ladder-players">
+-            {row.players.map((p) => (
+-              <em
+-                key={p.name}
+-                style={{ "--seat-color": p.color } as CSSProperties}
+-              >
+-                {p.name}
+-              </em>
+-            ))}
+-          </span>
+-        </li>
+-      ))}
+-    </ol>
++    <>
++      <ol className="lab-ladder">
++        {rows.map((row) => (
++          <li
++            key={row.level}
++            ref={row.level === `${focusLevel} 级` ? focus : undefined}
++            data-source-level={
++              row.level === `${focusLevel} 级` ? focusLevel : undefined
++            }
++            className={row.players.some((p) => p.me) ? "is-mine" : ""}
++          >
++            <b>
++              {row.level}
++              {row.kind && KIND[row.kind] && (
++                <small className={`ladder-kind is-${row.kind}`}>
++                  {KIND[row.kind]}
++                </small>
++              )}
++            </b>
++            <span>{row.text}</span>
++            <span className="lab-ladder-players">
++              {row.players.map((p) => (
++                <em
++                  key={p.name}
++                  style={{ "--seat-color": p.color } as CSSProperties}
++                >
++                  {p.name}
++                </em>
++              ))}
++            </span>
++          </li>
++        ))}
++      </ol>
++      {note && <p className="ladder-note">{note}</p>}
++    </>
+   );
+ }

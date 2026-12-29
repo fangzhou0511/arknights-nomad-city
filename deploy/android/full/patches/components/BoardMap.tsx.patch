@@ -1,0 +1,440 @@
+diff --git a/apps/web/src/components/BoardMap.tsx b/apps/web/src/components/BoardMap.tsx
+index 83d8199..609b0f0 100644
+--- a/apps/web/src/components/BoardMap.tsx
++++ b/apps/web/src/components/BoardMap.tsx
+@@ -3,6 +3,9 @@ import { UnitRoutes } from "./UnitRoutes.tsx";
+ import { entityKinds } from "../../../../packages/rules/src/mods/entities.ts";
+ import { goodsText } from "../../../../packages/rules/src/fan/script.ts";
+ import { SiteGoods } from "./ScriptParts.tsx";
++import { motionLevel } from "../phone/gesture.ts";
++import { skipRival } from "../phone/rival-mode.ts";
++import { isNextStep } from "../phone/live-step.ts";
+ import { assetUrl } from "../resource-media.ts";
+ import {
+   useEffect,
+@@ -14,6 +17,7 @@ import {
+   type CSSProperties,
+ } from "react";
+ import {
++  redZoneOpensAt,
+   ROLE_BY_ID,
+   RESOURCE_NAMES,
+ } from "../../../../packages/rules/src/data.ts";
+@@ -26,6 +30,8 @@ import {
+   mapBounds,
+   ownMap,
+   siteLayout,
++  slotPoint,
++  shortRegion,
+ } from "../board-layout.ts";
+ import type {
+   InfluencePlacement,
+@@ -45,13 +51,20 @@ import {
+   type MarkerTip,
+ } from "./OripathyMapMarkers.tsx";
+ import type { RegionFocus } from "./RegionInfluence.tsx";
++import type { tapShift } from "./influence-change.ts";
++import { deploymentOutlook } from "./deployment-outlook.ts";
+ import {
+   useInfluenceDrag,
+   useInfluenceTravel,
+   influencePoint,
+   type InfluenceTransfer,
+ } from "./InfluenceDrag.tsx";
++import { MapLanding, type Landing } from "./MapLanding.tsx";
++import { RivalSites, type RivalFeed } from "./RivalNews.tsx";
+ export function BoardMap({
++  phone = false,
++  rivalSites,
++  landing,
+   game,
+   schematic,
+   drawn,
+@@ -69,10 +82,18 @@ export function BoardMap({
+   onCityKeyboard,
+   onInfluenceDrop,
+   onInfluenceKeyboard,
++  shift,
+   regionFocus = null,
+   resourceFocus = null,
+   quiet = false,
++  live = true,
++  tactical = false,
+ }: {
++  phone?: boolean;
++  /** Places a rival just changed, lit for a moment. */
++  rivalSites?: RivalFeed["sites"];
++  /** Where my last command just landed, lit once. */
++  landing?: Landing | null;
+   game: PlayerView;
+   schematic?: boolean;
+   /** A picture below already shows what an author's map would draw. */
+@@ -87,23 +108,27 @@ export function BoardMap({
+   quickSite: (id: string) => void;
+   quickPlacement: (choice: InfluencePlacement) => void;
+   disabled: boolean;
+-  onCityDrop: (target: string, optionId: string) => void;
++  onCityDrop: (target: string) => void;
+   onCityKeyboard: () => void;
+   onInfluenceDrop: (move: InfluenceTransfer) => void;
+   onInfluenceKeyboard: (from: string) => void;
++  shift?: ReturnType<typeof tapShift>;
+   /** A region, and a player's pieces in it, picked out from the region table. */
+   regionFocus?: RegionFocus | null;
+   /** A resource picked in your stock: light the sites you can harvest it from. */
+   resourceFocus?: Resource | null;
+   /** In a review: no note when the table changes. */
+   quiet?: boolean;
++  live?: boolean;
++  /** Phone tactical overview badges (read-only public region standings). */
++  tactical?: boolean;
+ }) {
+   const source = game;
+   game = useMemo(() => displayBoard(source), [source]);
+   const me = game.players.find((p) => p.id === game.me);
+   const quick = useQuickActivate();
+   const decision = game.decision;
+-  const bounds = mapBounds(game);
++  const bounds = mapBounds(game, phone);
+   const own = ownMap(game);
+   const previousCities = useRef(
+     Object.fromEntries(game.players.map((p) => [p.id, p.city])),
+@@ -126,17 +151,36 @@ export function BoardMap({
+     const timer = window.setTimeout(() => setReleased(null), 1100);
+     return () => window.clearTimeout(timer);
+   }, [released]);
+-  const cityLocations = game.players.map((p) => `${p.id}:${p.city}`).join("|");
++  const lastGame = useRef(live ? game : null);
++  useEffect(() => {
++    const reset = () => setLandings({});
++    document.addEventListener("visibilitychange", reset);
++    return () => document.removeEventListener("visibilitychange", reset);
++  }, []);
+   useLayoutEffect(() => {
+     const previous = previousCities.current;
+     previousCities.current = Object.fromEntries(
+       game.players.map((p) => [p.id, p.city]),
+     );
+     if (me?.city === released?.target) setReleased(null);
+-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
++    const before = lastGame.current;
++    lastGame.current = live ? game : null;
++    setLandings({});
++    if (
++      !live ||
++      document.hidden ||
++      !isNextStep(before, game) ||
++      motionLevel() !== "full"
++    )
++      return;
+     const changes = Object.fromEntries(
+       game.players
+-        .filter((p) => p.city && p.city !== previous[p.id])
++        .filter(
++          (p) =>
++            p.city &&
++            p.city !== previous[p.id] &&
++            (p.id === game.me || !skipRival()),
++        )
+         .map((p) => {
+           const old = previous[p.id];
+           if (!old) return [p.id, { kind: "city-arrival" }] as const;
+@@ -164,7 +208,7 @@ export function BoardMap({
+                 "--bend-x": `${2 * (middle.x - end.x) - (start.x - end.x) / 2}px`,
+                 "--bend-y": `${2 * (middle.y - end.y) - (start.y - end.y) / 2}px`,
+                 "--drive-tilt": start.x < end.x ? "-2deg" : "2deg",
+-                "--drive-time": hand ? "300ms" : "720ms",
++                "--drive-time": hand ? "300ms" : "410ms",
+               } as CSSProperties,
+             },
+           ] as const;
+@@ -172,7 +216,7 @@ export function BoardMap({
+     );
+     if (Object.keys(changes).length)
+       setLandings((existing) => ({ ...existing, ...changes }));
+-  }, [cityLocations]);
++  }, [game.revision, live]);
+   function clearLanding(playerId: string) {
+     setLandings((existing) => {
+       if (!(playerId in existing)) return existing;
+@@ -189,7 +233,7 @@ export function BoardMap({
+     onInfluenceDrop,
+     onInfluenceKeyboard,
+   );
+-  const travel = useInfluenceTravel(game);
++  const travel = useInfluenceTravel(game, live);
+   const [drag, setDrag] = useState<{
+     seat: number;
+     x: number;
+@@ -248,18 +292,19 @@ export function BoardMap({
+   }
+   function dropCity(e: PointerEvent<SVGSVGElement>) {
+     if (!drag) return;
+-    const dest = destinations.find((d) => d.target === drag.target);
++    const valid = destinations.some((d) => d.target === drag.target);
+     setDrag(null);
+     if (e.currentTarget.hasPointerCapture(e.pointerId))
+       e.currentTarget.releasePointerCapture(e.pointerId);
+-    if (drag.moved && dest) {
+-      setReleased({
+-        target: dest.target,
+-        x: drag.x + drag.gripX,
+-        y: drag.y + drag.gripY - 21,
+-      });
++    if (drag.moved && valid) {
++      if (destinations.filter((d) => d.target === drag.target).length === 1)
++        setReleased({
++          target: drag.target,
++          x: drag.x + drag.gripX,
++          y: drag.y + drag.gripY - 21,
++        });
+       void gameAudio.play("select");
+-      onCityDrop(dest.target, dest.optionId);
++      onCityDrop(drag.target);
+     } else if (!drag.moved) onCityKeyboard();
+   }
+   return (
+@@ -275,6 +320,9 @@ export function BoardMap({
+           dropCity(e);
+           influence.onUp(e);
+         }}
++        onLostPointerCapture={(e) => {
++          if (e.target === e.currentTarget) influence.cancel();
++        }}
+         onPointerCancel={() => {
+           setDrag(null);
+           influence.cancel();
+@@ -303,6 +351,7 @@ export function BoardMap({
+         <RouteOverlay
+           game={game}
+           target={target || confirm?.target || ""}
++          optionId={confirm?.command.optionId}
+           dragging={!!drag}
+           dragTarget={drag?.target ?? ""}
+         />
+@@ -322,6 +371,20 @@ export function BoardMap({
+           const explorable =
+             !disabled &&
+             game.explorationTargets?.some((p) => p.target === site.id);
++          const landingSlot = shift?.sites.get(site.id);
++          const shiftEnd = !!landingSlot && landingSlot === shift?.to;
++          const lit = shift?.move
++            ? !!landingSlot
++            : actions.length || reachable || deployable || explorable;
++          const selected = confirm?.target === site.id || target === site.id;
++          // The city can go there: a tap on it is meant, however close the
++          // next place to put influence is (see usePhoneCamera).
++          const goes =
++            !disabled &&
++            (!!game.cityDestinations?.some((d) => d.target === site.id) ||
++              !!game.compositeMove?.destinations.some(
++                (d) => d.target === site.id,
++              ));
+           const units = game.modEntities?.filter((e) => e.site === site.id);
+           const city = game.players.find((p) => p.city === site.id);
+           const layout = siteLayout(game, site.id),
+@@ -370,7 +433,10 @@ export function BoardMap({
+                 />
+               )}
+               <rect
+-                className={`board-hit ${actions.length || reachable || deployable || explorable ? "legal" : ""} ${explorable ? "explorable" : ""} ${deployable ? "deployable" : ""} ${drag?.target === site.id ? "drop-target" : ""} ${confirm?.target === site.id || target === site.id ? "selected" : ""}`}
++                data-goes={goes || undefined}
++                data-tells={(isNode && !game.decision) || undefined}
++                data-shift-to={landingSlot ? site.id : undefined}
++                className={`board-hit ${lit ? "legal" : ""} ${explorable ? "explorable" : ""} ${deployable ? "deployable" : ""} ${drag?.target === site.id ? "drop-target" : ""} ${selected || shiftEnd ? "selected" : ""}`}
+                 x={frame.x - 1}
+                 y={frame.y}
+                 width={frame.w}
+@@ -379,7 +445,7 @@ export function BoardMap({
+                 role="button"
+                 data-site-id={site.id}
+                 tabIndex={0}
+-                aria-label={`${site.id}${state.resource ? `，${state.amount} ${RESOURCE_NAMES[state.resource]}${state.goods ? `、${goodsText(game, state.goods)}` : ""}` : ""}${city ? `，${city.name}的城市` : ""}${deployable ? "，可放置影响力" : actions.length ? "，可以操作" : ""}`}
++                aria-label={`${site.id}${state.resource ? `，${state.amount} ${RESOURCE_NAMES[state.resource]}${state.goods ? `、${goodsText(game, state.goods)}` : ""}` : ""}${city ? `，${city.name}的城市` : ""}${landingSlot ? "，可移到这里" : deployable ? "，可放置影响力" : actions.length ? "，可以操作" : ""}`}
+                 onClick={(event) => {
+                   if (!quick.quiet(site.id) && event.detail < 2)
+                     chooseSite(site.id);
+@@ -401,7 +467,8 @@ export function BoardMap({
+                   }
+                 }}
+               />
+-              {(confirm?.target === site.id ||
++              {(shiftEnd ||
++                confirm?.target === site.id ||
+                 placement?.target === site.id ||
+                 (target === site.id && actions.length)) && (
+                 <g pointerEvents="none" className="placement-preview">
+@@ -413,7 +480,7 @@ export function BoardMap({
+                     rx="6"
+                   />
+                   <text x={site.x} y={site.y - (isNode ? 70 : 33)}>
+-                    待确认 · {site.id}
++                    {shiftEnd ? "终点" : shift ? "起点" : "待确认"} · {site.id}
+                   </text>
+                 </g>
+               )}
+@@ -467,9 +534,11 @@ export function BoardMap({
+                     key={`${i}:${owner}`}
+                     {...handle}
+                     className={[
+-                      "className" in handle
+-                        ? handle.className
+-                        : `map-piece ${travel.entering.includes(`${site.id}:${i}`) ? "influence-deposit" : ""}`,
++                      "className" in handle ? handle.className : "map-piece",
++                      travel.entering.includes(site.id + ":" + i)
++                        ? "influence-deposit"
++                        : "",
++                      travel.leaving[site.id + ":" + i] ? "piece-replace" : "",
+                       "influence-piece",
+                       inFocus && regionFocus?.playerId === owner
+                         ? "region-focus-piece"
+@@ -786,15 +855,17 @@ export function BoardMap({
+             .map((choice) => {
+               const p = influencePoint(game, choice.optionId);
+               const picked = placement?.optionId === choice.optionId;
++              const swing = phone ? deploymentOutlook(source, choice)?.swing : undefined;
+               return (
+                 <g
+                   key={choice.optionId}
+                   className={`deployment-slot ${picked ? "picked" : ""}`}
+                   data-placement-slot={choice.optionId}
++                  data-swing={swing}
+                   transform={`translate(${p.x},${p.y - 7})`}
+                   role="button"
+                   tabIndex={0}
+-                  aria-label={`在 ${choice.target} 放置影响力`}
++                  aria-label={`在 ${choice.target} 放置影响力${swing ? "，可" + swing : ""}`}
+                   aria-pressed={picked}
+                   onPointerDown={(event) => event.stopPropagation()}
+                   onClick={(event) => {
+@@ -818,8 +889,12 @@ export function BoardMap({
+                     }
+                   }}
+                 >
+-                  <circle r="10" />
+-                  {!picked && <path d="M-4 0H4 M0-4V4" />}
++                  <circle r={swing && !picked ? 15 : 10} />
++                  {!picked && (swing ? (
++                    <text className="deployment-badge" pointerEvents="none" textAnchor="middle" y="7">
++                      {swing === "追平" ? "平" : "超"}
++                    </text>
++                  ) : <path d="M-4 0H4 M0-4V4" />)}
+                 </g>
+               );
+             })}
+@@ -846,8 +921,106 @@ export function BoardMap({
+             </text>
+           </g>
+         )}
++        {shift?.move && !influence.active && (
++          <g pointerEvents="none" className="shift-dots">
++            {Array.from(shift.sites.values(), (slot) => {
++              const { x, y } = slotPoint(game, slot);
++              const chosen = slot === shift.to;
++              if (chosen) {
++                const start = slotPoint(game, shift.move!.from);
++                return (
++                  <g key={slot}>
++                    <path
++                      className="influence-route focused"
++                      d={`M${start.x} ${start.y} Q${(start.x + x) / 2} ${Math.min(start.y, y) - 45} ${x} ${y}`}
++                    />
++                    <circle
++                      cx={x}
++                      cy={y}
++                      r="13"
++                      className="influence-landing focused"
++                    />
++                    <circle cx={x} cy={y} r="6" />
++                  </g>
++                );
++              }
++              return <circle key={slot} cx={x} cy={y} r="7" />;
++            })}
++          </g>
++        )}
+         {influence.overlay}
+         {travel.overlay}
++        {phone && rivalSites && (
++          <RivalSites
++            game={game}
++            sites={rivalSites}
++            bounds={mapBounds(game, phone)}
++          />
++        )}
++        {landing && <MapLanding game={game} landing={landing} />}
++        {phone && tactical && (game.regionStandings?.length ?? 0) > 0 && (
++          <g className="phone-tactical-layer" pointerEvents="none">
++            {game.regionStandings!.map((st) => {
++              const opens = redZoneOpensAt(game.players.length, game.rules);
++              if (!/^[A-G]$/.test(st.region)) return null;
++              const nodes = game.board.nodes.filter(
++                (n) => n.region === st.region,
++              );
++              if (!nodes.length) return null;
++              const cx = nodes.reduce((sum, n) => sum + n.x, 0) / nodes.length;
++              const cy = nodes.reduce((sum, n) => sum + n.y, 0) / nodes.length;
++              const mine =
++                st.players.find((p) => p.playerId === game.me)?.total ?? 0;
++              const bestOther = Math.max(
++                0,
++                ...st.players
++                  .filter((p) => p.playerId !== game.me)
++                  .map((p) => p.total),
++              );
++              const diff = mine - bestOther;
++              const status =
++                mine === 0 && bestOther === 0
++                  ? "无人"
++                  : diff > 0
++                    ? `领先+${diff}`
++                    : diff < 0
++                      ? `落后${diff}`
++                      : "平手";
++              const tone =
++                mine === 0 && bestOther === 0
++                  ? "empty"
++                  : diff > 0
++                    ? "lead"
++                    : diff < 0
++                      ? "lag"
++                      : "tie";
++              const redLocked =
++                game.round < opens && nodes.every((n) => n.tier === "red");
++              const label = redLocked
++                ? `${shortRegion(game, st.region)} R${opens}开`
++                : `${shortRegion(game, st.region)} ${status}`;
++              return (
++                <g
++                  key={st.region}
++                  className={`tactical-badge is-${tone}`}
++                  transform={`translate(${cx}, ${cy})`}
++                >
++                  <rect
++                    x={-68}
++                    y={-22}
++                    width={136}
++                    height={44}
++                    rx={10}
++                    ry={10}
++                  />
++                  <text y={8} textAnchor="middle">
++                    {label}
++                  </text>
++                </g>
++              );
++            })}
++          </g>
++        )}
+         <RemovalAlerts game={game} quiet={quiet} />
+         <ScoreTrack game={game} bounds={bounds} />
+       </svg>
+@@ -892,7 +1065,7 @@ function EntityList({
+       <h2>{site} · 地图实体</h2>
+       <section
+         style={{
+-          maxHeight: "56dvh",
++          maxHeight: "56vh",
+           overflowY: "auto",
+           overflowWrap: "anywhere",
+         }}

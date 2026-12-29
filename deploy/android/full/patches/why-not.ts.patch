@@ -1,0 +1,36 @@
+diff --git a/apps/web/src/why-not.ts b/apps/web/src/phone/why-not.ts
+similarity index 87%
+rename from apps/web/src/why-not.ts
+rename to apps/web/src/phone/why-not.ts
+index c1a36d1..8db9c1c 100644
+--- a/apps/web/src/why-not.ts
++++ b/apps/web/src/phone/why-not.ts
+@@ -1,13 +1,13 @@
+ import {
+   redZoneOpensAt,
+   OFFICIAL_NUMBERS,
+-} from "../../../packages/rules/src/data.ts";
+-import { routeTo } from "../../../packages/rules/src/engine.ts";
+-import { fanMainCityMove } from "../../../packages/rules/src/fan/index.ts";
++} from "../../../../packages/rules/src/data.ts";
++import { routeTo } from "../../../../packages/rules/src/engine.ts";
++import { fanMainCityMove } from "../../../../packages/rules/src/fan/index.ts";
+ import type {
+   GameState,
+   PlayerView,
+-} from "../../../packages/rules/src/types.ts";
++} from "../../../../packages/rules/src/types.ts";
+
+ /** Steps from the city to every resource point, one stretch of road each. */
+ function stepsFrom(game: PlayerView, start: string) {
+@@ -26,8 +26,8 @@ function stepsFrom(game: PlayerView, start: string) {
+
+ /**
+  * Why the city cannot go to a resource point now, and why it cannot be
+- * explored, while a main action is still open: a place that does nothing
+- * when clicked looks broken. The rules decide; this only says what they saw.
++ * explored, while a main action is still open: a place that only lights up
++ * when tapped looks broken. The rules decide; this only says what they saw.
+  */
+ export function whyNot(
+   game: PlayerView,

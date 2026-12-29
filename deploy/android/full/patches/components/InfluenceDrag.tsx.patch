@@ -1,0 +1,387 @@
+diff --git a/apps/web/src/components/InfluenceDrag.tsx b/apps/web/src/components/InfluenceDrag.tsx
+index b053c41..04f1adb 100644
+--- a/apps/web/src/components/InfluenceDrag.tsx
++++ b/apps/web/src/components/InfluenceDrag.tsx
+@@ -1,3 +1,6 @@
++import { motionLevel, SLOP } from "../phone/gesture.ts";
++import { skipRival } from "../phone/rival-mode.ts";
++import { isNextStep } from "../phone/live-step.ts";
+ import {
+   useEffect,
+   useLayoutEffect,
+@@ -11,9 +14,13 @@ import type { PlayerView } from "../../../../packages/rules/src/types.ts";
+ import { influenceLook, TablePiece } from "./TablePieces.tsx";
+ import { gameAudio } from "../audio.ts";
+ import { slotPoint } from "../board-layout.ts";
++import { CommitProblem } from "./CommitProblem.tsx";
++import { movedChange, siteOf, slotPicks } from "./influence-change.ts";
++import { InfluenceChanges } from "./TargetPanel.tsx";
++import { harvestAccess } from "./HarvestAccess.tsx";
+
+ export type InfluenceTransfer = { from: string; to: string; owner: string };
+-export function useInfluenceTravel(game: PlayerView) {
++export function useInfluenceTravel(game: PlayerView, live: boolean) {
+   const current = useMemo(
+     () =>
+       Object.fromEntries(
+@@ -26,42 +33,76 @@ export function useInfluenceTravel(game: PlayerView) {
+   const previous = useRef(current);
+   const [flight, setFlight] = useState<InfluenceTransfer | null>(null);
+   const [entering, setEntering] = useState<string[]>([]);
+-  const slotOwners = useMemo(() => JSON.stringify(current), [current]);
++
++  const last = useRef(live ? game : null);
++  const [leaving, setLeaving] = useState<Record<string, string>>({});
++  const clear = () => {
++    setFlight(null);
++    setEntering([]);
++    setLeaving({});
++  };
++  useEffect(() => {
++    document.addEventListener("visibilitychange", clear);
++    return () => document.removeEventListener("visibilitychange", clear);
++  }, []);
++
+   useLayoutEffect(() => {
++    const old = previous.current;
++    previous.current = current;
++    const before = last.current;
++    last.current = live ? game : null;
++    clear();
++    if (
++      !live ||
++      document.hidden ||
++      !isNextStep(before, game) ||
++      motionLevel() !== "full"
++    )
++      return;
+     const removed = Object.keys(current).filter(
+-      (s) => previous.current[s] && !current[s],
++      (s) => old[s] && old[s] !== current[s],
+     );
+     const added = Object.keys(current).filter(
+-      (s) => current[s] && previous.current[s] !== current[s],
++      (s) => current[s] && old[s] !== current[s],
+     );
+     const from = removed[0],
+       to = added[0];
+     const owner = to ? current[to] : null;
++    if ((owner ?? old[from]) !== game.me && skipRival()) return;
+     const transfer =
+       removed.length === 1 &&
+       added.length === 1 &&
+-      previous.current[from] === owner;
+-    previous.current = current;
+-    setFlight(null);
+-    setEntering([]);
+-    if (
+-      !added.length ||
+-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+-    )
+-      return;
++      old[from] === owner &&
++      !old[to] &&
++      !current[from];
+     if (transfer && owner) setFlight({ from, to, owner });
+-    else setEntering(added);
+-    const timer = setTimeout(() => {
+-      setFlight(null);
+-      setEntering([]);
+-    }, 700);
++    else {
++      setEntering(added);
++      setLeaving(Object.fromEntries(removed.map((k) => [k, old[k]!])));
++    }
++    const timer = setTimeout(clear, 440);
+     return () => clearTimeout(timer);
+-  }, [slotOwners]);
+-  if (!flight) return { entering, arrival: null, overlay: null };
++  }, [game.revision, live]);
++  if (!flight)
++    return {
++      entering,
++      leaving,
++      arrival: null,
++      overlay: Object.entries(leaving).map(([slot, owner]) => (
++        <g key={slot} pointerEvents="none" className="piece-exit">
++          <TablePiece
++            kind="influence"
++            {...influenceLook(game, owner, slot)}
++            {...influencePoint(game, slot)}
++          />
++        </g>
++      )),
++    };
+   const from = influencePoint(game, flight.from),
+     to = influencePoint(game, flight.to);
+   return {
+     entering,
++    leaving,
+     arrival: flight.to,
+     overlay: (
+       <g
+@@ -89,6 +130,11 @@ export function influencePoint(game: PlayerView, slot: string) {
+   const point = slotPoint(game, slot);
+   return { ...point, y: point.y + 7 };
+ }
++/** The piece is held this far above the finger, in screen pixels. */
++const HELD = 20;
++/** How near a slot counts as on it, in screen pixels: a fingertip, whatever
++ *  the zoom. */
++const NEAR = 24;
+ export function useInfluenceDrag(
+   game: PlayerView,
+   svg: RefObject<SVGSVGElement | null>,
+@@ -102,6 +148,7 @@ export function useInfluenceDrag(
+     destinations: string[];
+     x: number;
+     y: number;
++    pointer: number;
+     startX: number;
+     startY: number;
+     target: string;
+@@ -112,8 +159,20 @@ export function useInfluenceDrag(
+     const cancel = (e: KeyboardEvent) => {
+       if (e.key === "Escape") setDrag(null);
+     };
+-    window.addEventListener("keydown", cancel);
+-    return () => window.removeEventListener("keydown", cancel);
++    const ac = new AbortController(),
++      opts = { capture: true, signal: ac.signal },
++      reset = () => setDrag(null);
++    window.addEventListener("keydown", cancel, opts);
++    window.addEventListener("blur", reset, opts);
++    document.addEventListener("visibilitychange", reset, opts);
++    window.addEventListener(
++      "pointerdown",
++      (e) => {
++        if (!e.isPrimary) reset();
++      },
++      opts,
++    );
++    return () => ac.abort();
+   }, []);
+   const point = (e: PointerEvent) => {
+     const p = svg.current!.createSVGPoint();
+@@ -121,6 +180,36 @@ export function useInfluenceDrag(
+     p.y = e.clientY;
+     return p.matrixTransform(svg.current!.getScreenCTM()!.inverse());
+   };
++  /**
++   * The slot meant. The eye is on the piece, which is held above the finger, so
++   * the piece counts first; the finger itself on a slot will do as well. Back
++   * over its own slot the piece is being put back.
++   */
++  const hit = (e: PointerEvent, moves: string[], from: string) => {
++    if (!svg.current?.contains(document.elementFromPoint(e.clientX, e.clientY)))
++      return "";
++    const p = point(e),
++      scale = Math.abs(svg.current.getScreenCTM()!.a);
++    const nearest = (y: number, reach: number) => {
++      const [best] = [from, ...moves]
++        .map((slot) => {
++          const at = influencePoint(game, slot);
++          return { slot, away: Math.hypot(at.x - p.x, at.y - 7 - y) };
++        })
++        .sort((a, b) => a.away - b.away);
++      return best.away <= reach ? best.slot : "";
++    };
++    const seen = nearest(p.y - HELD / scale - 12, Math.max(15, NEAR / scale));
++    // Drawn over its own slot it is put back, whatever is under the finger.
++    if (seen) return seen === from ? "" : seen;
++    const under = nearest(p.y, Math.max(15, NEAR / 2 / scale));
++    return under === from ? "" : under;
++  };
++  // Over a slot the piece sits in it, so what is let go is what was seen.
++  const held = drag && {
++    x: drag.target ? influencePoint(game, drag.target).x : drag.x,
++    y: drag.target ? influencePoint(game, drag.target).y : drag.y - 5,
++  };
+   return {
+     active: !!drag,
+     cancel: () => setDrag(null),
+@@ -132,7 +221,7 @@ export function useInfluenceDrag(
+         tabIndex: 0,
+         "data-influence-from": from,
+         "aria-label": `拖动 ${from} 的影响力，或按回车选择目的地`,
+-        className: `influence-drag-handle ${drag?.from === from ? "influence-lifted" : ""}`,
++        className: `influence-drag-handle ${drag?.moved && drag.from === from ? "influence-lifted" : ""}`,
+         onKeyDown: (e: React.KeyboardEvent) => {
+           if (e.key === "Enter" || e.key === " ") {
+             e.preventDefault();
+@@ -140,7 +229,7 @@ export function useInfluenceDrag(
+           }
+         },
+         onPointerDown: (e: PointerEvent<SVGGElement>) => {
+-          if (e.button !== 0) return;
++          if (!e.isPrimary || e.button !== 0) return;
+           e.preventDefault();
+           e.stopPropagation();
+           const p = point(e);
+@@ -148,8 +237,9 @@ export function useInfluenceDrag(
+             ...move,
+             x: p.x,
+             y: p.y,
+-            startX: p.x,
+-            startY: p.y,
++            pointer: e.pointerId,
++            startX: e.clientX,
++            startY: e.clientY,
+             moved: false,
+             target: "",
+           });
+@@ -158,37 +248,56 @@ export function useInfluenceDrag(
+       };
+     },
+     onMove: (e: PointerEvent<SVGSVGElement>) => {
+-      if (!drag) return;
++      if (!drag || drag.pointer !== e.pointerId) return;
+       const p = point(e);
+-      if (!drag.moved && Math.hypot(p.x - drag.startX, p.y - drag.startY) > 5)
++      if (!drag.moved) {
++        if (
++          Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) <= SLOP
++        )
++          return;
+         void gameAudio.play("lift");
+-      const candidate = drag.destinations
+-        .map((slot) => ({ slot, p: influencePoint(game, slot) }))
+-        .map((d) => ({
+-          ...d,
+-          distance: Math.hypot(d.p.x - p.x, d.p.y - 7 - p.y),
+-        }))
+-        .sort((a, b) => a.distance - b.distance)[0];
++      }
+       setDrag({
+         ...drag,
+         x: p.x,
+-        y: p.y,
+-        moved:
+-          drag.moved || Math.hypot(p.x - drag.startX, p.y - drag.startY) > 5,
+-        target: candidate && candidate.distance < 23 ? candidate.slot : "",
++        y: p.y - HELD / Math.abs(svg.current!.getScreenCTM()!.a),
++        moved: true,
++        target: hit(e, drag.destinations, drag.from),
+       });
+     },
+     onUp: (e: PointerEvent<SVGSVGElement>) => {
+-      if (!drag) return;
++      if (!drag || drag.pointer !== e.pointerId) return;
++      const target = hit(e, drag.destinations, drag.from);
+       setDrag(null);
+       if (e.currentTarget.hasPointerCapture(e.pointerId))
+         e.currentTarget.releasePointerCapture(e.pointerId);
+-      if (drag.moved && drag.target) {
++      if (drag.moved && target) {
+         void gameAudio.play("select");
+-        onDrop({ from: drag.from, to: drag.target, owner: drag.owner });
++        onDrop({ from: drag.from, to: target, owner: drag.owner });
+       } else if (!drag.moved) onKeyboard(drag.from);
++      else if (motionLevel() !== "off") {
++        const a = influencePoint(game, drag.from);
++        svg.current
++          ?.querySelector(
++            '[data-influence-from="' +
++              CSS.escape(drag.from) +
++              '"] > .table-piece',
++          )
++          ?.animate(
++            motionLevel() === "full"
++              ? [
++                  {
++                    transform:
++                      "translate(" + drag.x + "px," + (drag.y - 5) + "px)",
++                  },
++                  { transform: "translate(" + a.x + "px," + a.y + "px)" },
++                ]
++              : [{ opacity: 0.5 }, { opacity: 1 }],
++            { duration: 160, easing: "ease-out" },
++          );
++      }
+     },
+-    overlay: drag && (
++    overlay: drag?.moved && held && (
+       <g className="influence-drag-overlay" pointerEvents="none">
+         {drag.destinations.map((slot) => {
+           const from = influencePoint(game, drag.from),
+@@ -212,10 +321,10 @@ export function useInfluenceDrag(
+           <TablePiece
+             kind="influence"
+             {...influenceLook(game, drag.owner, drag.from)}
+-            x={drag.x}
+-            y={drag.y - 5}
++            x={held.x}
++            y={held.y}
+           />
+-          <text x={drag.x} y={drag.y - 34} textAnchor="middle">
++          <text x={held.x} y={held.y - 29} textAnchor="middle">
+             {drag.target ? `${drag.target} · 松手预览` : "拖向虚线圈中的空位"}
+           </text>
+         </g>
+@@ -227,15 +336,58 @@ export function InfluencePreview({
+   game,
+   move,
+   disabled,
++  phone = false,
+   onCancel,
+   onCommit,
+ }: {
+   game: PlayerView;
+   move: InfluenceTransfer;
+   disabled: boolean;
++  phone?: boolean;
+   onCancel: () => void;
+   onCommit: () => void;
+ }) {
++  if (phone) {
++    const from = siteOf(move.from);
++    const access = harvestAccess(game, move.from, "move", move.to);
++    const piece =
++      slotPicks(game, from)?.picks.find(
++        (p) => p.action.command.optionId === move.from,
++      )?.piece ?? game.players.find((p) => p.id === move.owner)?.name;
++    return (
++      <section
++        className="placement-panel target-panel influence-preview"
++        aria-label="影响力移动确认"
++        data-harvest-access={!!access || undefined}
++      >
++        <header>
++          <small>调度影响力{piece && ` · ${piece}`}</small>
++          <h3>
++            {from} → {siteOf(move.to)}
++          </h3>
++        </header>
++        {access}
++        <InfluenceChanges game={game} changes={movedChange(game, move)} />
++        <CommitProblem />
++        <div className="placement-controls">
++          <button
++            className="secondary-button"
++            disabled={disabled}
++            onClick={onCancel}
++          >
++            取消
++          </button>
++          <button
++            className="primary-button"
++            disabled={disabled}
++            onClick={onCommit}
++          >
++            确认移动
++          </button>
++        </div>
++      </section>
++    );
++  }
+   return (
+     <section
+       className="route-panel influence-preview"
+@@ -250,6 +402,7 @@ export function InfluencePreview({
+         个影响力。
+       </p>
+       <p>确认后落子；仍有移动次数时继续选择。</p>
++      <CommitProblem />
+       <button className="primary-button" disabled={disabled} onClick={onCommit}>
+         确认移动影响力
+       </button>

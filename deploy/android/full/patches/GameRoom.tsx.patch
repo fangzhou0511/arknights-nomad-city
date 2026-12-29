@@ -1,0 +1,2911 @@
+diff --git a/apps/web/src/GameRoom.tsx b/apps/web/src/GameRoom.tsx
+index 6b4364e..3997633 100644
+--- a/apps/web/src/GameRoom.tsx
++++ b/apps/web/src/GameRoom.tsx
+@@ -1,4 +1,29 @@
+ import { createPortal } from "react-dom";
++import { Settlement } from "./phone/settlement.tsx";
++import { RecallRewards, useRecallRewards } from "./components/RecallRewards.tsx";
++import { useCardFlights } from "./phone/card-flights.ts";
++import { useDrawerSwipe } from "./phone/drawers.ts";
++import { useHandPull } from "./phone/hand-pull.ts";
++import { usePullDown } from "./phone/pull-down.ts";
++import { useSteps } from "./phone/steps.ts";
++import {
++  forgetPlace,
++  hasPlace,
++  notePlace,
++  restorePlace,
++  usePlaces,
++} from "./phone/places.ts";
++import { PhoneActions } from "./components/PhoneActions.tsx";
++import { PhoneSite } from "./components/PhoneSite.tsx";
++import { closeSheets, useSheets } from "./components/phone-layer.ts";
++import { PhoneFinishCard } from "./components/PhoneFinishCard.tsx";
++import { PhoneQuickRef } from "./components/PhoneQuickRef.tsx";
++import { haptic } from "./haptics.ts";
++import { afterPress, usePressFeedback } from "./phone/press.ts";
++import { useWarmArt } from "./phone/warm-art.ts";
++import { useTurnCue } from "./phone/turn-cue.ts";
++import { useLanding } from "./components/MapLanding.tsx";
++import { CommitProblemText } from "./components/CommitProblem.tsx";
+ import { assetUrl } from "./resource-media.ts";
+ import "./table-guides.css";
+ import presidentPiece from "virtual:president-piece";
+@@ -8,6 +33,7 @@ import {
+   PLAYER_COLORS,
+   PLAYER_SYMBOLS,
+   RESOURCE_NAMES,
++  ROLE_BY_ID,
+ } from "../../../packages/rules/src/data.ts";
+ import type {
+   InfluencePlacement,
+@@ -15,15 +41,15 @@ import type {
+   PlayerView,
+   Resource,
+ } from "../../../packages/rules/src/types.ts";
+-import { useRoom } from "./network.ts";
++import { useRoom, type SaveSummary } from "./network.ts";
+ import { ReviewBar, ReviewMissing } from "./components/ReviewBar.tsx";
+ import {
+   EndGamePrompt,
+   EndedNotice,
+-  SaveScreen,
+   TableVotePrompt,
+ } from "./components/SaveScreen.tsx";
+-import { OPEN_SAVES } from "./components/GameLibrary.tsx";
++import { GameLibrary, LOAD_SAVE } from "./components/GameLibrary.tsx";
++import { recorder, RecordExport } from "./components/RecordExport.tsx";
+ import { EnterprisePanel } from "./components/EnterprisePanel.tsx";
+ import {
+   ActionComposer,
+@@ -45,17 +71,35 @@ import {
+   type RegionFocus,
+ } from "./components/RegionInfluence.tsx";
+ import { TableDashboard } from "./components/TableDashboard.tsx";
++import {Report67} from "./phone/Records67.tsx";
++import {Public68} from "./phone/Public68.tsx";import {Suggest68} from "./phone/Flow68.tsx";import {Lobby67} from "./phone/Lobby67.tsx";
+ import { RoomChat } from "./components/RoomChat.tsx";
+ import { MarkerBox } from "./components/MarkerBox.tsx";
+ import { CityPanel } from "./components/CityPanel.tsx";
++import { PlayerRoster } from "./components/PlayerRoster.tsx";
++import { ScoreDetail } from "./components/ScoreDetail.tsx";
+ import { RoomLobby } from "./components/RoomLobby.tsx";
+ import { Modal } from "./components/Modal.tsx";
+ import { BatchChoices } from "./components/BatchChoices.tsx";
+-import { TradeDesk, TRADE_KINDS } from "./components/TradeDesk.tsx";
+-import { whyNot } from "./why-not.ts";
++import {
++  TradeDesk,
++  TRADE_KINDS,
++  TRADE_TITLES,
++} from "./components/TradeDesk.tsx";
++import { slotPicks, tapShift } from "./components/influence-change.ts";
++import { MapLoupe, type Crowd } from "./components/MapLoupe.tsx";
++import { TargetPanel } from "./components/TargetPanel.tsx";
+ import { GameSoundFeedback } from "./components/GameSoundFeedback.tsx";
+ import { RoleZones } from "./components/RoleZones.tsx";
+ import { RoleSkillReveal } from "./components/RoleSkillReveal.tsx";
++import {
++  RivalBuild,
++  RivalDeedLine,
++  rivalMarks,
++  RivalStats,
++  RivalFloat,
++  useRivalNews,
++} from "./components/RivalNews.tsx";
+ import {
+   displaySnapshot,
+   enterGameFullscreen,
+@@ -68,7 +112,12 @@ import {
+   TeamChip,
+ } from "./components/ScriptParts.tsx";
+ import { parallelWords } from "./parallel-words.ts";
++import { ChoiceSource, choiceOrigin } from "./components/ChoiceSource.tsx";
++import { BuildPlanPrompt, useBuildPlan } from "./components/BuildPlan.tsx";
+ import { useMapTouch } from "./useMapTouch.ts";
++import { table as bridge64,isFar as remote64 } from "./phone/table-link.ts";
++const tableForAgain=(r:{id:string})=>bridge64()&&!remote64(r.id);
++import { usePhoneCamera } from "./usePhoneCamera.ts";
+ import { InvitationPass } from "./components/InvitationPass.tsx";
+ import {
+   boardArtStyle,
+@@ -79,7 +128,11 @@ import {
+ import { useDrawnMap } from "./useDrawnMap.ts";
+ import { BoardArt, BoardGround, BoardScenery } from "./components/BoardArt.tsx";
+ import { BoardMap } from "./components/BoardMap.tsx";
++import { LinkNotice } from "./components/LinkNotice.tsx";
++import { Online } from "./components/Social.tsx";
++import { mayExport, useOpenTable } from "./phone/open-table.ts";
+ import { RoutePanel } from "./components/MapRoutes.tsx";
++import { choosesPayee } from "./components/ExploreTolls.tsx";
+ import {
+   ActiveEntrepreneur,
+   BoardEdgeHints,
+@@ -95,7 +148,6 @@ import {
+ import { DiceNotice, useDiceNotice } from "./components/DiceRoll.tsx";
+ import { FloatingWindow } from "./components/FloatingWindow.tsx";
+ import {
+-  JOURNAL_FILTERS,
+   Journal,
+   OpponentRecap,
+   RoundSummary,
+@@ -114,7 +166,10 @@ import {
+   RhineLabDetail,
+ } from "./components/RhineLabBoard.tsx";
+ import { enterpriseForImage } from "./components/EnterpriseChoices.tsx";
+-import { enterpriseLadder } from "./components/enterprise-content.ts";
++import {
++  enterpriseLadder,
++  LADDER_NOTE,
++} from "./components/enterprise-content.ts";
+
+ import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
+ // Width of the round rail beside the map, gap included.
+@@ -217,6 +272,7 @@ export default function GameRoom({
+   onResume,
+   onLeave,
+   onHome,
++  onOpenGame,
+ }: {
+   net: ReturnType<typeof useRoom>;
+   training?: React.ReactNode;
+@@ -230,10 +286,18 @@ export default function GameRoom({
+   onResume?: () => void;
+   onLeave?: () => Promise<void>;
+   onHome?: () => void;
++  /** Goes to another kept game, from 我的对局. */
++  onOpenGame?: (id: string) => void;
+ }) {
+   const live = net.room!;
++  // Block the board's auto-placement and queued payment effects while watching.
++  // Chat and cancellation use independent messages and stay available.
++  if (live.seats.some(seat => seat.id === live.me && seat.managed))
++    net = { ...net, busy: true };
+   // Reviewing a finished game (see ReviewBar): the table shows the game as
+   // it stood at one journal entry, and nothing on it is sent to the room.
++  const sendLive65=net.send;
++  const [preview65,previewSet]=useState<SaveSummary|null>(null);
+   const review = training ? null : net.review;
+   const reviewing = !!review;
+   const room = review?.view ? { ...live, game: review.view } : live;
+@@ -248,15 +312,70 @@ export default function GameRoom({
+     !!live.game &&
+     (live.game.phase === "finished" || !!live.ended);
+   const game = room.game;
+-  const [invite, setInvite] = useState(false);
+-  // Ending the game and the save slots (see SaveScreen).
+-  const [saveScreen, setSaveScreen] = useState(() => {
+-    // Came from 我的对局 for this game's saves.
+-    const wanted = sessionStorage.getItem(OPEN_SAVES) === net.room?.id;
+-    if (wanted) sessionStorage.removeItem(OPEN_SAVES);
+-    return wanted;
+-  });
++  const recall = useRecallRewards(
++    net,
++    phone && !reviewing && !overview && !training,
++  );
++  const rivals = useRivalNews(
++    live.game,
++    phone && !reviewing && net.status === "online" && !net.error,
++  );
++  const [invite, setInvite] = useState(() => useOpenTable.fresh(room));
++  useOpenTable(training ? null : net.room);
++  useEffect(()=>{const open=()=>setInvite(true);window.addEventListener("share65",open);return()=>window.removeEventListener("share65",open)},[]);
++  // 我的对局 over the table: this game's saves come first in it.
++  const [confirm65,confirmSet]=useState("");
++  const [library, setLibrary] = useState(false);
++  /** A save asked for; its window closes once the table is back there. */
++  const loadingSave = useRef<{ label: string; revision: number; prior?:string } | null>(null);
++  const [loadedNote, setLoadedNote] = useState("");
++  const saveRevision = net.room?.revision ?? 0,
++    saveVote = !!net.room?.vote;
++  useEffect(() => {
++    const asked = loadingSave.current;
++    if (!asked || saveVote || saveRevision <= asked.revision) return;
++    loadingSave.current = null;
++    if(live.features65&&asked.prior===live.undo65?.id)return;
++    setLibrary(false);
++    setLoadedNote(asked.label);
++    const timer = setTimeout(() => setLoadedNote(""), 2600);
++    return () => clearTimeout(timer);
++  }, [saveRevision, saveVote]);
++  const loadSave = (save: SaveSummary) => {
++    confirmSet("");
++    buildPlan.clear();
++    setParked(null);
++    setPreferredFacility("");
++    loadingSave.current = {
++      prior:live.undo65?.id,
++      label: save.id.startsWith("undo-")?"已恢复原进度":`已读档：第 ${save.round} 回合 · ${phaseNames[save.phase] ?? save.phase}`,
++      revision: live.revision,
++    };
++    sendLive65("load-save", { saveId: save.id });
++  };
++  const idle = net.status === "online" && !net.busy && !reviewing;
++  // Came from 我的对局 for one of this game's saves.
++  useEffect(() => {
++    if (!idle) return;
++    const [id, save] = JSON.parse(
++      sessionStorage.getItem(LOAD_SAVE) ?? "[]",
++    ) as [string?, SaveSummary?];
++    if (!save) return;
++    sessionStorage.removeItem(LOAD_SAVE);
++    if (id === live.id) loadSave(save);
++  }, [idle]);
++  /** 保存并结束: how many saves there were; the new one lets the game end. */
++  const savesBeforeEnd = useRef<number | null>(null);
++  const saveCount = live.saves?.length ?? 0;
++  useEffect(() => {
++    if (!idle || savesBeforeEnd.current === null) return;
++    const saved = saveCount > savesBeforeEnd.current;
++    savesBeforeEnd.current = null;
++    if (saved) net.send("end-game");
++  }, [idle, saveCount]);
+   const [endAsk, setEndAsk] = useState(false);
++  const [public68,display68]=useState(false);const [poster67,show67]=useState(false);
++  const [exporting, setExporting] = useState(false);
+   const [endedSeen, setEndedSeen] = useState<string | null>(null);
+   // A summary of each round as it ends while the table is open (see
+   // RoundSummary). Opening or reloading the room shows none; earlier rounds
+@@ -271,6 +390,22 @@ export default function GameRoom({
+     if (seen?.room === room.id && done > seen.done && done >= 1)
+       setSummaryRound(done);
+   }, [game?.round, game?.phase, room.id, !!training]);
++  const [thumbRevision, setThumbRevision] = useState<number | null>(null);
++  const [tactical, setTactical] = useState(false);
++  const [finishHidden, setFinishHidden] = useState(false);
++  const [recap, setRecap] = useState(false);
++
++  const liveMotion =
++    phone && !reviewing && net.status === "online" && !net.error;
++  const { lit: turnCue, roundLit } = useTurnCue(
++    live.game,
++    liveMotion && !training,
++    room.id,
++  );
++  useCardFlights(live.game, liveMotion ? room.id : null);
++  const landing = useLanding(live.game, net.busy, liveMotion);
++  usePressFeedback(phone);
++  useWarmArt(phone, live.game);
+   const isHost = room.me === room.hostId;
+   const tableOpen = !!game && !training && !!onHome;
+   const myVote =
+@@ -280,8 +415,12 @@ export default function GameRoom({
+     !room.vote.approved.includes(room.me)
+       ? room.vote
+       : null;
++  const [shareCard,shareSet]=useState(false);
+   const [detail, setDetail] = useState<CardDetail | null>(null);
++  useEffect(()=>{const card=(e:Event)=>setDetail((e as CustomEvent).detail);window.addEventListener("card66",card);return()=>window.removeEventListener("card66",card)},[]);
+   const [cityPlayer, setCityPlayer] = useState<string | null>(null);
++  /** Whose score detail the phone's end-of-game window shows. */
++  const [scorePlayer, setScorePlayer] = useState<string | null>(null);
+   const [confirm, setConfirm] = useState<LegalAction | null>(null);
+   const [batchSelected, setBatchSelected] = useState<string[]>([]);
+   const [target, setTarget] = useState("");
+@@ -296,6 +435,7 @@ export default function GameRoom({
+     optionId: string;
+     label: string;
+   } | null>(null);
++  const [overviewRevision, setOverviewRevision] = useState<number | null>(null);
+   const [handOpen, setHandOpen] = useState(false);
+   const [plannedInfluence, setPlannedInfluence] =
+     useState<InfluenceTransfer | null>(null);
+@@ -312,14 +452,14 @@ export default function GameRoom({
+   } | null>(null);
+   const queuedMove = useRef<{
+     target: string;
+-    optionId: string;
++    optionId?: string;
+     revision: number;
+     kind?: "city" | "explore";
+   } | null>(null);
+   // 复合动力系统 started from a map site: pay as chosen, then move there.
+   const queuedComposite = useRef<{
+     target: string;
+-    optionId: string;
++    optionId?: string;
+     rock: number;
+     revision: number;
+     stage: "pay" | "city";
+@@ -333,9 +473,11 @@ export default function GameRoom({
+   const [journalOpen, setJournalOpen] = useState(false);
+   const [journalQuery, setJournalQuery] = useState("");
+   const [journalFilter, setJournalFilter] = useState<JournalFilter>("all");
++  const [quickRefOpen, setQuickRefOpen] = useState(false);
+   const [interaction, setInteraction] = useState<
+     "hand" | "action" | "event" | null
+   >(null);
++  const [parked, setParked] = useState<"action" | "event" | null>(null);
+   const previousCities = useRef<Record<string, string | null>>({});
+   const autoWindow = useRef<ReturnType<typeof setTimeout> | null>(null);
+   /** The revision a step back leads to. */
+@@ -343,6 +485,25 @@ export default function GameRoom({
+   const [tableFullscreen, setTableFullscreen] = useState(false);
+   const table = useRef<HTMLElement>(null);
+   const [zoom, setZoom] = useState(1);
++  const [share64,shareAt]=useState("");
++  const [view64,viewAt]=useState("");
++  const previous64=useRef<{x:number;y:number;zoom:number;hand:boolean}|null>(null);
++  useEffect(()=>{
++    if(!view64)return;
++    const mark=boardViewport.current?.querySelector('[data-site-id="'+CSS.escape(view64)+'"]');
++    mark?.classList.add("marked64");
++    return ()=>mark?.classList.remove("marked64")
++  },[view64,zoom]);
++  const [siteNote, setSiteNote] = useState<string | null>(null);
++  const [crowd, setCrowd] = useState<(Crowd & { revision: number }) | null>(
++    null,
++  );
++  useEffect(() => {
++    if (!siteNote) return;
++    // Long enough to read why nothing can be done there.
++    const timer = setTimeout(() => setSiteNote(null), 5000);
++    return () => clearTimeout(timer);
++  }, [siteNote]);
+   const [loadedMap, setLoadedMap] = useState("");
+   const surface = useRef<HTMLDivElement>(null);
+   const own = game && ownMap(game);
+@@ -385,9 +546,13 @@ export default function GameRoom({
+   const following = useRef(true);
+   const journalTop = useRef(0);
+   const seenLog = useRef(0);
++  const journalShown = useRef("");
+   const [journalPinned, setJournalPinned] = useState(true);
+   const [journalUnread, setJournalUnread] = useState(0);
++  // On a phone every filter keeps the place it was left at (phone/places.ts).
++  const journalPlace = `journal|${journalFilter}`;
+   const followJournal = () => {
++    if (phone) forgetPlace(journalPlace);
+     following.current = true;
+     setJournalPinned(true);
+     setJournalUnread(0);
+@@ -399,22 +564,57 @@ export default function GameRoom({
+       following.current = false;
+       setJournalPinned(false);
+     }
++    if (phone && !following.current) notePlace(journalPlace, n);
+     journalTop.current = n.scrollTop;
+   };
+   // Other seats can update readiness without dismissing this player's preview.
+   const choiceContext = game?.parallel
+     ? (game.parallel.choiceToken ?? `${game.parallel.id}:ready`)
+     : game?.revision;
++  // What was confirmed last, to put it back if it is refused (phone).
++  const refused = useRef<{
++    context: unknown;
++    about?: string;
++    restore: () => void;
++  } | null>(null);
++  const [problem, setProblem] = useState<{
++    text: string;
++    about?: string;
++  } | null>(null);
++  // It is about that one choice: picking another leaves it behind.
++  const problemText =
++    problem && problem.about === confirm?.id ? problem.text : "";
++  useEffect(() => {
++    refused.current = null;
++    setProblem(null);
++  }, [choiceContext, room.id]);
++  useEffect(() => {
++    if (!net.error) {
++      setProblem(null);
++      return;
++    }
++    // Still busy: the line is slow and the answer may yet come.
++    const last = refused.current;
++    if (net.busy || !last || last.context !== choiceContext) return;
++    refused.current = null;
++    last.restore();
++    haptic("error");
++    setProblem({ text: net.error, about: last.about });
++  }, [net.error, net.busy]);
+   useEffect(() => {
+     setTarget("");
+     setConfirm(null);
++    setParked(null);
++    if (game?.decision?.kind !== "build") setPreferredFacility("");
+     setBatchSelected([]);
+     setPlannedInfluence(null);
+     setPlannedPlacement(null);
+     const decision = game?.decision;
+     const isMine = decision?.playerId === room.me;
++    // A lesson says to open the hand itself; opening it would hide the lesson.
+     if (
+       isMine &&
++      !training &&
+       ["select-role", "trim", "o:cover-flow"].includes(decision?.kind ?? "")
+     )
+       setHandOpen(true);
+@@ -466,6 +666,7 @@ export default function GameRoom({
+   useEffect(() => {
+     if (overview) {
+       setInvite(false);
++      setParked(null);
+       setDetail(null);
+       setCityPlayer(null);
+       setDrawer(null);
+@@ -485,8 +686,14 @@ export default function GameRoom({
+     const resize = () => {
+       // Off the phone, the round rail stands beside the map.
+       const size = Math.min(
+-        node.clientWidth - (phone ? 0 : ROUND_RAIL_WIDTH),
+-        node.clientHeight * (game ? mapBounds(game).w / mapBounds(game).h : 1),
++        node.clientWidth -
++          (phone
++            ? 2 *
++              (node.parentElement?.querySelector(".phone-rail-guide")
++                ?.clientWidth ?? 0)
++            : ROUND_RAIL_WIDTH),
++        node.clientHeight *
++          (game ? mapBounds(game, phone).w / mapBounds(game, phone).h : 1),
+       );
+       setBoardSide(size);
+       const rail = phone ? 0 : ROUND_RAIL_WIDTH;
+@@ -498,21 +705,37 @@ export default function GameRoom({
+     return () => observer.disconnect();
+   }, [!!game, game?.players.length, overview, phone]);
+   useEffect(() => {
+-    // Opening the journal starts at the latest entry, following.
+-    if (journalOpen) followJournal();
++    // Opening the journal starts at the latest entry, following; on a phone,
++    // where it covers the map, at the entry it was left at.
++    if (journalOpen && !(phone && hasPlace(journalPlace))) followJournal();
+   }, [journalOpen]);
+   useEffect(() => {
+     const count = live.game?.log.length ?? 0;
+     const added = count - seenLog.current;
+     seenLog.current = count;
+     const node = scroll.current;
+-    if (!node) return;
++    if (!node) {
++      journalShown.current = "";
++      if (phone && added > 0 && hasPlace(journalPlace))
++        setJournalUnread((n) => n + added);
++      return;
++    }
++    const shown = `${journalOpen}|${journalPlace}`;
++    const back = journalShown.current !== shown;
++    journalShown.current = shown;
++    if (phone && back && !review && hasPlace(journalPlace)) {
++      following.current = false;
++      setJournalPinned(false);
++      restorePlace(journalPlace, node);
++      journalTop.current = node.scrollTop;
++      return;
++    }
+     // In a review the journal opens at the entry on the table.
+     const at = review ? node.querySelector(`[data-seq="${review.seq}"]`) : null;
+     if (at) at.scrollIntoView({ block: "center" });
+     else if (following.current) node.scrollTop = node.scrollHeight;
+     else if (added > 0) setJournalUnread((n) => n + added);
+-  }, [live.game?.log.length, journalOpen, review?.seq]);
++  }, [live.game?.log.length, journalOpen, journalFilter, review?.seq]);
+   useEffect(() => {
+     const pending = queuedMove.current;
+     if (!pending || !game || net.busy || net.status !== "online") return;
+@@ -522,6 +745,16 @@ export default function GameRoom({
+     }
+     if (game.revision === pending.revision) return;
+     queuedMove.current = null;
++    if (pending.kind === "city" && !pending.optionId) {
++      if (
++        game.revision === pending.revision + 1 &&
++        game.decision?.playerId === game.me &&
++        game.decision.kind === "city" &&
++        game.actions.some((a) => a.target === pending.target)
++      )
++        setTarget(pending.target);
++      return;
++    }
+     // A confirmed drag authorizes exactly the advertised city option after
+     // starting its main action. If anything differs, leave the server choice open.
+     const legal =
+@@ -533,6 +766,11 @@ export default function GameRoom({
+               a.command.optionId === pending.optionId,
+           )
+         : undefined;
++    if (phone && legal && pending.kind === "explore" && choosesPayee(game, legal)) {
++      setTarget(pending.target);
++      setConfirm(legal);
++      return;
++    }
+     if (legal) net.send("command", { command: legal.command });
+   }, [game?.revision, net.busy, net.status, net.error]);
+   useEffect(() => {
+@@ -543,6 +781,18 @@ export default function GameRoom({
+       return;
+     }
+     if (game.revision === pending.revision) return;
++    // A destination with several roads authorizes the payment, not a road.
++    if (pending.stage === "city" && pending.optionId === undefined) {
++      queuedComposite.current = null;
++      if (
++        game.revision === pending.revision + 1 &&
++        game.decision?.playerId === game.me &&
++        game.decision.kind === "city" &&
++        game.actions.some((a) => a.target === pending.target)
++      )
++        setTarget(pending.target);
++      return;
++    }
+     // Answer only the very next choice, and only with what the menu showed;
+     // anything else leaves the choice open in the action window.
+     const legal =
+@@ -649,6 +899,7 @@ export default function GameRoom({
+     net.send("command", { command: legal.command });
+   }, [game?.revision, net.busy, net.status, net.error]);
+   function showInteraction(value: "hand" | "action" | "event" | null) {
++    if (value) setParked(null);
+     if (autoWindow.current) clearTimeout(autoWindow.current);
+     autoWindow.current = null;
+     if (value === "hand") {
+@@ -659,7 +910,10 @@ export default function GameRoom({
+   /** Back out of an action nothing was settled for, to choose again. */
+   function stepBack() {
+     if (!game || net.busy || net.status !== "online") return;
++    setParked(null);
++    setPreferredFacility("");
+     steppedBack.current = game.revision + 1;
++    recall.cancel();
+     queuedPlacement.current = null;
+     queuedInfluence.current = null;
+     queuedMove.current = null;
+@@ -673,6 +927,7 @@ export default function GameRoom({
+   }
+   function action(value: LegalAction) {
+     if (net.busy || net.status !== "online") return;
++    if (phone && value && confirm?.id !== value.id) haptic("select");
+     setConfirm(value);
+     setPlannedCity(null);
+     setPlannedInfluence(null);
+@@ -697,6 +952,16 @@ export default function GameRoom({
+         a.id === confirm.id &&
+         JSON.stringify(a.command) === JSON.stringify(confirm.command),
+     );
++    if (
++      influence &&
++      !game?.influenceMoves?.some(
++        (m) =>
++          m.from === influence.from &&
++          m.owner === influence.owner &&
++          m.destinations.includes(influence.to),
++      )
++    )
++      return;
+     if (legal) {
+       if (
+         placement &&
+@@ -723,7 +988,11 @@ export default function GameRoom({
+           revision: game!.revision,
+           stage: legal.command.type === "main" ? "from" : "to",
+         };
+-      if (["select-role", "o:cover-flow"].includes(game?.decision?.kind ?? ""))
++      if (
++        ["select-role", "o:cover-flow", ...(phone ? ["trim"] : [])].includes(
++          game?.decision?.kind ?? "",
++        )
++      )
+         setHandOpen(false);
+       setPlannedInfluence(null);
+       if (
+@@ -739,6 +1008,31 @@ export default function GameRoom({
+     setConfirm(null);
+   }
+   function commit() {
++    if (phone && confirm) {
++      haptic("tap");
++      const kept = {
++        target,
++        confirm,
++        plannedCity,
++        plannedInfluence,
++        plannedPlacement,
++        interaction,
++        handOpen,
++      };
++      refused.current = {
++        context: choiceContext,
++        about: confirm.id,
++        restore: () => {
++          setTarget(kept.target);
++          setConfirm(kept.confirm);
++          setPlannedCity(kept.plannedCity);
++          setPlannedInfluence(kept.plannedInfluence);
++          setPlannedPlacement(kept.plannedPlacement);
++          setInteraction(kept.interaction);
++          setHandOpen(kept.handOpen);
++        },
++      };
++    }
+     submit(confirm);
+   }
+   function commitBatch() {
+@@ -752,6 +1046,11 @@ export default function GameRoom({
+       net.status !== "online"
+     )
+       return;
++    if (phone)
++      refused.current = {
++        context: choiceContext,
++        restore: () => setHandOpen(handOpen),
++      };
+     net.send("command", {
+       command: { type: "choose-many", optionIds: batchSelected },
+     });
+@@ -778,6 +1077,23 @@ export default function GameRoom({
+     (reviewing ||
+       (game.phase !== "finished" &&
+         (game.parallel ? parallelReady : activeId !== room.me)));
++  const buildPlan = useBuildPlan(
++    game,
++    room.id,
++    phone &&
++      !training &&
++      !reviewing &&
++      !room.ended &&
++      !overview &&
++      room.vote?.kind !== "load",
++    waiting,
++    net.busy,
++  );
++  const startPlannedBuild = (main: LegalAction) => {
++    setDrawer(null);
++    setPreferredFacility("");
++    submit(main, { placement: null, city: null, influence: null });
++  };
+   /** While the rules still let this action go. */
+   const onStepBack = !waiting && game?.undo ? stepBack : undefined;
+   // One round has two turns. Even after the main action, a role, declaration
+@@ -794,25 +1110,51 @@ export default function GameRoom({
+       ? game.actions[0]
+       : null;
+   const compactEnd = lastAction && (phone || narrowDesk || zoom !== 1);
++  const isOwnChoice = !!decision && !waiting && decision.playerId === room.me;
++  const origin = phone ? choiceOrigin(game) : null;
+   const choosingHand =
+     decision?.playerId === room.me &&
+     ["select-role", "trim", "o:cover-flow"].includes(decision.kind);
++  // Keep the entire form, including scroll positions, only for the live question.
++  const canPeek =
++    phone &&
++    !training &&
++    isOwnChoice &&
++    !choosingHand &&
++    !game?.actions.some((a) => a.target) &&
++    !reviewing &&
++    !overview;
++  const form = interaction ?? (canPeek ? parked : null);
+   // A fund investment (Thiago) gets a window of its own while it lasts.
+   const investing =
+-    interaction === "action" &&
++    form === "action" &&
+     !waiting &&
+     decision?.playerId === room.me &&
+     isInvestment(decision);
+   const boardChoice =
+     decision?.kind !== "event" &&
+     (game?.actions.some((a) => a.target) ?? false);
+-  // Choosing for yourself: what you hold stays in the window's own bar. The
+-  // phone layout has no room there and keeps it above the options.
+-  const walletInHeading =
+-    !phone &&
++  const selectingSite =
++    phone &&
++    game &&
+     !waiting &&
+-    interaction === "action" &&
+-    decision?.playerId === room.me;
++    !reviewing &&
++    !interaction &&
++    !handOpen &&
++    (boardChoice || !!plannedPlacement || !!plannedCity || !!plannedInfluence);
++  const mapFocus = selectingSite && overviewRevision !== game?.revision;
++  // The middle of the screen belongs to whatever is open over it.
++  const mapCovered =
++    !!mapFocus ||
++    reviewing ||
++    recap ||
++    journalOpen ||
++    handOpen ||
++    !!interaction ||
++    !!detail ||
++    !!cityPlayer ||
++    !!drawer;
++  useEffect(() => rivals.coverMap(mapCovered), [mapCovered, rivals.coverMap]);
+   const openAction = () => {
+     if (plannedPlacement) {
+       setPlannedPlacement(null);
+@@ -824,6 +1166,30 @@ export default function GameRoom({
+     );
+   };
+   const placements = game ? placementOptions(game) : [];
++  // Like an end-turn button: with nothing else left it ends the turn at once,
++  // otherwise it asks first.
++  const endTurn =
++    phone && !waiting && !decision
++      ? game?.actions.find((a) => a.command.type === "end")
++      : undefined;
++  const onlyEnd = !!endTurn && game!.actions.length === 1;
++  // The last of several quick taps on "confirm" lands here once the window is
++  // gone; it must not end the turn.
++  const onlyEndSince = useRef(0);
++  useEffect(() => {
++    if (onlyEnd) onlyEndSince.current = performance.now();
++  }, [onlyEnd]);
++  const canDeclare = !!game?.actions.some((a) => a.command.type === "declare");
++  const endHint = (() => {
++    if (!phone || !endTurn || !game || !me) return "";
++    const canRole = game.actions.some((a) => a.command.type === "role");
++    if (canRole && me.selected) {
++      const roleName = ROLE_BY_ID[me.selected]?.name ?? "角色";
++      return `${roleName}未发动${canDeclare ? "等" : ""}`;
++    }
++    if (canDeclare) return "有可宣告样式";
++    return "";
++  })();
+   // Pieces are picked on the map, so giving up needs a way there too.
+   const skipShift = boardChoice
+     ? game?.actions.find((a) => a.command.optionId === "skip" && !a.target)
+@@ -842,6 +1208,7 @@ export default function GameRoom({
+     </button>
+   );
+   const selectPlacement = (choice: InfluencePlacement, quick = false) => {
++    setSiteNote(null);
+     if (
+       !game ||
+       net.busy ||
+@@ -862,6 +1229,7 @@ export default function GameRoom({
+       submit(legal, { placement: choice, city: null, influence: null });
+       return;
+     }
++    if (phone && target !== choice.target) haptic("select");
+     setTarget(choice.target);
+     setConfirm(legal);
+     setPlannedPlacement(choice);
+@@ -869,8 +1237,64 @@ export default function GameRoom({
+     setPlannedInfluence(null);
+     showInteraction(null);
+   };
++  const aimed =
++    phone && game && !waiting && !interaction && target
++      ? slotPicks(game, target)
++      : null;
++  const shift =
++    selectingSite && !training
++      ? tapShift(game, aimed?.picks, confirm, plannedInfluence)
++      : undefined;
++  const previewInfluence = (move: InfluenceTransfer) => {
++    if (!game || net.busy || net.status !== "online") return;
++    const legal =
++      game.decision?.kind === "shift-to"
++        ? game.actions.find((a) => a.command.optionId === move.to)
++        : game.decision?.kind === "shift-from"
++          ? game.actions.find((a) => a.command.optionId === move.from)
++          : game.actions.find(
++              (a) => a.command.type === "main" && a.command.action === "shift",
++            );
++    if (!legal) return;
++    setConfirm(legal);
++    setPlannedCity(null);
++    setPlannedPlacement(null);
++    setTarget("");
++    setSiteNote(null);
++    setPlannedInfluence(move);
++    showInteraction(null);
++  };
++  // A map shortcut and a drag must resolve exactly the same destination.
++  // With more than one road, open the choice without authorizing a move.
++  function moveTo(destination: string) {
++    if (!game || net.busy || net.status !== "online") return;
++    if (game.decision?.kind === "city") {
++      const choices = game.actions.filter((a) => a.target === destination);
++      if (choices.length > 1) chooseSite(destination);
++      else if (choices.length)
++        submit(choices[0], { placement: null, city: null, influence: null });
++      return;
++    }
++    const main = game.actions.find(
++      (a) => a.command.type === "main" && a.command.action === "city",
++    );
++    const paths = game.cityDestinations?.filter((d) => d.target === destination);
++    if (!main || !paths?.length) return;
++    if (paths.length > 1)
++      queuedMove.current = {
++        kind: "city",
++        target: destination,
++        revision: game.revision,
++      };
++    submit(main, {
++      placement: null,
++      city: paths.length === 1 ? paths[0] : null,
++      influence: null,
++    });
++  }
+   const chooseSite = (id: string) => {
+     if (!game) return;
++    setSiteNote(null);
+     const placement = placements.find((p) => p.target === id);
+     if (placement) {
+       selectPlacement(placement);
+@@ -896,22 +1320,27 @@ export default function GameRoom({
+         return;
+       }
+       setTarget(id);
++      const slots = phone ? slotPicks(game, id)?.picks : undefined;
++      if (slots) {
++        setPlannedInfluence(null);
++        setConfirm(slots.length === 1 ? slots[0].action : null);
++        showInteraction(null);
++        return;
++      }
+       setConfirm(actions.length === 1 ? actions[0] : null);
+       if (!["city", "explore", "initial-node"].includes(decision?.kind ?? ""))
+         showInteraction("action");
+     } else {
+       const site = game.sites[id];
+       const city = game.players.find((p) => p.city === id);
+-      const why = whyNot(game, id);
++      if (phone) {
++        // A whole window for one line would hide the map it is about.
++        setSiteNote(id);
++        return;
++      }
+       setDetail({
+         title: id,
+-        text: [
+-          `${game.board.nodes.some((n) => n.id === id) ? "资源点" : "航道"} · ${site.resource ? `${site.amount} ${RESOURCE_NAMES[site.resource]}` : "等待探索"}${city ? ` · ${city.name} 的城市` : ""}${site.publicRoad ? " · 公路免费通行" : ""}`,
+-          why.move && `不能移动城市：${why.move}`,
+-          why.explore && `不能探索：${why.explore}`,
+-        ]
+-          .filter(Boolean)
+-          .join("\n"),
++        text: `${game.board.nodes.some((n) => n.id === id) ? "资源点" : "航道"} · ${site.resource ? `${site.amount} ${RESOURCE_NAMES[site.resource]}` : "等待探索"}${city ? ` · ${city.name} 的城市` : ""}${site.publicRoad ? " · 公路免费通行" : ""}`,
+       });
+     }
+   };
+@@ -921,6 +1350,12 @@ export default function GameRoom({
+    * anything else keeps the earlier one-step choice.
+    */
+   const pickSite = (id: string) => {
++    const to = shift?.sites.get(id);
++    if (to && shift?.move) {
++      const { from, owner } = shift.move;
++      previewInfluence({ from, owner, to });
++      return;
++    }
+     if (
+       game &&
+       !net.busy &&
+@@ -929,6 +1364,7 @@ export default function GameRoom({
+         game.compositeMove?.destinations.some((d) => d.target === id) ||
+         game.explorationTargets?.some((p) => p.target === id))
+     ) {
++      setSiteNote(null);
+       setSiteMenu({
+         id,
+         anchor:
+@@ -968,13 +1404,23 @@ export default function GameRoom({
+       game.compositeMove?.destinations.some((d) => d.target === id),
+       game.explorationTargets?.some((p) => p.target === id),
+     ].filter(Boolean).length;
+-    if (offers > 1) {
++    // Moving the city is never done by a double click, so where that is all
++    // there is, the second tap must not just take the choice away again.
++    if (
++      offers > 1 ||
++      game.cityDestinations?.some((d) => d.target === id) ||
++      game.compositeMove?.destinations.some((d) => d.target === id)
++    ) {
+       pickSite(id);
+       return;
+     }
+     if (exploreSite(id)) return;
+     if (["explore", "initial-node"].includes(game.decision?.kind ?? "")) {
+       const option = game.actions.find((a) => a.target === id);
++      if (phone && game.decision?.kind === "explore" && option && choosesPayee(game, option)) {
++        chooseSite(id);
++        return;
++      }
+       if (option)
+         submit(option, { placement: null, city: null, influence: null });
+       return;
+@@ -982,7 +1428,133 @@ export default function GameRoom({
+     const slot = placements.find((p) => p.target === id);
+     if (slot) selectPlacement(slot, true);
+   };
+-  return (
++  const previewId =
++    plannedPlacement?.target ??
++    plannedCity?.target ??
++    plannedInfluence?.to.split(":")[0] ??
++    confirm?.target ??
++    target;
++  const recent =
++    phone &&
++    !reviewing &&
++    !training &&
++    game?.phase === "actions" &&
++    !mapFocus &&
++    !handOpen &&
++    rivals.recent?.round === game.round
++      ? rivals.recent
++      : undefined;
++  // The place just tapped comes before the one still being planned.
++  const readoutId = siteNote ?? (mapFocus && previewId ? previewId : null);
++  const camera = usePhoneCamera({
++    selectedSite:
++      phone && !waiting && !interaction ? previewId || siteNote : null,
++    active: phone && !!game && !overview,
++    viewport: boardViewport,
++    zoom,
++    setZoom,
++    follow: phone && !waiting && !interaction ? previewId : "",
++    focusKey:
++      !waiting && boardChoice && !interaction
++        ? `${decision?.kind}:${choiceContext}`
++        : "",
++    idle: waiting,
++    reading:
++      !boardChoice && !plannedCity && !plannedPlacement && !plannedInfluence,
++    // What the first of the two taps opened was not asked for.
++    onZoomTap: () => {
++      setSiteNote(null);
++      setSiteMenu(null);
++      setPlannedPlacement(null);
++      setConfirm(null);
++      setTarget("");
++    },
++    onCrowd: (at) => game && setCrowd({ ...at, revision: game.revision }),
++  });
++  useSheets(phone);
++  usePlaces({
++    on: phone && !!game,
++    room: room.id,
++    revision: live.game?.revision ?? 0,
++    // Not the revision: whoever takes a choice back and comes to it again has
++    // the same things in hand, and finds the list where it was.
++    step: live.game
++      ? JSON.stringify([
++          live.game.round,
++          live.game.lap,
++          live.game.decision?.kind,
++          live.game.decision?.title,
++          ...live.game.players
++            .filter((p) => p.id === live.game!.me)
++            .map((p) => [p.wallet, p.availableMarkers, p.hand.length]),
++        ])
++      : "",
++    open: [interaction, drawer, cityPlayer, recap, handOpen].join("|"),
++  });
++  useSteps({
++    on: phone && !!game,
++    open: interaction === "hand" ? "" : (interaction ?? ""),
++    // Resources and markers tell two questions with the same words apart. The
++    // list of actions is one place, whatever was traded in the meantime.
++    step: !game?.decision
++      ? "helm"
++      : JSON.stringify([
++          game.round,
++          game.lap,
++          game.decision.kind,
++          game.decision.title,
++          ...game.players
++            .filter((p) => p.id === game.me)
++            .map((p) => [p.wallet, p.availableMarkers, p.hand.length]),
++        ]),
++    back: () => steppedBack.current === game?.revision,
++  });
++  useDrawerSwipe(phone && !!game, setJournalOpen);
++  useHandPull(phone && !!game, setHandOpen);
++  usePullDown(phone && !!game);
++  // Acting leaves what was being read: the choice comes next, on the map.
++  useEffect(() => {
++    if (!phone || !interaction) return;
++    closeSheets();
++    setHandOpen(false);
++  }, [phone, interaction]);
++  // The top bar is put away on a phone; this opens it until the next tap.
++  useEffect(() => {
++    if (!phone) return;
++    const root = document.documentElement;
++    root.classList.add("phone-device");
++    const close = (e: MouseEvent) => {
++      const target = e.target as Element;
++      if (!root.classList.contains("phone-menu")) return;
++      if (target.closest?.(".phone-menu-toggle")) return;
++      root.classList.remove("phone-menu");
++      // Tapping beside the menu only puts it away; it is not a move.
++      if (!target.closest?.(".topbar, .room-toolbar, dialog")) {
++        e.preventDefault();
++        e.stopPropagation();
++      }
++    };
++    document.addEventListener("click", close, true);
++    return () => {
++      document.removeEventListener("click", close, true);
++      root.classList.remove("phone-menu", "phone-device");
++    };
++  }, [phone]);
++  const influencePreview = game && plannedInfluence && (
++    <InfluencePreview
++      game={game}
++      move={plannedInfluence}
++      disabled={net.busy || net.status !== "online"}
++      phone={phone}
++      onCancel={() => {
++        setPlannedInfluence(null);
++        setConfirm(null);
++        setSiteNote(null);
++      }}
++      onCommit={commit}
++    />
++  );
++  const page = (
+     <NumberTimeline.Provider value={timeline}>
+       <div
+         className={`room-toolbar ${game && !overview ? "in-game" : ""}`}
+@@ -1017,6 +1589,17 @@ export default function GameRoom({
+                     : "返回"}
+             </span>
+           </button>
++          {phone && game && (
++            <button
++              className="subtle-button phone-quick-ref-btn"
++              onClick={() => {
++                document.documentElement.classList.remove("phone-menu");
++                setQuickRefOpen(true);
++              }}
++            >
++              速查卡
++            </button>
++          )}
+           <span className="eyebrow">
+             {campaign ? "CAMPAIGN" : offline ? "LOCAL EXPEDITION"
+               : room.isPublic
+@@ -1042,11 +1625,26 @@ export default function GameRoom({
+           {tableOpen && (
+             <button
+               className="subtle-button"
+-              onClick={() => setSaveScreen(true)}
++              onClick={() => {
++                document.documentElement.classList.remove("phone-menu");
++                setLibrary(true);
++              }}
+             >
+               存档
+             </button>
+           )}
++          {phone&&game&&<button className="subtle-button" onClick={()=>{document.documentElement.classList.remove("phone-menu");display68(true)}}>公共棋盘</button>}
++          {tableOpen && phone && recorder() && mayExport(room) && (
++            <button
++              className="subtle-button"
++              onClick={() => {
++                document.documentElement.classList.remove("phone-menu");
++                setExporting(true);
++              }}
++            >
++              导出记录
++            </button>
++          )}
+           {tableOpen && isHost && !room.ended && game.phase !== "finished" && (
+             <button
+               className="subtle-button"
+@@ -1065,7 +1663,6 @@ export default function GameRoom({
+             <span className="table-request">本局已结束</span>
+           )}
+         </div>
+-        {campaign && training}
+         <div className="room-meta">
+           {!training && (
+             <span>
+@@ -1086,7 +1683,7 @@ export default function GameRoom({
+           )}
+         </div>
+       </div>
+-      {net.error && (
++      {net.error && net.error !== problem?.text && (
+         <div className="error-banner" role="alert">
+           {net.error}
+           <button onClick={net.clearError} aria-label="关闭错误提示">
+@@ -1098,15 +1695,101 @@ export default function GameRoom({
+         <RoundSummary
+           game={live.game ?? game}
+           round={summaryRound}
++          newRound={
++            roundLit && summaryRound < game.round
++              ? "第 " + game.round + " 回合 · " + phaseOf(game)
++              : undefined
++          }
+           onClose={() => setSummaryRound(null)}
+         />
+       )}
++      {phone &&
++        game &&
++        thumbRevision === game.revision &&
++        !waiting &&
++        !interaction &&
++        !reviewing &&
++        !decision && (
++          <PhoneActions
++            actions={game.actions}
++            onClose={() => setThumbRevision(null)}
++            onMore={() => {
++              setThumbRevision(null);
++              openAction();
++            }}
++            onEnter={(a) => {
++              setThumbRevision(null);
++              if (a.command.type === "declare") {
++                openAction();
++                setTarget("");
++                setConfirm(a);
++                return;
++              }
++              submit(a, { placement: null, city: null, influence: null });
++            }}
++          />
++        )}
++      {game && recap && (
++        <Modal
++          title="对手刚做了什么"
++          className="dossier-window recap-window"
++          onClose={() => setRecap(false)}
++        >
++          {phone && rivals.history.some((h) => h.round === game.round) && (
++            <section className="recent-turns">
++              <h3>最近变化</h3>
++              {rivals.history
++                .filter((h) => h.round === game.round)
++                .map((h, i) => (
++                  <div key={i}>
++                    <b>{h.actor}</b>
++                    <span>
++                      {h.event}
++                      {h.impact && <strong>{h.impact}</strong>}
++                    </span>
++                    {h.site && (
++                      <button
++                        onClick={() => {
++                          if (h.site && camera.locateSite(h.site)) {
++                            setRecap(false);
++                            setSiteNote(h.site);
++                          }
++                        }}
++                      >
++                        ⌖ {h.site}
++                      </button>
++                    )}
++                  </div>
++                ))}
++            </section>
++          )}
++          <OpponentRecap
++            game={game}
++            onLocate={
++              phone
++                ? (site) => {
++                    setRecap(false);
++                    if (camera.locateSite(site)) setSiteNote(site);
++                  }
++                : undefined
++            }
++          />
++        </Modal>
++      )}
++      {public68&&game&&<Public68 game={game} close={()=>display68(false)}/>}
++      {poster67&&live.game?.phase==="finished"&&<Modal title="分享战报" className="dossier-window social-window compact64 export67" paged={false} onClose={()=>show67(false)}><div className="social-body"><Report67 id={live.id} live={live}/></div></Modal>}
++      {exporting && (
++        <RecordExport id={room.id} onClose={() => setExporting(false)} />
++      )}
+       {tableOpen && endAsk && (
+         <EndGamePrompt
++          full={saveCount >= 12}
+           onClose={() => setEndAsk(false)}
+           onSave={() => {
+             setEndAsk(false);
+-            setSaveScreen(true);
++            if (saveCount >= 12) return setLibrary(true);
++            savesBeforeEnd.current = saveCount;
++            net.send("save-game");
+           }}
+           onEnd={() => {
+             setEndAsk(false);
+@@ -1114,44 +1797,53 @@ export default function GameRoom({
+           }}
+         />
+       )}
+-      {tableOpen && saveScreen && (
+-        <SaveScreen
+-          room={room}
+-          disabled={net.busy || net.status !== "online"}
+-          phaseName={(phase) => phaseNames[phase] ?? phase}
+-          onSave={() => net.send("save-game")}
+-          onEnd={() => net.send("end-game")}
+-          onLoad={(save) => net.send("load-save", { saveId: save.id })}
+-          onDelete={(save) => net.send("delete-save", { saveId: save.id })}
+-          onHome={onHome!}
+-          onClose={() => setSaveScreen(false)}
++      {isHost&&live.ask68&&!reviewing&&!library&&<Suggest68 net={net} accept={loadSave} preview={save=>{setLibrary(false);previewSet(save);net.requestReview(-Date.now(),save.id)}}/>}
++      {tableOpen && library && (
++        <GameLibrary
++          table={{
++            room: live,
++            disabled: !idle,
++            lock66:isHost&&live.access66?(save)=>net.send("lock66",{saveId:save.id,lock:!save.locked66}):undefined,
++            overwrite66:isHost&&live.access66?(save)=>net.send("save-game",{replace66:save.id}):undefined,
++            confirm65,preview65:live.features65&&isHost&&!reviewing?(save)=>{setLibrary(false);previewSet(save);net.requestReview(-Date.now(),save.id)}:undefined,
++            onSave: () => net.send("save-game"),
++            onLoad: live.flow68&&!isHost&&!live.ended?(save)=>{net.send("suggest68",{save:save.id});setLibrary(false);window.dispatchEvent(new CustomEvent("tap66",{detail:"已向房主建议读档"}))}:loadSave,
++            onDelete: (save) => net.send("delete-save", { saveId: save.id }),
++          }}
++          onOpen={(id) => {
++            setLibrary(false);
++            onOpenGame?.(id);
++          }}
++          onClose={() => {confirmSet("");setLibrary(false)}}
+         />
+       )}
++      {loadedNote && (
++        <p className="load-note" role="status">
++          {loadedNote}
++        </p>
++      )}
+       {tableOpen && myVote && (
+         <TableVotePrompt
+           key={myVote.id}
+           room={room}
+           onDecide={(approve) =>
+-            net.send("table-vote", { voteId: myVote.id, approve })
++            sendLive65("table-vote", { voteId: myVote.id, approve })
+           }
+         />
+       )}
+-      {tableOpen &&
+-        room.ended &&
+-        !saveScreen &&
+-        endedSeen !== room.ended.at && (
+-          <EndedNotice
+-            room={room}
+-            onSaves={() => {
+-              setEndedSeen(room.ended!.at);
+-              setSaveScreen(true);
+-            }}
+-            onHome={onHome!}
+-            onClose={() => setEndedSeen(room.ended!.at)}
+-          />
+-        )}
++      {tableOpen && room.ended && !library && endedSeen !== room.ended.at && (
++        <EndedNotice
++          room={room}
++          onSaves={() => {
++            setEndedSeen(room.ended!.at);
++            setLibrary(true);
++          }}
++          onHome={onHome!}
++          onClose={() => setEndedSeen(room.ended!.at)}
++        />
++      )}
+       {!game || overview ? (
+-        <RoomLobby
++        <RoomLobby onlinePanel={!training&&<>{phone&&<Online net={net} invite={()=>setInvite(true)}/>}{!game&&room.lobby67&&<Lobby67 net={net}/>}</>}
+           room={room}
+           busy={net.busy}
+           status={net.status}
+@@ -1180,7 +1872,12 @@ export default function GameRoom({
+           data-tools-rail={narrowDesk || undefined}
+           ref={table}
+         >
+-          {review && live.game && (
++          {review&&review.seq<0&&preview65&&<div className="preview65">
++            <b>只读预览 · 第 {preview65.round} 回合</b>
++            <button className="secondary-button" onClick={()=>{net.closeReview();previewSet(null);setLibrary(!live.ask68)}}>{live.ask68?"返回建议":"返回存档"}</button>
++            <button className="primary-button" disabled={!review.view||!!live.vote||net.busy} onClick={()=>{confirmSet(preview65.id);net.closeReview();setLibrary(true)}}>读取此档</button>
++          </div>}
++          {review && review.seq>=0 && live.game && (
+             <ReviewBar
+               game={live.game}
+               review={review}
+@@ -1192,10 +1889,16 @@ export default function GameRoom({
+           {review && <ReviewMissing review={review} onExit={net.closeReview} />}
+           {phone && (
+             <div className="phone-resource-hud">
+-              <ResourceStock wallet={me!.wallet} />
++              <ResourceStock wallet={me!.wallet} deltaOf={game} />
+               <GoodsStrip game={game} id={me!.id} />
+               <button
+                 popoverTarget="phone-dashboard"
++                className={
++                  canDeclare && game.phase === "actions"
++                    ? "has-declare"
++                    : undefined
++                }
++                data-city-anchor=""
+                 aria-label="查看资源、玩家与城市"
+                 aria-haspopup="dialog"
+               >
+@@ -1204,13 +1907,25 @@ export default function GameRoom({
+                   count={me!.availableMarkers}
+                   seat={me!.seat}
+                 />
+-                {game.phase === "finished" ? "终局详情" : "配件盘"}
++                <span className="hud-seat">
++                  {game.phase === "finished"
++                    ? "终局详情"
++                    : phone
++                      ? "玩家·城市"
++                      : "配件盘"}
++                  {canDeclare && game.phase === "actions" && (
++                    <em className="declare-badge">可宣告</em>
++                  )}
++                </span>
+               </button>
+             </div>
+           )}
+           {phone && (
+             <div className="phone-phase-bar">
+-              <span>
++              <span
++                key={game.round}
++                className={roundLit && !mapCovered ? "round-glow" : undefined}
++              >
+                 <EntrepreneurPortrait
+                   player={
+                     game.players.find((p) => p.id === activeId) ??
+@@ -1218,23 +1933,30 @@ export default function GameRoom({
+                   }
+                 />
+                 {activeId === game.players[game.first]?.id && (
+-                  <span
+-                    className="phone-president"
+-                    title="大总统 · 本回合起始玩家"
+-                  >
+-                    <img src={presidentPiece} alt="大总统" />
+-                  </span>
++                  <img
++                    className="hud-president"
++                    src={assetUrl("/assets/president.webp")}
++                    alt="大总统"
++                  />
+                 )}
+-                第 {game.round}/{lastRound(game)} 回合 ·
++                第 {game.round}/{lastRound(game)} 回合
+                 <span aria-live="polite">
+-                  {skipButton && decision?.kind === "place"
+-                    ? decision.title
+-                    : (parallelStatus ?? phaseOf(game))}
++                  {" · "}
++                  {parallelStatus?.replace("方案", "") ?? phaseOf(game)}
+                 </span>
+               </span>
+-              {skipButton}
++              {!training&&!reviewing&&<Online net={net} invite={()=>setInvite(true)}/>}
+               <button popoverTarget="phone-score-reference">
+-                回合与终局计分 ▾
++                <span>计分</span>
++              </button>
++              <button
++                className="phone-menu-toggle"
++                aria-label="菜单"
++                onClick={() =>
++                  document.documentElement.classList.toggle("phone-menu")
++                }
++              >
++                <i aria-hidden="true">≡</i> 菜单
+               </button>
+             </div>
+           )}
+@@ -1242,7 +1964,8 @@ export default function GameRoom({
+             <div
+               id="phone-score-reference"
+               className="phone-score-reference"
+-              popover="auto"
++              popover="manual"
++              data-sheet=""
+               role="dialog"
+               aria-label="回合与终局计分"
+             >
+@@ -1263,18 +1986,101 @@ export default function GameRoom({
+           )}
+           <section
+             className="table-area"
+-            style={
+-              {
+-                "--map-gutter": `${mapGutter}px`,
+-                "--portrait-space": `${portraitSpace}px`,
+-              } as React.CSSProperties
+-            }
++            data-map-focus={mapFocus || undefined}
++            style={{ "--portrait-space": portraitSpace+"px", "--map-gutter": `${mapGutter}px` } as React.CSSProperties}
+           >
+-            {!campaign && training}
+-            {!training && !offline && (
++            {selectingSite && (
++              <button
++                className="phone-map-switch"
++                aria-pressed={!!mapFocus}
++                onClick={() =>
++                  setOverviewRevision(mapFocus ? game.revision : null)
++                }
++              >
++                {mapFocus ? "查看棋桌" : "专注选点"}
++              </button>
++            )}
++            {phone && <div className="phone-rail-guide" aria-hidden="true" />}
++            {phone &&
++              // There in every phase, your own choice pending or not: what the
++              // others hold is part of choosing. Only what needs the room on
++              // the right itself, a place on the map or a route, takes it.
++              !boardChoice &&
++              !plannedPlacement &&
++              zoom === 1 &&
++              game.phase !== "harvest" &&
++              game.phase !== "finished" && (
++                <aside
++                  className="phone-opponents"
++                  aria-label="对手概况"
++                  data-many={game.players.length > 3 || undefined}
++                  data-crowd={game.players.length > 4 || undefined}
++                  style={
++                    {
++                      "--rivals": game.players.length - 1,
++                    } as React.CSSProperties
++                  }
++                >
++                  {game.players
++                    .filter((p) => p.id !== game.me)
++                    .map((p) => (
++                      <button
++                        key={p.id}
++                        style={
++                          {
++                            "--seat-color": PLAYER_COLORS[p.seat],
++                          } as React.CSSProperties
++                        }
++                        onClick={() => setCityPlayer(p.id)}
++                        aria-label={`查看${p.name}的城市与资源，${p.wallet.score}分，手牌${p.handCount}张，可用标记${p.availableMarkers}枚${rivalMarks(
++                          p,
++                          game,
++                        )
++                          .map((m) => `，${m}`)
++                          .join("")}`}
++                        data-active={p.id === activeId || undefined}
++                        data-rival-id={p.id}
++                        data-fresh={!!rivals.fresh[p.id] || undefined}
++                      >
++                        <EntrepreneurPortrait player={p} />
++                        <span>{p.name}</span>
++                        <TeamChip game={game} id={p.id} />
++                        <RivalStats game={game} player={p} />
++                        <RivalFloat change={rivals.fresh[p.id]?.markers} />
++                        <b>
++                          {p.wallet.score}
++                          <small> 分</small>
++                          <RivalFloat change={rivals.fresh[p.id]?.score} />
++                        </b>
++                        {game.parallel ? (
++                          <span className="rival-deed">
++                            <strong>
++                              {game.parallel.ready.includes(p.id)
++                                ? game.parallel.kind === "select-role"
++                                  ? "✓ 已盖放"
++                                  : "✓ 已选好"
++                                : parallelWords(game.parallel).busy}
++                            </strong>
++                          </span>
++                        ) : (
++                          <RivalDeedLine story={rivals.stories[p.id]} />
++                        )}
++                        {!phone && <RivalBuild feed={rivals} id={p.id} />}
++                      </button>
++                    ))}
++                </aside>
++              )}
++            {!(phone && campaign) && training}
++            {!training && (
+               <RoomChat
+                 key={live.id}
+                 net={net}
++                onPoint={phone?id=>{
++                  const v=boardViewport.current;if(!v||!game.sites[id])return;
++                  const saved={x:v.scrollLeft,y:v.scrollTop,zoom,hand:handOpen};
++                  if(!camera.locateSite(id))return;
++                  previous64.current??=saved;setHandOpen(false);viewAt(id);setSiteNote(id);
++                }:undefined}
+                 compact={phone || mapGutter < 165 || zoom !== 1}
+                 phone={phone}
+               />
+@@ -1340,11 +2146,11 @@ export default function GameRoom({
+             <div
+               className={`board-viewport ${zoom > 1 ? "can-pan" : ""}`}
+               ref={boardViewport}
+-              {...touchMap}
++              {...(phone ? {} : touchMap)}
+               tabIndex={0}
+               aria-label={
+                 phone
+-                  ? "完整棋盘，点选节点或拖动棋子"
++                  ? "棋盘，单指移动，双指缩放，点选节点或拖动棋子"
+                   : "棋盘视野，放大后可拖动空白处或使用滚动条"
+               }
+               onPointerDown={(e) => {
+@@ -1388,7 +2194,7 @@ export default function GameRoom({
+                   className="board-surface"
+                   style={{
+                     width: `${boardSide * zoom}px`,
+-                    aspectRatio: `${mapBounds(game).w} / ${mapBounds(game).h}`,
++                    aspectRatio: `${mapBounds(game, phone).w} / ${mapBounds(game, phone).h}`,
+                   }}
+                 >
+                   <BoardGround
+@@ -1398,9 +2204,10 @@ export default function GameRoom({
+                   />
+                   <BoardArt
+                     game={game}
++                    phone={phone}
+                     onLoad={setLoadedMap}
+                     sizes={`${boardSide * zoom}px`}
+-                    style={boardArtStyle(game)}
++                    style={boardArtStyle(game, phone)}
+                   />
+                   {own && <BoardScenery map={own} phone={phone} />}
+                   {drawnMap && (
+@@ -1413,6 +2220,11 @@ export default function GameRoom({
+                     />
+                   )}
+                   <BoardMap
++                    live={phone ? liveMotion : !reviewing}
++                    phone={phone}
++                    tactical={phone && tactical && !mapFocus && !aimed}
++                    rivalSites={mapCovered ? undefined : rivals.sites}
++                    landing={landing}
+                     game={game}
+                     drawn={!!drawnMap}
+                     schematic={loadedMap !== boardPicture(game)}
+@@ -1429,29 +2241,8 @@ export default function GameRoom({
+                     regionFocus={regionFocus}
+                     resourceFocus={resourceFocus}
+                     disabled={net.busy || net.status !== "online"}
+-                    onInfluenceDrop={(move) => {
+-                      const legal =
+-                        game.decision?.kind === "shift-to"
+-                          ? game.actions.find(
+-                              (a) => a.command.optionId === move.to,
+-                            )
+-                          : game.decision?.kind === "shift-from"
+-                            ? game.actions.find(
+-                                (a) => a.command.optionId === move.from,
+-                              )
+-                            : game.actions.find(
+-                                (a) =>
+-                                  a.command.type === "main" &&
+-                                  a.command.action === "shift",
+-                              );
+-                      if (!legal) return;
+-                      setConfirm(legal);
+-                      setPlannedCity(null);
+-                      setPlannedPlacement(null);
+-                      setTarget("");
+-                      setPlannedInfluence(move);
+-                      showInteraction(null);
+-                    }}
++                    shift={shift}
++                    onInfluenceDrop={previewInfluence}
+                     onInfluenceKeyboard={(from) => {
+                       const legal =
+                         game.decision?.kind === "shift-from"
+@@ -1463,6 +2254,10 @@ export default function GameRoom({
+                                 a.command.type === "main" &&
+                                 a.command.action === "shift",
+                             );
++                      if (phone && legal?.target && game.decision) {
++                        chooseSite(legal.target);
++                        return;
++                      }
+                       if (legal) action(legal);
+                       openAction();
+                     }}
+@@ -1475,69 +2270,95 @@ export default function GameRoom({
+                       if (city) action(city);
+                       openAction();
+                     }}
+-                    onCityDrop={(destination, optionId) => {
+-                      if (decision?.kind === "city") {
+-                        const option = game.actions.find(
+-                          (a) =>
+-                            a.command.optionId === optionId &&
+-                            a.target === destination,
+-                        );
+-                        if (option)
+-                          submit(option, {
+-                            placement: null,
+-                            city: null,
+-                            influence: null,
+-                          });
+-                        return;
+-                      }
+-                      const main = game.actions.find(
+-                        (a) =>
+-                          a.command.type === "main" &&
+-                          a.command.action === "city",
+-                      );
+-                      const move = game.cityDestinations?.find(
+-                        (d) => d.optionId === optionId,
+-                      );
+-                      if (!main || !move) return;
+-                      submit(main, {
+-                        placement: null,
+-                        city: move,
+-                        influence: null,
+-                      });
+-                    }}
++                    onCityDrop={moveTo}
+                   />
+                 </div>
+               </div>
+             </div>
+-            {byMap(
+-              <RegionInfluencePanel
+-                game={game}
+-                docked={!training && !phone && zoom === 1 && mapGutter >= 260}
+-                focus={regionFocus}
+-                onFocus={setRegionFocus}
+-              />,
++            {phone && crowd && crowd.revision === game.revision && !waiting && (
++              <MapLoupe
++                viewport={boardViewport}
++                crowd={crowd}
++                onPick={(id) => {
++                  setCrowd(null);
++                  pickSite(id);
++                }}
++                onClose={() => setCrowd(null)}
++              />
+             )}
+-            {lastAction && !compactEnd && (
+-              <aside className="turn-guide" aria-label="本轮行动提示">
+-                <div className="turn-guide-note" role="status">
+-                  <strong>博士，</strong>
+-                  本轮行动已完成！
+-                </div>
+-                <img
+-                  src={assetUrl("/assets/turn-guide-amiya.png")}
+-                  alt="阿米娅"
+-                  draggable={false}
+-                  onError={(e) => (e.currentTarget.hidden = true)}
++            {phone&&view64&&<button className="return64" onClick={()=>{
++              const p=previous64.current;previous64.current=null;viewAt("");setSiteNote(null);
++              if(p){setZoom(p.zoom);setHandOpen(p.hand);requestAnimationFrame(()=>boardViewport.current?.scrollTo(p.x,p.y))}
++            }}>{view64} · 返回原视角</button>}
++            {share64&&<Modal title={"分享位置 · "+share64} className="dossier-window social-window compact64" paged={false} onClose={()=>shareAt("")}>
++              <div className="social-body"><p>发到本局聊天，其他玩家可点击定位。</p>
++              <div className="social-prefs">{["看看这里","我要去这里","只发位置"].map(label=><button key={label} disabled={net.status!=="online"} onClick={()=>{
++                if(net.sendChat("📍 "+share64+(label==="只发位置"?"":" · "+label)))shareAt("");else alert("请稍等再发送")
++              }}>{label}</button>)}</div></div>
++            </Modal>}
++            {phone &&
++              readoutId &&
++              !interaction &&
++              !handOpen &&
++              (mapFocus || !selectingSite) && (
++                <PhoneSite
++                  game={game}
++                  id={readoutId}
++                  share={!training&&!reviewing&&live.seats.some(p=>!p.bot&&p.id!==live.me)?()=>shareAt(readoutId):undefined}
++                  locate={camera.locate}
++                  preview={!siteNote && !!mapFocus && !!previewId}
+                 />
+-                <button
+-                  disabled={net.busy || net.status !== "online"}
+-                  onClick={() => submit(lastAction)}
+-                >
+-                  {lastAction.label}
+-                  <span aria-hidden="true">»</span>
+-                </button>
+-              </aside>
++              )}
++            {phone && (
++              <button
++                className={`phone-zoom ${(aimed?.picks.length ?? 0) > 1 ? "gives-way" : ""}`}
++                onClick={camera.toggle}
++                aria-label={zoom > 1.05 ? "看整张地图" : "放大地图"}
++              >
++                <i aria-hidden="true">{zoom > 1.05 ? "－" : "＋"}</i>
++                {zoom > 1.05 ? "全图" : "放大"}
++              </button>
+             )}
++            <RegionInfluencePanel
++              game={game}
++              docked={!phone && zoom === 1 && mapGutter >= 260}
++              focus={regionFocus}
++              onFocus={setRegionFocus}
++              beside={
++                !phone ? undefined : !mapFocus &&
++                  !aimed &&
++                  game.phase !== "finished" ? (
++                  <button
++                    type="button"
++                    className="phone-tactical"
++                    aria-pressed={tactical}
++                    onClick={() => setTactical((v) => !v)}
++                  >
++                    态势
++                  </button>
++                ) : null
++              }
++              onLocateRegion={
++                phone
++                  ? (region) => {
++                      const standing = game.regionStandings?.find(
++                        (st) => st.region === region,
++                      );
++                      const mine = standing?.players.find(
++                        (pl) => pl.playerId === game.me,
++                      )?.detail?.sites[0];
++                      const anyPiece = standing?.players.find(
++                        (pl) => pl.detail?.sites.length,
++                      )?.detail?.sites[0];
++                      const fallback = game.board.nodes.find(
++                        (n) => n.region === region,
++                      )?.id;
++                      const dest = mine ?? anyPiece ?? fallback;
++                      if (dest && camera.locateSite(dest)) setSiteNote(dest);
++                    }
++                  : undefined
++              }
++            />
+             {siteMenu && (
+               <SiteActionMenu
+                 game={game}
+@@ -1563,14 +2384,14 @@ export default function GameRoom({
+                       a.command.type === "special" &&
+                       a.command.patternId === "composite",
+                   );
+-                  const move = game.compositeMove?.destinations.find(
++                  const paths = game.compositeMove?.destinations.filter(
+                     (d) => d.target === siteMenu.id,
+                   );
+                   setSiteMenu(null);
+-                  if (!special || !move) return;
++                  if (!special || !paths?.length) return;
+                   queuedComposite.current = {
+-                    target: move.target,
+-                    optionId: move.optionId,
++                    target: siteMenu.id,
++                    optionId: paths.length === 1 ? paths[0].optionId : undefined,
+                     rock,
+                     revision: game.revision,
+                     stage: "pay",
+@@ -1582,20 +2403,8 @@ export default function GameRoom({
+                   });
+                 }}
+                 onMove={() => {
+-                  const main = game.actions.find(
+-                    (a) =>
+-                      a.command.type === "main" && a.command.action === "city",
+-                  );
+-                  const move = game.cityDestinations?.find(
+-                    (d) => d.target === siteMenu.id,
+-                  );
+                   setSiteMenu(null);
+-                  if (main && move)
+-                    submit(main, {
+-                      placement: null,
+-                      city: move,
+-                      influence: null,
+-                    });
++                  moveTo(siteMenu.id);
+                 }}
+                 onExplore={() => {
+                   setSiteMenu(null);
+@@ -1611,48 +2420,128 @@ export default function GameRoom({
+                 onClose={() => setSiteMenu(null)}
+               />
+             )}
+-            {byMap(
+-              <ActiveEntrepreneur game={game} activeId={activeId}>
+-                {plannedPlacement && !interaction && (
+-                  <PlacementPreview
++            <ActiveEntrepreneur game={game} activeId={activeId}>
++              {phone && !interaction && influencePreview}
++              {plannedPlacement && !interaction && (
++                <PlacementPreview
++                  game={game}
++                  selected={plannedPlacement}
++                  disabled={net.busy || net.status !== "online"}
++                  phone={phone}
++                  onCancel={() => {
++                    setPlannedPlacement(null);
++                    setConfirm(null);
++                    setTarget("");
++                  }}
++                  onCommit={commit}
++                />
++              )}
++              {aimed && (
++                <TargetPanel
++                  game={game}
++                  site={target}
++                  {...aimed}
++                  shiftCount={shift?.sites.size}
++                  selected={confirm}
++                  disabled={net.busy || net.status !== "online"}
++                  onSelect={setConfirm}
++                  onCancel={() => {
++                    setSiteNote(null);
++                    setTarget("");
++                    setConfirm(null);
++                  }}
++                  onCommit={commit}
++                />
++              )}
++              {phone &&
++                !reviewing &&
++                game.phase === "finished" &&
++                !finishHidden &&
++                game.finalScores?.length > 0 && (
++                  <PhoneFinishCard
+                     game={game}
+-                    selected={plannedPlacement}
+-                    disabled={net.busy || net.status !== "online"}
+-                    onCancel={() => {
+-                      setPlannedPlacement(null);
+-                      setConfirm(null);
+-                      setTarget("");
+-                    }}
+-                    onCommit={commit}
++                    onPoster={!training&&!!(window as any).nomadShell?()=>show67(true):undefined}
++                    onAgain={!training&&isHost&&tableForAgain(live)?()=>window.dispatchEvent(new Event("nomad-again")):undefined}
++                    onBoard={() => setFinishHidden(true)}
++                    onHome={onHome}
++                    onDetails={() => setScorePlayer(game.me)}
+                   />
+                 )}
+-                {!training &&
+-                  game.phase !== "finished" &&
+-                  !lastAction &&
+-                  !plannedCity &&
+-                  !plannedInfluence &&
+-                  !plannedPlacement &&
+-                  !(
+-                    ["harvest", "explore", "city", "toll"].includes(
+-                      decision?.kind ?? "",
+-                    ) && decision?.playerId === game.me
+-                  ) && (
+-                    <div
+-                      className={`map-prompt ${waiting ? "is-waiting" : ""}`}
+-                      aria-live="polite"
++              {phone && !reviewing && game.phase === "finished" && (
++                <div className="map-prompt is-finished">
++                  {isHost&&!training&&tableForAgain(live)?<button className="secondary-button" onClick={()=>window.dispatchEvent(new Event("nomad-again"))}>再来一局</button>:<span>本局结束</span>}
++                  <strong>
++                    {game.winners
++                      .map((id) => game.players.find((p) => p.id === id)!.name)
++                      .join("、")}{" "}
++                    获胜
++                  </strong>
++                  <button
++                    className="primary-button"
++                    aria-haspopup="dialog"
++                    onClick={() => setScorePlayer(game.me)}
++                  >
++                    查看结算
++                  </button>
++                  {finishHidden && (
++                    <button
++                      type="button"
++                      className="secondary-button"
++                      onClick={() => setFinishHidden(false)}
+                     >
++                      战报卡
++                    </button>
++                  )}
++                </div>
++              )}
++              {/* The phone opens its action window from here, lessons included. */}
++              {(!training || (phone && game.actions.length > 0)) &&
++                game.phase !== "finished" &&
++                !plannedCity &&
++                !plannedInfluence &&
++                !plannedPlacement &&
++                !aimed &&
++                !(
++                  ["harvest", "explore", "city", "toll"].includes(
++                    decision?.kind ?? "",
++                  ) && decision?.playerId === game.me
++                ) && (
++                  <div
++                    className={`map-prompt ${waiting ? "is-waiting" : ""} ${boardChoice && !(decision?.kind === "initial-node" && confirm) ? "is-on-map" : ""} ${phone && game.players.length > 3 ? "is-tight" : ""}`}
++                    aria-live="polite"
++                  >
++                    {buildPlan.prompt ? (
++                      <BuildPlanPrompt
++                        plan={buildPlan}
++                        disabled={net.busy || net.status !== "online"}
++                        waitingFor={game.parallel ? waitingNames : activeName}
++                        onBuild={startPlannedBuild}
++                        onSupply={() => setDrawer("supply")}
++                      />
++                    ) : (
+                       <div>
+                         <span>
+-                          {game.parallel
+-                            ? (parallelStatus ??
+-                              parallelWords(game.parallel).prompt)
+-                            : waiting
+-                              ? "等待企业家"
+-                              : boardChoice
+-                                ? "在地图上选择"
+-                                : choosingHand
+-                                  ? "安排角色"
+-                                  : "轮到你了"}
++                          {game.parallel ? (
++                            (parallelStatus ??
++                            parallelWords(game.parallel).prompt)
++                          ) : waiting ? (
++                            "等待企业家"
++                          ) : boardChoice ? (
++                            origin ? (
++                              <ChoiceSource
++                                origin={origin}
++                                game={game}
++                                onDetail={setDetail}
++                                compact
++                              />
++                            ) : (
++                              "在地图上选择"
++                            )
++                          ) : choosingHand ? (
++                            "安排角色"
++                          ) : (
++                            "轮到你了"
++                          )}
+                         </span>
+                         <strong className="map-decision-title">
+                           {game.parallel && parallelReady
+@@ -1666,50 +2555,121 @@ export default function GameRoom({
+                                 : (decision?.title ??
+                                   (extraMains(game, room.me)
+                                     ? `还可执行 ${extraMains(game, room.me)} 次主要行动：打开窗口选择${placements.length ? "，或点击地图放置影响力" : ""}`
+-                                    : turnHint(game, placements.length > 0)))}
++                                    : phone
++                                      ? placements.length
++                                        ? "点高亮处部署"
++                                        : "选择行动或技能"
++                                      : turnHint(game, placements.length > 0)))}
+                         </strong>
+                       </div>
+-                      {!waiting && (
+-                        <button
+-                          disabled={net.busy || net.status !== "online"}
+-                          onClick={() => {
+-                            if (decision?.kind === "initial-node" && confirm) {
+-                              commit();
+-                              return;
+-                            }
+-                            if (boardChoice) {
+-                              setTarget("");
+-                              setConfirm(null);
+-                            }
+-                            openAction();
+-                          }}
+-                        >
+-                          {decision?.kind === "initial-node" && confirm
+-                            ? "在此落城 ↓"
+-                            : boardChoice
+-                              ? "目标列表 ↗"
+-                              : choosingHand
+-                                ? "打开手牌 ↗"
+-                                : "打开窗口 ↗"}
+-                        </button>
+-                      )}
+-                      {!phone && skipButton}
+-                      {onStepBack && (
+-                        <button
+-                          className="step-back"
+-                          disabled={net.busy || net.status !== "online"}
+-                          onClick={onStepBack}
+-                        >
+-                          ← 返回
+-                        </button>
+-                      )}
+-                    </div>
+-                  )}
+-              </ActiveEntrepreneur>,
+-            )}
++                    )}
++                    {!waiting && (
++                      <button
++                        className={
++                          turnCue && !mapCovered && !confirm
++                            ? "is-cue"
++                            : undefined
++                        }
++                        disabled={net.busy || net.status !== "online"}
++                        onClick={() => {
++                          if (decision?.kind === "initial-node" && confirm) {
++                            commit();
++                            return;
++                          }
++                          if (onlyEnd) {
++                            if (performance.now() - onlyEndSince.current > 600)
++                              submit(endTurn!);
++                            return;
++                          }
++                          if (boardChoice) {
++                            setTarget("");
++                            setConfirm(null);
++                          }
++                          if (
++                            phone &&
++                            !decision &&
++                            !choosingHand &&
++                            !boardChoice &&
++                            !plannedPlacement &&
++                            game.actions.some(
++                              (a) =>
++                                a.command.type === "main" ||
++                                a.command.type === "declare",
++                            )
++                          )
++                            setThumbRevision(game.revision);
++                          else openAction();
++                        }}
++                      >
++                        {decision?.kind === "initial-node" && confirm ? (
++                          "在此落城 ↓"
++                        ) : onlyEnd ? (
++                          <>
++                            <span>结束本轮</span>
++                            {endHint && (
++                              <small className="end-turn-hint">{endHint}</small>
++                            )}
++                          </>
++                        ) : boardChoice ? (
++                          "目标列表 ↗"
++                        ) : choosingHand ? (
++                          "打开手牌 ↗"
++                        ) : phone ? (
++                          decision ? (
++                            "继续选择"
++                          ) : canDeclare && game.phase === "actions" ? (
++                            <>
++                              <span>选择行动</span>
++                              <small className="declare-hint">
++                                有样式可宣告
++                              </small>
++                            </>
++                          ) : (
++                            "选择行动"
++                          )
++                        ) : (
++                          "打开窗口 ↗"
++                        )}
++                      </button>
++                    )}
++                    {!waiting && endTurn && !onlyEnd && (
++                      <button
++                        className="skip-shift"
++                        disabled={net.busy || net.status !== "online"}
++                        onClick={() => {
++                          openAction();
++                          setTarget("");
++                          setConfirm(endTurn);
++                        }}
++                      >
++                        <span>结束本轮</span>
++                        {endHint && (
++                          <small className="end-turn-hint">{endHint}</small>
++                        )}
++                      </button>
++                    )}
++                    {skipButton}
++                    {onStepBack && (
++                      <button
++                        className="step-back"
++                        disabled={net.busy || net.status !== "online"}
++                        onClick={onStepBack}
++                      >
++                        ← 返回
++                      </button>
++                    )}
++                  </div>
++                )}
++            </ActiveEntrepreneur>
+             {!phone && <BoardEdgeHints game={game} />}
+             <RoutePanel
+               game={game}
++              exploreRoom={
++                phone && !reviewing && !overview && !room.ended && room.vote?.kind !== "load"
++                  ? room.id
++                  : undefined
++              }
++              exploreInterrupted={net.status !== "online" || !!net.error}
+               selected={confirm}
+               disabled={net.busy || net.status !== "online"}
+               onChoose={chooseSite}
+@@ -1727,23 +2687,14 @@ export default function GameRoom({
+               }}
+               onBack={onStepBack}
+               plannedCity={plannedCity}
++              cityTarget={target}
+             />
+-            {plannedInfluence && (
+-              <InfluencePreview
+-                game={game}
+-                move={plannedInfluence}
+-                disabled={net.busy || net.status !== "online"}
+-                onCancel={() => {
+-                  setPlannedInfluence(null);
+-                  setConfirm(null);
+-                }}
+-                onCommit={commit}
+-              />
+-            )}
+-            {!reviewing && <TurnAnnouncement game={game} />}
+-            <GameSoundFeedback game={game} error={net.error} />
+-            {!reviewing && <RoleSkillReveal game={game} />}
+-            <RoleHand
++            {!phone && influencePreview}
++            {!phone && !reviewing && <TurnAnnouncement game={game} />}{" "}
++            {liveMotion && <Settlement game={game} room={room.id} />}{" "}
++            {!reviewing && <GameSoundFeedback game={game} error={net.error} />}
++            {!reviewing && !(phone && recap) && <RoleSkillReveal game={game} />}
++            <RoleHand card66={!training&&!reviewing&&!!live.access66&&live.seats.some(p=>!p.bot&&p.id!==live.me)}
+               game={game}
+               selected={confirm}
+               disabled={net.busy || net.status !== "online"}
+@@ -1752,7 +2703,11 @@ export default function GameRoom({
+               onSelect={(value) => (value ? action(value) : setConfirm(null))}
+               onCommit={commit}
+               onQuickCommit={(choice) =>
+-                submit(choice, { placement: null, city: null, influence: null })
++                submit(choice, {
++                  placement: null,
++                  city: null,
++                  influence: null,
++                })
+               }
+               onDetail={setDetail}
+               onAction={() => showInteraction("action")}
+@@ -1778,129 +2733,94 @@ export default function GameRoom({
+                   : undefined
+               }
+             />
+-            {phone && !training && (
+-              <nav className="pocket-reference" aria-label="常用配件">
+-                <button
+-                  className="pocket-standings"
+-                  popoverTarget="phone-dashboard"
+-                  aria-label="查看所有企业家"
+-                >
+-                  {game.players.map((p) => (
+-                    <span
+-                      key={p.id}
+-                      className={p.id === activeId ? "pocket-active" : ""}
+-                    >
+-                      <EntrepreneurPortrait player={p} />
+-                      <span>{p.name}</span>
+-                      <b>{p.wallet.score} 分</b>
+-                    </span>
+-                  ))}
++            <nav className="map-dock" aria-label="地图旁操作">
++              <button
++                className={`phone-main-action ${
++                  !waiting && !choosingHand && game.phase !== "finished"
++                    ? "attention"
++                    : ""
++                }`}
++                disabled={
++                  waiting ||
++                  game.phase === "finished" ||
++                  net.busy ||
++                  net.status !== "online"
++                }
++                onClick={openAction}
++                aria-label={
++                  decision?.kind === "event" ? "处理事件" : "进行行动"
++                }
++                aria-haspopup="dialog"
++              >
++                <span className="dock-icon" aria-hidden="true">
++                  ⌖
++                </span>
++                <strong>{decision?.kind === "event" ? "事件" : "行动"}</strong>
++                <small>
++                  {waiting
++                    ? "等待其他玩家"
++                    : decision
++                      ? "继续选择"
++                      : "安排本轮"}
++                </small>
++              </button>
++              <button
++                onClick={() =>
++                  afterPress(() => setJournalOpen((open) => !open))
++                }
++                aria-haspopup="dialog"
++                aria-expanded={journalOpen}
++              >
++                <span className="dock-icon" aria-hidden="true">
++                  ≡
++                </span>
++                <strong>拓荒日志</strong>
++              </button>
++              {game.oripathy && (
++                <button onClick={() => setDrawer("oripathy")} aria-haspopup="dialog">
++                  <span className="dock-icon" aria-hidden="true">◇</span>
++                  <strong>感染者档案</strong>
+                 </button>
+-                <div>
+-                  <button
+-                    onClick={() => setCityPlayer(game.me)}
+-                    aria-haspopup="dialog"
+-                  >
+-                    移动城市 <span>↗</span>
+-                  </button>
+-                  <button
+-                    onClick={() => setDrawer("supply")}
+-                    aria-haspopup="dialog"
+-                  >
+-                    设施供应 <span>↗</span>
+-                  </button>
+-                  {game.expansion && (
+-                    <button
+-                      onClick={() => setDrawer("enterprise")}
+-                      aria-haspopup="dialog"
+-                    >
+-                      企业面板 <span>↗</span>
+-                    </button>
+-                  )}
+-                </div>
+-              </nav>
+-            )}
+-            {byMap(
+-              <nav className="map-dock" aria-label="地图旁操作">
+-                <button
+-                  className={
+-                    !waiting && !choosingHand && game.phase !== "finished"
+-                      ? "attention"
+-                      : ""
+-                  }
+-                  disabled={
+-                    waiting ||
+-                    game.phase === "finished" ||
+-                    net.busy ||
+-                    net.status !== "online"
+-                  }
+-                  onClick={compactEnd ? () => submit(lastAction) : openAction}
+-                  aria-label={
+-                    compactEnd
+-                      ? lastAction.label
+-                      : decision?.kind === "event"
+-                        ? "处理事件"
+-                        : "进行行动"
+-                  }
+-                  aria-haspopup={compactEnd ? undefined : "dialog"}
+-                  data-end-only={compactEnd || undefined}
+-                >
++              )}
++              {phone && campaign && training}
++              {phone && !training && (
++                <button onClick={() => setRecap(true)} aria-haspopup="dialog">
+                   <span className="dock-icon" aria-hidden="true">
+-                    {compactEnd ? "✓" : "⌖"}
++                    ↺
+                   </span>
+-                  <strong>
+-                    {compactEnd
+-                      ? "结束本轮"
+-                      : decision?.kind === "event"
+-                        ? "事件"
+-                        : "行动"}
+-                  </strong>
+-                  <small>
+-                    {compactEnd
+-                      ? "行动已完成"
+-                      : waiting
+-                        ? "等待朋友"
+-                        : decision
+-                          ? "继续选择"
+-                          : "安排本轮"}
+-                  </small>
++                  <strong>对手回顾</strong>
+                 </button>
++              )}
++              {recent && (
+                 <button
+-                  onClick={() => setJournalOpen((open) => !open)}
+-                  aria-haspopup="dialog"
+-                  aria-expanded={journalOpen}
++                  className="phone-last"
++                  onClick={() => {
++                    if (recent.site && camera.locateSite(recent.site))
++                      setSiteNote(recent.site);
++                    else setRecap(true);
++                  }}
+                 >
+-                  <span className="dock-icon" aria-hidden="true">
+-                    ≡
++                  <span>
++                    {recent.actor} {recent.site ? "⌖ " + recent.site : "›"}
+                   </span>
+-                  <strong>拓荒日志</strong>
++                  <b>{recent.impact ?? recent.event}</b>
+                 </button>
+-                {game.oripathy && (
+-                  <button
+-                    onClick={() => setDrawer("oripathy")}
+-                    aria-haspopup="dialog"
+-                  >
+-                    <span className="dock-icon" aria-hidden="true">
+-                      ◇
+-                    </span>
+-                    <strong>感染者档案</strong>
+-                  </button>
+-                )}
+-                <RoleZones
+-                  key={live.id + game.me + reviewing}
+-                  game={game}
+-                  quiet={reviewing}
+-                  selection={batchSelected.join(",") || confirm?.id || ""}
+-                  phone={phone}
+-                  onDetail={setDetail}
+-                />
+-              </nav>,
+-            )}
++              )}
++              <RoleZones
++                key={live.id + game.me + reviewing}
++                game={game}
++                quiet={reviewing}
++                selection={batchSelected.join(",") || confirm?.id || ""}
++                phone={phone}
++                onDetail={setDetail}
++              />
++            </nav>
+           </section>
+           <aside
+             className="game-sidebar"
+             id="phone-dashboard"
+-            popover={phone ? "auto" : undefined}
++            popover={phone ? "manual" : undefined}
++            data-sheet={phone ? "" : undefined}
+             role={phone ? "dialog" : undefined}
+             aria-label={phone ? "资源、玩家与城市" : undefined}
+           >
+@@ -1990,66 +2910,87 @@ export default function GameRoom({
+               )}
+             </PhonePages>
+           </aside>
+-          {interaction && summaryRound === null && (
++          {form && summaryRound === null && (
+             <Modal
+-              docked={
+-                !phone &&
+-                !training &&
+-                interaction === "action" &&
+-                !decision &&
+-                !waiting &&
+-                !investing
+-              }
+-              paged={interaction !== "action" && interaction !== "event"}
++              parked={!interaction}
++              allowPeek={canPeek}
++              paged={form !== "action"}
+               className={
+-                interaction === "event"
++                form === "event"
+                   ? "event-window event-card-window"
+-                  : `dossier-window interaction-window ${interaction}-window ${interaction === "hand" && choosingHand ? "picking-hand" : ""}${investing ? " investment-window" : ""}`
++                  : `dossier-window interaction-window ${form}-window ${form === "hand" && choosingHand ? "picking-hand" : ""}${investing ? " investment-window" : ""}`
+               }
+               title={
+-                interaction === "hand"
++                form === "hand"
+                   ? "角色手牌"
+-                  : interaction === "event"
++                  : form === "event"
+                     ? "探索事件"
+                     : investing
+                       ? "基金投资"
+-                      : "行动安排"
++                      : phone && decision
++                        ? recall.count > 1
++                          ? "锡人 · 收回弃牌"
++                          : (TRADE_TITLES[decision.kind ?? ""] ?? decision.title)
++                        : "行动安排"
++              }
++              mark={
++                phone &&
++                interaction === "action" &&
++                !investing &&
++                !decision &&
++                game.phase === "actions" &&
++                game.lap
++                  ? `第 ${game.round} 回合 · 第 ${game.lap} 轮`
++                  : undefined
+               }
+               aside={
+-                walletInHeading ? (
++                phone && game && decision && isOwnChoice ? (
+                   <HeadingWallet game={game} />
+-                ) : interaction === "event" ? (
+-                  <span aria-hidden="true" className="explore-heading">
+-                    FRONTIER / EXPLORATION
+-                  </span>
+                 ) : undefined
+               }
+-              onClose={() => showInteraction(null)}
+-              // A list over the map goes back to the map first.
+-              onBack={boardChoice ? undefined : onStepBack}
+-            >
+-              {interaction === "event" &&
+-                decision?.kind === "event" &&
+-                !waiting && (
+-                  <EventEncounter
+-                    hint={trainingHint}
++              note={
++                phone && isOwnChoice && origin ? (
++                  <ChoiceSource
++                    origin={origin}
+                     game={game}
+-                    selected={confirm}
+-                    disabled={net.busy || net.status !== "online"}
+-                    onSelect={(value) =>
+-                      value ? action(value) : setConfirm(null)
+-                    }
+-                    onCommit={commit}
+                     onDetail={setDetail}
+                   />
+-                )}
+-              {interaction !== "event" &&
+-                (interaction !== "hand" || choosingHand) &&
++                ) : undefined
++              }
++              onClose={() => {
++                if (
++                  canPeek &&
++                  (interaction === "action" || interaction === "event")
++                )
++                  setParked(interaction);
++                showInteraction(null);
++              }}
++              // A list over the map goes back to the map first.
++              onBack={boardChoice ? undefined : onStepBack}
++            >
++              {form === "event" && decision?.kind === "event" && !waiting && (
++                <EventEncounter
++                  game={game}
++                  selected={confirm}
++                  disabled={net.busy || net.status !== "online"}
++                  onSelect={(value) =>
++                    value ? action(value) : setConfirm(null)
++                  }
++                  onCommit={commit}
++                  onDetail={setDetail}
++                />
++              )}
++              {form !== "event" &&
++                (form !== "hand" || choosingHand) &&
+                 !waiting &&
+                 game.phase !== "finished" && (
+                   <div className="window-composer">
+                     {trainingHint && (
+-                      <p className="coach-message">{trainingHint}</p>
++                      <p className="coach-message">{trainingHint}</p>)}
++                    {buildPlan.issue && (
++                      <p className="build-plan-issue" role="status">
++                        {buildPlan.issue}
++                      </p>
+                     )}
+                     {boardChoice && (
+                       <button
+@@ -2065,7 +3006,7 @@ export default function GameRoom({
+                     )}
+                     {investing ? (
+                       <InvestmentDesk
+-                        key={game.revision}
++                        key={choiceContext}
+                         game={game}
+                         selected={confirm}
+                         disabled={net.busy || net.status !== "online"}
+@@ -2078,7 +3019,7 @@ export default function GameRoom({
+                       TRADE_KINDS.includes(decision.kind) &&
+                       decision.playerId === room.me ? (
+                       <TradeDesk
+-                        key={game.revision}
++                        key={choiceContext}
+                         game={game}
+                         disabled={net.busy || net.status !== "online"}
+                         onCommit={(trade) =>
+@@ -2092,11 +3033,17 @@ export default function GameRoom({
+                           )
+                         }
+                       />
++                    ) : recall.count > 1 ? (
++                      <RecallRewards
++                        key={choiceContext}
++                        rewards={recall}
++                        disabled={net.busy || net.status !== "online"}
++                      />
+                     ) : decision?.batch &&
+                       (decision.batch.exchange || decision.batch.count > 1) &&
+                       decision.kind !== "trim" ? (
+                       <BatchChoices
+-                        key={game.revision}
++                        key={choiceContext}
+                         onAlternative={(id) =>
+                           submit(game.actions.find((a) => a.id === id) ?? null)
+                         }
+@@ -2108,7 +3055,7 @@ export default function GameRoom({
+                       />
+                     ) : (
+                       <ActionComposer
+-                        key={game.revision}
++                        key={choiceContext}
+                         game={game}
+                         selected={confirm}
+                         target={target}
+@@ -2120,8 +3067,16 @@ export default function GameRoom({
+                         onTarget={setTarget}
+                         onDetail={setDetail}
+                         hideOptions={interaction === "hand"}
+-                        preferredFacility={preferredFacility}
+-                        walletShown={walletInHeading}
++                        preferredFacility={
++                          buildPlan.preferred ?? preferredFacility
++                        }
++                        onEnter={(main) =>
++                          submit(main, {
++                            placement: null,
++                            city: null,
++                            influence: null,
++                          })
++                        }
+                       />
+                     )}
+                   </div>
+@@ -2161,6 +3116,8 @@ export default function GameRoom({
+           {drawer === "supply" && (
+             <Modal title="设施供应与城市样式" onClose={() => setDrawer(null)}>
+               <SupplyWindow
++                plan={buildPlan}
++                onBuild={startPlannedBuild}
+                 game={game}
+                 disabled={net.busy || net.status !== "online"}
+                 onDetail={setDetail}
+@@ -2215,33 +3172,46 @@ export default function GameRoom({
+                     点击任一条记录，回看当时的棋桌（只读）；窗口可拖动标题栏移动、拖动右下角缩放。
+                   </p>
+                 )}
+-                <div
+-                  className="journal-filters"
+-                  role="group"
+-                  aria-label="筛选日志"
+-                >
+-                  {JOURNAL_FILTERS.map(({ id, label }) => (
+-                    <button
+-                      key={id}
+-                      type="button"
+-                      aria-pressed={journalFilter === id}
+-                      onClick={() => {
+-                        setJournalFilter(id);
+-                        // The recap reads from its start, the journal from its end.
+-                        if (id !== "recap") followJournal();
+-                      }}
+-                    >
+-                      {label}
+-                    </button>
+-                  ))}
+-                </div>
+-                {journalFilter !== "recap" && (
+-                  <JournalFind
+-                    container={scroll}
+-                    query={journalQuery}
+-                    onQuery={setJournalQuery}
+-                    version={`${live.game!.log.length}|${review?.seq ?? ""}|${journalFilter}`}
+-                  />
++                <JournalFind
++                  container={scroll}
++                  query={journalQuery}
++                  stay={phone && hasPlace(journalPlace)}
++                  onQuery={setJournalQuery}
++                  version={`${live.game!.log.length}|${review?.seq ?? ""}|${journalFilter}`}
++                />
++                {phone && (
++                  <div
++                    className="journal-filter-chips"
++                    role="group"
++                    aria-label="筛选日志"
++                  >
++                    {(
++                      [
++                        ["all", "全部"],
++                        ["role", "角色"],
++                        ["build", "建设"],
++                        ["influence", "影响力"],
++                        ["site", "地点"],
++                      ] as const
++                    ).map(([key, label]) => (
++                      <button
++                        key={key}
++                        type="button"
++                        aria-pressed={journalFilter === key}
++                        onClick={() => {
++                          if (journalFilter === key) return;
++                          if (!phone || !hasPlace(`journal|${key}`)) {
++                            following.current = true;
++                            setJournalPinned(true);
++                          }
++                          setJournalUnread(0);
++                          setJournalFilter(key);
++                        }}
++                      >
++                        {label}
++                      </button>
++                    ))}
++                  </div>
+                 )}
+                 <div className="journal-scroll">
+                   <div
+@@ -2249,20 +3219,26 @@ export default function GameRoom({
+                     ref={scroll}
+                     onScroll={onJournalScroll}
+                   >
+-                    {journalFilter === "recap" ? (
+-                      <OpponentRecap game={live.game!} />
+-                    ) : (
+-                      <Journal
+-                        game={live.game!}
+-                        showAll={!!journalQuery.trim()}
+-                        filter={journalFilter}
+-                        onSummary={training ? undefined : setSummaryRound}
+-                        onReview={canReview ? net.requestReview : undefined}
+-                        reviewing={review?.seq}
+-                      />
+-                    )}
++                    <Journal
++                      game={live.game!}
++                      showAll={!!journalQuery.trim()}
++                      filter={phone ? journalFilter : "all"}
++                      onLocate={
++                        phone && !canReview
++                          ? (site) => {
++                              if (camera.locateSite(site)) {
++                                setJournalOpen(false);
++                                setSiteNote(site);
++                              }
++                            }
++                          : undefined
++                      }
++                      onSummary={training ? undefined : setSummaryRound}
++                      onReview={canReview ? net.requestReview : undefined}
++                      reviewing={review?.seq}
++                    />
+                   </div>
+-                  {!journalPinned && journalFilter !== "recap" && (
++                  {!journalPinned && (
+                     <button
+                       className="journal-jump"
+                       onClick={() => {
+@@ -2283,8 +3259,24 @@ export default function GameRoom({
+               </section>
+             </FloatingWindow>
+           )}
++          {phone && game && (
++            <PhoneQuickRef
++              game={game}
++              open={quickRefOpen}
++              onClose={() => setQuickRefOpen(false)}
++            />
++          )}
+         </main>
+       )}
++      <LinkNotice
++        roomId={live.id} onHome={onHome}
++        net={net}
++        mine={
++          !!live.game &&
++          live.game.phase === "actions" &&
++          live.game.players[live.game.active]?.id === live.game.me
++        }
++      />
+       {invite && (
+         <Modal
+           className="invitation-window"
+@@ -2299,61 +3291,120 @@ export default function GameRoom({
+           />
+         </Modal>
+       )}
+-      {detail && (
+-        <Modal title={detail.title} onClose={() => setDetail(null)}>
+-          {detail.rhineLab !== undefined ||
+-          detail.image === RHINE_BOARD_IMAGE ? (
+-            <RhineLabDetail
+-              key={detail.title}
+-              game={game}
+-              initial={detail.rhineLab}
+-              text={detail.text}
+-            />
+-          ) : (
+-            <div className="card-detail">
+-              {detail.image && (
+-                <CardArtwork
+-                  key={detail.image}
+-                  src={detail.image}
+-                  title={detail.title}
++      {detail &&
++        (() => {
++          const enterpriseId = game
++            ? enterpriseForImage(detail.image)
++            : undefined;
++          const hasEnterpriseLadder = !!(
++            !detail.ladder &&
++            game &&
++            enterpriseId
++          );
++          const hasAnyLadder = !!(detail.ladder || hasEnterpriseLadder);
++          const detailLines = (detail.text?.split("\n") ?? []).filter((line) =>
++            hasEnterpriseLadder ? !/^[1-5]\s*级/.test(line.trim()) : true,
++          );
++          const compactDetail =
++            phone &&
++            !hasAnyLadder &&
++            !detail.related &&
++            detail.rhineLab === undefined &&
++            detail.image !== RHINE_BOARD_IMAGE &&
++            (detail.text?.length ?? 0) <= 120;
++          return (
++            <Modal
++              title={detail.title}
++              aside={!training&&!reviewing&&live.access66&&live.seats.some(p=>!p.bot&&p.id!==live.me)&&detail.rhineLab===undefined&&detail.image!==RHINE_BOARD_IMAGE&&<button className="share66" onClick={()=>shareSet(true)}>分享卡牌</button>}
++              className={
++                phone
++                  ? `dossier-window detail-window${compactDetail ? " is-compact-detail" : ""}`
++                  : ""
++              }
++              onClose={() => {shareSet(false);setDetail(null)}}
++            >
++              {detail.rhineLab !== undefined ||
++              detail.image === RHINE_BOARD_IMAGE ? (
++                <RhineLabDetail
++                  key={detail.title}
++                  game={game}
++                  initial={detail.rhineLab}
++                  sourceLevel={detail.sourceLevel}
++                  text={detail.text}
+                 />
+-              )}
+-              <div>
+-                {detail.sourceLabel && (
+-                  <span className="lasting-source">{detail.sourceLabel}</span>
+-                )}
+-                {detail.text?.split("\n").map((line, i) => (
+-                  <p key={i}>{line}</p>
+-                ))}
+-                {detail.related && (
+-                  <div className="related-facilities">
+-                    {detail.related.map((v) => (
+-                      <details key={v.image}>
+-                        <summary>{v.title}</summary>
+-                        <img src={assetUrl(v.image)} alt={v.title} />
+-                      </details>
++              ) : (
++                <div className="card-detail">
++                  {!training&&!reviewing&&live.access66&&live.seats.some(p=>!p.bot&&p.id!==live.me)&&<>{shareCard&&<Modal title="分享卡牌" className="dossier-window social-window compact64" paged={false} onClose={()=>shareSet(false)}><div className="social-body"><b>向全房公开「{detail.title}」？</b><p>若来自手牌或未公开选择，其他玩家也会看到牌面。</p><div className="row66"><button onClick={()=>shareSet(false)}>取消</button><button onClick={()=>{
++                    shareSet(false);
++                    const image=detail.image?.startsWith(location.origin+"/")?detail.image.slice(location.origin.length):detail.image;
++                    if(net.sendChat("🃏 "+detail.title.replace(/\s+/g," ").slice(0,70),{title:detail.title,image,text:detail.text}))setDetail(null);
++                    else alert("请稍后再发");
++                  }}>确认分享</button></div></div></Modal>}</>}
++                  {detail.image && (
++                    <CardArtwork
++                      key={detail.image}
++                      src={detail.image}
++                      title={detail.title}
++                    />
++                  )}
++                  <div>
++                    {detail.sourceLabel && (
++                      <span className="lasting-source">
++                        {detail.sourceLabel}
++                      </span>
++                    )}
++                    {detailLines.map((line, i) => (
++                      <p key={i}>{line}</p>
+                     ))}
++                    {detail.related && (
++                      <div className="related-facilities">
++                        {detail.related.map((v) => (
++                          <details key={v.image}>
++                            <summary>{v.title}</summary>
++                            <img src={assetUrl(v.image)} alt={v.title} />
++                          </details>
++                        ))}
++                      </div>
++                    )}
++                    {detail.ladder ? (
++                      <LabLadder rows={detail.ladder} />
++                    ) : (
++                      hasEnterpriseLadder && (
++                        <LabLadder
++                          rows={enterpriseLadder(game!, enterpriseId!)}
++                          focusLevel={detail.sourceLevel}
++                          note={LADDER_NOTE}
++                        />
++                      )
++                    )}
+                   </div>
+-                )}
+-                {detail.ladder ? (
+-                  <LabLadder rows={detail.ladder} />
+-                ) : (
+-                  game &&
+-                  enterpriseForImage(detail.image) && (
+-                    <>
+-                      <h4 className="rhine-lab-ladder-title">各玩家合作等级</h4>
+-                      <LabLadder
+-                        rows={enterpriseLadder(
+-                          game,
+-                          enterpriseForImage(detail.image)!,
+-                        )}
+-                      />
+-                    </>
+-                  )
+-                )}
+-              </div>
++                </div>
++              )}
++            </Modal>
++          );
++        })()}
++      {scorePlayer && game && (
++        <Modal
++          className="score-window"
++          title="详细结算"
++          onClose={() => setScorePlayer(null)}
++        >
++          <ErrorBoundary label="详细结算" onClose={() => setScorePlayer(null)}>
++            <div className="city-inspector score-board">
++              <PlayerRoster
++                game={game}
++                playerId={scorePlayer}
++                onChange={setScorePlayer}
++                label="分数"
++              >
++                <ScoreDetail
++                  key={scorePlayer}
++                  game={game}
++                  playerId={scorePlayer}
++                />
++              </PlayerRoster>
+             </div>
+-          )}
++          </ErrorBoundary>
+         </Modal>
+       )}
+       {cityPlayer && game && (
+@@ -2374,6 +3425,11 @@ export default function GameRoom({
+       )}
+     </NumberTimeline.Provider>
+   );
++  return (
++    <CommitProblemText.Provider value={problemText}>
++      {page}
++    </CommitProblemText.Provider>
++  );
+ }
+ /**
+  * Main actions this seat still has beyond its turn's own one, while it is
+@@ -2400,7 +3456,7 @@ function turnHint(game: PlayerView, canPlace: boolean) {
+   const open = [main && "主要", special && "特殊", quick && "角色"].filter(
+     (v): v is string => !!v,
+   );
+-  if (!open.length) return "打开窗口查看可用行动";
++  if (!open.length) return "本轮行动已做完，可以结束本轮";
+   const list =
+     open.length > 1
+       ? `${open.slice(0, -1).join("、")}或${open.at(-1)}`

@@ -24,10 +24,16 @@ const secrets = [
   /\bAKIA[A-Z0-9]{16}\b/,
   /(?:https?|wss?):\/\/[^\s"']+[?&](?:token|access_token)=[A-Za-z0-9_-]{25,}/,
 ];
+const androidPrivate =
+  /\.(apk|aab|apks|jks|keystore|p12|pass|pfx|dex|idsig)$|(^|\/)((?:local|key|keystore)\.properties|密码\.txt)$/i;
 const problems: string[] = [];
 let bytes = 0;
 for (const file of files) {
-  if (forbidden.test(file) || internalNotes.test(file))
+  if (
+    forbidden.test(file) ||
+    internalNotes.test(file) ||
+    androidPrivate.test(file)
+  )
     problems.push("Forbidden runtime/private file: " + file);
   const end = batch.stdout.indexOf(10, offset);
   const header = batch.stdout.subarray(offset, end).toString("utf8");

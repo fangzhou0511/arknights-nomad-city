@@ -1,0 +1,76 @@
+/* The hand already has four choices in less than 210px. Put the comparison
+   next to the order, leaving both existing lines of skill text intact. */
+html.phone-device .phone-skill-body .role-preview {
+  min-width: 0;
+  line-height: 1.25;
+  font-size: 12px;
+  text-align: left;
+}
+html.phone-device .phone-skill-body .role-preview-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: none;
+}
+html.phone-device .phone-skill-body .role-preview-heading header {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+html.phone-device .role-preview-heading > .role-preview {
+  flex: 0 0 auto;
+  max-width: 57%;
+  max-height: 44px;
+  overflow-y: auto;
+  border-left: 3px solid #e9a864;
+  padding-left: 7px;
+}
+html.phone-device .app-shell.phone-layout .skill-order-head .role-preview {
+  flex: 0 0 auto;
+  max-width: calc(100% - 102px);
+  margin-left: auto;
+  white-space: normal;
+  text-align: right;
+}
+html.phone-device .app-shell.phone-layout .role-preview .role-order-note {
+  display: block;
+  color: #a7f2d8;
+  font-weight: 600;
+}
+html.phone-device .app-shell.phone-layout .role-preview .role-conflict {
+  display: block;
+  color: #ffcf92;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .phone-skill-options
+  button[aria-pressed="true"]
+  .role-order-note {
+  color: #defff6;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .action-window
+  .commit-tray
+  > .role-preview {
+  flex: 1.65 1 0;
+  min-width: 0;
+  max-height: 58px;
+  overflow-y: auto;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: left;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .action-window
+  .commit-tray[data-raised]
+  > .role-preview {
+  max-height: 100%;
+}
+@media (max-width: 720px), (max-height: 365px) {
+  html.phone-device .phone-skill-body .role-preview {
+    font-size: 11px;
+  }
+}

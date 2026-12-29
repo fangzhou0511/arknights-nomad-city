@@ -1,0 +1,25 @@
+diff --git a/apps/web/src/components/TableMotion.tsx b/apps/web/src/components/TableMotion.tsx
+index eba83d8..f59800e 100644
+--- a/apps/web/src/components/TableMotion.tsx
++++ b/apps/web/src/components/TableMotion.tsx
+@@ -27,6 +27,7 @@ import { colorOf, ownMap, printedBoard } from "../board-layout.ts";
+ import type { PlayerView } from "../../../../packages/rules/src/types.ts";
+ import { entrepreneurPresentation } from "../entrepreneur.ts";
+ import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
++import { pressedOver } from "./phone-layer.ts";
+ import presidentPiece from "virtual:president-piece";
+
+ function counterDigits(value: number) {
+@@ -291,7 +292,11 @@ export function BoardEdgeHints({
+     if (!pinned) return;
+     // A pinned sheet closes on Esc or on a press anywhere else on the table.
+     const away = (e: PointerEvent) => {
+-      if (!root.current?.contains(e.target as Node)) setPinned(false);
++      if (
++        !root.current?.contains(e.target as Node) &&
++        !pressedOver(e.target, root.current)
++      )
++        setPinned(false);
+     };
+     const key = (e: KeyboardEvent) => {
+       if (e.key === "Escape") setPinned(false);

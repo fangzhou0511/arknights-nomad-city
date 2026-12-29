@@ -1,0 +1,70 @@
+diff --git a/apps/web/src/components/BatchChoices.tsx b/apps/web/src/components/BatchChoices.tsx
+index c89e559..0d2778e 100644
+--- a/apps/web/src/components/BatchChoices.tsx
++++ b/apps/web/src/components/BatchChoices.tsx
+@@ -1,5 +1,6 @@
+ import { useState } from "react";
+ import { assetUrl } from "../resource-media.ts";
++import { OwnWallet } from "./ResourceStock.tsx";
+ import { RESOURCE_NAMES } from "../../../../packages/rules/src/data.ts";
+ import type {
+   PlayerView,
+@@ -23,11 +24,21 @@ export function BatchChoices({
+ }) {
+   const decision = game.decision!,
+     batch = decision.batch!;
++  // What you hold, to see what is short without closing the window.
++  const wallet =
++    decision.kind !== "trim" &&
++    // On a phone it is in the window's bar already.
++    !document.documentElement.classList.contains("phone-device") &&
++    game.players.find((p) => p.id === game.me)?.wallet;
+   const exchange = batch.exchange;
+   const [other, setOther] = useState("");
+   const alternatives = exchange
+     ? decision.options.filter((o) => !exchange.replaces.includes(o.id))
+     : [];
++  const skipAlt = exchange
++    ? alternatives.find((o) => o.id === "skip")
++    : undefined;
++  const extraAlts = exchange ? alternatives.filter((o) => o.id !== "skip") : [];
+   const options = exchange
+     ? Object.keys(exchange.rates).map((id) => ({ id, label: id }))
+     : decision.options;
+@@ -59,6 +70,7 @@ export function BatchChoices({
+               ? `每份消耗 1 ${exchange.unit}，可自由搭配，无需用完。`
+               : "搭配好数量，再一起确认。"}
+           </p>
++          {wallet && <OwnWallet wallet={wallet} game={game} />}
+         </div>
+         <div
+           className={
+@@ -127,9 +139,9 @@ export function BatchChoices({
+             );
+           })}
+         </div>
+-        {alternatives.length > 0 && (
++        {extraAlts.length > 0 && (
+           <div className="exchange-alternatives">
+-            {alternatives.map((o) => (
++            {extraAlts.map((o) => (
+               <button
+                 key={o.id}
+                 disabled={disabled || selected.length > 0}
+@@ -149,6 +161,16 @@ export function BatchChoices({
+               ? `本次花费 ${selected.length} ${exchange.unit} · 剩余 ${batch.count - selected.length}`
+               : `已选 ${selected.length} / ${batch.count}`)}
+         </span>
++        {skipAlt && (
++          <button
++            type="button"
++            className="secondary-button exchange-skip-btn"
++            disabled={disabled}
++            onClick={() => onAlternative(skipAlt.id)}
++          >
++            {skipAlt.label}
++          </button>
++        )}
+         <button
+           className="secondary-button"
+           disabled={disabled || (!selected.length && !alternative)}

@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/components/TableDashboard.tsx b/apps/web/src/components/TableDashboard.tsx
+index d03fd2c..939e99a 100644
+--- a/apps/web/src/components/TableDashboard.tsx
++++ b/apps/web/src/components/TableDashboard.tsx
+@@ -214,6 +214,7 @@ export function TableDashboard({
+           <button
+             key={p.id}
+             data-chat-seat={p.id}
++            data-seat-id={p.id}
+             className={`player-row ${p.id === game.me ? "is-me" : ""} ${p.id === activeId ? "active" : ""}`}
+             style={{ "--seat-color": PLAYER_COLORS[p.seat] } as CSSProperties}
+             onClick={() => onCity(p.id)}

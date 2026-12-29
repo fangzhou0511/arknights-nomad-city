@@ -1,0 +1,129 @@
+/* Preserve a single row and a fixed confirmation bar, even on long effects. */
+html.phone-device
+  .app-shell.phone-layout
+  .modal.interaction-window
+  .composer-body[data-role-skills] {
+  padding: 6px 10px 0;
+}
+.role-skill-cards {
+  display: flex;
+  align-items: stretch;
+  gap: 7px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+  scrollbar-width: thin;
+}
+.role-skill-card {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto 1fr auto;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 0;
+  min-width: 133px;
+  max-width: 188px;
+  padding: 4px;
+  border-radius: 6px;
+  border: 1px solid #b89b68;
+  background: #fcf3df;
+  color: #352e22;
+}
+.role-skill-card:first-child {
+  margin-left: auto;
+}
+.role-skill-card:last-child {
+  margin-right: auto;
+}
+.role-skill-card[data-chosen] {
+  background: #fff9e8;
+  border-color: #355c4f;
+  box-shadow: inset 0 0 0 1px #355c4f;
+}
+.role-skill-card > img {
+  grid-column: 1 / -1;
+  display: block;
+  width: 100%;
+  height: clamp(66px, calc(var(--app-height, 100vh) - 284px), 170px);
+  object-fit: contain;
+  cursor: zoom-in;
+}
+.role-skill-card > b {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-size: 14px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.role-skill-card > b small {
+  display: inline-block;
+  vertical-align: 1px;
+  margin-right: 5px;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 12px;
+  line-height: 17px;
+  color: #23584e;
+  background: #d2e5d9;
+}
+.role-skill-card[data-zone="discard"] > b small {
+  color: #794324;
+  background: #f0dec0;
+}
+.role-skill-card[data-zone="field"] > b small {
+  color: #34495c;
+  background: #d9e4ed;
+}
+html.phone-device .modal .role-skill-card > button {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 2px 0;
+  font-size: 15px;
+  line-height: 18px;
+  font-weight: 700;
+  color: #244c41;
+  background: #e3ede0;
+  border: 1px solid #709080;
+  border-radius: 4px;
+}
+html.phone-device .modal .role-skill-card > button[data-side="tactic"] {
+  color: #6c401b;
+  background: #f8e3bb;
+  border-color: #b98741;
+}
+html.phone-device .modal .role-skill-card > button.picked {
+  color: white;
+  background: #30584c;
+  border-color: #234237;
+}
+.role-skill-card > button.picked::before {
+  content: "✓ ";
+}
+html.phone-device .modal .role-skill-card > button:disabled {
+  opacity: 1;
+  color: #696258;
+  background: #e4dfd5;
+  border-color: #bdb6a9;
+}
+.role-skill-card > button small {
+  display: block;
+  color: #863b28;
+  font-size: 11.5px;
+  line-height: 15px;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .action-window
+  [data-role-skills]
+  + .commit-tray
+  > strong {
+  margin: 0;
+  font-size: 14px;
+}
+[data-role-skills] + .commit-tray > strong small {
+  display: block;
+  color: #ffdb8f;
+  font-size: 13px;
+  margin-top: 3px;
+}

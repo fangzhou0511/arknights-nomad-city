@@ -1,0 +1,418 @@
+diff --git a/apps/web/src/components/MapRoutes.tsx b/apps/web/src/components/MapRoutes.tsx
+index f303b55..2fa9101 100644
+--- a/apps/web/src/components/MapRoutes.tsx
++++ b/apps/web/src/components/MapRoutes.tsx
+@@ -10,6 +10,7 @@ import {
+   piecesOf,
+ } from "../../../../packages/rules/src/fan/pieces.ts";
+ import { PhonePages } from "./PhonePages.tsx";
++import { useDisplayMode } from "../display-mode.ts";
+ import { roadPath, smoothPath } from "../board-layout.ts";
+ import type {
+   LegalAction,
+@@ -17,6 +18,10 @@ import type {
+ } from "../../../../packages/rules/src/types.ts";
+ import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
+ import { ResourceToken } from "./TablePieces.tsx";
++import { useExploreTolls } from "./ExploreTolls.tsx";
++import { CityRoads } from "./CityRoads.tsx";
++import { freeHarvestSites, removalCost } from "./harvest-costs.ts";
++import "./harvest-costs.css";
+
+ /** What one foreign road costs at this table. */
+ const priceOf = (game: PlayerView) => game.rules?.toll ?? OFFICIAL_NUMBERS.toll;
+@@ -48,11 +53,13 @@ function SiteToll({ full, short }: { full: string; short: ReactNode }) {
+ export function RouteOverlay({
+   game,
+   target,
++  optionId,
+   dragging,
+   dragTarget,
+ }: {
+   game: PlayerView;
+   target: string;
++  optionId?: string;
+   dragging: boolean;
+   dragTarget: string;
+ }) {
+@@ -75,14 +82,16 @@ export function RouteOverlay({
+     ...options.flatMap((o) => o.preview?.roads ?? []),
+     ...moves.map((m) => m.road),
+   ]);
+-  const focus = options.find(
+-    (o) => o.target === (dragTarget || target),
+-  )?.preview;
++  const focusTarget = dragTarget || target;
+   const focused = new Set(
+-    focus?.roads ??
+-      moves
+-        .filter((m) => m.target === (dragTarget || target))
+-        .map((m) => m.road),
++    d?.kind === "city"
++      ? options
++          .filter((o) =>
++            o.target === focusTarget && (dragging || !optionId || o.id === optionId),
++          )
++          .flatMap((o) => o.preview?.roads ?? [])
++      : options.find((o) => o.target === focusTarget)?.preview?.roads ??
++          moves.filter((m) => m.target === focusTarget).map((m) => m.road),
+   );
+   const selected = new Set(d?.map?.roads ?? []);
+   const roadTolls = new Map(
+@@ -272,6 +281,8 @@ function Payees({ game, tolls }: { game: PlayerView; tolls: Toll[] }) {
+
+ export function RoutePanel({
+   game,
++  exploreRoom,
++  exploreInterrupted,
+   selected,
+   disabled,
+   onChoose,
+@@ -280,8 +291,11 @@ export function RoutePanel({
+   onSend,
+   onBack,
+   plannedCity,
++  cityTarget,
+ }: {
+   game: PlayerView;
++  exploreRoom?: string;
++  exploreInterrupted?: boolean;
+   selected: LegalAction | null;
+   disabled: boolean;
+   onChoose: (id: string) => void;
+@@ -292,7 +306,9 @@ export function RoutePanel({
+   /** Back to the choice of action, while the rules still allow it. */
+   onBack?: () => void;
+   plannedCity: { target: string; label: string } | null;
++  cityTarget: string;
+ }) {
++  const { phone } = useDisplayMode();
+   const d = game.decision;
+   // Harvest sites keep one order for the whole harvest, cheapest toll first,
+   // so picking or dropping one never moves the buttons.
+@@ -302,7 +318,11 @@ export function RoutePanel({
+   });
+   // Sites reachable for free are picked once at the start; a site the player
+   // drops is never picked again.
+-  const autoPicked = useRef<{ key: string; tried: Set<string> }>({
++  const autoPicked = useRef<{
++    key: string;
++    tried: Set<string>;
++    manual?: boolean;
++  }>({
+     key: "",
+     tried: new Set(),
+   });
+@@ -340,6 +360,10 @@ export function RoutePanel({
+     if (!harvestKey || disabled) return;
+     if (autoPicked.current.key !== harvestKey)
+       autoPicked.current = { key: harvestKey, tried: new Set() };
++    // A restored plan might already contain a free site. Removing it, like
++    // resetting the whole plan, must not immediately pick it up again.
++    if (autoPicked.current.manual) return;
++    for (const node of d?.map?.selected ?? []) autoPicked.current.tried.add(node);
+     const total = planTotal(
+       game.actions.find((a) => a.command.optionId === "done")?.label ?? "",
+     );
+@@ -355,10 +379,22 @@ export function RoutePanel({
+     autoPicked.current.tried.add(free.target!);
+     onChoose(free.target!);
+   }, [harvestKey, disabled, game.revision]);
++  const exploration = useExploreTolls(
++    game,
++    selected,
++    exploreRoom,
++    disabled,
++    !!exploreInterrupted,
++    onCommit,
++    onSend,
++  );
+   // The route already settled a toll only one party can take: pay it without
+   // asking. Each is tried once, so one that fails to send is asked after all.
+   const soleToll =
+-    d?.kind === "toll" && d.playerId === game.me && game.actions.length === 1
++    !exploration.paying &&
++    d?.kind === "toll" &&
++    d.playerId === game.me &&
++    game.actions.length === 1
+       ? game.actions[0]
+       : null;
+   const soleKey = soleToll
+@@ -373,6 +409,7 @@ export function RoutePanel({
+   }, [soleKey, disabled]);
+   if (soleToll && onSend && (disabled || paidSole.current !== soleKey))
+     return null;
++  if (exploration.sending || (exploration.paying && disabled)) return null;
+   if (
+     !plannedCity &&
+     (!d ||
+@@ -382,6 +419,11 @@ export function RoutePanel({
+     return null;
+   const harvest = d?.kind === "harvest";
+   const toll = d?.kind === "toll";
++  const paths =
++    d?.kind === "city" && cityTarget
++      ? game.actions.filter((a) => a.target === cityTarget)
++      : [];
++  const pickRoad = paths.length > 1;
+   const parallel = game.parallel?.kind === "harvest";
+   const chosen = d?.options.find((o) => o.id === selected?.command.optionId);
+   const done = game.actions.find((a) => a.command.optionId === "done");
+@@ -395,6 +437,18 @@ export function RoutePanel({
+   // Other ways to the chosen sites, cheapest first, each with what it saves.
+   // One that pays the same people the same as another is no choice at all.
+   const planTolls = harvest ? tolls : [];
++  const freeSites = phone && harvest ? freeHarvestSites(game, planTolls) : null;
++  const reset = harvest
++    ? game.actions.find(
++        (a) => a.command.type === "choose" && a.command.optionId === "reset",
++      )
++    : undefined;
++  const clearHarvest = () => {
++    if (!reset || !onSend || disabled || !harvestKey) return;
++    autoPicked.current = { key: harvestKey, tried: new Set(), manual: true };
++    onSelect(null);
++    onSend(reset);
++  };
+   const offered = new Set([payeeKey(planTolls)]);
+   const alternatives = game.actions
+     .filter((a) => a.command.optionId?.startsWith("route:"))
+@@ -423,9 +477,11 @@ export function RoutePanel({
+       const what = own ? pieceAt(game, own)!.piece.label : "帮派";
+       return {
+         full: picked ? `${what}免路费 · 已选` : `${what}免路费`,
+-        short: own ? "免费" : "帮派免费",
++        short: own ? "免路费" : "帮派免路费",
+       };
+     }
++    if (picked && freeSites)
++      return removalCost(o.target!, freeSites, snapshot?.tolls, o.preview?.tolls);
+     if (picked) return { full: "已选", short: "已选" };
+     if (extra > 0)
+       return {
+@@ -437,7 +493,17 @@ export function RoutePanel({
+           </>
+         ),
+       };
+-    return { full: planNow > 0 ? "不加路费" : "免路费", short: "免费" };
++    // Zero extra cost can mean using a road the plan already pays for.
++    // Check the proposed route, which may also add a new entirely free link.
++    if (
++      phone &&
++      planNow > 0 &&
++      o.target &&
++      o.preview?.tolls &&
++      !freeHarvestSites(game, o.preview.tolls).has(o.target)
++    )
++      return { full: "共用航道，不加路费", short: "不加路费" };
++    return { full: "免路费", short: "免费" };
+   };
+   const selectedNodes =
+     d?.map?.selected ??
+@@ -445,8 +511,59 @@ export function RoutePanel({
+       .filter((o) => o.id.startsWith("unselect:"))
+       .map((o) => o.target!) ??
+     [];
++  const controls = (
++    <div className="route-controls">
++      {(selected || pickRoad) && !toll && (
++        <button
++          className="secondary-button"
++          disabled={disabled}
++          onClick={() => onSelect(null)}
++        >
++          取消预览
++        </button>
++      )}
++      {harvest && selected?.id !== done?.id ? (
++        <button
++          className="primary-button"
++          disabled={disabled || !done}
++          onClick={() => done && onSelect(done)}
++        >
++          核对路费与采集
++        </button>
++      ) : (
++        <button
++          className="primary-button"
++          disabled={disabled || !selected || exploration.missing}
++          onClick={exploration.commit}
++        >
++          {disabled
++            ? parallel
++              ? "保存中…"
++              : "结算中…"
++            : plannedCity || d?.kind === "city"
++              ? "确认移动 →"
++              : harvest
++                ? parallel
++                  ? "确认采集方案 →"
++                  : "确认支付并采集 →"
++                : toll
++                  ? parallel
++                    ? "确认收款人 →"
++                    : `确认支付 ${priceOf(game)} 金券 →`
++                  : exploration.missing
++                    ? "请选收款人"
++                    : "确认路费并探索 →"}
++        </button>
++      )}
++    </div>
++  );
+   return (
+-    <section className="route-panel" aria-label="地图路线与支付">
++    <section
++      className="route-panel"
++      data-harvest={phone && harvest ? "" : undefined}
++      data-city-roads={pickRoad || undefined}
++      aria-label="地图路线与支付"
++    >
+       <header>
+         {onBack && (
+           <button className="step-back" disabled={disabled} onClick={onBack}>
+@@ -456,7 +573,9 @@ export function RoutePanel({
+         <small>地图操作</small>
+         <h3>
+           {plannedCity || d?.kind === "city"
+-            ? "移动城市"
++            ? pickRoad
++              ? `前往 ${cityTarget}`
++              : "移动城市"
+             : harvest
+               ? "规划采集路线"
+               : toll
+@@ -464,7 +583,28 @@ export function RoutePanel({
+                 : "探索路线"}
+         </h3>
+       </header>
+-      <PhonePages label="路线与支付" pageKey={d?.kind}>
++      {phone && harvest && (
++        <div className="harvest-summary">
++          <div>
++            <strong className="route-total" aria-label={done?.label}>
++              已选 {selectedNodes.length} 点 · {planNow} 金券
++            </strong>
++            <small>再点撤回，共用航道付一次</small>
++          </div>
++          <button
++            type="button"
++            className="harvest-reset"
++            disabled={disabled || !reset || !onSend}
++            onClick={clearHarvest}
++          >
++            清空重选
++          </button>
++        </div>
++      )}
++      <PhonePages
++        label="路线与支付"
++        pageKey={d?.kind === "explore" ? selected?.target : d?.kind}
++      >
+         {parallel && !toll && (
+           <p className="parallel-route-note">
+             全员确认后统一支付与采集。路费预算为现有金券，本阶段路费收入在结算后到账。
+@@ -472,7 +612,9 @@ export function RoutePanel({
+         )}
+         {harvest && (
+           <>
+-            <p>点击高亮资源点加入路线，再次点击撤回。共用航道只付一次。</p>
++            {!phone && (
++              <p>点击高亮资源点加入路线，再次点击撤回。共用航道只付一次。</p>
++            )}
+             <div className="route-target-list">
+               {d?.options
+                 .filter((o) => o.target)
+@@ -485,6 +627,8 @@ export function RoutePanel({
+                   <button
+                     key={o.id}
+                     disabled={disabled}
++                    data-harvest-site={o.target}
++                    aria-pressed={selectedNodes.includes(o.target!)}
+                     className={
+                       selectedNodes.includes(o.target!) ? "picked" : ""
+                     }
+@@ -535,11 +679,21 @@ export function RoutePanel({
+                 })}
+               </div>
+             )}
+-            <strong className="route-total">{done?.label}</strong>
++            {!phone && <strong className="route-total">{done?.label}</strong>}
+           </>
+         )}
+         {plannedCity && <p className="route-total">{plannedCity.label}</p>}
+-        {!harvest && !toll && !plannedCity && (
++        {pickRoad && (
++          <CityRoads
++            game={game}
++            actions={paths}
++            selected={selected}
++            disabled={disabled}
++            onSelect={onSelect}
++          />
++        )}
++        {exploration.preview}
++        {!exploration.preview && !harvest && !toll && !plannedCity && !pickRoad && (
+           <p>
+             {selected
+               ? selected.label
+@@ -548,7 +702,7 @@ export function RoutePanel({
+                 : "点击高亮资源点，查看到达路线与费用。"}
+           </p>
+         )}
+-        {tolls.length > 0 && !toll && (
++        {!exploration.preview && !pickRoad && tolls.length > 0 && !toll && (
+           <ul className="toll-breakdown">
+             {tolls.map((t) => (
+               <li key={t.road}>
+@@ -596,49 +750,9 @@ export function RoutePanel({
+             </div>
+           </>
+         )}
+-        <div className="route-controls">
+-          {selected && !toll && (
+-            <button
+-              className="secondary-button"
+-              disabled={disabled}
+-              onClick={() => onSelect(null)}
+-            >
+-              取消预览
+-            </button>
+-          )}
+-          {harvest && selected?.id !== done?.id ? (
+-            <button
+-              className="primary-button"
+-              disabled={disabled || !done}
+-              onClick={() => done && onSelect(done)}
+-            >
+-              核对路费与采集
+-            </button>
+-          ) : (
+-            <button
+-              className="primary-button"
+-              disabled={disabled || !selected}
+-              onClick={onCommit}
+-            >
+-              {disabled
+-                ? parallel
+-                  ? "保存中…"
+-                  : "结算中…"
+-                : plannedCity || d?.kind === "city"
+-                  ? "确认移动 →"
+-                  : harvest
+-                    ? parallel
+-                      ? "确认采集方案 →"
+-                      : "确认支付并采集 →"
+-                    : toll
+-                      ? parallel
+-                        ? "确认收款人 →"
+-                        : `确认支付 ${priceOf(game)} 金券 →`
+-                      : "确认路费并探索 →"}
+-            </button>
+-          )}
+-        </div>
++        {!phone && controls}
+       </PhonePages>
++      {phone && controls}
+     </section>
+   );
+ }

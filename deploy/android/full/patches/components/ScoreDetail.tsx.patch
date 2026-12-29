@@ -1,0 +1,68 @@
+diff --git a/apps/web/src/components/ScoreDetail.tsx b/apps/web/src/components/ScoreDetail.tsx
+index 1a6bfcb..1f00482 100644
+--- a/apps/web/src/components/ScoreDetail.tsx
++++ b/apps/web/src/components/ScoreDetail.tsx
+@@ -22,17 +22,37 @@ export function ScoreDetail({
+ }: {
+   game: PlayerView;
+   playerId: string;
+-  onClose: () => void;
++  /** Without it the detail is a page of its own, with no × of its own. */
++  onClose?: () => void;
+ }) {
+   const player = game.players.find((p) => p.id === playerId)!;
+   const changes = scoreChanges(game, playerId);
+   const groups = scoreGroups(changes);
+-  const gained = changes.reduce((n, c) => n + Math.max(0, c.delta), 0);
+-  const lost = changes.reduce((n, c) => n + Math.min(0, c.delta), 0);
+-  const widest = Math.max(1, ...groups.flatMap((g) => [g.gain, -g.loss]));
+   const rounds = [...new Set(changes.map((c) => c.round))];
+   const final = game.finalScores.find((s) => s.playerId === playerId);
++  // After the game the final scoring stands beside the sources as bars too.
++  if (final) {
++    const sum = (values: (number | undefined)[]) =>
++      values.reduce<number>((n, v) => n + (v ?? 0), 0);
++    const late = [
++      ["终局 · 区域", sum(Object.values(final.regions))],
++      ["终局 · 资源", sum(Object.values(final.resources))],
++      ["终局 · 企业家", sum(Object.values(final.expert ?? {}))],
++    ] as const;
++    for (const [group, n] of late)
++      if (n || group !== "终局 · 企业家")
++        groups.push({
++          group,
++          gain: Math.max(0, n),
++          loss: Math.min(0, n),
++          net: n,
++        });
++  }
++  const gained = groups.reduce((n, g) => n + g.gain, 0);
++  const lost = groups.reduce((n, g) => n + g.loss, 0);
++  const widest = Math.max(1, ...groups.flatMap((g) => [g.gain, -g.loss]));
+   useEffect(() => {
++    if (!onClose) return;
+     const key = (event: KeyboardEvent) => {
+       if (event.key === "Escape") onClose();
+     };
+@@ -47,14 +67,16 @@ export function ScoreDetail({
+     >
+       <header>
+         <h4>分数组成</h4>
+-        <strong>{player.wallet.score}</strong>
++        <strong>{final?.total ?? player.wallet.score}</strong>
+         <span className="score-chip is-gain">加分 {signed(gained)}</span>
+         <span className="score-chip is-loss">扣分 {signed(lost)}</span>
+-        <button aria-label="关闭" title="关闭" onClick={onClose}>
+-          ×
+-        </button>
++        {onClose && (
++          <button aria-label="关闭" title="关闭" onClick={onClose}>
++            ×
++          </button>
++        )}
+       </header>
+-      {changes.length === 0 ? (
++      {groups.length === 0 ? (
+         <p className="score-detail-empty">还没有得分或扣分。</p>
+       ) : (
+         <div className="score-detail-body">

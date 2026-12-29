@@ -1,0 +1,146 @@
+.names67 button:last-child:not([aria-pressed="true"]) {
+  color: #48371d;
+  background: #f3e9d2;
+}
+.queue67 {
+  position: fixed;
+  z-index: 999;
+  right: 15px;
+  top: 12px;
+  background: #872f20;
+  color: #fff0ce;
+  border: 1px solid #d2b878;
+  border-radius: 3px;
+  padding: 8px 14px;
+}
+.assembly-heading button.tool67 {
+  flex: none;
+  white-space: nowrap;
+  background: #4f402d;
+}
+.chat67 {
+  position: fixed;
+  z-index: 25;
+  right: 12px;
+  bottom: 65px;
+  width: 0;
+  height: 0;
+}
+.chat67 .room-chat.compact {
+  bottom: 0 !important;
+  right: 0 !important;
+  position: absolute !important;
+  pointer-events: auto;
+  letter-spacing: normal;
+  text-align: left;
+}
+.chat67 .room-chat.compact.open {
+  width: min(352px, 80vw) !important;
+}
+.chat67 .room-chat .chat-history {
+  max-height: 42vh;
+}
+.chat67 .room-chat .chat-toggle {
+  min-width: 36px;
+  min-height: 36px;
+}
+
+.pin67,
+.switch67 {
+  border: 1px solid #a9926b;
+  background: #f5ecd7;
+  color: #694625;
+  border-radius: 3px;
+  padding: 4px 6px;
+  font: 600 12px sans-serif;
+  white-space: nowrap;
+  min-height: 28px;
+}
+.pin67[aria-pressed="true"] {
+  background: #234f44;
+  color: #fff0bd;
+}
+.switch67 {
+  background: #353027;
+  color: #eec88b;
+  min-height: 34px;
+}
+.modal.export67 {
+  width: min(640px, 94vw);
+}
+.export67 textarea {
+  width: 100%;
+  min-height: 48px;
+  resize: none;
+}
+.report67 {
+  display: flex;
+  align-items: start;
+  gap: 17px;
+}
+.report67 > div {
+  flex: 1;
+  max-height: calc(100vh - 158px);
+  overflow: auto;
+}
+.report67 img {
+  display: block;
+  width: 100%;
+}
+.report67 section {
+  flex: none;
+  display: grid;
+  gap: 10px;
+  width: 155px;
+}
+.report67 label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.chat67 .seat-speech {
+  right: 6px;
+  bottom: 32px;
+  max-width: 260px;
+  transform: none;
+}
+.chat67 .seat-speech b {
+  display: inline;
+}
+.hero-actions .switch67 + .resume-last {
+  display: none !important;
+}
+.hero-actions .resume-last small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  white-space: nowrap;
+}
+.report67 label input[type="checkbox"] {
+  width: 20px !important;
+  min-width: 20px !important;
+  flex: none !important;
+  height: 20px !important;
+  margin: 0 6px;
+}
+.report67 label {
+  white-space: nowrap;
+  min-height: 34px;
+  justify-content: flex-start;
+}
+.export67 .report67 > div {
+  max-height: calc(100vh - 172px);
+  min-height: 110px;
+}
+.report67 img {
+  max-width: 100%;
+  margin: 0 auto;
+}
+@media (max-width: 740px) {
+  .phone-layout .hero-actions .launch-button.primary-button {
+    flex-basis: min(30vw, 185px);
+  }
+  .phone-layout .hero-actions {
+    gap: 5px;
+  }
+}

@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/components/EnterpriseChoices.tsx b/apps/web/src/components/EnterpriseChoices.tsx
+index 4b63f41..a5a943f 100644
+--- a/apps/web/src/components/EnterpriseChoices.tsx
++++ b/apps/web/src/components/EnterpriseChoices.tsx
+@@ -135,6 +135,7 @@ export function EnterpriseChoices({
+             return (
+               <article
+                 key={action.id}
++                data-effect={effect ? "" : undefined}
+                 className={`enterprise-offer ${picked ? "is-picked" : ""}`}
+                 style={
+                   { "--brand-color": ENTERPRISE_COLORS[id] } as CSSProperties

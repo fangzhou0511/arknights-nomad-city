@@ -1,0 +1,2708 @@
+/* Second round on the phone table: what players of the APK sent back. */
+
+/* ---- Pinch to enlarge ---- */
+.pinch-zoom {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+}
+.pinch-zoom-body {
+  width: 100%;
+  height: 100%;
+  transform-origin: 0 0;
+}
+.pinch-zoom-hint {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 2px 8px;
+  color: #f7e7c0;
+  background: #17120dbf;
+  border-radius: 10px;
+  font-size: 11px;
+  pointer-events: none;
+}
+.pinch-zoom[data-zoomed] .pinch-zoom-hint {
+  display: none;
+}
+.pinch-zoom-stage {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+}
+.pinch-zoom[data-zoomed] > .pinch-zoom-stage {
+  z-index: 5;
+  background: #17120df2;
+}
+
+/* ---- A tap on a card: the picture on the whole screen ---- */
+.phone-card-peek[open] {
+  --side: calc(112px + max(var(--safe-left), var(--safe-right)));
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  touch-action: none;
+  user-select: none;
+}
+/* Three of them: the card before, this one, the card after. */
+.peek-card {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px var(--side);
+  touch-action: none;
+  will-change: transform;
+}
+.peek-card[data-empty] {
+  display: none;
+}
+/* The finger holds the place, not the picture: that one may still be
+   exchanged for a sharper one while it is being dragged. */
+.peek-card > img {
+  display: block;
+  flex: none;
+  border-radius: 10px;
+  pointer-events: none;
+  will-change: transform;
+}
+.peek-tools {
+  position: absolute;
+  inset: max(10px, var(--safe-top)) max(12px, var(--safe-right)) 12px
+    max(12px, var(--safe-left));
+  pointer-events: none;
+}
+.peek-tools button {
+  position: absolute;
+  pointer-events: auto;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  color: #f7e7c0;
+  background: #2b231ae6;
+  border: 1px solid #a98d57;
+  border-radius: 50%;
+  font:
+    600 24px/1 system-ui,
+    sans-serif;
+  touch-action: manipulation;
+}
+.peek-tools button:active {
+  background: #55452f;
+}
+/* × and the choice on the right, zooming on the left, turning halfway up. */
+.peek-tools .peek-close {
+  top: 0;
+  right: 0;
+}
+.peek-tools .peek-zoom {
+  bottom: 62px;
+  left: 0;
+}
+.peek-tools .peek-zoom + .peek-zoom {
+  bottom: 0;
+}
+/* Faint: a swipe does the same, these only show that there is more. */
+.peek-tools .peek-turn {
+  top: calc(50% - 40px);
+  width: 56px;
+  height: 80px;
+  padding-bottom: 8px;
+  border: 0;
+  border-radius: 8px;
+  color: #f7e7c08c;
+  background: none;
+  font-size: 46px;
+  font-weight: 400;
+}
+.peek-tools .peek-turn:disabled {
+  visibility: hidden;
+}
+.peek-tools .peek-turn:active {
+  color: #f7e7c0;
+  background: #f7e7c01f;
+}
+.peek-tools .is-before {
+  left: 0;
+}
+.peek-tools .is-after {
+  right: 0;
+}
+.peek-count {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 5px 12px;
+  color: #f7e7c0;
+  background: #2b231ae6;
+  border-radius: 14px;
+  font: 600 15px/18px system-ui;
+}
+.peek-tools .peek-pick[hidden] {
+  display: none;
+}
+.peek-tools .peek-pick {
+  right: 0;
+  bottom: 0;
+  width: 92px;
+  color: #2c1d0c;
+  background: linear-gradient(#f0cf86, #c8963f);
+  border-color: #f7e2ac;
+  border-radius: 8px;
+  font-size: 17px;
+}
+.phone-card-focus > img {
+  pointer-events: auto;
+}
+
+/* ---- A card looked at closely: words on the left, picture on the right ---- */
+html.phone-device .modal.detail-window {
+  width: fit-content;
+  min-width: min(560px, 88vw);
+  max-width: calc(100vw - 2 * max(16px, var(--safe-left)));
+  height: fit-content;
+  max-height: calc(var(--app-height, 100vh) - 12px);
+  min-height: 0;
+  margin: auto;
+}
+html.phone-device
+  .detail-window
+  :is(.phone-pages, .phone-page-viewport, .phone-page-content) {
+  height: auto;
+  min-height: 0;
+  max-height: none;
+}
+html.phone-device .detail-window .card-detail {
+  --art-height: calc(var(--app-height, 100vh) - 78px);
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: stretch;
+  justify-content: center;
+  gap: 14px;
+  height: var(--art-height);
+  margin: 0;
+  padding: 0 12px;
+}
+html.phone-device .detail-window .card-artwork {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 68%;
+  height: 100%;
+}
+html.phone-device .detail-window .card-artwork > .subtle-button {
+  display: none;
+}
+html.phone-device .detail-window .artwork-viewport {
+  height: 100%;
+  max-height: none;
+  overflow: hidden;
+  background: none;
+}
+html.phone-device .detail-window .pinch-zoom-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+html.phone-device .detail-window .artwork-viewport img {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: var(--art-height);
+}
+html.phone-device
+  .detail-window
+  .card-detail
+  > div:last-child:not(.card-artwork) {
+  flex: 1 1 200px;
+  min-width: 190px;
+  max-width: 420px;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+}
+html.phone-device .detail-window .card-detail p {
+  margin-bottom: 8px;
+  font-size: 14px;
+  line-height: 1.65;
+}
+html.phone-device .detail-window .rhine-lab-figure {
+  display: flex;
+  flex-direction: column;
+  width: 60%;
+}
+html.phone-device .detail-window .rhine-lab-figure .artwork-viewport {
+  flex: 1;
+  min-height: 0;
+}
+
+/* ---- Levels not yet open ---- */
+.enterprise-seal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  color: #6d2a18;
+  background: #f3dcc4;
+  border-left: 4px solid #a8452a;
+  font-size: 13px;
+}
+.enterprise-step.is-sealed {
+  filter: saturate(0.35);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #6d2a1814 0 8px,
+    #6d2a182e 8px 16px
+  );
+}
+
+/* ---- Top row: shrinks with the notch, never cuts a word ---- */
+.app-shell.phone-layout .phone-resource-hud {
+  display: flex;
+  min-width: 0;
+}
+.app-shell.phone-layout .phone-resource-hud .stock-grid {
+  flex: 1 1 0;
+  min-width: 0;
+  grid-template-columns: repeat(6, minmax(0, 78px));
+}
+.app-shell.phone-layout .phone-resource-hud .stock-cell {
+  min-width: 0;
+  padding: 0 2px;
+  gap: 4px;
+}
+.app-shell.phone-layout .phone-resource-hud .stock-token {
+  width: 25px;
+  height: 25px;
+  flex: none;
+}
+.app-shell.phone-layout .phone-resource-hud > button {
+  flex: none;
+  min-width: 0;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+/* ---- The covered role must not repaint with the rest of the table ---- */
+.app-shell.phone-layout .fan-hand .selected-role-summary,
+.app-shell.phone-layout .fan-hand.is-folded .hand-cards {
+  isolation: isolate;
+  will-change: transform;
+}
+.app-shell.phone-layout .fan-hand .selected-role-summary,
+.app-shell.phone-layout .fan-hand .selected-role-summary * {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* Still fog. Drifting dust redrew the whole map every frame and gave every
+   card and button over it a layer of its own, so a phone short of memory
+   dropped the cards for a moment whenever another player covered. */
+html.phone-device .originium-clouds,
+html.phone-device .originium-particle {
+  animation: none;
+}
+html.phone-device .originium-particle {
+  opacity: 0.45;
+}
+
+/* The table already keeps clear of the notch; its parts must not do it again. */
+.app-shell.phone-layout .game-layout {
+  --phone-left: 6px;
+  --phone-right: 6px;
+}
+
+/* ---- City window ---- */
+.app-shell.phone-layout .city-resource-tray .stock-cell {
+  position: relative;
+}
+.app-shell.phone-layout .city-resource-tray .stock-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.65fr);
+}
+.app-shell.phone-layout .city-resource-tray .stock-cell:last-child {
+  justify-content: flex-start;
+}
+.app-shell.phone-layout .city-resource-tray .score-detail-toggle {
+  position: absolute;
+  inset: 3px 4px auto auto;
+  width: auto;
+  min-width: 0;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  color: #5a3d17;
+  background: linear-gradient(#f3dda6, #dcbb72);
+  border: 1px solid #a98445;
+  border-radius: 16px;
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+  writing-mode: horizontal-tb;
+}
+/* Wider to the finger than to the eye. */
+.app-shell.phone-layout .city-resource-tray .score-detail-toggle::after {
+  content: "";
+  position: absolute;
+  inset: -6px -4px;
+}
+
+/* ---- The infected's dossier: the five cards side by side ---- */
+.app-shell.phone-layout
+  .oripathy-dossier
+  :is(
+    .dossier-registration,
+    .dossier-section-heading,
+    .oripathy-dossier-heading,
+    .dossier-section-label,
+    .dossier-decisions > p,
+    .dossier-counter-note.is-general
+  ) {
+  display: none;
+}
+.app-shell.phone-layout .oripathy-roster {
+  gap: 6px;
+  margin: 0 0 6px;
+}
+.app-shell.phone-layout .oripathy-roster button {
+  flex: 1 1 0;
+  min-height: 40px;
+  height: 40px;
+  padding: 0 14px;
+  justify-content: center;
+  font-size: 14px;
+}
+.app-shell.phone-layout .dossier-sheet {
+  padding: 8px 10px;
+}
+.app-shell.phone-layout .dossier-spread {
+  --card-height: calc(var(--app-height, 100vh) - 178px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 4fr);
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+}
+.app-shell.phone-layout .dossier-identity {
+  margin: 0;
+  padding: 0 10px 0 0;
+}
+.app-shell.phone-layout .oripathy-dilemma-history {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.app-shell.phone-layout .dossier-decision-slot,
+.app-shell.phone-layout .dossier-decisions {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+.app-shell.phone-layout
+  .oripathy-dossier
+  :is(
+    .dossier-decision-card,
+    .dossier-identity .oripathy-reference,
+    .dossier-empty-card
+  ) {
+  width: 100%;
+  max-width: none;
+  height: var(--card-height);
+  min-height: 0;
+  aspect-ratio: auto;
+  margin: 0;
+  transform: none;
+}
+.app-shell.phone-layout .dossier-identity .oripathy-reference {
+  height: calc(var(--card-height) + 26px);
+}
+.app-shell.phone-layout
+  .oripathy-dossier
+  :is(.dossier-decision-card, .dossier-identity .oripathy-reference) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+}
+.app-shell.phone-layout
+  .oripathy-dossier
+  :is(.dossier-decision-card, .dossier-identity .oripathy-reference)
+  > img {
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+  max-height: none;
+  object-fit: contain;
+}
+.app-shell.phone-layout .oripathy-dossier .dossier-round {
+  display: block;
+  height: 26px;
+  font-size: 13px;
+}
+
+/* ---- Supply: a whole row of cards at a glance ---- */
+.app-shell.phone-layout .supply-workshop > p {
+  display: none;
+}
+.app-shell.phone-layout .supply-workshop > .supply-intro {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 0;
+  margin: 0 0 8px;
+  padding: 4px 8px;
+}
+.app-shell.phone-layout .supply-workshop > .supply-intro small {
+  display: none;
+}
+.app-shell.phone-layout .supply-workshop > .supply-intro h3 {
+  margin: 0;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.app-shell.phone-layout .supply-workshop > .supply-intro.is-second {
+  position: static;
+  margin-top: 12px;
+}
+.app-shell.phone-layout .supply-workshop .supply-cards {
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 8px;
+}
+.app-shell.phone-layout .supply-card {
+  gap: 4px;
+  padding: 6px;
+}
+.app-shell.phone-layout .supply-card .supply-card-art {
+  height: 150px;
+  min-height: 0;
+  padding: 0;
+}
+.app-shell.phone-layout .supply-card .supply-card-art img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
+}
+.app-shell.phone-layout .supply-card > strong {
+  margin: 0;
+  overflow: hidden;
+  font-size: 14px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-shell.phone-layout .supply-card .supply-cost {
+  justify-content: center;
+  gap: 2px 6px;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+}
+.app-shell.phone-layout .supply-card > button:last-child {
+  min-height: 40px;
+  margin-top: auto;
+  padding: 4px;
+  justify-content: center;
+  font-size: 13px;
+}
+.app-shell.phone-layout .supply-workshop .supply-patterns {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.app-shell.phone-layout .supply-patterns article {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px;
+}
+.app-shell.phone-layout .supply-patterns article > button,
+.app-shell.phone-layout .supply-patterns article > button img {
+  width: 100%;
+  height: auto;
+  max-height: 190px;
+  object-fit: contain;
+}
+.app-shell.phone-layout .supply-patterns article > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 0;
+}
+.app-shell.phone-layout .supply-patterns article .secondary-button {
+  min-height: 40px;
+  margin-top: auto;
+  padding: 4px;
+  justify-content: center;
+  font-size: 13px;
+}
+.app-shell.phone-layout .supply-city-peek {
+  position: static;
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 12px;
+  width: auto;
+  max-height: none;
+  margin: 0 0 10px;
+  padding: 10px;
+  animation: none;
+}
+
+/* ---- Choosing an action: nothing moves when one is picked ---- */
+.app-shell.phone-layout .action-window[data-helm] .action-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+.app-shell.phone-layout .action-section {
+  display: grid;
+  gap: 5px;
+  align-content: start;
+  min-width: 0;
+}
+.app-shell.phone-layout .action-window .commit-tray {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 74px;
+  min-height: 74px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.app-shell.phone-layout .action-window .commit-tray > strong {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 34%;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.app-shell.phone-layout .action-window .commit-tray > .action-explanation {
+  flex: 1 1 0;
+  display: block;
+  min-width: 0;
+  max-height: 66px;
+  margin: 0;
+  padding: 0 0 0 12px;
+  overflow-y: auto;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-left: 1px solid #a9906466;
+  font-size: 12.5px;
+}
+.app-shell.phone-layout
+  .action-window
+  .commit-tray
+  > .action-explanation::before,
+.app-shell.phone-layout .action-window .commit-tray > .action-explanation h3 {
+  display: none;
+}
+.app-shell.phone-layout .action-window .commit-tray > .action-explanation p {
+  margin: 0;
+  color: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.app-shell.phone-layout .action-window .commit-tray > div:last-child {
+  flex: none;
+  margin-left: auto;
+}
+
+/* ---- Cards offered as answers stand in the middle of their cells ---- */
+.app-shell.phone-layout .action-row.has-art .action-button > * {
+  margin-inline: auto;
+}
+
+/* ---- Supply refilled: the new cards are the news ---- */
+.app-shell.phone-layout .table-receipt {
+  display: flex;
+  gap: 18px;
+}
+.app-shell.phone-layout .table-receipt > .receipt-main-card {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 34%;
+  height: calc(var(--app-height, 100vh) - 110px);
+  object-fit: contain;
+}
+.app-shell.phone-layout .table-receipt > div {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.app-shell.phone-layout .table-receipt section h4 {
+  margin: 4px 0 6px;
+}
+.app-shell.phone-layout .table-receipt .receipt-refill {
+  display: flex;
+  gap: 10px;
+  padding-right: 200px;
+}
+.app-shell.phone-layout .table-receipt .receipt-refill img {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 180px;
+  height: calc(var(--app-height, 100vh) - 236px);
+  object-fit: contain;
+}
+
+/* ---- Influence by region: even columns ---- */
+.app-shell.phone-layout .region-influence.is-floating {
+  width: 400px;
+}
+.app-shell.phone-layout .region-influence-table {
+  width: 100%;
+  table-layout: fixed;
+}
+.app-shell.phone-layout .region-influence-table :is(th, td) {
+  box-sizing: border-box;
+  height: 30px;
+  padding: 2px 4px;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+/* ---- Harvest route: all sites in view, the button under them ---- */
+.app-shell.phone-layout .route-panel {
+  width: 300px;
+  max-height: calc(100% - 16px);
+}
+.app-shell.phone-layout .route-panel > .route-controls {
+  flex: none;
+  position: static;
+  margin-top: 8px;
+}
+
+/* ---- Who played which role: top middle, over everything ---- */
+html.phone-device .role-skill-layer {
+  inset: 50px auto auto 50%;
+  width: 460px;
+  transform: translateX(-50%) scale(0.72);
+  transform-origin: 50% 0;
+}
+
+/* ---- A card opened from the player sheet, beside that sheet ---- */
+html.phone-device .dilemma-popover[popover] {
+  margin: 0;
+  max-height: calc(var(--app-height, 100vh) - 16px);
+}
+html.phone-device .dilemma-popover img {
+  max-height: calc(var(--app-height, 100vh) - 190px);
+}
+
+/* ---- Rounds summed up ---- */
+.phone-layout .modal.round-summary .phone-page-content {
+  height: auto;
+}
+
+html.phone-device .detail-window :is(.phone-pages, .phone-page-viewport) {
+  flex: 0 0 auto;
+}
+/* A card with something to do keeps its button inside the same height. */
+.app-shell.phone-layout .dossier-decision-slot {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(var(--card-height) + 26px);
+}
+.app-shell.phone-layout
+  .oripathy-dossier
+  .dossier-decision-slot
+  > :is(.dossier-decision-card, .dossier-empty-card) {
+  flex: 1 1 150px;
+  height: auto;
+  box-sizing: border-box;
+}
+.app-shell.phone-layout .dossier-decision-slot > .dossier-use {
+  flex: none;
+  min-height: 44px;
+  margin: 6px 0 0;
+  padding: 3px 8px;
+  font-size: 12px;
+}
+html.phone-device
+  .detail-window
+  .card-detail
+  > div:last-child:not(.card-artwork) {
+  flex: 0 1 auto;
+  width: max-content;
+}
+html.phone-device .detail-window .card-detail > div:last-child:empty {
+  display: none;
+}
+html.phone-device .modal.detail-window {
+  min-width: min(380px, 88vw);
+}
+.pinch-zoom-hint {
+  animation: pinch-hint 4s both;
+}
+@keyframes pinch-hint {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.app-shell.phone-layout .supply-workshop {
+  padding-top: 0;
+}
+.app-shell.phone-layout .supply-workshop > .supply-intro:not(.is-second) {
+  margin-top: 0;
+}
+.app-shell.phone-layout .supply-card .supply-card-art {
+  height: 138px;
+}
+.app-shell.phone-layout .supply-workshop .supply-cards {
+  padding: 8px;
+}
+.app-shell.phone-layout .supply-workshop .supply-patterns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.app-shell.phone-layout .supply-patterns article {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: stretch;
+}
+.app-shell.phone-layout .supply-patterns article > button {
+  align-self: center;
+  padding: 0;
+}
+.app-shell.phone-layout .supply-city-peek {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+/* ---- Enterprise window: the board as large as its frame ---- */
+.app-shell.phone-layout .enterprise-desk {
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 12px;
+}
+.app-shell.phone-layout .enterprise-original-board {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  padding: 6px;
+}
+.app-shell.phone-layout .enterprise-original-board::before,
+.app-shell.phone-layout .enterprise-original-board::after {
+  display: none;
+}
+.app-shell.phone-layout .enterprise-original-board > button {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+}
+.app-shell.phone-layout .enterprise-original-board > button > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(var(--app-height, 100vh) - 110px);
+  margin: 0 auto;
+  object-fit: contain;
+}
+.app-shell.phone-layout .enterprise-original-board figcaption {
+  display: none;
+}
+
+/* ---- Supply cards offered as answers ---- */
+.app-shell.phone-layout
+  .modal.interaction-window
+  .facility-choices
+  .build-cards.facility-choice-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.app-shell.phone-layout .facility-choices .build-card.facility-choice {
+  flex: 0 0 136px;
+  width: 136px;
+}
+.app-shell.phone-layout
+  .facility-choices
+  .build-card.facility-choice
+  > button:first-child {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 6px;
+}
+.app-shell.phone-layout .facility-choices .build-card.facility-choice img {
+  width: 100%;
+  height: 168px;
+  margin: 0 auto;
+  object-fit: contain;
+  object-position: center;
+}
+.app-shell.phone-layout .facility-choices .build-card.facility-choice strong {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 24px;
+  font-size: 14px;
+  text-align: center;
+}
+.app-shell.phone-layout .supply-workshop .supply-cards {
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+}
+.app-shell.phone-layout .supply-card .supply-cost small {
+  width: 100%;
+  margin: 0;
+  text-align: center;
+}
+/* Refilled cards stand beside the words, as tall as the window allows. */
+.app-shell.phone-layout .table-receipt > div {
+  position: relative;
+}
+.app-shell.phone-layout .table-receipt > div > section {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 170px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.app-shell.phone-layout .table-receipt > div > :is(h3, p, .receipt-changes) {
+  max-width: 160px;
+}
+.app-shell.phone-layout .table-receipt .receipt-changes {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.app-shell.phone-layout .table-receipt .receipt-refill {
+  padding-right: 0;
+}
+.app-shell.phone-layout .table-receipt .receipt-refill img {
+  height: calc(var(--app-height, 100vh) - 206px);
+}
+.app-shell.phone-layout .table-receipt .receipt-refill img:only-child {
+  max-width: 230px;
+  height: calc(var(--app-height, 100vh) - 140px);
+}
+.app-shell.phone-layout .table-receipt.is-refill > .receipt-main-card {
+  display: none;
+}
+.app-shell.phone-layout .table-receipt.is-refill > div > section {
+  left: 200px;
+}
+.app-shell.phone-layout .table-receipt.is-refill > div {
+  min-height: calc(var(--app-height, 100vh) - 110px);
+}
+
+/* A game against the computer, set up on the left half of the permit. */
+.phone-layout .quick-start {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 16px;
+}
+.phone-layout .quick-start fieldset {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.phone-layout .quick-start legend {
+  margin-bottom: 4px;
+  padding: 0;
+  font-size: 13px;
+}
+.phone-layout .quick-start fieldset button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 4px;
+  border: 1px solid currentcolor;
+  border-radius: 4px;
+  color: inherit;
+  background: transparent;
+  font-size: 14px;
+}
+.phone-layout .quick-start fieldset button[aria-pressed="true"] {
+  border-color: #b8863b;
+  color: #2b2014;
+  background: #e8c37a;
+  font-weight: 700;
+}
+.phone-layout .quick-start > .primary-button {
+  min-height: 46px;
+  font-size: 17px;
+}
+.phone-layout .quick-start > small {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.identity-pick {
+  display: contents;
+}
+.app-shell.phone-layout .identity-offer-summary span {
+  display: none;
+}
+
+.phone-device .recap-window .opponent-recap {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.phone-device .opponent-recap section {
+  min-width: 0;
+}
+.phone-device .opponent-recap h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+.phone-device .opponent-recap ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.phone-device .opponent-recap :is(li, section > p) {
+  margin: 0;
+  padding: 6px 0;
+  border-top: 1px solid rgb(128 110 80 / 35%);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.phone-device .opponent-recap .is-build {
+  font-weight: 600;
+}
+.phone-device .recap-window .opponent-recap {
+  height: calc(var(--app-height, 100vh) - 70px);
+  padding: 8px 16px;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+.phone-layout .quick-start {
+  gap: 6px;
+  padding: 6px 16px;
+}
+.phone-layout .quick-start fieldset button {
+  min-height: 38px;
+}
+.phone-layout .quick-start > .primary-button {
+  min-height: 42px;
+  padding-block: 4px;
+}
+/* With a game to go on with, the same game anew is one tap further. */
+.phone-layout .hero-actions .resume-last + .resume-last {
+  display: none;
+}
+/* The story beside the permit leaves its room to the quick start. */
+.phone-layout .lobby-story > :is(.eyebrow, p) {
+  display: none;
+}
+.phone-layout .lobby-story > h1 {
+  margin: 0;
+  font-size: 22px;
+}
+.phone-layout .lobby-story > h1 br {
+  display: none;
+}
+/* Nothing to tap smaller than a fingertip, nothing to read under 12px. */
+.phone-layout .room-back {
+  min-height: 40px;
+}
+.phone-layout .permit-folio .eyebrow,
+.phone-layout .permit-folio small,
+.phone-layout .permit-folio label span,
+.phone-layout .room-code,
+.phone-layout .assembly-signal,
+.phone-layout .room-recruitment-heading,
+.phone-layout .room-recruitment-heading * {
+  font-size: 12px;
+}
+.phone-layout .lobby-story > h1 {
+  padding-top: 10px;
+}
+.phone-layout .invitation-bot-style button {
+  min-height: 40px;
+  padding-inline: 14px;
+}
+.phone-layout .invitation-bots small,
+.phone-layout .invitation-bots legend,
+.phone-layout .invitation-bots p,
+.phone-layout .invitation-seats,
+.phone-layout .assembly-seat-top,
+.phone-layout .assembly-seat-top *,
+.phone-layout .assembly-readiness,
+.phone-layout .room-code {
+  font-size: 12px;
+}
+.phone-layout .invitation-bot-seat button {
+  min-width: 40px;
+  min-height: 40px;
+}
+/* The opened menu is one row: the room's buttons, then the app's. */
+html.phone-menu .app-shell.phone-layout.playing-table .room-toolbar.in-game {
+  right: 330px;
+  width: auto;
+  min-width: 0;
+  gap: 0;
+}
+html.phone-menu .app-shell.phone-layout .room-toolbar.in-game button,
+html.phone-menu .app-shell.phone-layout.playing-table > .topbar button {
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+
+/* ---- The covered role's ability button, big enough for a thumb ---- */
+.app-shell.phone-layout .fan-hand .selected-role-summary:not([data-hats]) {
+  width: max-content;
+  max-width: 240px;
+}
+.app-shell.phone-layout .fan-hand .role-ability-link {
+  min-height: 40px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+/* Two lines, so a wider system font cannot fold the name of the button. */
+.phone-layout .hero-actions .launch-button.resume-last {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  padding-block: 4px;
+  line-height: 1.2;
+}
+.phone-layout .hero-actions .launch-button.resume-last span {
+  white-space: nowrap;
+}
+.phone-layout .hero-actions .launch-button.resume-last small {
+  font-size: 12px;
+}
+
+/* ---- 返回 on the map's own prompts, big enough for a thumb ---- */
+.app-shell.phone-layout .entrepreneur-station .map-prompt {
+  flex-flow: row wrap;
+}
+.app-shell.phone-layout .entrepreneur-station .map-prompt > div,
+.app-shell.phone-layout .entrepreneur-station .map-prompt > button {
+  flex: 1 0 100%;
+}
+/* Beside the list of places, which is only the second way as well. */
+.app-shell.phone-layout .entrepreneur-station .map-prompt > button.step-back,
+.app-shell.phone-layout
+  .entrepreneur-station
+  .map-prompt.is-on-map
+  > button:not(.skip-shift) {
+  flex: 1 1 0;
+  width: auto;
+  min-height: 44px;
+  padding: 0 4px;
+  color: #f2dfb6;
+  background: #3a2f22;
+  border: 1px solid #8d7546;
+  box-shadow: none;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.app-shell.phone-layout .entrepreneur-station .map-prompt > button.step-back {
+  order: -1;
+}
+.app-shell.phone-layout .entrepreneur-station .map-prompt > div {
+  order: -2;
+}
+.app-shell.phone-layout .route-panel > header .step-back {
+  top: -4px;
+  right: -4px;
+  min-height: 40px;
+  padding: 0 14px;
+  color: #f2dfb6;
+  background: #3a2f22;
+  border: 1px solid #8d7546;
+  font-size: 14px;
+}
+.app-shell.phone-layout .route-panel > header h3 {
+  min-height: 34px;
+  padding-right: 90px;
+}
+
+/* ---- Answers fill the window, however few they are ---- */
+.app-shell.phone-layout .action-window:not([data-helm]) .action-section {
+  display: contents;
+}
+.app-shell.phone-layout
+  .action-window:not([data-helm])
+  .action-list:not(.enterprise-choice-grid):not(.illustrated-choices) {
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+}
+.app-shell.phone-layout .action-list.illustrated-choices {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.app-shell.phone-layout
+  .action-list.illustrated-choices
+  > .action-section-title {
+  flex: 0 0 100%;
+}
+.app-shell.phone-layout
+  .action-window:not([data-helm])
+  .action-row:not(.has-art)
+  > .action-button {
+  justify-content: center;
+  min-height: 60px;
+  background: #fbf3e0;
+  border: 1px solid #b89a62;
+  border-radius: 6px;
+  font-size: 17px;
+  text-align: center;
+}
+.app-shell.phone-layout
+  .action-window:not([data-helm])
+  .action-row:not(.has-art)
+  > .action-button.picked {
+  color: #fff3d2;
+  background: #55613f;
+  border-color: #39452a;
+}
+.app-shell.phone-layout .illustrated-choices .action-row.has-art {
+  flex: 0 0 auto;
+  width: auto;
+}
+.app-shell.phone-layout .action-window .action-row.has-art .action-button {
+  box-sizing: border-box;
+  height: 100%;
+  min-width: 124px;
+  padding: 7px 8px 6px;
+  background: #fbf3e0;
+  border: 1px solid #b89a62;
+  border-radius: 6px;
+}
+.app-shell.phone-layout
+  .action-window
+  .action-row.has-art
+  .action-button.picked {
+  color: #fff3d2;
+  background: #55613f;
+  border-color: #39452a;
+}
+/* Up to four cards are large, with "none of them" as a narrow last card. */
+.app-shell.phone-layout
+  .action-window
+  .illustrated-choices:is(
+    [data-cards="1"],
+    [data-cards="2"],
+    [data-cards="3"],
+    [data-cards="4"]
+  )
+  .action-row.has-art
+  .action-button
+  > img {
+  height: calc(var(--app-height, 100vh) - 218px);
+  max-width: 300px;
+}
+.app-shell.phone-layout .illustrated-choices .action-row:not(.has-art) {
+  order: 1;
+  flex: 0 1 130px;
+}
+/* Five or six cards share one line, each as wide as the line allows. */
+.app-shell.phone-layout
+  .illustrated-choices:is([data-cards="5"], [data-cards="6"]) {
+  flex-wrap: nowrap;
+}
+.app-shell.phone-layout
+  .illustrated-choices:is([data-cards="5"], [data-cards="6"])
+  .action-row {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: calc((var(--app-height, 100vh) - 218px) * 0.72 + 18px);
+}
+.app-shell.phone-layout
+  .action-window
+  .illustrated-choices:is([data-cards="5"], [data-cards="6"])
+  .action-row
+  .action-button {
+  width: 100%;
+  min-width: 0;
+}
+.app-shell.phone-layout
+  .action-window
+  .illustrated-choices:is([data-cards="5"], [data-cards="6"])
+  .action-row.has-art
+  .action-button
+  > img {
+  width: 100%;
+  height: auto;
+  max-width: none;
+  max-height: none;
+}
+/* Among more cards it comes first, as big as a card, so it needs no scrolling. */
+.app-shell.phone-layout
+  .illustrated-choices:not([data-cards="1"]):not([data-cards="2"]):not(
+    [data-cards="3"]
+  ):not([data-cards="4"]):not([data-cards="5"]):not([data-cards="6"])
+  .action-row:not(.has-art) {
+  order: -1;
+  flex: 0 0 124px;
+}
+
+/* ---- Sharing out resources: both keys inside their frame ---- */
+.app-shell.phone-layout .exchange-grid .batch-stepper {
+  grid-template-columns: 52px minmax(32px, 1fr) 52px;
+  width: 100%;
+  max-width: 176px;
+  box-sizing: border-box;
+}
+.app-shell.phone-layout .modal .exchange-grid .batch-stepper button {
+  min-width: 0;
+  font-size: 0;
+}
+.app-shell.phone-layout .blueprint-card > .subtle-button {
+  display: none;
+}
+
+/* Landscape table: measure the same side clearance for the map and camera.
+   The map stays proportional and can still zoom underneath the controls. */
+.app-shell.phone-layout {
+  --phone-side: clamp(
+    124px,
+    calc((100vw - 115vh + 22px - var(--phone-left) - var(--phone-right)) / 2),
+    216px
+  );
+}
+.phone-rail-guide {
+  position: absolute;
+  visibility: hidden;
+  width: calc(
+    var(--phone-side) + 8px + max(var(--phone-left), var(--phone-right))
+  );
+  pointer-events: none;
+}
+.app-shell.phone-layout .board-viewport.can-pan .board-stage {
+  padding: 16px calc(var(--phone-side) + var(--phone-right)) 48px
+    calc(var(--phone-side) + var(--phone-left));
+}
+.phone-opponents {
+  position: absolute;
+  z-index: 5;
+  right: var(--phone-right);
+  top: 60px;
+  width: var(--phone-side);
+  display: grid;
+  gap: 3px;
+}
+.phone-opponents button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: linear-gradient(100deg, #382f24ed, #201c18dc);
+  border: 1px solid #93754d77;
+  border-left: 3px solid var(--seat-color);
+  border-radius: 2px;
+  color: #f9eacb;
+  height: clamp(40px, 11.5vh, 52px);
+  padding: 3px 8px 3px 4px;
+  font-size: 13px;
+}
+.phone-opponents button[data-active] {
+  border-color: var(--seat-color);
+  background: #51432c;
+}
+.phone-opponents .entrepreneur-image {
+  width: 29px;
+  height: 100%;
+  object-fit: cover;
+  flex: none;
+}
+.phone-opponents span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.phone-opponents b {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 17px;
+  color: #ffdc94;
+}
+.phone-opponents small {
+  font-size: 11px;
+}
+.app-shell.phone-layout .entrepreneur-station .map-prompt {
+  padding: 7px;
+  gap: 4px;
+}
+.app-shell.phone-layout .entrepreneur-station .map-prompt strong {
+  font-size: 13px;
+}
+/* One row as wide as the panels below it: 放大, then 态势 and 影响力 sharing
+   one frame. */
+.app-shell.phone-layout .phone-zoom {
+  top: 8px;
+  right: calc(var(--phone-right) + var(--phone-side) * 2 / 3 + 2px);
+  width: calc(var(--phone-side) / 3 - 4px);
+  padding: 0;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.region-influence-pair {
+  position: absolute;
+  z-index: 6;
+  top: 8px;
+  right: var(--phone-right);
+  box-sizing: border-box;
+  display: flex;
+  width: calc(var(--phone-side) * 2 / 3 - 2px);
+  height: 48px;
+  overflow: hidden;
+  border: 1px solid #a99064;
+  border-radius: 4px;
+  background: #2b241eeb;
+}
+.app-shell.phone-layout .region-influence-pair > button {
+  position: static;
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: #f2dfb6;
+  font: 600 13px/1.3 sans-serif;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.app-shell.phone-layout .region-influence-pair > button + button {
+  border-left: 1px solid #a99064;
+}
+.app-shell.phone-layout
+  .region-influence-pair
+  > button:is([aria-pressed="true"], [aria-expanded="true"]) {
+  background: #7a5520;
+  color: #fff3d1;
+}
+.app-shell.phone-layout .fan-hand.is-folded .hand-cards {
+  left: calc(var(--phone-left) + var(--phone-side) / 2);
+  --fan-max-span: calc(var(--phone-side) - 78px);
+}
+.app-shell.phone-layout .fan-hand.is-folded .fan-toggle {
+  width: var(--phone-side);
+}
+.app-shell.phone-layout .fan-hand.is-folded .selected-role-summary {
+  max-width: var(--phone-side);
+  bottom: 70px;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.app-shell.phone-layout .fan-hand .role-ability-link {
+  padding: 0 6px;
+  font-size: 12px;
+}
+@media (max-width: 850px), (max-height: 370px) {
+  .app-shell.phone-layout .phone-resource-hud .stock-cell {
+    gap: 2px;
+    padding: 0;
+  }
+  .app-shell.phone-layout .phone-resource-hud .stock-token {
+    width: 20px;
+    height: 20px;
+  }
+  .app-shell.phone-layout .phone-resource-hud .flip-number,
+  .app-shell.phone-layout .phone-resource-hud .flip-number strong {
+    font-size: 15px;
+  }
+  .app-shell.phone-layout .phone-phase-bar > span > span {
+    display: none;
+  }
+  .app-shell.phone-layout .phone-phase-bar {
+    gap: 3px;
+    padding-left: 3px;
+  }
+  .app-shell.phone-layout .phone-resource-hud > button {
+    padding: 0 4px;
+    font-size: 12px;
+  }
+  .app-shell.phone-layout .phone-phase-bar > button {
+    min-width: 48px;
+    padding-inline: 5px;
+  }
+  .app-shell.phone-layout .entrepreneur-station .map-prompt span {
+    display: none;
+  }
+  .app-shell.phone-layout .fan-hand.is-folded .fan-toggle > span:last-child {
+    display: none;
+  }
+  .app-shell.phone-layout .phone-zoom i {
+    display: none;
+  }
+  .phone-opponents button {
+    gap: 4px;
+    padding-right: 5px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 740px), (max-height: 345px) {
+  .phone-opponents {
+    display: none;
+  }
+  .app-shell.phone-layout .phone-zoom,
+  .app-shell.phone-layout .region-influence-pair > button {
+    font-size: 12px;
+  }
+  .app-shell.phone-layout .fan-hand .role-ability-links .role-ability-link {
+    font-size: 0;
+    overflow: hidden;
+  }
+  .app-shell.phone-layout
+    .fan-hand
+    .role-ability-links
+    .role-ability-link:after {
+    content: "技能";
+    font-size: 14px;
+  }
+  .app-shell.phone-layout
+    .fan-hand
+    .role-ability-links
+    .role-ability-link[data-extra]:after {
+    content: "额外";
+    font-size: 14px;
+  }
+  .app-shell.phone-layout .map-dock {
+    gap: 3px;
+  }
+  .app-shell.phone-layout .fan-hand.is-folded .selected-role-summary {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .app-shell.phone-layout .fan-hand .role-ability-link {
+    width: 52px;
+    white-space: normal;
+    line-height: 1.2;
+  }
+  .app-shell.phone-layout .entrepreneur-station .map-prompt > button {
+    font-size: 14px;
+    padding: 2px;
+  }
+  .app-shell.phone-layout
+    .entrepreneur-station
+    .map-prompt.is-on-map
+    > button:not(.skip-shift) {
+    font-size: 12px;
+    padding: 0;
+    white-space: normal;
+  }
+  .app-shell.phone-layout .entrepreneur-station .map-prompt.is-on-map {
+    padding-inline: 3px;
+  }
+  .app-shell.phone-layout .entrepreneur-station .map-prompt.is-on-map strong {
+    text-align: center;
+    font-size: 12px;
+    text-wrap: balance;
+  }
+  .app-shell.phone-layout
+    .entrepreneur-station
+    .map-prompt.is-on-map
+    > button.step-back:not(.skip-shift) {
+    flex: 0 0 46px;
+  }
+  .app-shell.phone-layout .phone-phase-bar > span img {
+    display: none;
+  }
+  .app-shell.phone-layout .phone-resource-hud .stock-token {
+    width: 17px;
+    height: 17px;
+  }
+}
+/* Reflow the main menu only. Decision dialogs keep their existing layout. */
+.app-shell.phone-layout .action-window[data-helm] .helm-controls .action-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  align-items: stretch;
+}
+.app-shell.phone-layout .helm-controls .action-section {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: stretch;
+}
+.app-shell.phone-layout .helm-controls .action-section-title {
+  flex: 0 0 100%;
+  margin: 0;
+  line-height: 16px;
+  font-size: 13px;
+}
+.app-shell.phone-layout .helm-controls .action-section .action-row {
+  flex: 1 1 22%;
+  min-width: 0;
+  display: flex;
+}
+.app-shell.phone-layout
+  .helm-controls
+  .action-section[data-action-kind="main"]
+  .action-row {
+  flex-basis: 18%;
+}
+.app-shell.phone-layout
+  .helm-controls
+  .action-section[data-action-kind="expert"]
+  .action-row {
+  flex-basis: 30%;
+}
+.app-shell.phone-layout
+  .action-window
+  .helm-controls
+  .action-list
+  .action-button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 7px;
+  font-size: 14px;
+  line-height: 1.25;
+  min-height: 48px;
+  height: auto;
+  white-space: normal;
+}
+.app-shell.phone-layout
+  .helm-controls
+  .action-button
+  > span[aria-hidden="true"]:last-child {
+  display: none;
+}
+.app-shell.phone-layout .helm-controls .action-button::before {
+  display: none;
+}
+.app-shell.phone-layout .helm-controls .action-button .action-emblem {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+.phone-action-label {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+}
+.phone-action-label b {
+  font-size: 16px;
+}
+.phone-action-label small {
+  font-size: 12px;
+  color: #e5cdab;
+}
+.app-shell.phone-layout
+  .action-window
+  .helm-controls
+  .action-list
+  .action-button.picked {
+  border-color: #ffd57b;
+  box-shadow:
+    inset 0 0 0 1px #fbc975,
+    inset 0 0 20px #efa83333;
+  background: linear-gradient(#695030, #44351e);
+}
+.app-shell.phone-layout .action-window[data-helm] .commit-tray {
+  height: 60px;
+  min-height: 60px;
+  padding-block: 5px;
+}
+@media (max-width: 760px), (max-height: 380px) {
+  .app-shell.phone-layout
+    .action-window
+    .helm-controls
+    .action-list
+    .action-button {
+    gap: 3px;
+    padding: 4px;
+    font-size: 13px;
+  }
+  .app-shell.phone-layout .helm-controls .action-button .action-emblem {
+    width: 18px;
+    height: 18px;
+  }
+  .phone-action-label b {
+    font-size: 14px;
+  }
+  .app-shell.phone-layout
+    .action-window[data-helm]
+    .helm-controls
+    .action-list {
+    gap: 5px;
+  }
+  .app-shell.phone-layout .helm-controls .action-section {
+    row-gap: 2px;
+  }
+  .app-shell.phone-layout .action-window[data-helm] .commit-tray {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+  .app-shell.phone-layout
+    .action-window[data-helm]
+    .commit-tray
+    > .action-explanation {
+    max-height: 48px;
+    padding-left: 6px;
+  }
+  .app-shell.phone-layout
+    .action-window[data-helm]
+    .commit-tray
+    > .action-explanation
+    p {
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .app-shell.phone-layout .action-window[data-helm] .commit-tray button {
+    width: auto;
+    min-width: 80px;
+    padding-inline: 8px;
+    font-size: 14px;
+  }
+}
+
+/* 横排手牌、已盖角色技能和选点模式 */
+.app-shell.phone-layout .fan-hand .hand-cards[hidden] {
+  display: none !important;
+}
+.app-shell.phone-layout .fan-hand.is-expanded:not(.is-focused) .hand-cards {
+  position: fixed;
+  flex-direction: row;
+  inset: 106px max(var(--safe-right), 6px) 6px max(var(--safe-left), 6px);
+  width: auto;
+  height: auto;
+  display: flex;
+  gap: 8px;
+  padding: 4px;
+  overflow: auto hidden;
+  pointer-events: auto;
+  touch-action: pan-x;
+  transform: none;
+}
+.app-shell.phone-layout .fan-hand.is-expanded:not(.is-focused) .hand-slot {
+  position: relative;
+  inset: auto;
+  --card-width: min(
+    calc(71vh - 118px),
+    max(
+      104px,
+      calc(
+        (100vw - var(--safe-left) - var(--safe-right) - 20px) /
+          max(1, var(--hand-count)) - 8px
+      )
+    )
+  );
+  flex: 0 0 var(--card-width);
+  width: var(--card-width);
+  height: min(100%, calc(var(--card-width) * 1.4 + 46px));
+  transform: none;
+  touch-action: pan-x;
+}
+.app-shell.phone-layout .fan-hand.is-expanded .hand-slot:first-child {
+  margin-left: auto;
+}
+.app-shell.phone-layout .fan-hand.is-expanded .hand-slot:last-child {
+  margin-right: auto;
+}
+.app-shell.phone-layout
+  .fan-hand.is-expanded:not(.is-focused)
+  :is(.hand-lift, .hand-card) {
+  transform: none;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-x;
+}
+.app-shell.phone-layout .fan-hand.is-expanded:not(.is-focused) .hand-card img {
+  height: calc(100% - 44px);
+  object-position: center;
+  width: 100%;
+  object-fit: contain;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.app-shell.phone-layout
+  .fan-hand.is-expanded:not(.is-focused)
+  .hand-card
+  > span {
+  position: absolute;
+  inset: auto 0 0;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  background: #32291f;
+  color: #ffe8b4;
+}
+.app-shell.phone-layout .fan-hand.is-expanded .is-picked .hand-card > span {
+  background: #427063;
+}
+.phone-hand-tools,
+.phone-skill-panel {
+  position: fixed;
+  inset: 52px max(var(--safe-right), 6px) auto max(var(--safe-left), 6px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #f8e9cc;
+  pointer-events: auto;
+  z-index: 4;
+  overflow: auto;
+  font-size: 14px;
+}
+.phone-hand-tools span {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.phone-hand-tools button,
+.phone-skill-panel button,
+.app-shell.phone-layout .phone-map-switch {
+  flex: none;
+  min-height: 44px;
+  border: 1px solid #ab8d5c;
+  border-radius: 4px;
+  background: #30291f;
+  color: #ffe4ae;
+  padding: 5px 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.phone-hand-tools button:first-child:not(:last-child),
+.phone-skill-panel button[aria-pressed="true"] {
+  border-color: #ffcf78;
+  background: #614529;
+  box-shadow: inset 4px 0 #ffd589;
+}
+.phone-skill-panel {
+  bottom: 8px;
+  display: grid;
+  grid-template-columns: 28% 1fr;
+  grid-template-rows: 1fr;
+  align-items: stretch;
+  gap: 14px;
+  max-width: 820px;
+  margin: auto;
+  background: linear-gradient(105deg, #342d23, #211d18);
+  padding: 10px;
+  border: 1px solid #aa8953;
+  border-radius: 6px;
+}
+.phone-skill-panel img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+.phone-skill-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  min-width: 0;
+}
+.phone-skill-body :is(header, footer) {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  flex: none;
+}
+.phone-skill-body footer {
+  justify-content: flex-end;
+}
+.phone-skill-body .primary-button {
+  background: #ffcf7b;
+  color: #321e0a;
+  min-width: 150px;
+}
+.phone-skill-body button:disabled {
+  opacity: 0.55;
+}
+.phone-skill-options {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  overflow: auto;
+  align-content: center;
+  align-content: safe center;
+}
+.phone-skill-options button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+.phone-skill-options button:is([data-mode="strategy"], [data-mode="tactic"]) {
+  grid-column: 1/-1;
+}
+.phone-skill-options b {
+  white-space: nowrap;
+  color: #ffcd77;
+}
+.phone-skill-options span {
+  color: #fff5df;
+  font-weight: 400;
+}
+.phone-skill-options small {
+  margin-left: auto;
+}
+.app-shell.phone-layout .phone-map-switch {
+  position: absolute;
+  left: var(--phone-left);
+  bottom: 78px;
+  z-index: 12;
+  min-width: 92px;
+}
+.app-shell.phone-layout [data-map-focus] .phone-map-switch {
+  top: 8px;
+  bottom: auto;
+}
+.app-shell.phone-layout
+  [data-map-focus]
+  :is(.map-dock, .fan-hand, .region-influence-pair) {
+  display: none;
+}
+.app-shell.phone-layout [data-map-focus] .board-hit.legal {
+  stroke: #ffe099;
+  stroke-width: 4px;
+  fill: #ffce651a;
+}
+.app-shell.phone-layout [data-map-focus] .board-hit.selected {
+  stroke: #fff5bd;
+  stroke-width: 7px;
+  fill: #ffd06a55;
+}
+.app-shell.phone-layout [data-map-focus] .deployment-slot.picked {
+  filter: drop-shadow(0 0 5px #ffdb88);
+}
+
+.app-shell.phone-layout .phone-map-switch ~ .fan-hand .selected-role-summary {
+  display: none;
+}
+.app-shell.phone-layout [data-map-focus] .deployment-slot circle {
+  stroke: #fff0ba;
+  stroke-width: 3px;
+  fill: #382912;
+}
+.app-shell.phone-layout [data-map-focus] .deployment-slot.picked circle {
+  fill: #c4612e;
+  stroke: #fff;
+  stroke-width: 5px;
+}
+
+.app-shell.phone-layout .placement-panel {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 7px;
+  max-height: calc(var(--app-height, 100vh) - 116px);
+}
+.app-shell.phone-layout .placement-panel p {
+  font-size: 12px;
+  line-height: 16px;
+  white-space: normal;
+}
+.app-shell.phone-layout .placement-panel .placement-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+}
+.app-shell.phone-layout .placement-panel .placement-controls button {
+  min-width: 0;
+  font-size: 13px;
+  padding: 3px;
+  min-height: 44px;
+}
+.app-shell.phone-layout .placement-panel .primary-button {
+  background: #f4c578;
+  color: #312213;
+}
+.app-shell.phone-layout .fan-hand.is-expanded .hand-card {
+  background: #30291f;
+}
+
+.phone-skill-body header > span {
+  align-self: center;
+  color: #dfc598;
+  white-space: nowrap;
+}
+.app-shell.phone-layout .placement-panel h3 {
+  font-size: 13px;
+  gap: 3px;
+  white-space: nowrap;
+}
+.app-shell.phone-layout .placement-panel h3 span {
+  white-space: nowrap;
+}
+.app-shell.phone-layout .placement-panel p {
+  font-size: 11px;
+  text-wrap: balance;
+}
+.app-shell.phone-layout
+  .fan-hand.is-expanded
+  .fan-confirm.is-idle
+  .action-explanation
+  strong::after {
+  content: none;
+}
+.app-shell.phone-layout .fan-hand.is-expanded .fan-confirm.is-idle {
+  white-space: nowrap;
+}
+
+/* ---- 第 9 版：实测后的修正 ---- */
+/* 放回几张角色牌：整排放得下，选中只描边变色，不换位置。 */
+.app-shell.phone-layout .fan-hand.is-expanded.is-multiselect .hand-slot,
+.app-shell.phone-layout
+  .fan-hand.is-expanded.is-multiselect
+  .hand-slot.is-picked {
+  transform: none;
+  z-index: auto;
+}
+.app-shell.phone-layout
+  .fan-hand.is-expanded.is-multiselect:not(.is-focused)
+  .hand-slot {
+  --card-width: min(
+    calc(71vh - 118px),
+    max(
+      60px,
+      calc(
+        (100vw - var(--safe-left) - var(--safe-right) - 20px) /
+          max(1, var(--hand-count)) - 8px
+      )
+    )
+  );
+}
+.app-shell.phone-layout
+  .fan-hand.is-expanded.is-multiselect:not(.is-focused)
+  .hand-cards {
+  align-items: center;
+}
+.app-shell.phone-layout
+  .fan-hand.is-expanded.is-multiselect
+  .is-picked
+  .hand-card {
+  outline: 3px solid #7fd0a8;
+  outline-offset: -1px;
+  box-shadow: 0 0 16px #6fd3a455;
+}
+.app-shell.phone-layout .fan-hand.is-expanded.is-multiselect .hand-card > span {
+  grid-auto-flow: column;
+  justify-content: center;
+  white-space: nowrap;
+}
+.app-shell.phone-layout
+  .fan-hand.is-expanded.is-multiselect
+  .hand-card:disabled {
+  opacity: 0.62;
+}
+.app-shell.phone-layout .fan-hand.is-expanded.is-multiselect .fan-confirm {
+  position: fixed;
+  inset: 52px max(var(--safe-right), 6px) auto max(var(--safe-left), 6px);
+  justify-content: space-between;
+  transform: none;
+  min-height: 50px;
+  padding: 3px 12px;
+}
+.app-shell.phone-layout
+  .fan-hand.is-expanded.is-multiselect
+  .fan-confirm.is-idle
+  .fan-confirm-buttons {
+  display: flex;
+}
+/* 展开手牌时的提示有自己的底色，不和后面的按钮叠字。 */
+.phone-hand-tools span {
+  padding: 5px 10px;
+  border-radius: 4px;
+  background: #1b1713;
+  color: #e9ce98;
+}
+/* 点名字后的大图：其余手牌改成右侧名字，不再从屏幕底下露出半截。 */
+.app-shell.phone-layout .fan-hand.is-expanded.is-focused .hand-cards {
+  display: none;
+}
+.phone-card-focus {
+  inset: 54px max(var(--safe-right), 8px) 10px max(var(--safe-left), 8px);
+  grid-template-columns: auto minmax(0, 420px) 164px;
+}
+.phone-card-buttons {
+  min-height: 0;
+  gap: 8px;
+}
+.phone-card-buttons > .secondary-button {
+  flex: none;
+  min-height: 46px;
+  justify-content: center;
+  border: 1px solid #ab8d5c;
+  color: #ffe4ae;
+  background: #30291f;
+}
+.phone-card-buttons > .primary-button {
+  flex: none;
+  min-height: 56px;
+}
+/* 已盖角色技能：选项加大，读起来不费眼。 */
+.phone-skill-options button:is([data-mode="strategy"], [data-mode="tactic"]) {
+  min-height: clamp(50px, 16vh, 76px);
+  font-size: 15px;
+  line-height: 1.4;
+}
+/* 企业家抉择：整块都能选，图只负责看大图。 */
+.app-shell.phone-layout .dilemma-choices > article {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 290px;
+  max-width: 480px;
+}
+.app-shell.phone-layout .dilemma-choices .oripathy-choice-art > span {
+  display: none;
+}
+.app-shell.phone-layout .dilemma-choices > article > p {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  padding: 10px 14px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: center;
+}
+.app-shell.phone-layout .dilemma-choices > article > p > b {
+  padding: 11px 6px;
+  border: 1px solid #ab8d5c;
+  border-radius: 4px;
+  color: #ffe4ae;
+  background: #3b3022;
+  font-size: 15px;
+}
+.app-shell.phone-layout .dilemma-choices > article.is-picked > p > b {
+  border-color: #9fe0c0;
+  color: #fff;
+  background: #427063;
+}
+/* 对手栏：名字下面是公开的手牌和标记数。 */
+.phone-opponents span {
+  display: grid;
+  gap: 1px;
+  line-height: 1.2;
+  text-align: left;
+}
+.phone-opponents span small {
+  color: #cdb88f;
+  font-size: 11px;
+  font-weight: 400;
+}
+.app-shell.phone-layout .dilemma-choices .oripathy-choice-art img {
+  height: calc(var(--app-height, 100vh) - 172px);
+}
+.app-shell.phone-layout
+  .own-wallet
+  ~ .identity-pick
+  .dilemma-choices
+  .oripathy-choice-art
+  img {
+  height: calc(var(--app-height, 100vh) - 228px);
+}
+.app-shell.phone-layout .dilemma-choices > article.is-picked {
+  transform: none;
+}
+/* 移动、探索面板：窄一点，少挡可选点；「取消预览」不折行。 */
+.app-shell.phone-layout .route-panel {
+  width: 248px;
+}
+.app-shell.phone-layout .route-panel .route-controls {
+  gap: 6px;
+}
+.app-shell.phone-layout .route-panel .route-controls .secondary-button {
+  flex: 0 0 66px;
+  padding: 4px;
+  border: 1px solid #ab8d5c;
+  color: #ffe4ae;
+  background: #30291f;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.app-shell.phone-layout .route-panel .route-controls .primary-button {
+  padding-inline: 6px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+/* 建设：城市格矮一点，选完格子就能看到付款方式。 */
+.app-shell.phone-layout .build-picker .build-city-grid > button {
+  height: clamp(34px, calc((var(--app-height, 100vh) - 262px) / 4), 46px);
+}
+.app-shell.phone-layout .build-picker .build-city-grid > button img {
+  max-height: 30px;
+}
+.app-shell.phone-layout .build-picker .payment-options {
+  display: flex;
+  flex-direction: row;
+  gap: 6px;
+}
+.app-shell.phone-layout .build-picker .payment-options > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.app-shell.phone-layout
+  .action-window
+  .build-picker
+  .payment-options
+  > .action-button {
+  justify-content: center;
+  border: 1px solid #b79a63;
+  border-radius: 4px;
+  background: #f8efdb;
+  text-align: center;
+}
+.app-shell.phone-layout
+  .action-window
+  .build-picker
+  .payment-options
+  > .action-button.picked {
+  border-color: #427063;
+  color: #fff;
+  background: #427063;
+}
+/* 窄屏也保持左边选设施、右边选格子和付款。 */
+.app-shell.phone-layout .interaction-window .build-picker {
+  display: grid;
+}
+.app-shell.phone-layout .interaction-window .build-main {
+  display: grid;
+  column-gap: 12px;
+}
+.app-shell.phone-layout .interaction-window .build-steps {
+  position: sticky;
+  max-height: calc(var(--app-height, 100vh) - 152px);
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+.app-shell.phone-layout .build-steps h3 {
+  white-space: nowrap;
+}
+.app-shell.phone-layout
+  .action-window
+  .build-picker
+  .payment-options
+  > .action-button.picked
+  :is(span, small) {
+  color: #fff;
+}
+@media (max-width: 760px) {
+  .app-shell.phone-layout .build-steps h3 {
+    gap: 5px;
+    font-size: 13px;
+  }
+  .app-shell.phone-layout .payment-wallet .player-stock-strip {
+    gap: 5px;
+  }
+}
+.app-shell.phone-layout .build-steps-hint {
+  display: block;
+}
+@media (max-width: 680px) {
+  .app-shell.phone-layout .build-steps h3 > b {
+    flex: none;
+  }
+  .app-shell.phone-layout .build-steps .payment-wallet {
+    margin-left: 2px;
+  }
+  .app-shell.phone-layout .payment-wallet .player-stock-strip {
+    gap: 3px;
+  }
+  .app-shell.phone-layout .payment-wallet .player-stock {
+    gap: 1px;
+  }
+  .app-shell.phone-layout .payment-wallet .player-stock .stock-token {
+    width: 14px;
+    height: 15px;
+  }
+}
+
+/* ---- 第 13 版：全面屏 ---- */
+/* 安卓外壳把刘海宽度写进 --cut-*；系统自己也会给 env()，取大的那个。 */
+html {
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--cut-left, 0px));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--cut-right, 0px));
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--cut-top, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--cut-bottom, 0px));
+  /* 窗口离屏幕边的距离，和两边之间还剩多宽。 */
+  --clear-left: max(8px, var(--safe-left));
+  --clear-right: max(8px, var(--safe-right));
+  --clear-width: calc(100vw - var(--clear-left) - var(--clear-right));
+}
+/* 窗口整个放在刘海以外。 */
+.app-shell.phone-layout .modal,
+html.phone-device .modal,
+html.phone-device .app-shell.phone-layout .modal,
+html.phone-device .app-shell.phone-layout .modal.interaction-window[data-short],
+html.phone-device .modal.detail-window {
+  left: var(--clear-left);
+  right: var(--clear-right);
+  max-width: min(1040px, var(--clear-width));
+}
+html.phone-device .modal.detail-window {
+  min-width: min(380px, var(--clear-width));
+}
+/* V29 U2: 短文案/抉择详情窗收紧整体宽度，卡图居中，文字紧凑多行 */
+html.phone-device .modal.detail-window.is-compact-detail {
+  width: fit-content;
+  min-width: 0;
+  max-width: min(500px, var(--clear-width));
+}
+html.phone-device .modal.detail-window.is-compact-detail .card-detail {
+  gap: 12px;
+  padding: 0 12px;
+  justify-content: center;
+  align-items: center;
+}
+html.phone-device .modal.detail-window.is-compact-detail .card-artwork {
+  max-width: 62%;
+}
+html.phone-device
+  .modal.detail-window.is-compact-detail
+  .card-detail
+  > div:last-child:not(.card-artwork) {
+  height: auto;
+  max-height: 100%;
+  flex: 0 1 clamp(130px, 18vw, 164px);
+  max-width: 164px;
+  min-width: 130px;
+  align-self: center;
+}
+html.phone-device .modal.detail-window.is-compact-detail .card-detail p {
+  font-size: 13.5px;
+  line-height: 1.55;
+  margin-bottom: 6px;
+}
+html.phone-device .phone-layout .game-sidebar[popover]:popover-open {
+  right: var(--clear-right);
+  max-width: var(--clear-width);
+}
+html.phone-device .phone-layout .phone-score-reference:popover-open {
+  right: var(--clear-right);
+  display: block;
+  height: auto;
+  max-height: calc(var(--app-height, 100vh) - 92px);
+  overflow: hidden auto;
+  max-width: var(--clear-width);
+}
+/* 内容有多高，窗口就多高，下面不再空一块。 */
+html.phone-device
+  .phone-score-reference
+  :is(.phone-pages, .phone-page-viewport) {
+  display: block;
+  overflow: visible;
+}
+html.phone-device .phone-score-reference .board-edge-hints {
+  height: auto;
+}
+/* 日志贴着屏幕左边：刘海那一条是深色，字让开。 */
+html.phone-device .floating-window.journal-window {
+  box-sizing: border-box;
+  width: calc(430px + var(--safe-left)) !important;
+  border-left: var(--safe-left) solid #26211b;
+}
+
+/* ---- 第 13 版：手指点得到的范围 ---- */
+/* 样子不变，四周多几个像素也算点中：看起来 40 高，按起来有 48。 */
+.app-shell.phone-layout
+  :is(
+    .phone-resource-hud > button,
+    .phone-phase-bar > button,
+    .map-dock button,
+    .selected-role,
+    .role-ability-link
+  ),
+html.phone-device
+  :is(
+    .modal-heading :is(.modal-back, .icon-button),
+    .floating-heading .icon-button,
+    .phone-dashboard-heading button,
+    .phone-score-reference > header button,
+    .region-influence header button
+  ) {
+  position: relative;
+}
+.app-shell.phone-layout
+  :is(
+    .phone-resource-hud > button,
+    .phone-phase-bar > button,
+    .map-dock button,
+    .selected-role,
+    .role-ability-link
+  )::before,
+html.phone-device
+  :is(
+    .modal-heading :is(.modal-back, .icon-button),
+    .floating-heading .icon-button,
+    .phone-score-reference > header button,
+    .region-influence header button,
+    .phone-dashboard-heading button
+  )::before {
+  content: "";
+  position: absolute;
+  inset: -4px -4px -8px;
+}
+/* 顶栏的按钮要压在地图上面，多出来的那几个像素才点得到。 */
+.app-shell.phone-layout :is(.phone-resource-hud, .phone-phase-bar) {
+  position: relative;
+  z-index: 8;
+}
+.app-shell.phone-layout .phone-zoom {
+  height: 48px;
+  min-height: 48px;
+}
+/* 已盖的角色和「技能」：抬到手牌按钮上面，不再被它盖住一截。 */
+.app-shell.phone-layout .fan-hand.is-folded .selected-role-summary {
+  bottom: 76px;
+  z-index: 3;
+}
+.app-shell.phone-layout
+  .fan-hand.is-folded
+  .selected-role-summary
+  :is(.selected-role, .role-ability-link) {
+  min-height: 48px;
+}
+/* 盖了两张牌：两个名字一行，「技能」另起一行，窄屏也不会切掉。 */
+@media (max-width: 740px), (max-height: 345px) {
+  .app-shell.phone-layout
+    .fan-hand.is-folded
+    .selected-role-summary[data-two]:not([data-hats]) {
+    flex-wrap: wrap;
+    width: var(--phone-side);
+    max-width: none;
+    overflow: visible;
+  }
+  .app-shell.phone-layout
+    .fan-hand.is-folded
+    .selected-role-summary[data-two]:not([data-hats])
+    > .selected-role {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    justify-content: center;
+  }
+  .app-shell.phone-layout [data-two]:not([data-hats]) > .selected-role img {
+    display: none;
+  }
+  .app-shell.phone-layout [data-two]:not([data-hats]) > .role-ability-links {
+    flex: 1 0 100%;
+    grid-auto-flow: column;
+  }
+  .app-shell.phone-layout
+    .fan-hand.is-folded
+    .selected-role-summary[data-two]:not([data-hats])
+    .role-ability-link {
+    width: auto;
+    min-height: 44px;
+  }
+}
+.phone-hand-tools button,
+.phone-skill-panel > button {
+  min-height: 48px;
+  min-width: 60px;
+}
+.app-shell.phone-layout .oripathy-roster button {
+  min-height: 48px;
+}
+.phone-audio-tabs button {
+  min-height: 44px;
+}
+/* 城市格：格子之间的缝也算，点哪里都有反应。 */
+.app-shell.phone-layout .build-picker .build-city-grid > button {
+  overflow: visible;
+}
+.app-shell.phone-layout .build-picker .build-city-grid > button::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+}
+/* 区域影响力：点区域那一格的任何地方都行。 */
+.app-shell.phone-layout .region-influence-table tbody th {
+  overflow: visible;
+}
+.app-shell.phone-layout .region-chip {
+  position: relative;
+}
+.app-shell.phone-layout .region-chip::before {
+  content: "";
+  position: absolute;
+  inset: -7px -12px;
+}
+/* 玩家列表里的角色小牌、图纸和抉择：字小，按起来大一圈。 */
+html.phone-device .player-row :is([data-seat-pop], .dilemma-chip) {
+  position: relative;
+}
+html.phone-device .player-row :is([data-seat-pop], .dilemma-chip)::before {
+  content: "";
+  position: absolute;
+  inset: -9px -8px;
+}
+html.phone-device .player-row .role-slot::before {
+  inset: -10px -6px -10px -10px;
+}
+/* 首页、集结页和等待室：底图照样铺满，字和按钮让开刘海。 */
+.app-shell.phone-layout .topbar.staging-header,
+.app-shell.phone-layout .room-toolbar:not(.in-game) {
+  padding-left: max(16px, var(--safe-left));
+  padding-right: max(16px, var(--safe-right));
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .app-shell.phone-layout .departure-rail {
+    left: max(16px, var(--safe-left));
+    right: max(16px, var(--safe-right));
+  }
+  .app-shell.phone-layout .home-hero {
+    left: max(20px, var(--safe-left));
+    right: max(20px, var(--safe-right));
+  }
+  .app-shell.phone-layout .home-lobby {
+    left: max(16px, var(--safe-left));
+    right: max(16px, var(--safe-right));
+  }
+  .app-shell.phone-layout .home-scene-index {
+    right: max(6px, var(--safe-right));
+  }
+  .app-shell.phone-layout .assembly-lobby {
+    padding-left: max(12px, var(--safe-left));
+    padding-right: max(12px, var(--safe-right));
+  }
+}
+.app-shell.phone-layout
+  :is(
+    .staging-header .subtle-button,
+    .room-toolbar:not(.in-game) .subtle-button,
+    .lobby-return,
+    .assembly-actions button,
+    .quick-start button
+  ) {
+  position: relative;
+}
+.app-shell.phone-layout
+  :is(
+    .staging-header .subtle-button,
+    .room-toolbar:not(.in-game) .subtle-button,
+    .lobby-return,
+    .assembly-actions button,
+    .quick-start button
+  )::before {
+  content: "";
+  position: absolute;
+  inset: -6px -3px;
+}
+.app-shell.phone-layout .topbar.staging-header {
+  position: relative;
+  z-index: 6;
+}
+.app-shell.phone-layout .staging-header .subtle-button::before {
+  inset: -2px -4px -12px;
+}
+/* 首页上打开的指南，标题栏两个按钮也放大。 */
+.app-shell.phone-layout .modal-heading :is(.modal-back, .icon-button) {
+  position: relative;
+}
+.app-shell.phone-layout .modal-heading :is(.modal-back, .icon-button)::before {
+  content: "";
+  position: absolute;
+  inset: -4px -4px -8px;
+}
+
+/* N2: 顶部资源变动微反馈与全界面等宽数字 */
+.app-shell.phone-layout .phone-resource-hud,
+.app-shell.phone-layout .phone-phase-bar,
+.app-shell.phone-layout .phone-opponents,
+.app-shell.phone-layout .paid-result,
+.app-shell.phone-layout .build-outlook,
+.app-shell.phone-layout .payment-wallet {
+  font-variant-numeric: tabular-nums;
+}
+.app-shell.phone-layout .phone-resource-hud .stock-cell {
+  position: relative;
+}
+.app-shell.phone-layout .phone-resource-hud .stock-cell.is-gain-flash {
+  background: #2f5e3e88;
+  border-radius: 3px;
+}
+.app-shell.phone-layout .phone-resource-hud .stock-cell.is-loss-flash {
+  background: #6b2f2488;
+  border-radius: 3px;
+}
+.wallet-delta {
+  position: absolute;
+  top: calc(100% + 1px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: #1b1713f0;
+  font: 700 12px/16px sans-serif;
+  font-style: normal;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.wallet-delta.is-gain {
+  color: #9fe8b5;
+}
+.wallet-delta.is-loss {
+  color: #ffab96;
+}
+html.still
+  .app-shell.phone-layout
+  .phone-resource-hud
+  .stock-cell.is-gain-flash,
+html.still
+  .app-shell.phone-layout
+  .phone-resource-hud
+  .stock-cell.is-loss-flash {
+  background: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell.phone-layout .phone-resource-hud .stock-cell.is-gain-flash,
+  .app-shell.phone-layout .phone-resource-hud .stock-cell.is-loss-flash {
+    background: transparent;
+  }
+}
+
+/* M2: 存档列表头像与扩展标签 */
+.resume-last .resume-head {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.save-avatar {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  object-fit: cover;
+  border: 1px solid #8a7350;
+}
+.my-games .save-tags {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 3px;
+  align-items: center;
+}
+.my-games .save-tags em {
+  padding: 0 5px;
+  border-radius: 8px;
+  background: #3d3326;
+  border: 1px solid #8a7350;
+  color: #f3dfb0;
+  font-size: 10.5px;
+  line-height: 16px;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+/* K9 三行固定位置，头像到达后不挤动时间和入口。 */
+:root .is-album .my-games ul { grid-template-columns:minmax(0,1fr); }
+:root .is-album .my-games li button.subtle-button,
+.my-games li .subtle-button {
+  display: grid;
+  grid-template-columns: 32px 108px 1fr auto;
+  grid-template-areas: "icon id phase go" "icon tags time go" "icon names names go";
+  gap: 3px 10px;
+  align-items: center;
+  padding: 6px 12px;
+  font-variant-numeric: tabular-nums;
+}
+.my-games .save-icon {
+  grid-area: icon;
+  display: grid;
+  place-items: center;
+  background: #372e23;
+  color: #e6bf81;
+  width: 32px;
+  height: 36px;
+  border-radius: 4px;
+}
+.my-games .save-avatar {
+  width: 32px;
+  height: 36px;
+}
+.my-games li b {
+  grid-area: id;
+}
+.my-games .save-phase {
+  grid-area: phase;
+  font-size: 14px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+.my-games li time {
+  grid-area: time;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.my-games time strong {
+  padding: 1px 4px;
+  margin-right: 5px;
+  background: #23594e;
+  color: #fff;
+  border-radius: 3px;
+}
+.my-games li .save-tags {
+  grid-area: tags;
+}
+.is-album .my-games li button.subtle-button > span.save-icon { grid-area:icon; }
+.is-album .my-games li button.subtle-button > span.save-phase { grid-area:phase; }
+.is-album .my-games li button.subtle-button > span.save-tags { grid-area:tags; }
+:root .is-album .my-games li small,
+.my-games li small {
+  grid-area: names;
+  min-width: 0;
+  font-size: 12px;
+}
+.my-games li i {
+  grid-area: go;
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  :root .is-album .my-games li button.subtle-button,
+  .my-games li .subtle-button {
+    gap: 3px 5px;
+    padding: 6px;
+    grid-template-columns: 32px 84px minmax(0, 1fr) auto;
+    grid-template-areas: "icon id phase go" "icon tags time time" "icon names names names";
+  }
+  .my-games .save-phase {
+    font-size: 13px;
+  }
+  .my-games .save-tags em {
+    padding: 0 3px;
+  }
+}
+
+/* Fit the enhanced controls beside the 105 menu, even at 640x360. */
+.dusk-entry .home-hero .v71-recent {
+  position: absolute; inset: auto auto 14% 4%; width: min(43vw, 320px);
+  display: flex; gap: 5px; flex-wrap: wrap; align-items: center; z-index: 4;
+}
+.dusk-entry .v71-recent:empty { display: none; }
+.dusk-entry .v71-recent .resume-last { min-width: 0; max-width: 100%; }
+.dusk-entry .my-games li .subtle-button time { justify-self: start; text-align: left; }

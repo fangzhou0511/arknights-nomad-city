@@ -1,0 +1,75 @@
+/* Keep the original tap target and use the same centre for the hint. */
+.app-shell.phone-layout .deployment-slot[data-swing]:not(.picked) circle {
+  fill: #10585b;
+  stroke: #bcfff9;
+  stroke-width: 2px;
+  stroke-dasharray: none;
+}
+.app-shell.phone-layout
+  .deployment-slot[data-swing="反超"]:not(.picked)
+  circle {
+  fill: #963410;
+  stroke: #ffe498;
+}
+.app-shell.phone-layout .deployment-slot .deployment-badge {
+  font-size: 21px;
+  font-weight: 900;
+  stroke: none;
+  fill: #fff;
+}
+.app-shell.phone-layout .placement-panel.deployment-preview {
+  gap: 4px;
+  max-height: calc(var(--app-height, 100vh) - 88px);
+  /* On narrow screens the sidebar is only 124px wide. Grow toward the
+     map so both marker outcomes stay above the sticky buttons. */
+  min-width: 178px;
+  margin-left: min(0px, calc(100% - 178px));
+}
+.deployment-estimate {
+  font-size: 12px;
+  line-height: 18px;
+  color: #f8ecd6;
+}
+.deployment-result + .deployment-result {
+  margin-top: 3px;
+  padding-top: 3px;
+  border-top: 1px solid #8c775d;
+}
+.deployment-estimate
+  :is(.deployment-count, .deployment-points, .deployment-opponent) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 4px;
+}
+.deployment-estimate b {
+  white-space: nowrap;
+  color: #ffe09c;
+  font-size: 13px;
+}
+.deployment-standing {
+  color: #dfceaf;
+}
+.deployment-estimate .deployment-opponent b {
+  color: #f3cabc;
+}
+.deployment-estimate[data-branches] {
+  line-height: 15px;
+  font-size: 11px;
+}
+.deployment-estimate[data-branches] b {
+  font-size: 12px;
+}
+.deployment-standing[data-change] {
+  color: #9ce8c3;
+  font-weight: 700;
+}
+.app-shell.phone-layout
+  .placement-panel.deployment-preview
+  .placement-controls {
+  background: #2d241a;
+}
+.app-shell.phone-layout .placement-panel.deployment-preview > p {
+  margin: 0;
+  line-height: 15px;
+}

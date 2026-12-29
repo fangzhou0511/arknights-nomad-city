@@ -1,0 +1,108 @@
+diff --git a/apps/web/src/components/OripathyPanel.tsx b/apps/web/src/components/OripathyPanel.tsx
+index 4aab4f7..096654b 100644
+--- a/apps/web/src/components/OripathyPanel.tsx
++++ b/apps/web/src/components/OripathyPanel.tsx
+@@ -8,6 +8,39 @@ import {
+   ALL_ENTREPRENEURS,
+   oripathyArt,
+ } from "../../../../packages/rules/src/oripathy-data.ts";
++import { useDisplayMode } from "../display-mode.ts";
++
++// Original short descriptions which otherwise read the same on both faces.
++// Keyed by identity + round. Other cards keep their own plugin descriptions.
++type Difference = { title: string; lines: [string, string] };
++const contrasts: Record<string, readonly [Difference, Difference]> = {
++  agnes1: [
++    { title: "集中驻扎", lines: ["部署 1 枚", "获得 5 金券"] },
++    { title: "分遣部署", lines: ["部署 2 枚", "收尾移除己方 1 枚"] },
++  ],
++  agnes3: [
++    { title: "黑钢战术", lines: ["放置或移除 1 枚", "得 1 份基础资源"] },
++    { title: "部署战术", lines: ["支付 2 源石", "移除、放置各 1 枚"] },
++  ],
++  paul1: [
++    { title: "连续调度", lines: ["可先移动 1 枚", "移除己方 1 枚再移动"] },
++    { title: "替换调度", lines: ["支付 4 金券", "替换己方 1 枚再移动"] },
++  ],
++  paul3: [
++    { title: "部署", lines: ["付 2 份基础资源", "放置 1 枚影响力"] },
++    { title: "采集", lines: ["有己方帮派的资源点", "采集免路费"] },
++  ],
++  martin3: [
++    { title: "设施集群", lines: ["每处叠层设施", "得 1 分和 1 异铁"] },
++    { title: "最高叠层", lines: ["额外扩建", "最高叠层每层 2 分"] },
++  ],
++};
++export function sideBenefit(game: PlayerView, side?: string) {
++  if (game.decision?.kind !== "o:dilemma" || (side !== "A" && side !== "B"))
++    return;
++  const id = game.players.find((p) => p.id === game.me)?.oripathy?.entrepreneur;
++  if (id) return contrasts[id + game.round]?.[side === "A" ? 0 : 1];
++}
+
+ /** Large printed faces for irreversible identity and A/B decisions. */
+ export function OripathyChoices({
+@@ -23,6 +56,7 @@ export function OripathyChoices({
+   onSelect: (action: LegalAction) => void;
+   onDetail: (detail: CardDetail) => void;
+ }) {
++  const { phone } = useDisplayMode();
+   const dilemma = game.decision?.kind === "o:dilemma";
+   const remaining = game.oripathy?.entrepreneurs.length ?? game.actions.length;
+   const roster = ALL_ENTREPRENEURS.filter(
+@@ -57,7 +91,7 @@ export function OripathyChoices({
+         )?.name,
+       }));
+   return (
+-    <>
++    <div className="identity-pick">
+       {!dilemma && (
+         <div className="identity-offer-summary" role="status">
+           <strong>
+@@ -71,6 +105,7 @@ export function OripathyChoices({
+         aria-label={dilemma ? "抉择方案" : title + "名册"}
+       >
+         {choices.map(({ id, label, image, action, owner }) => {
++          const benefit = phone && sideBenefit(game, id);
+           const picked = !!action && selected?.id === action.id;
+           return (
+             <article
+@@ -107,12 +142,36 @@ export function OripathyChoices({
+               >
+                 查看完整牌面 ↗
+               </button>
+-              <p>{label}</p>
++              <p
++                onClick={
++                  phone && action && !disabled
++                    ? () => onSelect(action)
++                    : undefined
++                }
++              >
++                {benefit ? (
++                  <>
++                    <span className="phone-side-title">
++                      {id} · {benefit.title}
++                    </span>
++                    <span className="phone-side-benefit">
++                      {benefit.lines[0]}
++                      <br />
++                      {benefit.lines[1]}
++                    </span>
++                  </>
++                ) : (
++                  label
++                )}
++                {phone && dilemma && action && (
++                  <b>{picked ? "✓ 已选中" : "选这个方案"}</b>
++                )}
++              </p>
+             </article>
+           );
+         })}
+       </div>
+-    </>
++    </div>
+   );
+ }
+

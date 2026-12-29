@@ -1,0 +1,1114 @@
+/*
+ * The table on a landscape phone (20:9). One thing at a time, as card games
+ * on phones do it: the map takes the whole width, what is secondary is put
+ * away, and the button that moves the game on is large and always at the
+ * lower right, under the thumb.
+ */
+.app-shell.phone-layout {
+  --phone-left: max(8px, var(--safe-left));
+  --phone-right: max(8px, var(--safe-right));
+  --phone-side: 232px;
+}
+.app-shell.phone-layout button {
+  touch-action: manipulation;
+}
+.app-shell.phone-layout,
+.phone-layout img {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* ---- Top: one row. The rest of the bar waits behind 菜单. ---- */
+.app-shell.phone-layout.playing-table > .topbar,
+.app-shell.phone-layout.playing-table .room-toolbar.in-game {
+  display: none;
+}
+html.phone-menu .app-shell.phone-layout.playing-table > .topbar {
+  display: flex;
+  position: fixed;
+  inset: 0 0 auto;
+  height: 52px;
+  z-index: 400;
+  box-shadow: 0 10px 30px #000a;
+}
+html.phone-menu .app-shell.phone-layout.playing-table .room-toolbar.in-game {
+  display: flex;
+  z-index: 401;
+  height: 52px;
+}
+html.phone-menu .app-shell.phone-layout.playing-table > .topbar button,
+html.phone-menu .app-shell.phone-layout .room-toolbar.in-game button {
+  min-height: 48px;
+  padding-inline: 14px;
+  font-size: 15px;
+}
+.app-shell.phone-layout .game-layout {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 46px minmax(0, 1fr);
+}
+.app-shell.phone-layout .phone-resource-hud {
+  padding: 0 0 0 var(--phone-left);
+  overflow: visible;
+}
+.app-shell.phone-layout .phone-resource-hud .stock-grid {
+  grid-template-columns: repeat(6, minmax(58px, 78px));
+  justify-content: start;
+}
+.app-shell.phone-layout .phone-resource-hud .stock-cell {
+  flex-direction: row;
+  height: 46px;
+  gap: 5px;
+  overflow: visible;
+}
+.app-shell.phone-layout .phone-resource-hud .stock-token {
+  position: static;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  object-fit: contain;
+  transform: none;
+}
+.app-shell.phone-layout .phone-resource-hud .flip-number,
+.app-shell.phone-layout .phone-resource-hud .flip-number strong {
+  font-size: 19px;
+}
+.app-shell.phone-layout .phone-resource-hud > button {
+  min-width: 92px;
+  font-size: 13px;
+}
+.app-shell.phone-layout .phone-phase-bar {
+  gap: 6px;
+  padding: 0 var(--phone-right) 0 8px;
+}
+.app-shell.phone-layout .phone-phase-bar > span {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.app-shell.phone-layout .phone-phase-bar > button {
+  min-width: 58px;
+  height: 40px;
+  font-size: 13px;
+}
+.phone-menu-toggle i {
+  font-style: normal;
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* ---- The map fills the screen and moves under the fingers. ---- */
+.app-shell.phone-layout .board-viewport {
+  height: 100%;
+  overflow: hidden;
+  align-items: flex-start;
+  justify-content: flex-start;
+  overscroll-behavior: none;
+}
+.app-shell.phone-layout .board-stage {
+  flex: none;
+  width: auto;
+  height: auto;
+  margin: auto;
+  padding: 0;
+}
+.app-shell.phone-layout .board-viewport.can-pan .board-stage {
+  padding: 12px 250px 64px 130px;
+}
+.app-shell.phone-layout .board-surface {
+  will-change: transform;
+}
+
+/* ---- Left: things to look at. ---- */
+.app-shell.phone-layout .map-dock {
+  left: var(--phone-left);
+  top: 8px;
+  width: 84px;
+  gap: 8px;
+}
+.app-shell.phone-layout .map-dock button {
+  height: 44px;
+  min-height: 44px;
+}
+.app-shell.phone-layout .map-dock strong {
+  font-size: 13px;
+}
+.app-shell.phone-layout
+  .entrepreneur-station:not(:empty)
+  ~ .map-dock
+  > button.phone-main-action {
+  display: none;
+}
+.app-shell.phone-layout .region-influence-toggle {
+  position: absolute;
+  inset: 8px var(--phone-right) auto auto;
+  width: 84px;
+  height: 44px;
+  padding: 4px;
+  font-size: 13px;
+}
+.phone-zoom {
+  position: absolute;
+  z-index: 6;
+  top: 60px;
+  right: var(--phone-right);
+  width: 84px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #f2dfb6;
+  background: #2b241eeb;
+  border: 1px solid #a99064;
+  font-size: 13px;
+}
+.phone-zoom i {
+  font-style: normal;
+  font-size: 18px;
+}
+
+.phone-site-note {
+  position: absolute;
+  z-index: 9;
+  top: 10px;
+  left: 50%;
+  margin: 0;
+  padding: 9px 16px;
+  transform: translateX(-50%);
+  color: #f7e7c0;
+  background: #211a14f2;
+  border: 1px solid #b79a63;
+  border-radius: 4px;
+  font-size: 15px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.phone-site-note b {
+  margin-right: 8px;
+  color: #ffd37a;
+}
+
+/* ---- Lower right: what to do now, with its button. ---- */
+.app-shell.phone-layout .entrepreneur-station {
+  position: absolute;
+  inset: auto var(--phone-right) 8px auto;
+  width: var(--phone-side);
+  height: auto;
+  margin: 0;
+  transform: none;
+  z-index: 7;
+  pointer-events: none;
+}
+.app-shell.phone-layout .entrepreneur-station > * {
+  pointer-events: auto;
+}
+.app-shell.phone-layout .entrepreneur-station .map-prompt {
+  display: flex;
+  flex-direction: column;
+  position: static;
+  width: 100%;
+  max-width: none;
+  gap: 6px;
+  margin: 0;
+  padding: 10px;
+  transform: none;
+}
+.app-shell.phone-layout .map-prompt span {
+  display: block;
+  font-size: 12px;
+}
+.app-shell.phone-layout .entrepreneur-station .map-prompt strong {
+  font-size: 14px;
+  line-height: 1.35;
+}
+.app-shell.phone-layout .entrepreneur-station .map-prompt button {
+  width: 100%;
+  min-height: 50px;
+  margin: 0;
+  padding: 4px 10px;
+  text-align: center;
+  font-size: 17px;
+  color: #2c1d0c;
+  background: linear-gradient(#f0cf86, #c8963f);
+  border: 1px solid #f7e2ac;
+  border-radius: 4px;
+  box-shadow: 0 3px 0 #6f4b1a;
+}
+.app-shell.phone-layout .entrepreneur-station .map-prompt button.skip-shift {
+  min-height: 42px;
+  color: #f2dfb6;
+  background: #4a3b29;
+  border-color: #a99064;
+  box-shadow: none;
+  font-size: 14px;
+}
+.app-shell.phone-layout .entrepreneur-station .map-prompt button:disabled {
+  filter: grayscale(0.7);
+  opacity: 0.6;
+}
+.app-shell.phone-layout .map-prompt.is-waiting {
+  padding: 8px 10px;
+}
+.app-shell.phone-layout .placement-panel,
+.app-shell.phone-layout .route-panel {
+  position: static;
+  width: 100%;
+  max-height: calc(var(--app-height, 100vh) - 180px);
+  padding: 10px;
+}
+.app-shell.phone-layout .route-panel {
+  position: absolute;
+  inset: auto var(--phone-right) 8px auto;
+  width: 264px;
+  height: auto;
+  max-height: calc(100% - 124px);
+  z-index: 8;
+}
+.app-shell.phone-layout :is(.placement-panel, .route-panel) button {
+  min-height: 48px;
+  font-size: 15px;
+}
+.app-shell.phone-layout .placement-panel .placement-controls button {
+  font-size: 15px;
+}
+.app-shell.phone-layout .table-area:has(.placement-panel) .map-dock {
+  visibility: visible;
+}
+
+/* ---- The hand: a corner of it shows, a tap spreads it out. ---- */
+.app-shell.phone-layout .fan-hand {
+  --hand-height: min(268px, calc(var(--app-height, 100vh) - 130px));
+  --hand-width: calc(var(--hand-height) / 1.4);
+  --fan-max-span: calc(100vw - var(--hand-width) - 70px);
+  --fan-center: 50%;
+  height: 0;
+}
+.app-shell.phone-layout .fan-hand.is-folded {
+  --hand-height: 104px;
+  --hand-width: 74px;
+  --fan-max-span: 112px;
+}
+.app-shell.phone-layout .fan-hand.is-expanded {
+  z-index: 60;
+}
+.app-shell.phone-layout .fan-hand.is-folded .hand-cards {
+  display: block;
+  left: calc(var(--phone-left) + 100px);
+  bottom: -44px;
+  transition: none;
+}
+.app-shell.phone-layout .fan-hand.is-folded .hand-slot {
+  pointer-events: none;
+}
+.app-shell.phone-layout .fan-hand.is-folded .hand-card > span {
+  display: none;
+}
+.app-shell.phone-layout .fan-hand .hand-detail {
+  display: none;
+}
+.app-shell.phone-layout .fan-toggle,
+.app-shell.phone-layout .fan-hand.is-picking .fan-toggle {
+  left: var(--phone-left);
+  bottom: 4px;
+  width: 206px;
+  height: 72px;
+  padding: 0 8px 4px;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14px;
+  color: #f7e7c0;
+  background: linear-gradient(#0000 25%, #17120dd9 80%);
+  border: 0;
+  box-shadow: none;
+  text-shadow: 0 1px 3px #000;
+}
+.app-shell.phone-layout .fan-toggle > span:last-child {
+  font-size: 12px;
+}
+.app-shell.phone-layout .fan-hand.is-expanded .fan-toggle {
+  display: none;
+}
+.phone-hand-dim {
+  position: fixed;
+  inset: 46px 0 0;
+  background: #120e0acc;
+  pointer-events: auto;
+}
+.app-shell.phone-layout .fan-hand.is-expanded .hand-cards,
+.app-shell.phone-layout .fan-hand.is-expanded.is-picking .hand-cards {
+  left: 50%;
+  bottom: 22px;
+}
+.app-shell.phone-layout .fan-hand.is-expanded.is-focused .hand-cards {
+  bottom: calc(52px - var(--hand-height));
+}
+.app-shell.phone-layout .fan-hand.is-expanded .hand-slot.is-picked {
+  transform: translate(var(--fan-x), -16px);
+}
+.app-shell.phone-layout
+  .fan-hand.is-expanded.is-multiselect
+  .hand-slot.is-picked {
+  transform: translate(var(--fan-x), -26px);
+}
+.app-shell.phone-layout .fan-hand .hand-card > span {
+  font-size: 13px;
+}
+.app-shell.phone-layout .fan-interaction-zone {
+  display: none;
+}
+.phone-card-focus {
+  position: fixed;
+  inset: 54px 0 66px;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: auto minmax(0, 340px) 150px;
+  justify-content: center;
+  gap: 18px;
+  pointer-events: none;
+}
+.phone-card-focus > img {
+  height: 100%;
+  min-height: 0;
+  aspect-ratio: 5 / 7;
+  object-fit: contain;
+  border-radius: 8px;
+  filter: drop-shadow(0 8px 20px #000);
+}
+.phone-card-text {
+  overflow-y: auto;
+  pointer-events: auto;
+  touch-action: pan-y;
+  padding: 10px 14px;
+  background: #efe3c8;
+  color: #33281b;
+  border: 1px solid #b79a63;
+  border-radius: 4px;
+}
+.phone-card-text h3 {
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+.phone-card-text p {
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.phone-card-text b {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 0 6px;
+  color: #f7e9c9;
+  background: #7a3428;
+  font-size: 13px;
+}
+.phone-card-buttons {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+.phone-card-buttons button {
+  min-height: 52px;
+  font-size: 16px;
+  pointer-events: auto;
+}
+.phone-card-buttons .primary-button {
+  min-height: 64px;
+  font-size: 18px;
+}
+.app-shell.phone-layout .fan-hand.is-focused .fan-confirm {
+  display: none;
+}
+.app-shell.phone-layout .fan-hand .fan-confirm {
+  position: fixed;
+  inset: 52px var(--phone-right) auto auto;
+  width: auto;
+  min-width: 0;
+  padding: 6px 12px;
+  gap: 14px;
+}
+.app-shell.phone-layout .fan-hand .fan-confirm.is-idle .fan-confirm-buttons {
+  display: none;
+}
+.app-shell.phone-layout .fan-hand .fan-confirm.is-idle {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  animation: none;
+}
+.app-shell.phone-layout .fan-confirm .action-explanation strong {
+  font-size: 15px;
+}
+.app-shell.phone-layout .fan-confirm-buttons {
+  flex: 0 0 280px;
+  display: flex;
+  gap: 8px;
+}
+.app-shell.phone-layout .fan-confirm-buttons button {
+  flex: 1;
+  min-height: 46px;
+  font-size: 15px;
+}
+
+/* ---- A held card, as tall as the screen. ---- */
+.phone-card-peek {
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: hidden;
+}
+.phone-card-peek::backdrop {
+  background: #0d0a07d9;
+}
+
+/* ---- Windows: more page, less frame. Swipe to read on. ---- */
+.app-shell.phone-layout .modal,
+.phone-layout .modal {
+  width: calc(100vw - 16px);
+  max-width: 1040px;
+}
+.app-shell.phone-layout .modal-heading {
+  flex: 0 0 40px;
+  min-height: 40px;
+}
+.app-shell.phone-layout .modal-heading :is(.modal-back, .icon-button) {
+  min-width: 64px;
+  min-height: 40px;
+}
+.app-shell.phone-layout .phone-page-controls {
+  display: none;
+}
+
+/* The window's own bar says what is being chosen, so the page need not. */
+.app-shell.phone-layout .interaction-window .decision-title {
+  display: none;
+}
+.app-shell.phone-layout .interaction-window .modal-heading h2 {
+  font-size: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-shell.phone-layout .interaction-window .composer-body {
+  padding: 8px 14px;
+}
+.app-shell.phone-layout .interaction-window .interaction-hint {
+  display: none;
+}
+.app-shell.phone-layout .commit-tray {
+  min-height: 60px;
+  padding: 6px 14px;
+  gap: 12px;
+}
+.app-shell.phone-layout .commit-tray > strong {
+  font-size: 15px;
+}
+.app-shell.phone-layout .commit-tray button {
+  min-height: 48px;
+  min-width: 108px;
+  font-size: 15px;
+}
+.app-shell.phone-layout .commit-tray .primary-button {
+  min-width: 170px;
+  font-size: 17px;
+}
+.app-shell.phone-layout
+  .action-list:not(.enterprise-choice-grid)
+  .action-button {
+  min-height: 50px;
+  font-size: 15px;
+}
+
+/* Cards to choose from stand side by side, each whole, swiped sideways. */
+.app-shell.phone-layout .oripathy-choices {
+  display: flex;
+  gap: 14px;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 4px 2px 6px;
+  overflow-x: auto;
+  touch-action: pan-x pan-y;
+}
+.app-shell.phone-layout .oripathy-choices > article {
+  flex: 0 0 auto;
+  width: auto;
+  margin: 0;
+}
+.app-shell.phone-layout .oripathy-choices > article:first-child {
+  margin-left: auto;
+}
+.app-shell.phone-layout .oripathy-choices > article:last-child {
+  margin-right: auto;
+}
+.app-shell.phone-layout .oripathy-choice-art {
+  width: auto;
+  height: auto;
+}
+.app-shell.phone-layout .oripathy-choice-art img {
+  display: block;
+  width: auto;
+  max-width: 47vw;
+  height: calc(var(--app-height, 100vh) - 164px);
+  object-fit: contain;
+}
+.app-shell.phone-layout .oripathy-choice-art {
+  position: relative;
+}
+.app-shell.phone-layout .oripathy-choice-art > span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 6px;
+  font-size: 14px;
+  opacity: 0.94;
+}
+.app-shell.phone-layout .oripathy-face-detail {
+  display: none;
+}
+.app-shell.phone-layout .oripathy-choices > article > p {
+  max-width: 47vw;
+  margin: 4px 0 0;
+  font-size: 13px;
+  text-align: center;
+}
+
+/* Whose turn it is passes by at the top instead of across the cards. */
+.app-shell.phone-layout .turn-announcement {
+  top: 78px;
+  width: auto;
+  max-width: 70vw;
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 44px;
+  white-space: nowrap;
+}
+.app-shell.phone-layout .turn-announcement > span {
+  font-size: 13px;
+  letter-spacing: 0.1em;
+}
+.app-shell.phone-layout .turn-announcement > strong {
+  font-size: 20px;
+}
+.app-shell.phone-layout .turn-announcement > small {
+  display: none;
+}
+
+/* Events: the card beside large answers. */
+.app-shell.phone-layout .event-option {
+  min-height: 60px;
+  font-size: 17px;
+}
+.app-shell.phone-layout .event-resolution {
+  padding: 10px;
+}
+.app-shell.phone-layout .event-choice-note {
+  margin: 0 0 8px;
+  text-align: left;
+}
+.app-shell.phone-layout .event-confirm-buttons {
+  display: flex;
+  gap: 10px;
+}
+.app-shell.phone-layout .event-confirm-buttons button {
+  min-height: 52px;
+  font-size: 16px;
+}
+.app-shell.phone-layout .event-confirm-buttons .primary-button {
+  flex: 1;
+}
+.app-shell.phone-layout .card-artwork > .subtle-button {
+  display: none;
+}
+.app-shell.phone-layout .card-detail {
+  padding: 10px 14px;
+  font-size: 15px;
+}
+.app-shell.phone-layout
+  :is(.fan-confirm-buttons, .placement-controls, .commit-tray)
+  button {
+  justify-content: center;
+  text-align: center;
+}
+
+/* The role covered this round, above the hand. */
+.app-shell.phone-layout .fan-hand .selected-role-summary {
+  position: absolute;
+  inset: auto auto 84px var(--phone-left);
+  width: 206px;
+  max-width: none;
+  justify-content: flex-start;
+}
+.app-shell.phone-layout .fan-hand.is-expanded .selected-role-summary {
+  display: none;
+}
+
+/* Beside the map on the left, clear of the buttons that confirm a move. */
+.app-shell.phone-layout .region-influence.is-floating {
+  z-index: 12;
+  inset: 8px auto auto 108px;
+  width: 360px;
+  max-height: calc(100% - 16px);
+  font-size: 13px;
+}
+.app-shell.phone-layout .region-influence header button {
+  width: 48px;
+  height: 40px;
+  margin: -6px -10px -4px 0;
+  font-size: 24px;
+}
+.app-shell.phone-layout .region-influence-table :is(th, td) {
+  padding-block: 2px;
+}
+/* The choice is made on the map, so the list is only the second way. */
+.app-shell.phone-layout
+  .entrepreneur-station
+  .map-prompt.is-on-map
+  button:not(.skip-shift) {
+  min-height: 44px;
+  color: #f2dfb6;
+  background: #3a2f22;
+  border: 1px solid #8d7546;
+  box-shadow: none;
+  font-size: 14px;
+}
+
+/* The journal docks on the left at full height; nothing to drag or size. */
+.app-shell.phone-layout ~ .floating-window.journal-window,
+.phone-layout .floating-window.journal-window,
+html.phone-device .floating-window.journal-window {
+  inset: 0 auto 0 0 !important;
+  width: 430px !important;
+  height: 100% !important;
+  max-height: none;
+}
+html.phone-device .journal-window :is(.floating-grip, .section-label) {
+  display: none;
+}
+html.phone-device .journal-window .floating-heading {
+  min-height: 44px;
+  height: 44px;
+}
+html.phone-device .journal-window .journal-find {
+  margin-top: 0;
+}
+
+/* The stocks are always in the top row: the side sheet starts with players. */
+.app-shell.phone-layout .game-sidebar .resource-tray,
+.app-shell.phone-layout .game-sidebar .table-feedback {
+  display: none;
+}
+
+/* City window: owners and stocks in one thin strip each, then the city. */
+.app-shell.phone-layout .city-resource-tray {
+  padding: 2px 8px;
+}
+.app-shell.phone-layout .city-resource-heading {
+  display: none;
+}
+.app-shell.phone-layout .city-resource-tray .stock-grid .stock-cell {
+  min-height: 0;
+  height: 38px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.app-shell.phone-layout .city-resource-tray .stock-cell > div {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.app-shell.phone-layout .city-resource-tray .stock-cell :is(strong, b) {
+  font-size: 20px;
+  line-height: 1;
+}
+.app-shell.phone-layout .city-resource-tray .stock-cell img {
+  width: 26px;
+  height: 26px;
+}
+.app-shell.phone-layout .city-resource-tray .score-detail-toggle {
+  height: 36px;
+}
+.app-shell.phone-layout .city-roster,
+.app-shell.phone-layout .city-contents > * {
+  margin-top: 0;
+  margin-bottom: 8px;
+}
+.app-shell.phone-layout .city-board-hint {
+  display: none;
+}
+
+.app-shell.phone-layout .modal.interaction-window[data-short] {
+  width: min(640px, 92vw);
+  height: fit-content;
+  min-height: 0;
+  margin: auto;
+}
+.app-shell.phone-layout
+  .interaction-window[data-short]
+  .modal-heading
+  h2::after {
+  display: none;
+}
+.app-shell.phone-layout .modal.interaction-window[data-short] .window-composer {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.app-shell.phone-layout .interaction-window[data-short] .composer-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: 14px 16px;
+  overflow-y: auto;
+}
+.app-shell.phone-layout .interaction-window[data-short] .action-button {
+  min-height: 60px;
+  font-size: 17px;
+}
+.app-shell.phone-layout .commit-tray .secondary-button:disabled {
+  visibility: hidden;
+}
+
+.app-shell.phone-layout .interaction-window .enterprise-composer {
+  padding: 8px 12px;
+}
+.app-shell.phone-layout .enterprise-offer-art {
+  flex: 0 0 auto;
+}
+.app-shell.phone-layout .enterprise-offer-copy {
+  font-size: 14px;
+}
+.app-shell.phone-layout .enterprise-offer-heading strong {
+  font-size: 17px;
+}
+/* One or two partners: picture on the left, all of its text beside it. */
+.app-shell.phone-layout
+  .dossier-window
+  .enterprise-offers:is([data-count="1"], [data-count="2"])
+  .enterprise-offer-select {
+  display: grid;
+  grid-template-columns: 42% minmax(0, 1fr);
+}
+.app-shell.phone-layout
+  .enterprise-offers:is([data-count="1"], [data-count="2"])
+  .enterprise-offer-art {
+  width: auto;
+  min-width: 0;
+  max-height: none;
+  align-self: start;
+}
+.app-shell.phone-layout
+  .enterprise-offers:is([data-count="1"], [data-count="2"])
+  .enterprise-offer-art
+  img {
+  width: 100%;
+  height: auto;
+}
+
+/* Building: cards on the left, city and payment on the right, no scrolling
+   for the usual case. */
+.app-shell.phone-layout .build-picker {
+  margin: 0;
+}
+.app-shell.phone-layout .build-card > .subtle-button {
+  display: none;
+}
+.app-shell.phone-layout .build-card img {
+  height: 168px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+.app-shell.phone-layout .build-main h3 {
+  margin: 0 0 6px;
+}
+.app-shell.phone-layout .build-picker .build-city-grid {
+  gap: 4px;
+}
+.app-shell.phone-layout .build-picker .build-city-grid > button {
+  min-height: 0;
+  height: 46px;
+}
+.app-shell.phone-layout .build-picker .build-city-grid > button img {
+  max-height: 38px;
+}
+
+/* Results: going on is always the same big button, lower right. */
+.app-shell.phone-layout .receipt-window .primary-button {
+  position: fixed;
+  z-index: 3;
+  right: 24px;
+  bottom: 20px;
+  min-width: 190px;
+  min-height: 52px;
+  margin: 0;
+  font-size: 18px;
+}
+.app-shell.phone-layout .table-receipt {
+  padding: 12px 16px;
+}
+.app-shell.phone-layout .receipt-refill {
+  padding-right: 210px;
+}
+
+/* Route and harvest: as tall as its content, the go button always in sight. */
+.app-shell.phone-layout .route-panel :is(.phone-pages, .phone-page-viewport) {
+  flex: 0 1 auto;
+  min-height: 0;
+  height: auto;
+}
+.app-shell.phone-layout .route-panel .phone-page-content {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  height: auto;
+}
+.app-shell.phone-layout .route-panel .phone-page-content > * {
+  margin: 0;
+}
+.app-shell.phone-layout .route-panel > header small {
+  display: none;
+}
+.app-shell.phone-layout .route-panel h3 {
+  margin: 0 0 4px;
+  font-size: 17px;
+}
+.app-shell.phone-layout .route-panel p {
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.app-shell.phone-layout .route-panel .parallel-route-note {
+  order: 5;
+  opacity: 0.75;
+}
+.app-shell.phone-layout .route-panel .route-controls {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+}
+.app-shell.phone-layout .route-panel .primary-button {
+  min-height: 50px;
+  font-size: 17px;
+}
+.app-shell.phone-layout .route-panel .route-controls {
+  display: flex;
+  gap: 8px;
+}
+.app-shell.phone-layout .route-panel .route-controls button {
+  flex: 0 0 78px;
+  justify-content: center;
+  padding: 4px 8px;
+  text-align: center;
+}
+.app-shell.phone-layout .route-panel .route-controls .primary-button {
+  flex: 1 1 auto;
+}
+
+/* Text under a card never makes the card wider. */
+.app-shell.phone-layout .oripathy-choices > article {
+  width: min-content;
+}
+.app-shell.phone-layout .oripathy-choice-art {
+  width: max-content;
+}
+.app-shell.phone-layout .oripathy-choices > article > p {
+  width: auto;
+  max-width: none;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.3;
+}
+.app-shell.phone-layout .dilemma-choices .oripathy-choice-art img {
+  height: calc(var(--app-height, 100vh) - 174px);
+}
+.app-shell.phone-layout .oripathy-choice-art > span {
+  white-space: nowrap;
+  overflow: hidden;
+}
+/* The line about the turn passes behind a card being read. */
+.app-shell.phone-layout .turn-announcement {
+  z-index: 50;
+}
+.app-shell.phone-layout .action-list.illustrated-choices {
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 8px;
+}
+.app-shell.phone-layout .composer-body .subtle-button,
+.app-shell.phone-layout .target-filter {
+  min-height: 44px;
+}
+/* One colour for "go on" everywhere. */
+.app-shell.phone-layout
+  :is(
+    .receipt-window,
+    .route-panel,
+    .fan-confirm,
+    .phone-card-buttons,
+    .event-confirm-buttons
+  )
+  .primary-button:enabled {
+  color: #2c1d0c;
+  background: linear-gradient(#f0cf86, #c8963f);
+  border: 1px solid #f7e2ac;
+  justify-content: center;
+  text-align: center;
+}
+
+/* Who played which role: a small note between hand and buttons, so it never
+   lies over a window's cards. */
+html.phone-device .role-skill-layer {
+  inset: auto auto 4px 440px;
+  width: 460px;
+  transform: translateX(-50%) scale(0.64);
+  transform-origin: 50% 100%;
+}
+/* Sharing out resources. */
+.app-shell.phone-layout .modal button[aria-label*="增加"],
+.app-shell.phone-layout .modal button[aria-label*="减少"] {
+  min-width: 52px;
+  min-height: 48px;
+  font-size: 22px;
+}
+
+/* Options that are cards show the card; picking one keeps the row in place. */
+.app-shell.phone-layout .action-window .action-explanation .preview-art {
+  display: none;
+}
+.app-shell.phone-layout .action-window .action-row.has-art .action-button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  width: 100%;
+  min-width: 112px;
+  padding: 8px;
+  font-size: 15px;
+  text-align: center;
+  white-space: nowrap;
+}
+.app-shell.phone-layout
+  .action-window
+  .action-row.has-art
+  .action-button
+  > img {
+  width: auto;
+  height: 148px;
+  max-width: none;
+  object-fit: contain;
+  object-position: center;
+}
+.app-shell.phone-layout
+  .action-window
+  .action-row.has-art
+  .action-button
+  > span:last-child,
+.app-shell.phone-layout
+  .action-window
+  .action-row.has-art
+  .choice-detail-button {
+  display: none;
+}
+.app-shell.phone-layout .map-prompt .primary-button {
+  justify-content: center;
+  text-align: center;
+}
+
+/* The two plans of a dilemma: the card with its effect written beside it. */
+.app-shell.phone-layout .dilemma-choices > article {
+  display: flex;
+  width: 420px;
+}
+.app-shell.phone-layout .dilemma-choices .oripathy-choice-art {
+  flex: 0 0 auto;
+}
+.app-shell.phone-layout .dilemma-choices .oripathy-choice-art img {
+  height: calc(var(--app-height, 100vh) - 228px);
+}
+.app-shell.phone-layout .dilemma-choices > article > p {
+  flex: 1 1 0;
+  min-width: 0;
+  display: block;
+  margin: 0;
+  padding: 14px 14px;
+  overflow-y: auto;
+  color: #f3e7cc;
+  font-size: 15px;
+  line-height: 1.6;
+  text-align: left;
+}
+.app-shell.phone-layout .fan-confirm .action-explanation strong {
+  white-space: nowrap;
+}
+/* The action console, also for system browsers without :has. */
+.app-shell.phone-layout.playing-table .action-window[data-helm],
+.app-shell.phone-layout .playing-table .action-window[data-helm] {
+  color: var(--brass-text);
+  background: var(--brass-metal);
+}
+
+/* The saved game beside "new game" on the title screen. */
+.phone-layout .hero-actions {
+  display: flex;
+  gap: 12px;
+}
+.phone-layout .hero-actions .launch-button.resume-last {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #2c1d0c;
+  background: linear-gradient(#f0cf86, #c8963f);
+}
+.phone-layout .hero-actions .launch-button.resume-last small {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.phone-layout .hero-actions .launch-button.primary-button {
+  flex: 0 0 218px;
+  min-width: 0;
+}
+
+/* The short guard against a double tap stays, but the panel takes the early
+   tap itself instead of letting it through to the map underneath. */
+.app-shell.phone-layout .placement-panel {
+  animation-name: phone-placement-in;
+}
+.app-shell.phone-layout .placement-panel .placement-controls {
+  animation: phone-placement-guard 380ms both;
+}
+@keyframes phone-placement-in {
+  0%,
+  95% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes phone-placement-guard {
+  0%,
+  95% {
+    pointer-events: none;
+  }
+  100% {
+    pointer-events: auto;
+  }
+}
+
+/* Old Android WebViews know no :has(), which gives the lesson its height. */
+@supports not selector(:has(a)) {
+  .app-shell.phone-layout .practice-guide > .phone-pages {
+    display: flex;
+    flex: none;
+    height: min(196px, calc(var(--app-height, 100vh) - 228px));
+  }
+}

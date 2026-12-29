@@ -1,0 +1,169 @@
+diff --git a/apps/web/src/components/FacilityChoices.tsx b/apps/web/src/components/FacilityChoices.tsx
+index 26b491a..06fa463 100644
+--- a/apps/web/src/components/FacilityChoices.tsx
++++ b/apps/web/src/components/FacilityChoices.tsx
+@@ -5,10 +5,14 @@ import {
+ } from "../../../../packages/rules/src/data.ts";
+ import type {
+   Built,
++  Facility,
+   LegalAction,
++  PlayerView,
+ } from "../../../../packages/rules/src/types.ts";
++import { rulesFor } from "../../../../packages/rules/src/scenario.ts";
+ import { uniqueConflict } from "../../../../packages/rules/src/unique.ts";
+ import type { CardDetail } from "./ActionComposer.tsx";
++import "./market-choices.css";
+
+ /** Choices that pick a facility out of the public supply, one card each. */
+ export const FACILITY_CHOICE_KINDS = ["o:market-bottom", "market-remove"];
+@@ -17,6 +21,7 @@ const COLOR_NAMES: Record<string, string> = {
+   red: "红",
+   blue: "蓝",
+   yellow: "黄",
++  wild: "彩",
+ };
+
+ const cardOf = (action: LegalAction) => {
+@@ -25,11 +30,11 @@ const cardOf = (action: LegalAction) => {
+ };
+
+ /**
+- * Facilities offered as the cards themselves rather than their names. Copies
+- * of one facility are interchangeable here, so they share a tile marked with
+- * how many there are; options that are not cards (such as finishing) follow.
++ * Only indistinguishable public stacks share a tile. Keep the original
++ * command, including the exact top instance, for each choice.
+  */
+ export function FacilityChoices({
++  game,
+   actions,
+   built,
+   selected,
+@@ -37,6 +42,7 @@ export function FacilityChoices({
+   onSelect,
+   onDetail,
+ }: {
++  game: PlayerView;
+   actions: LegalAction[];
+   /** Your city, to mark uniques you could not build anyway. */
+   built?: Record<string, Built>;
+@@ -45,38 +51,88 @@ export function FacilityChoices({
+   onSelect: (a: LegalAction | null) => void;
+   onDetail: (d: CardDetail) => void;
+ }) {
+-  const groups = new Map<string, LegalAction[]>();
++  const groups = new Map<
++    string,
++    { card: Facility; under: string[]; copies: LegalAction[] }
++  >();
++  const names = new Map<string, Set<string>>();
+   for (const action of actions) {
+     const card = cardOf(action);
+-    if (card) groups.set(card.id, [...(groups.get(card.id) ?? []), action]);
++    if (!card) continue;
++    const instance = action.command.optionId!;
++    // marketUnder is the same public, top-first list as in SupplyWindow.
++    // Ignore copy numbers at every depth, never the order or the colours.
++    const under = (game.oripathy?.marketUnder?.[instance] ?? []).map(
++      (id) => id.split("@")[0],
++    );
++    const key = JSON.stringify([card.id, ...under]);
++    const group = groups.get(key);
++    if (group) {
++      group.copies.push(action);
++      continue;
++    }
++    groups.set(key, { card, under, copies: [action] });
++    for (const id of [card.id, ...under]) {
++      const visible = FACILITY_BY_ID[id];
++      if (!visible) continue;
++      const ids = names.get(visible.name) ?? new Set<string>();
++      ids.add(id);
++      names.set(visible.name, ids);
++    }
+   }
+   const others = actions.filter((a) => !cardOf(a));
+-  // Some facilities share a name across colours: then the colour leads.
+-  const cards = [...groups.keys()].map((id) => FACILITY_BY_ID[id]);
+-  const named = (card: (typeof cards)[number]) =>
+-    cards.filter((v) => v.name === card.name).length > 1
+-      ? `${COLOR_NAMES[card.color] ?? ""}色${card.name}`
+-      : card.name;
++  const named = (id: string) => {
++    const card = FACILITY_BY_ID[id];
++    if (!card) return "未知设施";
++    const same = [...(names.get(card.name) ?? [])];
++    if (same.length < 2) return card.name;
++    const matching = same.filter((v) => FACILITY_BY_ID[v].color === card.color);
++    return (
++      COLOR_NAMES[card.color] +
++      "色" +
++      card.name +
++      (matching.length > 1 ? " " + (matching.indexOf(id) + 1) : "")
++    );
++  };
++  // Some effects put the removed card back before drawing. With an empty
++  // deck we only know its current count, not whether the space stays empty.
++  const refill =
++    game.market.length > rulesFor(game.rules, game.players.length).supply
++      ? "无需补牌"
++      : game.deckCounts.facility > 0
++        ? "从牌堆补充"
++        : "当前牌堆为空";
+   return (
+-    <div className="facility-choices">
++    <div
++      className="facility-choices market-choices"
++      data-optional={others.length > 0 || undefined}
++    >
+       <div className="build-cards facility-choice-cards">
+-        {[...groups].map(([cardId, copies]) => {
+-          const card = FACILITY_BY_ID[cardId];
++        {[...groups.values()].map(({ card, under, copies }) => {
+           const picked = copies.find((a) => a.id === selected?.id);
+-          const name = named(card);
+-          const blocked = built && uniqueConflict(built, cardId);
++          const name = named(card.id);
++          const next = under.length ? "露出" + named(under[0]) : refill;
++          const below = under.slice(1).map(named).join(" → ");
++          const outcome = next + (below ? "，再下层 " + below : "");
++          const blocked = built && uniqueConflict(built, card.id);
+           return (
+             <div
+               className={`build-card facility-choice ${blocked ? "unique-blocked" : ""}`}
+-              key={cardId}
++              key={copies[0].id}
++              data-place={copies[0].command.optionId}
+               data-copies={copies.length}
+             >
+               <button
+                 className={picked ? "picked" : ""}
+-                aria-label={`选择设施 ${name}${copies.length > 1 ? `（供应中有 ${copies.length} 张）` : ""}${blocked ? "，你已建同名唯一设施，无法建设" : ""}`}
++                aria-label={`选择设施 ${name}${copies.length > 1 ? `（同样的有 ${copies.length} 张）` : ""}，${outcome}${blocked ? "，你已建同名唯一设施，无法建设" : ""}`}
+                 aria-pressed={!!picked}
+                 disabled={disabled}
+-                onClick={() => onSelect(picked ?? copies[0])}
++                onClick={() =>
++                  onSelect({
++                    ...(picked ?? copies[0]),
++                    label: name + " · " + outcome,
++                  })
++                }
+               >
+                 <img src={assetUrl(card.image)} alt="" />
+                 <strong>
+@@ -85,6 +141,13 @@ export function FacilityChoices({
+                     <em className="facility-copies">×{copies.length}</em>
+                   )}
+                 </strong>
++                <span
++                  className="market-next"
++                  data-reveal={under.length > 0 || undefined}
++                >
++                  {next}
++                </span>
++                {below && <span className="market-deeper">再下层 {below}</span>}
+                 {blocked && (
+                   <small className="unique-blocked-tag">
+                     唯一 · 你已建{FACILITY_BY_ID[blocked].name}，无法建设

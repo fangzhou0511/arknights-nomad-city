@@ -1,0 +1,442 @@
+diff --git a/apps/web/src/components/MyGames.tsx b/apps/web/src/components/MyGames.tsx
+index 39c6d1f..ba5bd26 100644
+--- a/apps/web/src/components/MyGames.tsx
++++ b/apps/web/src/components/MyGames.tsx
+@@ -1,137 +1,337 @@
+-import { useEffect, useState } from "react";
+-import { readCredential, savedRooms, type RoomView } from "../network.ts";
+-import { assetUrl } from "../resource-media.ts";
+-import { GameLibrary, Face } from "./GameLibrary.tsx";
+-import { gameFetch } from "../transport.ts";
++import { useEffect, useRef, useState } from "react";
++import { savedRooms, type RoomView } from "../network.ts";
++import { entrepreneurPresentation } from "../entrepreneur.ts";
++import { assetUrl, optionalAssetUrl } from "../resource-media.ts";
++import { GAME_DELETED } from "../phone/kept-games.ts";
++import { table } from "../phone/table-link.ts";
+
+-export type OwnGame = Pick<
++export type Summary = Pick<
+   RoomView,
+-  "id" | "phase" | "round" | "ended" | "expansion" | "oripathy" | "expert"
++  | "id"
++  | "phase"
++  | "round"
++  | "ended"
++  | "expansion"
++  | "oripathy"
++  | "expert"
++  | "hostId"
+ > & {
+-  updatedAt: string;
+-  /** How many rounds this game has; older servers do not say. */
+-  rounds?: number;
+   seats: { name: string }[];
+-  /** This browser's own entrepreneur, once chosen. */
+-  entrepreneur: string | null;
+-  saves: number;
+-  /** Final scores, best first; empty until the game is over. */
+-  scores: { name: string; mine: boolean; total: number; rank: number }[];
++  stamp67?:string;alias67?:string;
++  updatedAt?: string;
++  who?: string;
++  /** How many rounds this game has; older saves do not say. */
++  rounds?: number;
+ };
+
+-/** The server answers for this many seats at a time. */
+-const BATCH = 20;
+-/** Unfinished games listed on the page itself; the window holds them all. */
+-const LATEST = 2;
++export function stamp(g: Summary) {
++  return Date.parse(g.updatedAt || "") || 0;
++}
++export function timeLabel(g: Summary) {
++  if (!stamp(g)) return "时间未知";
++  const d = new Date(stamp(g)),
++    now = new Date(),
++    two = (n: number) => String(n).padStart(2, "0");
++  const day =
++    d.toDateString() === now.toDateString()
++      ? "今天"
++      : (d.getFullYear() === now.getFullYear() ? "" : d.getFullYear() + "/") +
++        two(d.getMonth() + 1) +
++        "/" +
++        two(d.getDate());
++  return day + " " + two(d.getHours()) + ":" + two(d.getMinutes());
++}
++export const PHASES: Record<string, string> = {
++  setup: "准备",
++  select: "盖牌",
++  actions: "行动",
++  harvest: "收获",
++  cleanup: "收尾",
++  finished: "结束",
++};
++export function progress(g: Summary) {
++  if (g.phase === "lobby") return "集结中";
++  const phase = PHASES[g.phase];
++  return (
++    "R" +
++    (g.round ?? 1) +
++    "/" +
++    (g.rounds ?? 8) +
++    " · " +
++    (g.ended ? "已结束" : (phase ?? "进行中"))
++  );
++}
+
+-export const isFinished = (game: OwnGame) => game.phase === "finished";
+-export function progress(game: OwnGame) {
+-  if (game.phase === "lobby") return "集结中";
+-  return game.ended
+-    ? `已结束 · 第 ${game.round ?? 1} 回合`
+-    : `第 ${game.round ?? 1} / ${game.rounds ?? 8} 回合`;
++export function modeTags(game: Summary): string[] {
++  const tags: string[] = [];
++  if (game.oripathy) {
++    tags.push("感染者");
++    if (game.expert) tags.push("企业家");
++  } else if (game.expansion) {
++    tags.push("企业扩展");
++  } else {
++    tags.push("基础版");
++  }
++  return tags;
+ }
+
+-/** Every game this browser holds a seat in, the last one played first. */
+-async function ownGames(): Promise<OwnGame[]> {
+-  if (import.meta.env.MODE === "android")
+-    return (await import("../android/local.ts")).games();
+-  const seats = savedRooms().map((id) => ({ id, token: readCredential(id) }));
+-  const games: OwnGame[] = [];
+-  for (let i = 0; i < seats.length; i += BATCH) {
+-    const response = await gameFetch("/api/games", {
+-      method: "POST",
+-      headers: { "Content-Type": "application/json" },
+-      body: JSON.stringify({ seats: seats.slice(i, i + BATCH) }),
++/** Read room summaries without loading history, tokens or bot memory into React. */
++async function readSummaries(ids: string[]): Promise<Record<string, Summary>> {
++  const out: Record<string, Summary> = {};
++  if (!ids.length || typeof indexedDB === "undefined") return out;
++  try {
++    const db = await new Promise<IDBDatabase>((resolve, reject) => {
++      const req = indexedDB.open("nomad-city");
++      // Only read. Creating an empty database here would leave the game
++      // without its tables, so a missing one stays missing.
++      req.onupgradeneeded = () => req.transaction?.abort();
++      req.onsuccess = () => resolve(req.result);
++      req.onerror = () => reject(req.error);
+     });
+-    // What has been read so far is still worth showing.
+-    if (!response.ok) break;
+-    games.push(...((await response.json()) as { games: OwnGame[] }).games);
++    if (!db.objectStoreNames.contains("rooms")) {
++      db.close();
++      return out;
++    }
++    const store = db.transaction("rooms", "readonly").objectStore("rooms");
++    await Promise.all(
++      ids.map(
++        (id) =>
++          new Promise<void>((resolve) => {
++            try {
++              const req = store.get(id);
++              req.onsuccess = () => {
++                try {
++                  const raw = req.result;
++                  if (typeof raw !== "string") return resolve();
++                  const room = JSON.parse(raw) as Summary & {
++                    createdAt?:string;scenario?:{rules?:{rounds?:number}};hostId?: string;
++                    game?: {
++                      phase: Summary["phase"];
++                      round: number;
++                      players?: {
++                        id: string;
++                        oripathy?: { entrepreneur?: string | null };
++                      }[];
++                    };
++                  };
++                  const players = room.game?.players ?? [];
++                  const me =
++                    players.find((p) => p.id === room.hostId) ?? players[0];
++                  const who = me?.oripathy?.entrepreneur ?? undefined;
++                  out[id] = {
++                    id,
++                    hostId: room.hostId,stamp67:room.createdAt,rounds:room.scenario?.rules?.rounds??8,alias67:localStorage.getItem("nomad:alias66:"+id+":"+room.createdAt)||"",
++                    who,
++                    updatedAt: room.updatedAt,
++                    phase: room.game?.phase ?? "lobby",
++                    round: room.game?.round ?? null,
++                    ended: room.ended,
++                    expansion: room.expansion,
++                    expert: room.expert,
++                    oripathy: room.oripathy,
++                    seats: room.seats.map(({ name }) => ({ name })),
++                  };
++                } catch {
++                  /* Ignore unreadable record. */
++                }
++                resolve();
++              };
++              req.onerror = () => resolve();
++            } catch {
++              resolve();
++            }
++          }),
++      ),
++    );
++    db.close();
++  } catch {
++    /* Storage unavailable or not created yet: nothing to list. */
+   }
+-  return games.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
++  return out;
++}
++
++function SaveAvatar({ entrepreneur }: { entrepreneur?: string }) {
++  if (!entrepreneur) return null;
++  const art = entrepreneurPresentation({
++    seat: 0,
++    oripathy: { entrepreneur },
++  });
++  return art.silhouette ? (
++    <svg
++      className="save-avatar"
++      viewBox="520 80 560 560"
++      preserveAspectRatio="xMidYMin slice"
++      aria-label={art.name}
++    >
++      <image href={assetUrl(art.avatar)} width="1200" height="1700" />
++    </svg>
++  ) : (
++    <img
++      className="save-avatar"
++      src={optionalAssetUrl(art.avatar, art.fallback)}
++      alt={art.name}
++      draggable={false}
++    />
++  );
++}
++
++// Reserve the same space before and after reading the visible row.
++export function RowAvatar({ game }: { game: Summary }) {
++  const ref = useRef<HTMLSpanElement>(null);
++  const [who, setWho] = useState<string>();
++  useEffect(() => {
++    if (!game.who || !ref.current) return;
++    const read = () => setWho(game.who);
++    const watch =
++      typeof IntersectionObserver === "undefined"
++        ? null
++        : new IntersectionObserver((entries) => {
++            if (entries.some((e) => e.isIntersecting)) {
++              watch?.disconnect();
++              read();
++            }
++          });
++    if (watch) watch.observe(ref.current);
++    else read();
++    return () => {
++      watch?.disconnect();
++    };
++  }, [game.id, game.who]);
++  return (
++    <span className="save-icon" ref={ref}>
++      {who ? (
++        <SaveAvatar entrepreneur={who} />
++      ) : (
++        <span aria-hidden="true">◇</span>
++      )}
++    </span>
++  );
++}
++
++/** The game left last, one tap from the title screen. */
++export function ResumeLast({ onResume }: { onResume: (id: string) => void }) {
++  const [game, setGame] = useState<Summary | null>(null);
++  const [who, setWho] = useState<string | undefined>();
++  /** A table on a friend's phone: offered even while that phone is away. */
++  const [away, setAway] = useState<{ id: string; host: string } | null>(null);
++  const [pin,pinned]=useState(false),[seq,refresh]=useState(0);
++  useEffect(()=>{
++    let active=true;
++    const update=()=>refresh(x=>x+1);
++    const key="nomad:pin67";
++    const read=async()=>{
++      const ids=savedRooms(),fav=localStorage.getItem(key),last=localStorage.getItem("nomad:last-room");
++      const first=fav?.split("|")[0];
++      if(first&&ids.includes(first)&&!table()?.awayOf(first)){
++        const found=(await readSummaries([first]))[first];
++        if(!active)return;
++        if(found&&found.id+"|"+found.stamp67===fav&&!found.ended&&found.phase!=="finished"){
++          setAway(null);setGame(found);setWho(found.who);pinned(true);return;
++        }
++        if(found&&localStorage.getItem(key)===fav)localStorage.removeItem(key);
++      }else if(fav&&localStorage.getItem(key)===fav)localStorage.removeItem(key);
++      if(!active)return;
++      pinned(false);setGame(null);setAway(null);setWho(undefined);
++      if(!last||!ids.includes(last))return;
++      const far=table()?.awayOf(last);if(far)setAway({id:last,host:far.host});
++      const map=await readSummaries([last]);if(!active)return;
++      if(map[last])setWho(map[last].who);
++      const room=await fetch("/api/rooms/"+last).then(r=>r.ok?r.json():null).catch(()=>null);
++      if(!active||!room)return;
++      if(room.phase!=="finished"&&!room.ended)setGame(room);else setAway(null);
++    };
++    void read().catch(()=>{});
++    window.addEventListener("pin67",update);window.addEventListener(GAME_DELETED,update);
++    return ()=>{active=false;window.removeEventListener("pin67",update);window.removeEventListener(GAME_DELETED,update)};
++  },[seq]);
++  if (away)
++    return (
++      <button
++        className="primary-button launch-button resume-last"
++        onClick={() => onResume(away.id)}
++      >
++        <span>回到{away.host ? ` ${away.host} 的` : "朋友的"}房间</span>
++        <small>{game ? progress(game) : "房主开着房就能接上"}</small>
++      </button>
++    );
++  if (!game) return null;
++  const tags = modeTags(game);
++  return (
++    <> <button
++      className="primary-button launch-button resume-last"
++      onClick={() => onResume(game.id)}
++    >
++      <span className="resume-head">
++        <SaveAvatar entrepreneur={who} />
++        <span>{pin?"继续默认局":"继续上一局"}</span>
++      </span>
++      <small>
++        {pin&&(game.alias67||game.id)+" · "}{game.phase === "lobby"
++          ? "集结中"
++          : `R${game.round ?? 1}/${game.rounds ?? 8}`}
++        {tags.length > 0 && ` · ${tags.join("/")}`}
++      </small>
++    </button>
++    {pin&&<button className="switch67" onClick={()=>window.dispatchEvent(new Event("switch67"))}>切换对局</button>}</>
++  );
+ }
+
+ /**
+- * Games this browser holds a seat in, read from the saved seat credentials.
+- * Every game is saved as it is played, so one click picks it up again without
+- * the room code. The latest unfinished ones are listed here; the window has
+- * the rest, the finished games and their save slots.
++ * Games this browser holds a seat in and that are not finished, read from
++ * the saved seat credentials. Every game is saved as it is played, so one
++ * click picks it up again without the room code. A game the host ended is
++ * listed too: its save slots can bring it back.
+  */
+-export function useOwnGames() {
+-  const [games, setGames] = useState<OwnGame[]>([]);
+-
++export function MyGames({ onResume }: { onResume: (id: string) => void }) {
++  const [games, setGames] = useState<Summary[]>([]);
++  const [limit, setLimit] = useState(12);
+   useEffect(() => {
+     let active = true;
+-    ownGames()
+-      .catch(() => [])
+-      .then((list) => active && setGames(list));
++    const ids = savedRooms();
++    void readSummaries(ids).then((map) => {
++      if (!active) return;
++      const list = Object.values(map)
++        .filter((r): r is Summary => !!r && r.phase !== "finished")
++        .sort((a, b) => stamp(b) - stamp(a) || b.id.localeCompare(a.id));
++      setGames(list);
++    });
+     return () => {
+       active = false;
+     };
+   }, []);
+-  return games;
+-}
+-export function MyGames({
+-  onResume,
+-  games,
+-}: {
+-  onResume: (id: string) => void;
+-  games: OwnGame[];
+-}) {
+-  const [library, setLibrary] = useState(false);
+   if (!games.length) return null;
+-  const open = games.filter((game) => !isFinished(game));
+-  const finished = games.length - open.length;
+   return (
+     <section className="my-games" aria-label="我的对局">
+-      <h3>
+-        我的对局
+-        <button
+-          type="button"
+-          className="my-games-all"
+-          aria-haspopup="dialog"
+-          onClick={() => setLibrary(true)}
+-        >
+-          全部与历史对局 {games.length} ↗
+-        </button>
+-      </h3>
++      <h3>我的对局</h3>
+       <ul>
+-        {open.slice(0, LATEST).map((game) => (
++        {games.slice(0, limit).map((game, index) => (
+           <li key={game.id}>
+             <button className="subtle-button" onClick={() => onResume(game.id)}>
+-              {game.entrepreneur ? (
+-                <Face game={game} />
+-              ) : (
+-                <img
+-                  alt=""
+-                  className="album-city"
+-                  src={assetUrl("/assets/city-model-0.svg")}
+-                />
+-              )}
++              <RowAvatar game={game} />
+               <b>{game.id}</b>
+-              <span>{progress(game)}</span>
++              <span className="save-phase">{progress(game)}</span>
++              <time dateTime={stamp(game) ? game.updatedAt : undefined}>
++                {index === 0 && !!stamp(game) && <strong>最近</strong>}
++                {timeLabel(game)}
++              </time>
++              <span className="save-tags">
++                {modeTags(game).map((tag) => (
++                  <em key={tag}>{tag}</em>
++                ))}
++              </span>
+               <small>{game.seats.map((s) => s.name).join("、")}</small>
+-              <progress
+-                aria-label="对局进度"
+-                max={game.rounds ?? 8}
+-                value={game.round ?? 0}
+-              />
+               <i aria-hidden="true">{game.ended ? "存档 →" : "继续 →"}</i>
+             </button>
+           </li>
+         ))}
+       </ul>
+-      {!open.length && (
+-        <p className="my-games-note">
+-          没有打到一半的对局，{finished} 局已经打完。
+-        </p>
+-      )}
+-      {library && (
+-        <GameLibrary
+-          games={games}
+-          onOpen={onResume}
+-          onClose={() => setLibrary(false)}
+-        />
++      {games.length > limit && (
++        <button
++          className="subtle-button"
++          onClick={() => setLimit((n) => n + 12)}
++        >
++          显示更多对局（剩余 {games.length - limit}）
++        </button>
+       )}
+     </section>
+   );

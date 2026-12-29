@@ -1,0 +1,207 @@
+diff --git a/apps/web/src/components/ResourceStock.tsx b/apps/web/src/components/ResourceStock.tsx
+index 6953fda..bc456ed 100644
+--- a/apps/web/src/components/ResourceStock.tsx
++++ b/apps/web/src/components/ResourceStock.tsx
+@@ -1,4 +1,12 @@
+-import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
++import {
++  useContext,
++  useEffect,
++  useRef,
++  useState,
++  type CSSProperties,
++  type KeyboardEvent,
++  type ReactNode,
++} from "react";
+ import {
+   BASIC,
+   RESOURCES,
+@@ -9,7 +17,8 @@ import type {
+   Resource,
+   Wallet,
+ } from "../../../../packages/rules/src/types.ts";
+-import { FlipNumber } from "./TableMotion.tsx";
++import { isNextStep } from "../phone/live-step.ts";
++import { FlipNumber, NumberTimeline } from "./TableMotion.tsx";
+ import { ResourceToken } from "./TablePieces.tsx";
+ import { GoodsStrip } from "./ScriptParts.tsx";
+ import { MineralCounter } from "./MineralCounter.tsx";
+@@ -26,6 +35,105 @@ export type PressProps = {
+   onKeyDown: (event: KeyboardEvent) => void;
+ };
+
++/** What came in and what went out of one resource, kept apart. */
++type Flow = { in: number; out: number };
++type Flows = Partial<Record<Resource, Flow>>;
++/** How long a change stays readable, and how long it takes to leave. */
++const DELTA_MS = 750,
++  LEAVE_MS = 120,
++  DETAIL_MS = 2200;
++/** 「+3」, or 「+2 −2」 where both happened and the sum would say nothing. */
++const flowText = ({ in: gain, out: spent }: Flow, both: boolean) =>
++  gain && spent && (both || gain === spent)
++    ? `+${gain} −${spent}`
++    : gain >= spent
++      ? `+${gain - spent}`
++      : `−${spent - gain}`;
++
++/**
++ * The changes of the last moment, summed by resource. Steps that follow each
++ * other closely belong to one settlement; opening a room, a review or a save
++ * shows other numbers without anything having been paid.
++ */
++function useWalletFlow(wallet: Wallet, game: PlayerView | undefined) {
++  const timeline = useContext(NumberTimeline);
++  const before = useRef({ wallet, game, timeline });
++  const timers = useRef<number[]>([]);
++  const open = useRef<Flows | null>(null);
++  const last = useRef<Flows | null>(null);
++  const [shown, setShown] = useState<{
++    flows: Flows;
++    state: "fresh" | "leaving" | "detail";
++  } | null>(null);
++  const after = (ms: number, run: () => void) =>
++    timers.current.push(window.setTimeout(run, ms));
++  const stop = () => {
++    timers.current.forEach(clearTimeout);
++    timers.current = [];
++  };
++  const close = () => {
++    open.current = null;
++    setShown((now) => now && { ...now, state: "leaving" });
++    after(LEAVE_MS, () => setShown(null));
++  };
++  useEffect(() => {
++    const was = before.current;
++    before.current = { wallet, game, timeline };
++    if (!game || was.game === game) return;
++    if (was.timeline !== timeline || !isNextStep(was.game, game)) {
++      stop();
++      open.current = last.current = null;
++      setShown(null);
++      return;
++    }
++    const flows: Flows = { ...open.current };
++    let changed = false;
++    const lastSeq = was.game!.log.at(-1)?.seq ?? 0;
++    let prior = was.wallet;
++    const balances = [];
++    for (
++      let i = game.log.length - 1;
++      i >= 0 && game.log[i].seq > lastSeq;
++      i--
++    ) {
++      const next = game.log[i].wallets?.[game.me];
++      if (next) balances.push(next);
++    }
++    for (const balance of [...balances.reverse(), wallet]) {
++      for (const type of RESOURCES) {
++        const d = balance[type] - prior[type];
++        if (!d) continue;
++        changed = true;
++        const old = flows[type] ?? { in: 0, out: 0 };
++        flows[type] = {
++          in: old.in + Math.max(d, 0),
++          out: old.out + Math.max(-d, 0),
++        };
++      }
++      prior = balance;
++    }
++    if (!changed) return;
++    last.current = flows;
++    // Nobody saw it: the numbers are right, and there is nothing to catch up.
++    if (document.hidden) return;
++    stop();
++    open.current = flows;
++    setShown({ flows, state: "fresh" });
++    after(DELTA_MS, close);
++  }, [game, wallet, timeline]);
++  useEffect(() => stop, []);
++  return {
++    shown,
++    /** Reads the last settlement again, in and out apart. */
++    recall: () => {
++      if (!last.current || shown?.state === "fresh") return;
++      stop();
++      setShown({ flows: last.current, state: "detail" });
++      after(DETAIL_MS, close);
++    },
++  };
++}
++
+ /** The same public balances are used on the table and in a player's city. */
+ export function ResourceStock({
+   wallet,
+@@ -33,6 +141,7 @@ export function ResourceStock({
+   focus = null,
+   onFocus,
+   scoreAction,
++  deltaOf,
+ }: {
+   wallet: Wallet;
+   /** A control shown in the score cell, such as a breakdown button. */
+@@ -42,7 +151,13 @@ export function ResourceStock({
+   focus?: Resource | null;
+   /** Given, a site resource becomes a toggle that lights those sites. */
+   onFocus?: (type: Resource | null) => void;
++  /**
++   * The table this wallet is read from (phone top HUD): given, changes show as
++   * brief +/− badges, and a tap reads the last ones again.
++   */
++  deltaOf?: PlayerView;
+ }) {
++  const { shown, recall } = useWalletFlow(wallet, deltaOf);
+   const press = (type: Resource): PressProps | undefined =>
+     onFocus && SITE_RESOURCES.includes(type)
+       ? {
+@@ -62,9 +177,13 @@ export function ResourceStock({
+         }
+       : undefined;
+   function balance(type: Resource) {
++    const flow = shown?.flows[type];
++    const net = flow ? flow.in - flow.out : 0;
++    const tone = net > 0 ? "gain" : net < 0 ? "loss" : "even";
++    const lit = flow && shown.state === "fresh";
+     return (
+       <div
+-        className={`stock-cell stock-${type}`}
++        className={`stock-cell stock-${type}${lit && net ? ` is-${tone}-flash` : ""}`}
+         key={type}
+         data-resource={type}
+         role="group"
+@@ -79,12 +198,25 @@ export function ResourceStock({
+           <FlipNumber value={wallet[type]} />
+           <ResourceCaption type={type} />
+         </div>
++        {flow && (
++          <em
++            className={`wallet-delta is-${tone}`}
++            data-state={shown.state}
++            aria-hidden="true"
++          >
++            {flowText(flow, shown.state === "detail")}
++          </em>
++        )}
+         {type === "score" && scoreAction}
+       </div>
+     );
+   }
+   if (!counter)
+-    return <div className="stock-grid">{RESOURCES.map(balance)}</div>;
++    return (
++      <div className="stock-grid" onClick={deltaOf && recall}>
++        {RESOURCES.map(balance)}
++      </div>
++    );
+   return (
+     <div className="stock-counter" data-focus={focus ?? undefined}>
+       <div className="mineral-bank">
+@@ -143,7 +275,7 @@ export function OwnWallet({
+   );
+ }
+
+-/** What you hold, score included, in the window's own bar while you choose. */
++/** What you hold, in a phone window's own bar while you choose. */
+ export function HeadingWallet({ game }: { game: PlayerView }) {
+   const wallet = game.players.find((p) => p.id === game.me)?.wallet;
+   if (!wallet) return null;

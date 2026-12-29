@@ -1,0 +1,92 @@
+.phone-layout .action-window .recall-rewards {
+  display: grid;
+  flex: 1 1 auto;
+  align-content: center;
+  align-content: safe center;
+  gap: 6px;
+  padding: 6px 12px 10px;
+  overflow: auto;
+  min-height: 0;
+  background: var(--fibre), #eee4cf;
+  color: #392918;
+  font-size: 15px;
+}
+.recall-heading,
+.recall-row,
+.recall-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.recall-heading span {
+  font-size: 13px;
+  color: #6a5337;
+  flex: 1;
+}
+.recall-row {
+  border: 1px solid #b79a68;
+  background: #fffaecd9;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.recall-row img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+.recall-row b {
+  flex: 1;
+}
+html.phone-device .modal .recall-rewards button {
+  background: #eed9b5;
+  border: 1px solid #ac8954;
+  border-radius: 5px;
+  min-height: 39px;
+  min-width: 0;
+  color: #492e0d;
+  padding: 4px 10px;
+  font-size: 14px;
+  font-weight: bold;
+}
+html.phone-device .modal .recall-row > button {
+  width: 106px;
+}
+html.phone-device .modal .recall-heading > button {
+  background: transparent;
+  border: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+html.phone-device .modal .recall-step button {
+  width: 46px;
+  font-size: 20px;
+  line-height: 1;
+}
+.recall-step output {
+  font-size: 20px;
+  font-weight: bold;
+  min-width: 30px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.phone-layout .recall-confirm strong small {
+  display: block;
+  font-weight: normal;
+  margin-top: 3px;
+  font-size: 12px;
+}
+@media (max-height: 380px), (max-width: 700px) {
+  .phone-layout .action-window .recall-rewards {
+    gap: 4px;
+    padding: 3px 8px 6px;
+    font-size: 14px;
+  }
+  .recall-heading,
+  .recall-row,
+  .recall-step {
+    gap: 6px;
+  }
+  .recall-row {
+    padding: 3px 5px;
+  }
+}

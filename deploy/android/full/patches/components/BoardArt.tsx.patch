@@ -1,0 +1,37 @@
+diff --git a/apps/web/src/components/BoardArt.tsx b/apps/web/src/components/BoardArt.tsx
+index c36dc83..4055f3c 100644
+--- a/apps/web/src/components/BoardArt.tsx
++++ b/apps/web/src/components/BoardArt.tsx
+@@ -34,7 +34,7 @@ export function BoardGround({
+   return (
+     <img
+       className="board-terrain"
+-      style={own ? WHOLE : groundStyle(game)}
++      style={own ? WHOLE : groundStyle(game, phone)}
+       src={own ?? assetUrl("/assets/terrain-margin-v1.webp")}
+       sizes={sizes}
+       alt=""
+@@ -85,11 +85,14 @@ export const BoardScenery = memo(function BoardScenery({
+ /** The picture the map stands on: a printed board or an author's own. */
+ export function BoardArt({
+   game,
++  phone,
+   sizes,
+   style,
+   onLoad,
+ }: {
+   game: PlayerView;
++  /** The app ships the smaller picture only, also for a tablet. */
++  phone?: boolean;
+   sizes: string;
+   style: CSSProperties;
+   /** Told which picture is on show, or `""` when it cannot be. */
+@@ -116,7 +119,7 @@ export function BoardArt({
+       onError={() => onLoad("")}
+       className={`board-art board-${printed ?? "own"}${joined ? " joined" : ""}`}
+       style={{ ...style, ...fade }}
+-      {...(printed
++      {...(printed && !phone
+         ? {
+             src: assetUrl(sharp),
+             srcSet: `${assetUrl(image)} 2400w, ${assetUrl(sharp)} 5000w`,

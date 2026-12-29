@@ -1,0 +1,31 @@
+diff --git a/apps/web/src/role-voices.ts b/apps/web/src/role-voices.ts
+index 8d76163..e0bea8c 100644
+--- a/apps/web/src/role-voices.ts
++++ b/apps/web/src/role-voices.ts
+@@ -3,6 +3,7 @@ import type { PlayerView } from "../../../packages/rules/src/types.ts";
+ import type { AudioPreferences, AudioCue } from "./audio-config.ts";
+ import { readVoiceCatalog, type VoiceClip } from "./voice-catalog.ts";
+ import { assetFetch, assetUrl } from "./resource-media.ts";
++import { fits, newAudio } from "./phone/shell-audio.ts";
+ import { roleActivationsForTransition } from "./role-skills.ts";
+ export type RoleVoice = {
+   roleId: string;
+@@ -139,14 +140,16 @@ export class RoleVoicePlayer {
+         next();
+         return;
+       }
+-      this.audio ??= new Audio();
++      const file = assetUrl(clip.src);
++      if (!this.audio || !fits(this.audio, file))
++        this.audio = newAudio(file, false);
+       const audio = this.audio;
+       audio.onended = next;
+       audio.onerror = () => {
+         this.duck(false);
+         next();
+       };
+-      audio.src = assetUrl(clip.src);
++      audio.src = file;
+       audio.volume = this.prefs().volume * this.prefs().voiceVolume;
+       this.duck(true);
+       void audio.play().catch(() => {

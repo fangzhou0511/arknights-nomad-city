@@ -1,0 +1,550 @@
+diff --git a/apps/server/src/server.ts b/apps/server/src/server.ts
+index 6ec88e3..eb47bec 100644
+--- a/apps/server/src/server.ts
++++ b/apps/server/src/server.ts
+@@ -67,6 +67,8 @@ import { AiDesk, nearby } from "./ai-desk.ts";
+ import type { Room, Seat } from "./store.ts";
+ import { Matchmaker, lobbyFilters, playerCount } from "./matchmaking.ts";
+ import { SeatClaims, type Claim, type ClaimStatus } from "./seat-claims.ts";
++import {FAN_CARDS as cards68} from "../../../packages/shared/fan-cards.ts";
++import {ownMaps as maps68,ruleDifferences as changes68} from "../../../packages/rules/src/scenario.ts";
+ import { TABLE_ACTIONS, activeVote, tableAction } from "./table-actions.ts";
+ import { capacity, modeFor } from "../../../packages/shared/lobby.ts";
+ import {
+@@ -184,17 +186,28 @@ export function createGameServer(options: ServerOptions = {}) {
+   );
+   const root = resolve(options.webRoot ?? "apps/web/dist");
+   const desk = options.aiDesk ? new AiDesk(options.aiDesk) : undefined;
+-  const clients = new Map<WebSocket, Client>();
++  const transfers68=new Map<string,{id:string;stamp:string;seat:string;proof:string;until:number}>();
++const recent68=new Map<string,number>();
++function describe68(r:Room){
++ const rows:Record<string,[string,string]>={};
++ for(const [k,label] of Object.entries({expansion:"扩展",oripathy:"感染者",expert:"企业家",pendingRulings:"待定裁决"})) rows[label]=[(r as any)[k]?"开启":"关闭","关闭"];
++ rows["剧本"]=[r.scenario?.name||"默认","默认"];
++ for(const d of changes68(r.scenario?.rules,r.targetPlayers))rows[d.label]=[d.to,d.from];
++ rows["地图"]=[maps68(r.fanCards)?.map(m=>m.name||"自制地图").join("、")||"标准地图","标准地图"];
++ for(const id of r.fanCards||[])rows["同人卡 "+(cards68.find(c=>c.id===id)?.name||id)]=["启用","停用"];
++ return rows;
++}
++const clients = new Map<WebSocket, Client>();
+   // Ephemeral room conversation stays outside saved games and replay logs.
+   const chats = new Map<string, ChatLine[]>();
+   const greetings = new Set<ReturnType<typeof setTimeout>>();
+-  function publishChat(roomId: string, seat: Seat, text: string, at: number) {
++  function publishChat(roomId: string, seat: Seat, text: string, at: number,card66?:ChatLine["card66"]) {
+     const lines = chats.get(roomId) ?? [];
+     const line: ChatLine = {
+       id: randomUUID(),
+       playerId: seat.id,
+       name: seat.name,
+-      text,
++      ...(card66?{card66}:{}),text,
+       at,
+     };
+     lines.push(line);
+@@ -391,9 +404,48 @@ export function createGameServer(options: ServerOptions = {}) {
+       throw new SecurityRejection(401, "匹配凭证无效，请重新开始匹配");
+     return token;
+   }
++  function config67(input:Record<string,unknown>){
++            if (Array.isArray(input.fanCards)) {
++              const wanted = input.fanCards.filter(
++                (v) => typeof v === "string",
++              );
++              if (packsOf(wanted).some((hash) => !store.packs.has(hash)))
++                throw new RuleError("卡包还没有传到服务器，请重试");
++              store.packs.ready(wanted);
++            }
++            const fanCards = fanSelection(input.fanCards);
++            const mode = fanMode(fanCards, {
++              expansion: input.expansion === true || input.oripathy === true,
++              oripathy: input.oripathy === true,
++              expert: input.oripathy === true && input.expert === true,
++            });
++            const targetPlayers = playerCount(input.targetPlayers);
++            const trouble =
++              targetPlayers && seatTrouble(targetPlayers, fanCards);
++            if (trouble) throw new RuleError(trouble);
++            const chosen = input.scenario ? scenarioOf(input.scenario) : null;
++            const rules = chosen && tidyRules(chosen.rules);
++            if (rules || chosenScenario(fanCards)) {
++              const [short] = tableShortages(
++                rules ?? undefined,
++                { ...mode, fanCards },
++                targetPlayers,
++              );
++              if (short) throw new RuleError(short);
++            }
++            return {fanCards,mode,rules,chosen,targetPlayers};
++  }
++  type Waiting66={room:string;stamp:string;id:string;token:string;seat:Seat;until:number;decision?:string};
++  const waiting66=new Map<string,Waiting66>();
++  const active66=(r:Room)=>[...waiting66.values()].filter(t=>t.room===r.id&&t.stamp===r.createdAt&&!t.decision&&t.until>Date.now());
++  const taps66=new Map<string,number>();
+   function view(room: Room, playerId?: string) {
+     return {
+       id: room.id,
++      flow68:true,auto68:room.auto68,diff68:room.diff68,
++      ask68:playerId===room.hostId&&room.ask68&&room.ask68.until>Date.now()&&!activeVote(room,Date.now())&&store.saves(room.id).some(x=>x.id===room.ask68!.save&&x.createdAt===room.ask68!.created)?room.ask68:undefined,
++      lobby67:true,setup67:room.setup67,access66:room.access66||"open",capacity66:capacity(room),
++      ...(playerId===room.hostId?{code66:room.code66,waiting66:room.game?[]:active66(room).map(t=>({id:t.id,name:t.seat.name,until:t.until}))}:{}),
+       hostId: room.hostId,
+       expansion: room.expansion,
+       oripathy: !!room.oripathy,
+@@ -412,7 +464,7 @@ export function createGameServer(options: ServerOptions = {}) {
+       seats: room.seats.map(({ tokenHash, botMemory, ...seat }) => ({
+         ...seat,
+         ...(seat.bot
+-          ? { botStyle: publicBotStyle(seat, botMemory, room) }
++          ? { botStyle: publicBotStyle(seat, botMemory, room),...(!room.game&&playerId===room.hostId?{profile66:seat.botProfile}:{} ) }
+           : {}),
+         connected: seat.bot === true || online(room.id, seat.id),
+       })),
+@@ -1127,39 +1179,12 @@ export function createGameServer(options: ServerOptions = {}) {
+               id = randomBytes(4).toString("hex").slice(0, 6).toUpperCase();
+             } while (store.get(id));
+             const date = new Date().toISOString();
+-            if (Array.isArray(input.fanCards)) {
+-              const wanted = input.fanCards.filter(
+-                (v) => typeof v === "string",
+-              );
+-              if (packsOf(wanted).some((hash) => !store.packs.has(hash)))
+-                throw new RuleError("卡包还没有传到服务器，请重试");
+-              store.packs.ready(wanted);
+-            }
+-            const fanCards = fanSelection(input.fanCards);
+-            const mode = fanMode(fanCards, {
+-              expansion: input.expansion === true || input.oripathy === true,
+-              oripathy: input.oripathy === true,
+-              expert: input.oripathy === true && input.expert === true,
+-            });
+-            const targetPlayers = playerCount(input.targetPlayers);
+-            const trouble =
+-              targetPlayers && seatTrouble(targetPlayers, fanCards);
+-            if (trouble) throw new RuleError(trouble);
+-            const chosen = input.scenario ? scenarioOf(input.scenario) : null;
+-            const rules = chosen && tidyRules(chosen.rules);
+-            if (rules || chosenScenario(fanCards)) {
+-              const [short] = tableShortages(
+-                rules ?? undefined,
+-                { ...mode, fanCards },
+-                targetPlayers,
+-              );
+-              if (short) throw new RuleError(short);
+-            }
++            const {fanCards,mode,rules,chosen,targetPlayers}=config67(input);
+             const room: Room = {
+               id,
+               hostId: seat.id,
+               ...mode,
+-              ...(rules ? { scenario: { name: chosen.name, rules } } : {}),
++              ...(rules ? { scenario: { name: chosen!.name, rules } } : {}),
+               pendingRulings: mode.oripathy && input.pendingRulings === true,
+               fanCards,
+               isPublic: input.isPublic === true,
+@@ -1170,6 +1195,11 @@ export function createGameServer(options: ServerOptions = {}) {
+               createdAt: date,
+               updatedAt: date,
+             };
++            if(typeof input.auto68==="number"&&Number.isInteger(input.auto68)&&input.auto68>=2&&input.auto68<=capacity(room))room.auto68=room.targetPlayers||input.auto68;
++            if(Array.isArray(input.bots66)){
++              if(input.bots66.length>=capacity(room))throw new RuleError("方案人数超过房间上限");
++              for(const [i,p] of input.bots66.entries())room.seats.push({...credential("人机企业家 "+(i+1)).seat,ready:true,bot:true,botProfile:botProfile(p,room.expansion)});
++            }
+             store.save(room);
+             json(res, 201, { room: view(room, seat.id), token });
+             return;
+@@ -1182,6 +1212,12 @@ export function createGameServer(options: ServerOptions = {}) {
+                 json(res, 404, { error: "房间不存在" });
+                 return;
+               }
++              if(typeof input.cancel67==="string"){
++                const item=waiting66.get(input.cancel67);
++                if(!item||item.room!==id||item.stamp!==room.createdAt){json(res,409,{error:"申请已失效"});return}
++                if(item.decision==="yes"){json(res,409,{error:"已批准"});return}
++                item.decision="no";broadcast(id);json(res,200,{cancelled:true});return;
++              }
+               requireMods(room.fanCards, input.installed);
+               const savedToken = /^Bearer (\S{16,256})$/.exec(
+                 req.headers.authorization ?? "",
+@@ -1191,6 +1227,21 @@ export function createGameServer(options: ServerOptions = {}) {
+                 room.seats.find(
+                   (s) => !s.bot && validToken(savedToken, s.tokenHash),
+                 );
++              if(input.issue68===true||input.cancelMove68===true){
++                if(!savedSeat||savedSeat.id===room.hostId){json(res,403,{error:"请用已入座的客人身份转入"});return}
++                for(const [k,t] of transfers68)if(t.until<=Date.now()||t.seat===savedSeat.id)transfers68.delete(k);
++                if(input.cancelMove68){json(res,200,{cancelled:true});return}
++                const ticket68=randomBytes(24).toString("hex");
++                transfers68.set(ticket68,{id,stamp:room.createdAt,seat:savedSeat.id,proof:savedSeat.tokenHash,until:Date.now()+60000});
++                json(res,200,{ticket68});return
++              }
++              if(input.move68!==undefined){
++                if(typeof input.move68!=="string"){json(res,400,{error:"无效授权"});return}const t=transfers68.get(input.move68),own=t&&room.seats.find(s=>s.id===t.seat&&!s.bot&&s.tokenHash===t.proof&&s.id!==room.hostId);
++                if(!own||!t||t.id!==id||t.stamp!==room.createdAt||t.until<=Date.now()){json(res,403,{error:"授权无效或已过期，请在原浏览器重新授权"});return}
++                own.tokenHash=hash(token);room.revision++;store.save(room);transfers68.delete(input.move68);
++                for(const [peer,who]of clients)if(who.roomId===id&&who.playerId===own.id){clients.delete(peer);peer.close(4004,"Transferred")}
++                broadcast(id);json(res,200,{room:view(room,own.id),token});return
++              }
+               if (savedSeat) {
+                 json(res, 200, {
+                   room: view(room, savedSeat.id),
+@@ -1207,7 +1258,21 @@ export function createGameServer(options: ServerOptions = {}) {
+                 });
+                 return;
+               }
+-              if (room.seats.length >= capacity(room)) {
++              const full=room.seats.length>=capacity(room);
++              if(room.access66==="locked")throw new RuleError("房主已锁房，仅原玩家能重连");
++              if(room.access66==="private"&&(!room.code66||input.pass66!==room.code66))throw new RuleError("请打开房主最新的专属邀请");
++              if(room.seats.some(s=>s.name===name)||active66(room).some(t=>t.seat.name===name)){
++                const names=[...room.seats.map(s=>s.name),...active66(room).map(t=>t.seat.name)];
++                json(res,409,{error:"房间内已有同名玩家",taken67:names});return;
++              }
++              if((full&&room.seats.some(p=>p.bot))||(!full&&room.access66==="ask")){
++                for(const [k,t] of waiting66)if(t.until<=Date.now())waiting66.delete(k);
++                if(active66(room).length>=6||waiting66.size>=80)throw new RuleError("申请较多，请稍后重试");
++                const key=randomBytes(20).toString("hex");
++                waiting66.set(key,{room:id,stamp:room.createdAt,id:randomUUID(),token,seat,until:Date.now()+65000});
++                json(res,202,{wait66:key});broadcast(id);return;
++              }
++              if (full) {
+                 json(res, 409, { error: "房间已经满员" });
+                 return;
+               }
+@@ -1260,6 +1325,17 @@ export function createGameServer(options: ServerOptions = {}) {
+             json(res, 404, { error: "房间不存在" });
+             return;
+           }
++          const key=url.searchParams.get("wait66");
++          if(key){
++            const t=waiting66.get(key);
++            if(!t||t.room!==room.id||t.stamp!==room.createdAt||t.until<=Date.now()||t.decision==="no"||(room.game&&!t.decision)){
++              json(res,409,{error:"申请已被拒绝或已过期"});return;
++            }
++            if(t.decision==="yes"&&room.seats.some(s=>s.id===t.seat.id&&validToken(t.token,s.tokenHash))){
++              json(res,200,{room:view(room,t.seat.id),token:t.token});return;
++            }
++            json(res,202,{wait66:key});return;
++          }
+           json(res, 200, view(room));
+           return;
+         }
+@@ -1591,13 +1667,16 @@ export function createGameServer(options: ServerOptions = {}) {
+           )
+             throw new RuleError(`请输入 1–${CHAT_LIMIT} 个字符的单行消息`);
+           const room = store.get(client.roomId);
+-          if (!room?.game) throw new RuleError("开局后可在棋桌聊天");
++          if (!room||clients.get(ws)!==client) throw new RuleError("当前房间已关闭");
+           const seat = room.seats.find(
+             (s) => s.id === client.playerId && !s.bot,
+           );
+           if (!seat) throw new RuleError("当前席位已失效");
+-          greetOnce(room, text);
+-          const accepted = publishChat(room.id, seat, text, now);
++          if(room.game)greetOnce(room, text);
++          const ref=message.card66 as ChatLine["card66"];
++          const card=room.game&&ref&&typeof ref.title==="string"?{title:ref.title.slice(0,80),text:typeof ref.text==="string"?ref.text.slice(0,1000):undefined,
++            image:typeof ref.image==="string"&&ref.image.length<=480&&/^\/?[\w\u3400-\u9fff.-][^:\\?#]*\.(?:webp|png|jpg|jpeg|avif)$/i.test(ref.image)&&!ref.image.includes("..")?ref.image:undefined}:undefined;
++          const accepted = publishChat(room.id, seat, text, now,card);
+           const remaining = chatCooldown(accepted, seat.id, now);
+           if (remaining > 0)
+             send(ws, { type: "chat-cooldown", cooldownMs: remaining });
+@@ -1635,12 +1714,32 @@ export function createGameServer(options: ServerOptions = {}) {
+           send(ws, { type: "error", message: "房间操作较多，请稍后重试" });
+         return;
+       }
++      if(message.type==="nudge66"){
++        const room=store.get(client.roomId),to=message.to;
++        const target=room?.seats.find(p=>p.id===to&&!p.bot),from=room?.seats.find(p=>p.id===client.playerId&&!p.bot);
++        if(!room?.game||room.ended||!target||!from||target===from||clients.get(ws)!==client||!online(room.id,target.id))return;
++        const g=projectView(room.game,target.id);
++        if(!g.actions.length&&g.decision?.playerId!==target.id&&!(g.parallel?.participants.includes(target.id)&&!g.parallel.ready.includes(target.id)))return;
++        const key=room.id+":"+target.id;
++        if((taps66.get(key)||0)>Date.now())return;
++        taps66.set(key,Date.now()+30000);
++        for(const [link,p] of clients)if(p.roomId===room.id&&p.playerId===target.id)send(link,{type:"nudge66",name:from.name});
++        return;
++      }
+       if (message.type === "review") {
+         // Read only: rebuild a finished game at one journal entry and send
+         // it to this player alone. Nothing is saved and no revision moves.
+         const seq = message.seq;
+         try {
+           rate(`review:${client.playerId}`, 240);
++          if(seq<0 && typeof message.saveId==="string"){
++            const origin=store.get(client.roomId);
++            if(!origin || origin.hostId!==client.playerId || clients.get(ws)!==client)throw new RuleError("仅房主可预览");
++            const slot=store.getSave(origin.id,message.saveId);
++            if(!slot)throw new RuleError("存档已不存在");
++            send(ws,{type:"review",seq,view:reviewView(slot.game,client.playerId)});
++            return;
++          }
+           const room = store.get(client.roomId);
+           if (!room?.game) throw new RuleError("对局尚未开始");
+           if (room.game.phase !== "finished" && !room.ended)
+@@ -1695,7 +1794,7 @@ export function createGameServer(options: ServerOptions = {}) {
+             throw new RuleError("指令编号无效");
+           const room = store.get(client.roomId);
+           if (!room) throw new RuleError("房间不存在");
+-          if (!room.seats.some((s) => s.id === client.playerId))
++          if (clients.get(ws)!==client || !room.seats.some((s) => s.id === client.playerId))
+             throw new RuleError("已离开此席位");
+           revision = room.revision;
+           const replay = store.replay(
+@@ -1735,7 +1834,98 @@ export function createGameServer(options: ServerOptions = {}) {
+               ))
+           )
+             throw new RuleError("房间状态已更新，请使用最新状态重试");
+-          if (message.type === "ready") {
++          let decided66:Waiting66|undefined;
++          const batch67:Waiting66[]=[];
++          if(message.type==="suggest68"){
++ const now=Date.now(),by=client.playerId;
++ if(by===room.hostId){
++  if(!room.ask68||room.ask68.until!==message.until)throw new RuleError("建议已变化");
++  delete room.ask68;
++ }else{
++  const save=store.saves(room.id).find(s=>s.id===message.save);
++  if(!room.game||room.ended||!save||activeVote(room,now))throw new RuleError("当前不能建议读档");
++  if((room.ask68?.until||0)>now||(recent68.get(by)||0)>now)throw new RuleError("已有建议待处理或发送太频繁");
++  for(const [id,t]of recent68)if(t<=now)recent68.delete(id);
++  recent68.set(by,now+15000);
++  room.ask68={by,save:save.id,name:room.seats.find(s=>s.id===by)!.name,until:now+60000,created:save.createdAt};
++ }
++}else if(message.type==="room66"&&message.op==="rename"){
++            const own=room.seats.find(p=>p.id===client.playerId&&!p.bot);
++            if(!own||room.game||clients.get(ws)!==client)throw new RuleError("仅准备时可改名");
++            const name=nickname(message.name);
++            if(room.seats.some(p=>p!==own&&p.name===name)||active66(room).some(t=>t.seat.name===name))throw new RuleError("已有同名玩家，请换一个");
++            own.name=name;
++          }else if(message.type==="room66"){
++            if(room.hostId!==client.playerId||room.game||clients.get(ws)!==client)throw new RuleError("仅大厅房主可以操作");
++            const op=message.op;
++            if(op==="auto"){
++ if(message.count!==0&&(!Number.isInteger(message.count)||message.count<Math.max(2,room.seats.length)||message.count>capacity(room)||(room.targetPlayers&&message.count!==room.targetPlayers)))throw new RuleError("请选择有效开局人数");
++ room.auto68=message.count;
++}else if(op==="settings"){
++ const before68=describe68(room);
++              const {mode,fanCards,rules,chosen,targetPlayers}=config67({...message,targetPlayers:room.targetPlayers});
++              if(room.seats.length>(targetPlayers??Math.max(...seatsOf(fanCards))))throw new RuleError("新玩法容纳不下当前玩家");
++              Object.assign(room,mode,{fanCards,scenario:rules?{name:chosen!.name,rules}:undefined,pendingRulings:mode.oripathy&&message.pendingRulings===true,setup67:room.revision+1});
++ const after68=describe68(room);room.diff68=[];
++ for(const k of new Set([...Object.keys(before68),...Object.keys(after68)])){
++ const a=before68[k]?.[0]??after68[k][1],b=after68[k]?.[0]??before68[k][1];
++ if(a!==b)room.diff68.push(k+"　"+a+" → "+b)
++ }
++ if(room.auto68&&room.auto68>capacity(room))room.auto68=0;
++              for(const seat of room.seats){
++                if(seat.bot)seat.botProfile=botProfile({...seat.botProfile},room.expansion);
++                else seat.ready=false;
++              }
++            }else if(op==="vacate"){
++              const i=room.seats.findIndex(s=>s.id===message.to&&!s.bot&&s.id!==room.hostId);
++              if(i<0||online(room.id,room.seats[i].id))throw new RuleError("玩家已回来或席位已变化");
++              if(message.bot===true){
++                let n=1;while(room.seats.some(s=>s.name==="人机企业家 "+n))n++;
++                room.seats[i]={...credential("人机企业家 "+n).seat,bot:true,ready:true,botProfile:botProfile({},room.expansion)};
++              }else room.seats.splice(i,1);
++            }else if(op==="batch"){
++              if(!Array.isArray(message.tickets)||room.access66==="locked")throw new RuleError("请刷新申请");
++              const ids=new Set(message.tickets);
++              for(const item of active66(room)){
++                if(!ids.has(item.id))continue;
++                if(message.approve===true){
++                  if(room.seats.length>=capacity(room))break;
++                  if(room.seats.some(s=>s.name===item.seat.name))continue;
++                  room.seats.push(item.seat);
++                }
++                batch67.push(item);
++              }
++              if(!batch67.length)throw new RuleError("暂无空位或申请已失效");
++            }else if(op==="access"){
++              if(!["open","ask","private","locked"].includes(String(message.access)))throw new RuleError("无效权限");
++              room.access66=message.access as Room["access66"];
++              room.code66=room.access66==="private"?randomBytes(16).toString("hex"):undefined;
++              if(room.access66!=="open")room.isPublic=false;
++            }else if(op==="reply"){
++              decided66=active66(room).find(t=>t.id===message.ticket);
++              if(!decided66||room.access66==="locked")throw new RuleError("申请已失效");
++              if(message.approve===true){
++                if(room.seats.some(p=>p.name===decided66!.seat.name))throw new RuleError("已有同名玩家");
++                if(room.seats.length>=capacity(room)){
++                  const index=room.seats.findIndex(s=>s.bot&&s.id===message.replace);
++                  if(index<0)throw new RuleError("请重新选择让座人机");
++                  room.seats[index]=decided66.seat;
++                }else room.seats.push(decided66.seat);
++              }
++            }else if(op==="bots"){
++              if(!Array.isArray(message.bots)||message.bots.length+room.seats.filter(s=>!s.bot).length>capacity(room))throw new RuleError("超过房间人数");
++              const profiles=message.bots.map(entry=>botProfile(entry,room.expansion));
++              // Keep human seats in place even after a guest has replaced a bot.
++              let used=0;
++              room.seats=room.seats.filter(p=>!p.bot||used++<profiles.length);
++              let index=0;
++              for(const seat of room.seats)if(seat.bot)seat.botProfile=profiles[index++];
++              for(const profile of profiles.slice(index)){
++                let n=1;while(room.seats.some(p=>p.name==="人机企业家 "+n))n++;
++                room.seats.push({...credential("人机企业家 "+n).seat,bot:true,ready:true,botProfile:profile});
++              }
++            }else throw new RuleError("无效操作");
++          }else if (message.type === "ready") {
+             if (room.game) throw new RuleError("对局已经开始");
+             if (typeof message.ready !== "boolean")
+               throw new RuleError("准备状态无效");
+@@ -1789,6 +1979,7 @@ export function createGameServer(options: ServerOptions = {}) {
+           } else if (message.type === "start") {
+             if (client.playerId !== room.hostId)
+               throw new RuleError("只有房主可以开始");
++            if(message.auto68&&(!room.auto68||room.auto68!==room.seats.length))throw new RuleError("自动开局已中止");
+             if (room.game) throw new RuleError("对局已经开始");
+             if (room.targetPlayers && room.seats.length !== room.targetPlayers)
+               throw new RuleError(
+@@ -1845,6 +2036,7 @@ export function createGameServer(options: ServerOptions = {}) {
+               online,
+               now: Date.now,
+             });
++            if(activeVote(room,Date.now())||room.game!==before||!store.saves(room.id).some(x=>x.id===room.ask68?.save)||message.type==="delete-save")delete room.ask68;
+             // Loading a save starts the game again from that snapshot.
+             if (room.game && room.game !== before)
+               history = [snapshotRow("load", room.game)];
+@@ -1867,6 +2059,9 @@ export function createGameServer(options: ServerOptions = {}) {
+               response,
+             });
+           });
++          for(const t of batch67)t.decision=message.approve===true?"yes":"no";
++          if(decided66)decided66.decision=message.approve===true?"yes":"no";
++          if(message.type==="room66"&&message.op==="access")for(const t of active66(room))t.decision="no";
+           saveMs = performance.now() - saveStarted;
+           outcome = "applied";
+           send(ws, response);
+diff --git a/apps/server/src/store.ts b/apps/server/src/store.ts
+index b680b0d..2dcb818 100644
+--- a/apps/server/src/store.ts
++++ b/apps/server/src/store.ts
+@@ -28,6 +28,12 @@ export type Seat = {
+   botMemory?: BotMemory;
+ };
+ export type Room = {
++  auto68?:number;diff68?:string[];ask68?:{name:string;save:string;until:number;by:string;created:string};setup67?:number;
++  access66?:"open"|"ask"|"private"|"locked";
++  code66?:string;
++  locks66?:string[];
++  parent66?:{id:string;at:string;round:number;slot:string};
++  undo65?: SaveSlot & {endedBefore?:Room["ended"]};
+   id: string;
+   hostId: string;
+   expansion: boolean;
+diff --git a/apps/server/src/table-actions.ts b/apps/server/src/table-actions.ts
+index 654077c..9d09a5d 100644
+--- a/apps/server/src/table-actions.ts
++++ b/apps/server/src/table-actions.ts
+@@ -21,6 +21,7 @@ import {
+  */
+ export const TABLE_ACTIONS = [
+   "save-game",
++  "lock66",
+   "delete-save",
+   "end-game",
+   "load-save",
+@@ -79,6 +80,14 @@ function end(room: Room, by: string, now: number) {
+   room.vote = null;
+ }
+ function load(room: Room, slot: SaveSlot) {
++
++  const restoring=room.undo65?.id===slot.id;
++  const priorEnd=restoring?room.undo65?.endedBefore:null;
++  if(restoring) delete room.undo65;
++  else if(room.game) {
++    const undo=snapshot(room,room.hostId,Date.now());
++    room.undo65={...undo,id:"undo-"+undo.id,endedBefore:room.ended};
++  }
+   room.game = structuredClone(slot.game);
+   room.seats = room.seats.map((seat) => {
+     const { id, name, tokenHash, ready, bot } = seat;
+@@ -91,13 +100,13 @@ function load(room: Room, slot: SaveSlot) {
+       ...(slot.seats[id] ?? {}),
+     };
+   });
+-  room.ended = null;
++  room.ended = priorEnd??null;
+   room.vote = null;
+ }
+ function carryOut(room: Room, vote: TableVote, ctx: Context) {
+   if (vote.kind === "end") end(room, seatName(room, vote.by), ctx.now());
+   else {
+-    const slot = ctx.store.getSave(room.id, vote.saveId!);
++    const slot = room.undo65 && room.undo65.id===vote.saveId?room.undo65:ctx.store.getSave(room.id, vote.saveId!);
+     if (!slot) throw new RuleError("这个存档已被删除");
+     load(room, slot);
+   }
+@@ -141,8 +150,21 @@ export function tableAction(
+   const now = ctx.now();
+   if (room.vote && !activeVote(room, now)) room.vote = null;
+   switch (message.type) {
++    case "lock66":{
++      const id=String(message.saveId??"");
++      if(!host||!ctx.store.saves(room.id).some(s=>s.id===id))throw new RuleError("仅房主可保护现有存档");
++      const ids=new Set(room.locks66);
++      if(message.lock===true)ids.add(id);else ids.delete(id);
++      room.locks66=[...ids];return;
++    }
+     case "save-game": {
+       if (!room.game) throw new RuleError("对局尚未开始，没有可保存的进度");
++      if(message.replace66!==undefined){
++        const id=String(message.replace66);
++        if(!host||!ctx.store.getSave(room.id,id)||room.vote?.saveId===id||room.locks66?.includes(id))throw new RuleError("该存档无法覆盖，原进度已保留");
++        const fresh=snapshot(room,playerId,now);
++        return ()=>{ctx.store.addSave(room.id,fresh);ctx.store.deleteSave(room.id,id)};
++      }
+       if (ctx.store.saves(room.id).length >= MAX_SAVES)
+         throw new RuleError(
+           `存档位已满（${MAX_SAVES} 个），请先删除一个旧存档`,
+@@ -154,6 +176,7 @@ export function tableAction(
+       const id = String(message.saveId ?? "");
+       const slot = ctx.store.saves(room.id).find((s) => s.id === id);
+       if (!slot) throw new RuleError("这个存档已不存在");
++      if(room.locks66?.includes(id))throw new RuleError("请先解锁存档");
+       if (!host && slot.bySeat !== playerId)
+         throw new RuleError("只有房主或保存这个存档的玩家可以删除");
+       if (room.vote?.saveId === id)
+@@ -171,7 +194,8 @@ export function tableAction(
+     case "load-save": {
+       if (!host) throw new RuleError("只有房主可以读取存档");
+       const id = String(message.saveId ?? "");
+-      const slot = ctx.store.getSave(room.id, id);
++      const restore=room.undo65?.id===id;
++      const slot = restore?room.undo65:ctx.store.getSave(room.id, id);
+       if (!slot) throw new RuleError("这个存档已不存在");
+       if (
+         ![RULES_VERSION, ORIPATHY_RULES_VERSION].includes(
+@@ -180,14 +204,14 @@ export function tableAction(
+       )
+         throw new RuleError("这个存档使用其他规则版本，无法在此读取");
+       // An ended game has nothing in play to protect: load it at once.
+-      if (room.ended || !room.game) {
++      if (!restore && (room.ended || !room.game)) {
+         load(room, slot);
+         return;
+       }
+       propose(
+         room,
+         playerId,
+-        { kind: "load", saveId: id, label: `读取${saveLabel(slot)}` },
++        { kind: "load", saveId: id, label: restore?"恢复读档前的进度":`读取${saveLabel(slot)}` },
+         ctx,
+       );
+       return;
+diff --git a/packages/shared/chat.ts b/packages/shared/chat.ts
+index 7a9944b..32594b6 100644
+--- a/packages/shared/chat.ts
++++ b/packages/shared/chat.ts
+@@ -2,6 +2,7 @@ export const CHAT_LIMIT = 120;
+ export const CHAT_HISTORY = 40;
+ export const CHAT_WINDOW_MS = 5000;
+ export type ChatLine = {
++  card66?:{title:string;image?:string;text?:string};
+   id: string;
+   playerId: string;
+   name: string;

@@ -1,0 +1,99 @@
+.local-notice {
+  position: fixed;
+  z-index: 99999;
+  inset: auto 16px 16px;
+  padding: 12px 16px;
+  background: #5a1f1a;
+  color: #fff;
+  font: 15px/1.5 sans-serif;
+  white-space: pre-wrap;
+}
+.local-notice small {
+  display: block;
+  opacity: 0.75;
+  overflow-wrap: anywhere;
+}
+/* App 一直是全屏 */
+.phone-fullscreen {
+  display: none !important;
+}
+/* 招募大厅、匹配要有公共服务器，这里没有；和朋友玩走首页的「和朋友玩」 */
+.recruitment-options,
+.permit-discovery,
+.permit-join,
+.permit-bottom p span,
+.expedition-shortcut[aria-haspopup="dialog"],
+.dossier-invitation,
+.invitation-pass-heading,
+.invitation-pass-code,
+html:not(.with-friends) .room-code + .subtle-button,
+.room-recruitment-heading button:not(:last-child) {
+  display: none !important;
+}
+.assembly-open-seat > span:not(.empty-seat-crosshair) {
+  font-size: 0 !important;
+}
+.assembly-open-seat > span:not(.empty-seat-crosshair)::after {
+  content: "空席位 · 邀请朋友或人机";
+  font-size: 12px;
+}
+.room-recruitment-heading > span {
+  visibility: hidden;
+}
+
+/* 人机不聊天；有朋友在桌上才显示（phone/open-table.ts） */
+html:not(.with-friends) .chat-layer,
+.phone-layout .connection,
+.phone-layout .room-toolbar.in-game .room-code {
+  display: none !important;
+}
+
+/* 从点开图标到进首页一直是深色：原来样式一到、内容还没画出来时，会闪一屏米白 */
+html:root {
+  background: #242321;
+}
+/* 图标在安装包里，不用先拿文字垫着 */
+.boot-emblem > span {
+  display: none !important;
+}
+/* 本机的对局马上就能接上，超过半秒还没好才显示「连接拓荒区」 */
+.expedition-shell .connection-screen,
+.connection-screen {
+  animation: local-late 200ms 550ms ease-out both;
+}
+@keyframes local-late {
+  from {
+    opacity: 0;
+  }
+}
+#offline-write-error {
+  margin: auto;
+  max-width: min(85vw, 420px);
+  background: #fff7e8;
+  color: #45271b;
+  padding: 20px;
+  border: 1px solid #9f8555;
+  line-height: 1.5;
+}
+#offline-write-error::backdrop {
+  background: #16120fc9;
+}
+#offline-write-error button {
+  display: block;
+  margin: 12px auto 0;
+  min-height: 44px;
+  padding: 8px 20px;
+  background: #862e21;
+  color: white;
+}
+
+/* WebView 101 会把按内容定高的探索事件分页区压缩到零。 */
+:root dialog.modal.event-card-window[open] {
+  height: calc(100vh - 24px);
+  max-height: calc(100vh - 16px);
+}
+:root dialog.event-card-window .phone-pages {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}

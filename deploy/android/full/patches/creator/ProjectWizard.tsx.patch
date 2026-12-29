@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/creator/ProjectWizard.tsx b/apps/web/src/creator/ProjectWizard.tsx
+index a2aeeab..916ca4d 100644
+--- a/apps/web/src/creator/ProjectWizard.tsx
++++ b/apps/web/src/creator/ProjectWizard.tsx
+@@ -180,7 +180,7 @@ export default function ProjectWizard({
+             </small>
+             <div className="mk-project-systems">
+               {(Object.keys(systems) as System[]).map((k) => (
+-                <label key={k}>
++                <label key={k} data-selected={settings.systems.includes(k) ? "" : undefined}>
+                   <input
+                     type="checkbox"
+                     checked={settings.systems.includes(k)}

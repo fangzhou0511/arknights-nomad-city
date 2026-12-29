@@ -1,0 +1,29 @@
+diff --git a/apps/web/src/components/EnterpriseBoard.tsx b/apps/web/src/components/EnterpriseBoard.tsx
+index 8234b38..0087dbd 100644
+--- a/apps/web/src/components/EnterpriseBoard.tsx
++++ b/apps/web/src/components/EnterpriseBoard.tsx
+@@ -14,7 +14,7 @@ import { RHINE_DEPARTMENTS } from "../../../../packages/rules/src/original-labs.
+ import type { PlayerView } from "../../../../packages/rules/src/types.ts";
+ import { highResolutionArt } from "../art.ts";
+ import { departmentDetail, type CardDetail } from "./enterprise-content.ts";
+-import { EnterpriseTrack } from "./EnterpriseTrack.tsx";
++import { EnterpriseTrack, enterpriseSeal } from "./EnterpriseTrack.tsx";
+ import { RhineLabBoard } from "./RhineLabBoard.tsx";
+
+ export function EnterpriseBoard({
+@@ -30,6 +30,7 @@ export function EnterpriseBoard({
+ }) {
+   const [previewLab, setPreviewLab] = useState<number | null>(null);
+   const lab = previewLab ?? game.activeLab;
++  const seal = enterpriseSeal(game, company);
+   const active =
+     game.activeLab == null ? null : RHINE_DEPARTMENTS[game.activeLab];
+   const preview = lab == null ? null : RHINE_DEPARTMENTS[lab];
+@@ -49,6 +50,7 @@ export function EnterpriseBoard({
+                   ENTERPRISE_IMAGES[company])
+                 : ENTERPRISE_IMAGES[company],
+               text: [
++                seal.sealed ? `🔒 ${seal.sealed}（${seal.note}）` : "",
+                 game.oripathy
+                   ? (ORIPATHY_ENTERPRISE_TEXT[company] ??
+                     ENTERPRISE_TEXT[company])

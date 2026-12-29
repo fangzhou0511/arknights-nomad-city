@@ -1,0 +1,125 @@
+diff --git a/apps/web/src/components/RegionInfluence.tsx b/apps/web/src/components/RegionInfluence.tsx
+index 1d5a338..4a1ec12 100644
+--- a/apps/web/src/components/RegionInfluence.tsx
++++ b/apps/web/src/components/RegionInfluence.tsx
+@@ -15,6 +15,7 @@ import type {
+ } from "../../../../packages/rules/src/types.ts";
+ import { colorOf, ownMap, regionName } from "../board-layout.ts";
+ import { useHoverTip } from "./HoverTip.tsx";
++import { pressedOver } from "./phone-layer.ts";
+
+ /** A region and, within it, one player's pieces to pick out on the map. */
+ export type RegionFocus = { region: string; playerId: string | null };
+@@ -76,10 +77,12 @@ export function RegionInfluenceTable({
+   game,
+   focus,
+   onFocus,
++  onLocateRegion,
+ }: {
+   game: PlayerView;
+   focus: RegionFocus | null;
+   onFocus: (focus: RegionFocus | null) => void;
++  onLocateRegion?: (region: string) => void;
+ }) {
+   const [pinned, setPinned] = useState<RegionFocus | null>(null);
+   // A note on the cell under the pointer, shown after a short rest and gone
+@@ -110,7 +113,11 @@ export function RegionInfluenceTable({
+       release.current(null);
+     };
+     const press = (e: PointerEvent) => {
+-      if (!table.current?.contains(e.target as Node)) drop();
++      if (
++        !table.current?.contains(e.target as Node) &&
++        !pressedOver(e.target, table.current)
++      )
++        drop();
+     };
+     const key = (e: KeyboardEvent) => {
+       if (e.key === "Escape") drop();
+@@ -178,7 +185,10 @@ export function RegionInfluenceTable({
+                       "--region-color": colorOf(map, r.region),
+                     } as CSSProperties
+                   }
+-                  onClick={() => pin({ region: r.region, playerId: lead })}
++                  onClick={() => {
++                    pin({ region: r.region, playerId: lead });
++                    onLocateRegion?.(r.region);
++                  }}
+                   onFocus={() => show({ region: r.region, playerId: lead })}
+                   aria-label={`在地图上标出${regionName(map, r.region)}`}
+                 >
+@@ -317,16 +327,33 @@ export function RegionInfluencePanel({
+   docked,
+   focus,
+   onFocus,
++  onLocateRegion,
++  beside,
+ }: {
+   game: PlayerView;
+   docked: boolean;
+   focus: RegionFocus | null;
+   onFocus: (focus: RegionFocus | null) => void;
++  onLocateRegion?: (region: string) => void;
++  /** On a phone, the button sharing one frame with this one, if it is there. */
++  beside?: ReactNode;
+ }) {
+   const [open, setOpen] = useState(false);
+   if (!game.regionStandings?.length) return null;
+   const table = (
+-    <RegionInfluenceTable game={game} focus={focus} onFocus={onFocus} />
++    <RegionInfluenceTable
++      game={game}
++      focus={focus}
++      onFocus={onFocus}
++      onLocateRegion={
++        onLocateRegion
++          ? (region) => {
++              setOpen(false);
++              onLocateRegion(region);
++            }
++          : undefined
++      }
++    />
+   );
+   if (docked)
+     return (
+@@ -342,18 +369,29 @@ export function RegionInfluencePanel({
+         {table}
+       </aside>
+     );
++  const toggle = (
++    <button
++      className="region-influence-toggle"
++      aria-label="区域影响力"
++      aria-expanded={open}
++      onClick={() => {
++        setOpen(!open);
++        if (open) onFocus(null);
++      }}
++    >
++      {beside ? "影响力" : "区域影响力"}
++    </button>
++  );
+   return (
+     <>
+-      <button
+-        className="region-influence-toggle"
+-        aria-expanded={open}
+-        onClick={() => {
+-          setOpen(!open);
+-          if (open) onFocus(null);
+-        }}
+-      >
+-        区域影响力
+-      </button>
++      {beside === undefined ? (
++        toggle
++      ) : (
++        <div className="region-influence-pair">
++          {beside}
++          {toggle}
++        </div>
++      )}
+       {open && (
+         <aside
+           className="region-influence is-floating"

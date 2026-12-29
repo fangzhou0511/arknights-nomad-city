@@ -1,0 +1,42 @@
+diff --git a/apps/web/src/components/TradeDesk.tsx b/apps/web/src/components/TradeDesk.tsx
+index 875c2e9..f6b5393 100644
+--- a/apps/web/src/components/TradeDesk.tsx
++++ b/apps/web/src/components/TradeDesk.tsx
+@@ -8,6 +8,12 @@ import type {
+ } from "../../../../packages/rules/src/types.ts";
+
+ export const TRADE_KINDS = ["sell", "fan:buy", "fan:trade"];
++/** The window's title: what is being done, or the card doing it. */
++export const TRADE_TITLES: Record<string, string> = {
++  sell: "出售资源",
++  "fan:buy": "“非法”黑市",
++  "fan:trade": "商贸大街",
++};
+ const ORDER: Resource[] = ["rock", "ore", "iron", "prime"];
+ const TEXT: Record<
+   string,
+@@ -20,13 +26,13 @@ const TEXT: Record<
+     done: "不出售",
+   },
+   "fan:buy": {
+-    title: "“非法”黑市 · 购买资源",
++    title: "购买资源",
+     hint: "按单价用金券买入，可自由搭配。",
+     confirm: "确认购买",
+     done: "不购买",
+   },
+   "fan:trade": {
+-    title: "商贸大街 · 买卖资源",
++    title: "买卖资源",
+     hint: "＋ 买入、− 卖出；同一种资源这次只能买或只能卖。",
+     confirm: "确认交易",
+     done: "不交易",
+@@ -171,7 +177,7 @@ export function TradeDesk({
+         {done && (
+           <button
+             type="button"
+-            className="secondary-button"
++            className="secondary-button exchange-skip-btn"
+             disabled={disabled}
+             onClick={onDone}
+           >

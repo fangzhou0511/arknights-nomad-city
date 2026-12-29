@@ -1,0 +1,62 @@
+diff --git a/apps/web/src/components/SeatPopovers.tsx b/apps/web/src/components/SeatPopovers.tsx
+index 7c106e9..da034bc 100644
+--- a/apps/web/src/components/SeatPopovers.tsx
++++ b/apps/web/src/components/SeatPopovers.tsx
+@@ -7,6 +7,13 @@ import {
+   type ReactNode,
+ } from "react";
+ import { createPortal } from "react-dom";
++import {
++  layerEdge,
++  layerProps,
++  layerRoot,
++  useTopLayer,
++  pressedOver,
++} from "./phone-layer.ts";
+ import { assetUrl } from "../resource-media.ts";
+ import {
+   FACILITY_BY_ID,
+@@ -54,6 +61,7 @@ function SeatPopover({
+   children: ReactNode;
+ }) {
+   const box = useRef<HTMLDivElement>(null);
++  useTopLayer(box);
+   useEffect(() => {
+     const key = (event: KeyboardEvent) => event.key === "Escape" && onClose();
+     const away = (event: PointerEvent) => {
+@@ -61,6 +69,7 @@ function SeatPopover({
+       // A click on the tag itself toggles it, from the tag's own handler.
+       if (
+         !box.current?.contains(target) &&
++        !pressedOver(target, box.current) &&
+         !target?.closest?.("[data-seat-pop]")
+       )
+         onClose();
+@@ -74,8 +83,8 @@ function SeatPopover({
+     };
+   }, [onClose]);
+   const left =
+-    anchor.left - WIDTH - 12 >= 8
+-      ? anchor.left - WIDTH - 12
++    layerEdge(anchor) - WIDTH - 12 >= 8
++      ? layerEdge(anchor) - WIDTH - 12
+       : Math.min(anchor.right + 12, innerWidth - WIDTH - 8);
+   const want = Math.max(8, anchor.top - 60);
+   // Level with its tag, but lifted as far as its height needs to stay on
+@@ -95,6 +104,7 @@ function SeatPopover({
+   return createPortal(
+     <div
+       ref={box}
++      {...layerProps()}
+       className={`dilemma-popover seat-popover ${className}`}
+       role="dialog"
+       aria-label={label}
+@@ -117,7 +127,7 @@ function SeatPopover({
+       </header>
+       {children}
+     </div>,
+-    document.body,
++    layerRoot(),
+   );
+ }
+

@@ -1,0 +1,372 @@
+diff --git a/apps/web/src/audio.ts b/apps/web/src/audio.ts
+index 396ceae..407eb96 100644
+--- a/apps/web/src/audio.ts
++++ b/apps/web/src/audio.ts
+@@ -1,3 +1,4 @@
++import { effect } from "./phone/sound.ts";
+ import {
+   AUDIO_CUES,
+   AUDIO_STORAGE_KEY,
+@@ -11,6 +12,35 @@ import {
+ import { RoleVoicePlayer, type RoleVoice } from "./role-voices.ts";
+ import { assetFetch, assetUrl } from "./resource-media.ts";
+ import { loadedPack } from "../../../packages/rules/src/mods/register.ts";
++import { fits, logSound, newAudio } from "./phone/shell-audio.ts";
++
++/**
++ * Back from another app, the system may still hold the sound for a moment: it
++ * lets the music start and pauses it again at once, or the player has lost its
++ * output. Nothing tells the page when sound is free again, so ask a few times,
++ * at these intervals (ms), and then leave it to the next tap.
++ */
++const COME_BACK = [600, 1200, 2500, 5000, 8000, 12000];
++/** Away for longer than this, the old player may have lost its output. */
++const LONG_AWAY = 10_000;
++/** A player that has not moved for this long is dead, whatever it says. */
++const DEAD = 3_000;
++/**
++ * The app's own shell: there music may start without a tap. The system can
++ * take the page away while the app is out of sight and load it anew on
++ * return, so whether music was on then is written down.
++ */
++const LEFT_PLAYING = "nomad:music-playing";
++const inShell = () => typeof window !== "undefined" && "nomadShell" in window;
++const leftPlaying = (on?: boolean) => {
++  try {
++    if (on === undefined) return localStorage.getItem(LEFT_PLAYING) === "1";
++    localStorage.setItem(LEFT_PLAYING, on ? "1" : "0");
++  } catch {
++    /* Then music waits for the first tap, as in a browser. */
++  }
++  return false;
++};
+
+ class GameAudio {
+   private preferences: AudioPreferences;
+@@ -19,7 +49,15 @@ class GameAudio {
+   private buffers = new Map<string, Promise<AudioBuffer | null>>();
+   private voices = new Set<AudioBufferSourceNode>();
+   private listeners = new Set<() => void>();
+-  private lastSound = 0;
++  private lastSound = -Infinity;
++  private serial = 0;
++  private recent = new Map<AudioCue, number>();
++  private lostFocus = false;
++  private stopEffects() {
++    this.serial++;
++    for (const source of this.voices) source.stop();
++    this.voices.clear();
++  }
+   private unlocked = false;
+   private musicActivated = false;
+   private musicDucked = false;
+@@ -37,6 +75,16 @@ class GameAudio {
+     (cue) => void this.play(cue),
+   );
+   private musicElement: HTMLAudioElement | null = null;
++  private comeBack: ReturnType<typeof setTimeout> | null = null;
++  private asked = 0;
++  private playingSince = Infinity;
++  /** When the player was last seen moving, or was last set going. */
++  private lastBeat = 0;
++  private hiddenSince = 0;
++  /** Where a new player goes on from. */
++  private goOn: { src: string; at: number } | null = null;
++  /** How far it got, as last seen: a suspended player may answer 0. */
++  private heard = 0;
+   private tracks: MusicTrack[] = [];
+   private trackRequest: Promise<void> | null = null;
+   private playback: "idle" | "loading" | "playing" | "paused" | "error" =
+@@ -45,6 +93,7 @@ class GameAudio {
+   private setPlayback(value: typeof this.playback) {
+     if (this.playback === value) return;
+     this.playback = value;
++    logSound(`${value} ${Math.round(this.heard)} 秒`);
+     this.listeners.forEach((listener) => listener());
+   }
+   constructor() {
+@@ -55,11 +104,124 @@ class GameAudio {
+       stored = null;
+     }
+     this.preferences = audioPreferences(stored);
+-    if (typeof document !== "undefined")
++    if (typeof document !== "undefined") {
++      window.addEventListener("blur", () => {
++        this.lostFocus = true;
++        this.stopEffects();
++      });
++      window.addEventListener("focus", () => {
++        this.lostFocus = false;
++      });
++      // Loaded anew by the shell after the system had taken the page away.
++      if (inShell() && leftPlaying()) {
++        this.musicActivated = true;
++        this.unlocked = true;
++      }
+       document.addEventListener("visibilitychange", () => {
++        if (document.hidden) {
++          this.hiddenSince = performance.now();
++          leftPlaying(
++            this.musicActivated &&
++              this.preferences.music &&
++              !this.preferences.muted,
++          );
++        } else if (performance.now() - this.hiddenSince > LONG_AWAY)
++          this.renew();
+         this.syncMusic();
+         this.roleVoices.refresh();
++        // Out of sight the effects need no open output either.
++        if (document.hidden) {
++          this.stopEffects();
++          this.stopAsking();
++          void this.context?.suspend().catch(() => {});
++        } else {
++          if (this.unlocked) void this.context?.resume().catch(() => {});
++          this.askAgain(true);
++        }
+       });
++      // Not every tap on the table lands on a button.
++      document.addEventListener(
++        "pointerup",
++        () => {
++          if (this.wantsMusic() && !this.running()) this.revive();
++        },
++        true,
++      );
++    }
++  }
++  private wantsMusic() {
++    return (
++      this.musicActivated &&
++      this.preferences.music &&
++      !this.preferences.muted &&
++      !document.hidden
++    );
++  }
++  private stopAsking() {
++    if (this.comeBack) clearTimeout(this.comeBack);
++    this.comeBack = null;
++  }
++  /** Look again shortly whether the music really runs; `anew`: just returned. */
++  private askAgain(anew = false) {
++    if (anew) this.asked = 0;
++    this.stopAsking();
++    if (this.asked >= COME_BACK.length || !this.wantsMusic()) return;
++    this.comeBack = setTimeout(() => {
++      this.comeBack = null;
++      this.asked++;
++      if (!this.wantsMusic()) return;
++      this.revive();
++      this.askAgain();
++    }, COME_BACK[this.asked]);
++  }
++  /** Really moving; what the player says of itself is not enough. */
++  private running() {
++    const element = this.musicElement;
++    return (
++      !!element &&
++      !element.paused &&
++      !element.error &&
++      performance.now() - this.lastBeat < DEAD
++    );
++  }
++  /** Lay the old player aside; the next one goes on from the same place. */
++  private renew() {
++    const old = this.musicElement;
++    if (!old) return;
++    const src = old.getAttribute("src");
++    if (src) this.goOn = { src, at: old.currentTime || this.heard };
++    this.musicElement = null;
++    old.pause();
++    old.removeAttribute("src");
++    old.load();
++  }
++  /** Start the music again if it stands still, from where it was. */
++  private revive() {
++    const element = this.musicElement;
++    if (
++      element?.error ||
++      (element && !element.paused && performance.now() - this.lastBeat >= DEAD)
++    )
++      this.renew();
++    this.syncMusic();
++    // The effects have an output of their own, which can be lost the same way.
++    const context = this.context;
++    if (context && this.unlocked && context.state !== "running")
++      void Promise.race([
++        context.resume(),
++        new Promise((done) => setTimeout(done, 800)),
++      ])
++        .catch(() => {})
++        .then(() => {
++          if (
++            context.state === "running" ||
++            this.context !== context ||
++            document.hidden
++          )
++            return;
++          void context.close().catch(() => {});
++          this.context = new AudioContext();
++        });
+   }
+   snapshot = () => this.preferences;
+   subscribe = (listener: () => void) => {
+@@ -81,13 +243,7 @@ class GameAudio {
+       this.preferences.volume === 0 ||
+       this.preferences.effectsVolume === 0
+     )
+-      for (const voice of this.voices) {
+-        try {
+-          voice.stop();
+-        } catch {
+-          /* Already ended. */
+-        }
+-      }
++      this.stopEffects();
+     this.syncMusic();
+     this.roleVoices.refresh();
+     this.listeners.forEach((listener) => listener());
+@@ -158,15 +314,35 @@ class GameAudio {
+       return;
+     if (!this.context || !this.unlocked) return;
+     const now = performance.now();
+-    if (now - this.lastSound < 45) return;
++    if (
++      this.lostFocus ||
++      document.hidden ||
++      now - (this.recent.get(cue) ?? -Infinity) < 88
++    )
++      return;
++    const important = [
++      "declare",
++      "place",
++      "reward",
++      "build",
++      "error",
++      "cover",
++      "move",
++    ].includes(cue);
++    if (now - this.lastSound < 55 && !important) return;
++    if (now - this.lastSound < 55) this.stopEffects();
++    const serial = ++this.serial;
++    this.recent.set(cue, now);
+     this.lastSound = now;
+     const sound = AUDIO_CUES[cue],
+       started = now;
+-    const buffer = await this.buffer(sound.file);
++    const buffer = effect(this.context, cue) ?? (await this.buffer(sound.file));
+     if (
+       !buffer ||
+       !this.context ||
+-      performance.now() - started > 1200 ||
++      serial !== this.serial ||
++      document.hidden ||
++      performance.now() - started > 300 ||
+       this.preferences.muted ||
+       !this.preferences.effects ||
+       !this.preferences.volume ||
+@@ -174,7 +350,7 @@ class GameAudio {
+       this.context.state !== "running"
+     )
+       return;
+-    if (this.voices.size >= 4) return;
++    if (this.voices.size >= 2) return;
+     this.sound(buffer, sound.gain);
+   }
+   private sound(buffer: AudioBuffer, loudness: number) {
+@@ -274,6 +450,7 @@ class GameAudio {
+   stepMusic(direction: -1 | 1) {
+     const track = adjacentTrack(this.tracks, this.preferences.track, direction);
+     if (!track) return;
++    this.heard = 0;
+     if (this.musicElement) this.musicElement.currentTime = 0;
+     this.update({ track: track.id, music: true });
+   }
+@@ -296,14 +473,38 @@ class GameAudio {
+       this.setPlayback(this.musicActivated ? "paused" : "idle");
+       return;
+     }
++    const source = assetUrl(track.src);
++    if (this.musicElement && !fits(this.musicElement, source)) this.renew();
+     if (!this.musicElement) {
+-      const audio = new Audio();
++      const audio = newAudio(source, true);
+       this.musicElement = audio;
++      this.lastBeat = performance.now();
+       audio.preload = "metadata";
+-      audio.addEventListener("playing", () => this.setPlayback("playing"));
+-      audio.addEventListener("pause", () => this.setPlayback("paused"));
++      const mine = () => this.musicElement === audio;
++      let seen = -1;
++      audio.addEventListener("timeupdate", () => {
++        if (!mine() || audio.currentTime === seen) return;
++        seen = this.heard = audio.currentTime;
++        this.lastBeat = performance.now();
++      });
++      audio.addEventListener("playing", () => {
++        if (!mine()) return;
++        this.playingSince = performance.now();
++        this.setPlayback("playing");
++      });
++      audio.addEventListener("pause", () => {
++        if (!mine()) return;
++        this.setPlayback("paused");
++        // Not asked for here: the system took the sound away, for a call or
++        // another app. Taken away again at once, it counts as the same time.
++        const ran = performance.now() - this.playingSince;
++        this.playingSince = Infinity;
++        if (this.wantsMusic() && !audio.ended && !this.comeBack)
++          this.askAgain(ran > 5000);
++      });
+       const waiting = () => {
+         if (
++          mine() &&
+           this.preferences.music &&
+           !this.preferences.muted &&
+           !document.hidden
+@@ -312,9 +513,14 @@ class GameAudio {
+       };
+       audio.addEventListener("waiting", waiting);
+       audio.addEventListener("loadstart", waiting);
+-      audio.addEventListener("error", () => this.setPlayback("error"));
++      audio.addEventListener("error", () => {
++        if (!mine()) return;
++        this.setPlayback("error");
++        if (!this.comeBack) this.askAgain();
++      });
+       audio.addEventListener("ended", () => {
+         if (
++          mine() &&
+           this.preferences.music &&
+           !this.preferences.muted &&
+           !document.hidden
+@@ -323,16 +529,19 @@ class GameAudio {
+       });
+     }
+     const element = this.musicElement;
+-    const source = assetUrl(track.src);
+     if (element.getAttribute("src") !== source) {
+       element.src = source;
+       this.setPlayback("loading");
++      if (this.goOn?.src === source) element.currentTime = this.goOn.at;
++      this.goOn = null;
+     }
+     element.loop = prefs.musicMode === "repeat";
+     element.volume =
+       prefs.volume * prefs.musicVolume * (this.musicDucked ? 0.28 : 1);
+-    if (element.paused)
++    if (element.paused) {
++      this.lastBeat = performance.now();
+       void element.play().catch((error: unknown) => {
++        if (this.musicElement !== element) return;
+         if (error instanceof DOMException && error.name === "AbortError")
+           return;
+         if (
+@@ -343,6 +552,7 @@ class GameAudio {
+         )
+           this.setPlayback("error");
+       });
++    }
+   }
+ }
+ export const gameAudio = new GameAudio();

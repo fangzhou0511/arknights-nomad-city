@@ -1,0 +1,207 @@
+/* A cell is an answer for 异客. A whole column is one answer for 坎诺特 and 银灰. */
+html.phone-device
+  .app-shell.phone-layout
+  .modal.interaction-window
+  .composer-body[data-skill-resources] {
+  padding: clamp(6px, calc(10vh - 30px), 14px) 14px;
+}
+.skill-stock,
+.skill-sale,
+.skill-sellers {
+  display: grid;
+  align-items: stretch;
+  gap: 6px 8px;
+  margin: auto;
+  max-width: 820px;
+  color: #372917;
+  font-size: 14px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.skill-stock,
+.skill-sale {
+  grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(0, 1fr));
+}
+.skill-stock[data-columns="4"] {
+  grid-template-columns: minmax(0, 1.35fr) repeat(4, minmax(0, 1fr));
+}
+.skill-stock > b,
+.skill-sale > div > b {
+  align-self: center;
+  font-size: 13px;
+  color: #795024;
+}
+.skill-material,
+.skill-rate,
+.skill-sale button > span,
+.skill-sellers button > span:not(.skill-seat) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-weight: 700;
+}
+.skill-material {
+  min-height: 24px;
+}
+.skill-stock > :is(b, .skill-material) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #eee4cf;
+}
+.skill-material .stock-token,
+.skill-sellers .stock-token {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+.skill-seat {
+  min-width: 0;
+  padding: 0 7px;
+  align-content: center;
+  text-align: left;
+  border-left: 4px solid;
+  background: #aa823510;
+  font-weight: 700;
+  overflow: hidden;
+  white-space: nowrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.skill-seat > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html.phone-device .modal .composer-body[data-skill-resources] button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 5px;
+  border: 1px solid #c39c61;
+  border-radius: 4px;
+  color: #372917;
+  background: #fff4dd;
+  font-size: 15px;
+  line-height: 1.25;
+  touch-action: manipulation;
+}
+html.phone-device .modal .composer-body[data-skill-resources] button.picked {
+  background: #315d50;
+  color: #fffbee;
+  border-color: #153d32;
+}
+.composer-body[data-skill-resources] button small {
+  font-size: 12px;
+  font-weight: 500;
+  color: #78441c;
+}
+.composer-body[data-skill-resources] button.picked small {
+  color: #ffdc88;
+}
+.composer-body[data-skill-resources] button.picked > b::before,
+.skill-sale button.picked .skill-material::before,
+.skill-sellers button.picked::after {
+  content: "✓";
+  padding-right: 3px;
+}
+.skill-stock {
+  grid-auto-rows: clamp(43px, calc(33vh - 77px), 49px);
+  grid-template-rows: 24px;
+}
+.skill-stock button b {
+  font-size: 17px;
+}
+.skill-stock[data-rows="4"] {
+  row-gap: 4px;
+  grid-auto-rows: clamp(39px, calc(25vh - 52px), 49px);
+}
+.skill-stock[data-rows="5"] {
+  row-gap: 3px;
+  grid-auto-rows: clamp(36px, calc(20vh - 42px), 48px);
+}
+.skill-sale > div,
+html.phone-device .modal .composer-body .skill-sale button {
+  display: grid;
+  gap: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 32px;
+  grid-auto-rows: var(--sale-row, 34px);
+  align-items: stretch;
+}
+.skill-sale > div {
+  padding-block: 1px;
+}
+.skill-sale[data-rows="5"] {
+  --sale-row: clamp(28px, calc(20vh - 42px), 36px);
+}
+.skill-sale[data-rows="6"] {
+  --sale-row: clamp(24px, calc(16vh - 33px), 34px);
+}
+.skill-sale button > span:not(.skill-material),
+.skill-sale .skill-seat {
+  border-top: 1px solid #aa873a4a;
+}
+.skill-sellers {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: clamp(44px, calc(33vh - 74px), 52px);
+}
+.skill-rate {
+  grid-column: 1/-1;
+  font-size: 13px;
+}
+.skill-sellers[data-rate] {
+  grid-template-rows: 24px;
+}
+.skill-sellers .skill-seat {
+  flex: 1;
+  background: none;
+}
+.skill-sellers button .stock-token {
+  width: 18px;
+  height: 18px;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .action-window
+  .composer-body[data-skill-resources]
+  + .commit-tray
+  > strong {
+  flex: 1 1 auto;
+  max-width: none;
+  margin: 0;
+  font-size: 14px;
+}
+.composer-body[data-skill-resources] + .commit-tray > strong small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #ffda8d;
+}
+@media (max-width: 700px) {
+  .skill-stock,
+  .skill-sale,
+  .skill-sellers {
+    column-gap: 5px;
+    font-size: 13px;
+  }
+  html.phone-device
+    .modal
+    .composer-body[data-skill-resources]
+    :is(.skill-stock, .skill-sellers)
+    button {
+    padding-inline: 3px;
+    gap: 4px;
+    font-size: 14px;
+  }
+  .skill-sellers button > span:not(.skill-seat) {
+    gap: 3px;
+  }
+  .skill-stock button b {
+    font-size: 15px;
+  }
+}

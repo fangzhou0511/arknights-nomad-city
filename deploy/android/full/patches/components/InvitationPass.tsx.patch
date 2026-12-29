@@ -1,0 +1,81 @@
+diff --git a/apps/web/src/components/InvitationPass.tsx b/apps/web/src/components/InvitationPass.tsx
+index 6e0d0b2..357a50d 100644
+--- a/apps/web/src/components/InvitationPass.tsx
++++ b/apps/web/src/components/InvitationPass.tsx
+@@ -1,3 +1,4 @@
++const offline = import.meta.env.MODE === "android";
+ import { entrepreneurPresentation } from "../entrepreneur.ts";
+ import { cityModel } from "../seat-art.ts";
+ import { assetUrl } from "../resource-media.ts";
+@@ -13,6 +14,9 @@ import {
+   personasFor,
+   type BotProfile,
+ } from "../../../../packages/rules/src/bot-personas.ts";
++import { isFar, table } from "../phone/table-link.ts";
++import {action66,bots66} from "../phone/Hub66.tsx";
++import { GuestPanel, HostPanel } from "./HostPanel.tsx";
+
+ /** The company persona is only offered when the game has enterprises. */
+ const personaChoices = (expansion: boolean) => [
+@@ -39,10 +43,9 @@ export function InvitationPass({
+   onAddBot: (profile: BotProfile) => void;
+   onRemoveBot: (id: string) => void;
+ }) {
+-  const offline = import.meta.env.MODE === "android";
+-  const [mode, setMode] = useState<"friends" | "bots">(
+-    offline ? "bots" : "friends",
+-  );
++  /** The room is kept on this phone, which can open it to friends. */
++  const own = !!table() && !isFar(room.id);
++  const [mode, setMode] = useState<"friends" | "bots">("friends");
+   const [profile, setProfile] = useState<BotProfile>({
+     persona: "random",
+     difficulty: "normal",
+@@ -69,7 +72,9 @@ export function InvitationPass({
+     }
+   };
+   return (
+-    <div className="invitation-pass">
++    <div
++      className={`invitation-pass ${!arranging && (own || isFar(room.id)) ? "by-code" : ""}`}
++    >
+       <div className="invitation-ticket">
+         <div className="invitation-pass-heading">
+           <span>{room.isPublic ? "PUBLIC" : "PRIVATE"} EXPEDITION / 105</span>
+@@ -131,18 +136,20 @@ export function InvitationPass({
+             </button>
+           </div>
+         )}
++        {canArrange&&own&&!arranging&&<div className="row66 access66">
++        {Object.entries({open:"开放加入",ask:"申请加入",private:"仅限邀请",locked:"锁定房间"}).map(([access,label])=><button key={access} disabled={disabled} aria-pressed={(room.access66||"open")===access} onClick={()=>{if(access!==room.access66)action66("access",{access})}}>{label}</button>)}
++        <button onClick={()=>action66("save")}>保存方案</button></div>}
+         {arranging ? (
+           <section className="invitation-bots" aria-label="安排人机同行者">
+-            <p>
+-              {offline
+-                ? "移除席位后，可重新选择人机风格与难度。"
+-                : "人机可与朋友混合入座，自动行动，独立计分。"}
+-            </p>
++            {own?<div className="row66 batch66">{Array.from({length:capacity(room)-1},(_,i)=>i+2).map(n=><button key={n} disabled={disabled||room.seats.length>=n} onClick={()=>action66("bots",{bots:[...bots66(room),...Array(n-room.seats.length).fill(profile)]})}>补到{n}人</button>)}
++            <button disabled={disabled||!bots.length} onClick={()=>action66("bots",{bots:bots66(room).map(b=>({...b,difficulty:profile.difficulty}))})}>统一难度</button>
++            <button disabled={disabled||!bots.length} onClick={()=>action66("bots",{bots:[]})}>移除全部人机</button></div>:<p>人机可与朋友混合入座，自动行动，独立计分。</p>}
+             <div className="invitation-bot-list">
+               {bots.map((bot) => {
+                 const index = room.seats.findIndex((s) => s.id === bot.id);
+                 return (
+                   <div className="invitation-bot-seat" key={bot.id}>
++                    {own&&<button className="apply66" disabled={disabled} onClick={()=>action66("bots",{bots:bots66(room).map((b,i)=>bots[i].id===bot.id?profile:b)})} title="将选中的风格和难度应用到该席位">套用</button>}
+                     <img
+                       src={assetUrl(
+                         entrepreneurPresentation({ seat: index }).avatar,
+@@ -221,6 +228,10 @@ export function InvitationPass({
+               </span>
+             </button>
+           </section>
++        ) : own ? (
++          <HostPanel room={room} />
++        ) : isFar(room.id) ? (
++          <GuestPanel room={room} />
+         ) : (
+           <>
+             <p>

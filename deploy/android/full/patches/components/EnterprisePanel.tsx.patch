@@ -1,0 +1,168 @@
+diff --git a/apps/web/src/components/EnterprisePanel.tsx b/apps/web/src/components/EnterprisePanel.tsx
+index 0d778f8..f7af54e 100644
+--- a/apps/web/src/components/EnterprisePanel.tsx
++++ b/apps/web/src/components/EnterprisePanel.tsx
+@@ -1,23 +1,21 @@
+-import { companyLimit } from "../../../../packages/rules/src/fan/index.ts";
+ import { assetUrl } from "../resource-media.ts";
+ import {
+   oripathyEnterpriseImage,
+   ORIPATHY_ENTERPRISE_TEXT,
+ } from "../../../../packages/rules/src/oripathy-data.ts";
+-import { useState, type CSSProperties } from "react";
++import { useRef, type CSSProperties } from "react";
++import { useKept } from "../phone/places.ts";
++import { useSideSwipe } from "../phone/side-swipe.ts";
+ import {
+   ENTERPRISE_IMAGES,
+   ENTERPRISE_NAMES,
+-  PLAYER_COLORS,
+-  PLAYER_SYMBOLS,
+ } from "../../../../packages/rules/src/data.ts";
+ import type { PlayerView } from "../../../../packages/rules/src/types.ts";
+ import { highResolutionArt } from "../art.ts";
+ import { EnterpriseBoard } from "./EnterpriseBoard.tsx";
+ import { EnterpriseComparison } from "./EnterpriseTrack.tsx";
+ import { ENTERPRISE_COLORS, type CardDetail } from "./enterprise-content.ts";
+-import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
+-import { entrepreneurTitle } from "../entrepreneur.ts";
++import { TablePiece } from "./TablePieces.tsx";
+ export { departmentDetail, type CardDetail } from "./enterprise-content.ts";
+
+ export function EnterprisePanel({
+@@ -27,12 +25,24 @@ export function EnterprisePanel({
+   game: PlayerView;
+   onDetail: (detail: CardDetail) => void;
+ }) {
+-  const [selected, setSelected] = useState(game.activeEnterprises[0]);
+-  const [viewerId, setViewerId] = useState(game.me);
++  const [selected, setSelected] = useKept(
++    "enterprise",
++    game.activeEnterprises[0],
++  );
+   const company = game.activeEnterprises.includes(selected)
+     ? selected
+     : game.activeEnterprises[0];
+-  const viewer = game.players.find((p) => p.id === viewerId) ?? game.players[0];
++  // The ladder reads from your own seat; every player's level shows as
++  // their piece on it, and the legend says whose piece is whose.
++  const viewer = game.players.find((p) => p.id === game.me) ?? game.players[0];
++  const page = useRef<HTMLDivElement>(null);
++  const at = game.activeEnterprises.indexOf(company);
++  useSideSwipe(
++    game.activeEnterprises.length > 1,
++    page,
++    (by) => !!game.activeEnterprises[at + by],
++    (by) => setSelected(game.activeEnterprises[at + by]),
++  );
+   if (!company)
+     return (
+       <section className="enterprise-empty">
+@@ -40,7 +50,6 @@ export function EnterprisePanel({
+         <p>入场选择后，本局的合作企业板会陈列在这里。</p>
+       </section>
+     );
+-  const level = viewer.enterprise[company] ?? 0;
+   return (
+     <section
+       className="enterprise-panel enterprise-showcase"
+@@ -94,66 +103,40 @@ export function EnterprisePanel({
+           </button>
+         ))}
+       </div>
+-      <div className="enterprise-observers">
+-        <span className="enterprise-observers-label">查看进度</span>
+-        <div
+-          role="group"
+-          aria-label="查看玩家合作进度"
+-          className="enterprise-players"
+-        >
+-          {game.players.map((p) => (
+-            <button
+-              key={p.id}
+-              className="enterprise-viewer"
+-              aria-label={`查看${p.name}的合作进度`}
+-              aria-pressed={p.id === viewer.id}
+-              title={entrepreneurTitle(p)}
+-              style={{ "--seat-color": PLAYER_COLORS[p.seat] } as CSSProperties}
+-              onClick={() => setViewerId(p.id)}
+-            >
+-              <EntrepreneurPortrait player={p} />
+-              <span>
+-                {p.name}
+-                {p.id === game.me && <small> · 你</small>}
+-              </span>
+-              <i aria-hidden="true">{PLAYER_SYMBOLS[p.seat]}</i>
+-            </button>
+-          ))}
+-        </div>
+-        <span
+-          className="enterprise-current-level"
+-          aria-label={`${viewer.name}，${ENTERPRISE_NAMES[company]}，${company in viewer.enterprise ? `当前 ${level} 级` : "未开放"}`}
+-        >
+-          {company in viewer.enterprise ? (
+-            <>
+-              <b>{level}</b> 级{" "}
+-              <small>
+-                {level === 5
+-                  ? "当前满级"
+-                  : level >= companyLimit(company, game.round)
+-                    ? `第 ${level + 1} 回合解锁下一级`
+-                    : `下一等级 ${level + 1}`}
+-              </small>
+-            </>
+-          ) : (
+-            "未开放"
+-          )}
+-        </span>
++      <ul className="enterprise-legend" aria-label="棋子图例">
++        {game.players.map((p) => (
++          <li key={p.id}>
++            <svg viewBox="-15 -24 30 34" aria-hidden="true">
++              <TablePiece kind="influence" seat={p.seat} />
++            </svg>
++            <span>
++              {p.name}
++              {p.id === game.me && <small> · 你</small>}
++            </span>
++            <b>
++              {company in p.enterprise
++                ? `${p.enterprise[company]} 级`
++                : "未开放"}
++            </b>
++          </li>
++        ))}
++      </ul>
++      <div className="player-roster-page enterprise-page" ref={page}>
++        <EnterpriseBoard
++          key={company}
++          game={game}
++          company={company}
++          viewer={viewer}
++          onDetail={onDetail}
++        />
++        <details className="enterprise-comparison">
++          <summary>
++            全体合作等级
++            <span>展开对照本局 {game.activeEnterprises.length} 家企业 ↗</span>
++          </summary>
++          <EnterpriseComparison game={game} onDetail={onDetail} />
++        </details>
+       </div>
+-      <EnterpriseBoard
+-        key={company}
+-        game={game}
+-        company={company}
+-        viewer={viewer}
+-        onDetail={onDetail}
+-      />
+-      <details className="enterprise-comparison">
+-        <summary>
+-          全体合作等级
+-          <span>展开对照本局 {game.activeEnterprises.length} 家企业 ↗</span>
+-        </summary>
+-        <EnterpriseComparison game={game} onDetail={onDetail} />
+-      </details>
+     </section>
+   );
+ }

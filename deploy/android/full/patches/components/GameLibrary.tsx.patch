@@ -1,0 +1,782 @@
+diff --git a/apps/web/src/components/GameLibrary.tsx b/apps/web/src/components/GameLibrary.tsx
+index 8f327e9..86f6399 100644
+--- a/apps/web/src/components/GameLibrary.tsx
++++ b/apps/web/src/components/GameLibrary.tsx
+@@ -1,130 +1,589 @@
+-import { useState } from "react";
+-import { createPortal } from "react-dom";
+-import { entrepreneurPresentation } from "../entrepreneur.ts";
+-import { assetUrl, optionalAssetUrl } from "../resource-media.ts";
++import {Backup68} from "../phone/Backup68.tsx";
++import {Compare64} from "./Compare64.tsx";
++import { useEffect, useState } from "react";
++import { rankedScores } from "../../../../packages/rules/src/engine.ts";
++import { savedRooms, type RoomView, type SaveSummary } from "../network.ts";
++import {
++  forgetGame,
++  setFavourite,
++  useFavourites,
++} from "../phone/kept-games.ts";
+ import { Modal } from "./Modal.tsx";
+-import { isFinished, progress, type OwnGame } from "./MyGames.tsx";
++import { problemText, recorder, RecordExport } from "./RecordExport.tsx";
++import {
++  PHASES,
++  RowAvatar,
++  modeTags,
++  progress,
++  stamp,
++  timeLabel,
++  type Summary,
++} from "./MyGames.tsx";
+
+-/** Set before a game is opened: go straight to its save slots. */
+-export const OPEN_SAVES = "nomad:open-saves";
+-/** Rows shown at once; more are a click away. */
+-const PAGE = 20;
++/** Set before a game is opened: the save to go back to once it is there. */
++export const LOAD_SAVE = "nomad:load-save";
++const MAX_SAVES = 12;
+
+-const time = (iso: string) =>
+-  new Date(iso).toLocaleString("zh-CN", {
+-    month: "2-digit",
+-    day: "2-digit",
+-    hour: "2-digit",
+-    minute: "2-digit",
+-  });
+-const mode = (game: OwnGame) =>
+-  [
+-    game.oripathy ? "感染者" : game.expansion ? "企业扩展" : "基础版",
+-    game.oripathy && game.expert ? "企业家" : "",
+-  ].filter(Boolean);
++/** The game on the table while this window is open over it. */
++export type OnTable = {
++  room: RoomView;
++  disabled: boolean;
++  confirm65?:string; preview65?:(save:SaveSummary)=>void;
++  lock66?:(s:SaveSummary)=>void;overwrite66?:(s:SaveSummary)=>void;onSave: () => void;
++  onLoad: (save: SaveSummary) => void;
++  onDelete: (save: SaveSummary) => void;
++};
+
+-export function Face({ game }: { game: OwnGame }) {
+-  if (!game.entrepreneur)
+-    return (
+-      <span className="library-face" aria-hidden="true">
+-        ◇
+-      </span>
+-    );
+-  const art = entrepreneurPresentation({
+-    seat: 0,
+-    oripathy: { entrepreneur: game.entrepreneur },
++type Kept = Summary & {
++  stamp66:string;parent66?:{id:string;at:string;round:number;slot:string};alias66:string;
++  saves: SaveSummary[];
++  bots: boolean;
++  /** More than one person at the table. */
++  friends: boolean;
++  /** Came from somebody else's exported file. */
++  imported: boolean;
++  scores: { name: string; mine: boolean; total: number; rank: number }[];
++};
++/** A record holds every hand, so it waits until a game with friends is over. */
++const hands = (g: Kept) => g.friends && g.phase !== "finished" && !g.ended;
++type Tab = "open" | "done" | "star";
++const TABS: Record<Tab, string> = {
++  open: "没打完",
++  done: "历史对局",
++  star: "收藏",
++};
++type Check = {
++  steps: number;
++  wrong: number;
++  first: number;
++  rounds: number[];
++  stopped?: string;
++};
++const eraser = () =>
++  (
++    window as unknown as {
++      nomadDeleteSave?: (id: string, save?: string) => Promise<void>;
++    }
++  ).nomadDeleteSave;
++const checker = () =>
++  (
++    window as unknown as {
++      nomadCheckBots?: (
++        id: string,
++        on: (share: number) => void,
++      ) => Promise<Check>;
++    }
++  ).nomadCheckBots;
++
++/** Every game still in this phone, the finished ones and the save slots too. */
++async function readAll(): Promise<Kept[]> {
++  const db = await new Promise<IDBDatabase>((resolve, reject) => {
++    const open = indexedDB.open("nomad-city");
++    open.onupgradeneeded = () => open.transaction?.abort();
++    open.onsuccess = () => resolve(open.result);
++    open.onerror = () => reject(open.error);
+   });
++  try {
++    const tx = db.transaction(["rooms", "saves"]);
++    const get = <T,>(request: IDBRequest<T>) =>
++      new Promise<T>((resolve, reject) => {
++        request.onsuccess = () => resolve(request.result);
++        request.onerror = () => reject(request.error);
++      });
++    const all = await Promise.all(
++      savedRooms().map(async (id): Promise<Kept | null> => {
++        const [raw, saves] = await Promise.all([
++          get(tx.objectStore("rooms").get(id)),
++          get(
++            tx.objectStore("saves").getAll(IDBKeyRange.bound([id], [id, []])),
++          ),
++        ]);
++        if (typeof raw !== "string") return null;
++        try {
++          const room = JSON.parse(raw);
++          const game = room.game;
++          const me = game?.players.find(
++            (p: { id: string }) => p.id === room.hostId,
++          );
++          const nameOf = (seat: string) =>
++            room.seats.find((s: { id: string }) => s.id === seat)?.name ?? "";
++          return {
++            id,
++            stamp66:room.createdAt,parent66:room.parent66,alias66:localStorage.getItem("nomad:alias66:"+id+":"+room.createdAt)||"",
++            hostId: room.hostId,
++            who: me?.oripathy?.entrepreneur ?? undefined,
++            updatedAt: room.updatedAt,
++            phase: game?.phase ?? "lobby",
++            round: game?.round ?? null,
++            ended: room.ended,
++            expansion: room.expansion,
++            expert: room.expert,
++            oripathy: room.oripathy,
++            seats: room.seats.map(({ name }: { name: string }) => ({ name })),
++            saves: saves
++              .map((row: {summary:string;body:string})=>{
++                const slot=JSON.parse(row.summary);slot.locked66=room.locks66?.includes(slot.id);
++                try {
++                  const previous=JSON.parse(row.body).game;
++                  const stats=(g:typeof previous)=>{const p=g?.players.find((p:{id:string})=>p.id===room.hostId);return p?[g.round,p.wallet.score,p.wallet.cash,Object.keys(p.built).length]:null};
++                  slot.compare=[stats(game),stats(previous)];
++                }catch{}
++                return slot;
++              })
++              .sort((a: SaveSummary, b: SaveSummary) =>
++                b.createdAt.localeCompare(a.createdAt),
++              ),
++            friends:
++              room.seats.filter((s: { bot?: boolean }) => !s.bot).length > 1,
++            bots: room.seats.some((s: { bot?: boolean }) => s.bot),
++            imported: !!room.imported,
++            scores: (game?.phase === "finished" && game.finalScores
++              ? rankedScores(game)
++              : []
++            ).map((line) => ({
++              name: nameOf(line.playerId),
++              mine: line.playerId === room.hostId,
++              total: line.total,
++              rank: line.rank,
++            })),
++          } as Kept;
++        } catch {
++          return null;
++        }
++      }),
++    );
++    return all
++      .filter((g): g is Kept => !!g)
++      .sort((a, b) => stamp(b) - stamp(a) || b.id.localeCompare(a.id));
++  } finally {
++    db.close();
++  }
++}
++
++function verdict(check: Check) {
++  const tail = check.stopped ? `（${check.stopped}）` : "";
++  if (!check.steps) return `没有能核对的步${tail}`;
++  return check.wrong
++    ? `人机 ${check.steps} 步里有 ${check.wrong} 步不对，其中 ${check.first} 步在乱选第一个，出现在第 ${check.rounds.join("、")} 回合${tail}`
++    : `人机 ${check.steps} 步全部正常${tail}`;
++}
++
++function Star({ id, on }: { id: string; on: boolean }) {
+   return (
+-    <span className="library-face" title={art.name}>
+-      {art.silhouette ? (
+-        <svg
+-          viewBox="520 80 560 560"
+-          preserveAspectRatio="xMidYMin slice"
+-          aria-label={art.name}
+-        >
+-          <image href={assetUrl(art.avatar)} width="1200" height="1700" />
+-        </svg>
+-      ) : (
+-        <img
+-          src={optionalAssetUrl(art.avatar, art.fallback)}
+-          alt={art.name}
+-          loading="lazy"
+-          draggable={false}
+-        />
+-      )}
+-    </span>
++    <button
++      type="button"
++      className="library-star"
++      aria-pressed={on}
++      onClick={() => setFavourite(id, !on)}
++    >
++      {on ? "★ 已收藏" : "☆ 收藏"}
++    </button>
++  );
++}
++
++/** One game's saves, the newest first. Loading and deleting ask twice. */
++const slotKey=(x:SaveSummary)=>"nomad:slot-note:"+x.id+":"+x.createdAt;
++function noteOf(x:SaveSummary){try{return localStorage.getItem(slotKey(x))||""}catch{return ""}}
++const matches=(x:SaveSummary,q:string)=>[noteOf(x),x.by,x.round,"第"+x.round+"回合",PHASES[x.phase],...x.scores.map(p=>p.name)].join(" ").toLowerCase().includes(q);
++function SaveList({
++  preview65,undo=false,confirm65,lock66,overwrite66,
++  guest68,saves,
++  over,
++  ended,
++  disabled,
++  onLoad,
++  onDelete,
++}: {
++  guest68?:boolean;saves: SaveSummary[];
++  over: boolean;
++  ended: boolean;
++  lock66?:OnTable["lock66"];overwrite66?:OnTable["overwrite66"];confirm65?:string;preview65?:OnTable["preview65"]; undo?:boolean;
++  disabled?: boolean;
++  onLoad: (save: SaveSummary) => void;
++  onDelete?: (save: SaveSummary) => void;
++}) {
++  const [sure, setSure] = useState("");
++  useEffect(()=>{if(confirm65)setSure("load"+confirm65)},[confirm65]);
++  const [rename,edit]=useState(""),[draft,change]=useState(""),[error,warn]=useState("");
++  return (
++    <div className="library-saves">
++      {!saves.length&&<small>本局没有匹配的存档点</small>}
++      {saves.map((save) => {
++        const load = sure === "load" + save.id,
++          drop = sure === "drop" + save.id;
++        return (
++          <div key={save.id} className={preview65?"slot65":undefined} data-sure={load || drop || undefined}>
++            <p>
++              {undo?<strong>读档前 · 第 {save.round} 回合</strong>:rename===save.id?<span className="slot-edit">
++                <input maxLength={24} aria-label="存档点名称" placeholder="留空恢复默认名称" value={draft} onChange={e=>change(e.target.value)}/>
++                <button className="secondary-button" onClick={()=>edit("")}>取消</button>
++                <button className="primary-button" onClick={()=>{try{if(draft.trim())localStorage.setItem(slotKey(save),draft.trim());else localStorage.removeItem(slotKey(save));edit("")}catch{warn("保存失败")}}}>保存</button>{error}
++              </span>:<button className="slot-note" onClick={()=>{setSure("");edit(save.id);change(noteOf(save));warn("")}}>{noteOf(save)||"命名"} ✎</button>}
++              <strong>
++                第 {save.round} 回合 · {PHASES[save.phase] ?? save.phase}
++              </strong>
++              {lock66?<button className="lock66" onClick={()=>lock66(save)} disabled={disabled}>{save.locked66?"解锁":"加锁"}</button>:save.locked66?<b>已锁</b>:null}
++              <time dateTime={save.createdAt}>
++                {timeLabel({ updatedAt: save.createdAt } as Summary)}
++              </time>
++              {load && <Compare64 save={save}/>}
++              <span>
++                {load
++                  ? undo?"恢复后移除此临时进度":preview65?"当前进度将临时保留":over
++                    ? "会从这一刻重新打，这局打完的结果就没有了"
++                    : "会回到这一刻，之后的进度就没有了"
++                  : drop
++                    ? "删掉就找不回来了"
++                    : save.scores
++                        .map(
++                          (s) =>
++                            `${s.name.replace(/^人机企业家 /, "人机")}：${s.score} 分`,
++                        )
++                        .join("　")}
++              </span>
++            </p>
++            {preview65&& !load&&!drop&&<span className="ops65"><button className="secondary-button" disabled={disabled} onClick={()=>preview65(save)}>预览</button><button className="secondary-button" disabled={disabled} onClick={()=>window.dispatchEvent(new CustomEvent("branch65",{detail:save}))}>另开一局</button></span>}
++            {overwrite66&&<button className="primary-button" disabled={disabled||save.locked66} onClick={()=>overwrite66(save)}>覆盖</button>}
++            {onDelete && !overwrite66&& (
++              <button
++                type="button"
++                className="subtle-button"
++                disabled={disabled||save.locked66}
++                onClick={() => {
++                  if (!drop) return setSure("drop" + save.id);
++                  setSure("");
++                  onDelete(save);
++                }}
++              >
++                {drop ? "确定删除" : "删除"}
++              </button>
++            )}
++            <button
++              type="button"
++              className="secondary-button"
++              disabled={disabled}
++              onClick={() => {
++                // An ended game has nothing in play to lose.
++                if (!load) return setSure("load" + save.id);
++                setSure("");
++                onLoad(save);
++              }}
++            >
++              {guest68?(load?"确认建议":"建议读档"):undo?(load?"确定恢复":"恢复原进度"):load ? "确定读档" : "读档"}
++            </button>
++          </div>
++        );
++      })}
++    </div>
+   );
+ }
+
+ /** All games in one window: go on with one, load a save, or look back at one. */
+ export function GameLibrary({
+-  games,
++  table,
+   onOpen,
+   onClose,
+ }: {
+-  games: OwnGame[];
++  /** Opened over a game: that one comes first, and can be saved. */
++  table?: OnTable;
+   onOpen: (id: string) => void;
+   onClose: () => void;
+ }) {
+-  const finished = games.filter(isFinished);
+-  const open = games.filter((game) => !isFinished(game));
++  /** The game whose saves are folded out. */
++  const [unfolded, setUnfolded] = useState<string | null>(null);
++  const [pin,setPin]=useState(()=>localStorage.getItem("nomad:pin67"));
++  function togglePin(g:Kept){
++    const key=g.id+"|"+g.stamp66,next=key===pin?null:key;
++    if(next)localStorage.setItem("nomad:pin67",next);else localStorage.removeItem("nomad:pin67");
++    setPin(next);window.dispatchEvent(new Event("pin67"));
++  }
++  const [backup68,backupSet]=useState(false);
++ useEffect(()=>{const refresh=()=>readAll().then(setGames);window.addEventListener("refresh68",refresh);return()=>window.removeEventListener("refresh68",refresh)},[])
++ const [games, setGames] = useState<Kept[] | null>(null);
++  const [tab, setTab] = useState<Tab | null>(null);
++  const stars = useFavourites();
++  /** The game asked about before it is deleted. */
++  const [doomed, setDoomed] = useState<string | null>(null);
++  const [limit, setLimit] = useState(20);
++  const [checks, setChecks] = useState<Record<string, string>>({});
++  const [exporting, setExporting] = useState<string | null>(null);
++  const [loaded, setLoaded] = useState<{ text: string; bad?: boolean } | null>(
++    null,
++  );
++  useEffect(() => {
++    let active = true;
++    readAll()
++      .catch(() => [])
++      .then((list) => active && setGames(list));
++    return () => {
++      active = false;
++    };
++  }, []);
++  const over = (g: Kept) => g.phase === "finished";
++  const [search,find]=useState("");
++  const q=search.trim().toLowerCase();
++  const [fold66,fold]=useState<string[]>([]),[choose66,choose]=useState(false);
++  const others = games?.filter(g=>g.id!==table?.room.id && (!q||g.alias66.toLowerCase().includes(q)||g.id.toLowerCase().includes(q)||g.seats.some(p=>p.name.toLowerCase().includes(q))||g.saves.some(x=>matches(x,q))||String(g.round)===q));
++  const open = others?.filter((g) => !over(g)) ?? [];
++  const finished = others?.filter(over) ?? [];
+   // Whatever there is to see first; the player's own choice after that.
+-  const [over, setOver] = useState(!open.length);
+-  const [limit, setLimit] = useState(PAGE);
+-  const list = over ? finished : open;
+-  const openSaves = (id: string) => {
+-    sessionStorage.setItem(OPEN_SAVES, id);
++  const shown: Tab = tab ?? (!open.length && finished.length ? "done" : "open");
++  const lists: Record<Tab, Kept[]> = {
++    open,
++    done: finished,
++    star: others?.filter((g) => stars.has(g.id)) ?? [],
++  };
++  const rows=lists[shown];
++  const children=(g:Kept)=>rows.filter(p=>p.parent66?.id===g.id&&p.parent66.at===g.stamp66);
++  const list:Kept[]=[];
++  function add66(g:Kept){if(list.includes(g))return;list.push(g);if(!fold66.includes(g.id))children(g).forEach(add66)}
++  rows.filter(g=>!rows.some(p=>p.id===g.parent66?.id&&p.stamp66===g.parent66.at)).forEach(add66);
++  const loadSave = (id: string, save: SaveSummary) => {
++    sessionStorage.setItem(LOAD_SAVE, JSON.stringify([id, save]));
+     onOpen(id);
+   };
+-  // Out of the permit it is opened from, whose buttons are drawn its own way.
+-  return createPortal(
++  const dropSave = (id: string, save: SaveSummary) =>
++    eraser()!(id, save.id).then(
++      () =>
++        setGames(
++          (all) =>
++            all?.map((g) =>
++              g.id === id
++                ? { ...g, saves: g.saves.filter((s) => s.id !== save.id) }
++                : g,
++            ) ?? null,
++        ),
++      (error: unknown) =>
++        setLoaded({ text: "没删掉：" + problemText(error), bad: true }),
++    );
++  const dropGame = (id: string) =>
++    eraser()!(id).then(
++      () => {
++        forgetGame(id);
++        setDoomed(null);
++        setGames((all) => all?.filter((g) => g.id !== id) ?? null);
++      },
++      (error: unknown) => {
++        setDoomed(null);
++        setLoaded({ text: "没删掉：" + problemText(error), bad: true });
++      },
++    );
++  const load = (file: File) => {
++    setLoaded({ text: "正在导入……" });
++    recorder()!
++      .load(file)
++      .then(async ({ id, had }) => {
++        const all = await readAll();
++        setGames(all);
++        const game = all.find((g) => g.id === id);
++        setTab(game && over(game) ? "done" : "open");
++        setLimit(all.length);
++        setLoaded({
++          text: had
++            ? `这局（${id}）已经在这台手机里`
++            : `已导入 ${id}，${game && over(game) ? "点「回看」看整局" : "点「继续」接着打"}`,
++        });
++      })
++      .catch((error: unknown) =>
++        setLoaded({ text: "没导入：" + problemText(error), bad: true }),
++      );
++  };
++  const check = (id: string) => {
++    const run = checker();
++    if (!run) return;
++    const say = (text: string) => setChecks((old) => ({ ...old, [id]: text }));
++    say("正在核对 0%");
++    run(id, (share) => say(`正在核对 ${Math.round(share * 100)}%`)).then(
++      (result) => say(verdict(result)),
++      (error: unknown) =>
++        say("没查成：" + String((error as Error)?.message ?? error)),
++    );
++  };
++  const checkLine = (id: string) =>
++    checks[id] && (
++      <p
++        className="library-check"
++        data-wrong={checks[id].includes("不对") || undefined}
++        role="status"
++      >
++        {checks[id]}
++      </p>
++    );
++  const tools = (game: Kept) => (
++    <>
++      {game.bots && !!checker() && game.phase !== "lobby" && (
++        <button
++          type="button"
++          className="subtle-button"
++          disabled={checks[game.id]?.startsWith("正在")}
++          onClick={() => check(game.id)}
++        >
++          查人机
++        </button>
++      )}
++      {recorder() && game.phase !== "lobby" && !hands(game) && (
++        <button
++          type="button"
++          className="subtle-button"
++          onClick={() => setExporting(game.id)}
++        >
++          导出
++        </button>
++      )}
++    </>
++  );
++  const here = games?.find((g) => g.id === table?.room.id);
++  const slots = table?.room.saves ?? [];
++  const full = slots.length >= MAX_SAVES;
++  const first66=[...slots].reverse().find(s=>!s.locked66);
++  const replace66=(s:SaveSummary)=>{if(confirm("确定用当前进度覆盖「"+(noteOf(s)||"第 "+s.round+" 回合")+"」？")){table?.overwrite66?.(s);choose(false)}};
++  return (
+     <Modal
+       title="我的对局"
+       className="dossier-window library-window"
+-      paged={false}
+       onClose={onClose}
+     >
+-      <div className="game-library">
++      <div className="game-library">{backup68&&games&&<Backup68 games={games} close={()=>backupSet(false)}/>}
++        <div className="search64"><input type="search" aria-label="查找对局和存档" placeholder="玩家、房号、回合或存档点名称" value={search} onChange={e=>find(e.target.value)}/>{q&&<button className="subtle-button" onClick={()=>find("")}>清空</button>}</div>
++        {table && (
++          <section className="library-here" aria-label="这一局">
++            <header className={!here?"visitor68":undefined}>
++              {here && <RowAvatar game={here} />}
++              <div className="library-facts">
++                <strong>
++                  这一局 · 第 {table.room.game?.round} 回合 ·{" "}
++                  {table.room.ended
++                    ? "已结束"
++                    : PHASES[table.room.game?.phase ?? ""]}
++                  <Star id={table.room.id} on={stars.has(table.room.id)} />
++                </strong>
++                <small role="status">
++                  {table.room.vote
++                    ? `等其他玩家确认${table.room.vote.label}……`
++                    : full
++                      ? table.overwrite66?(first66?"存档已满 · 可覆盖未锁定的存档":"存档已满 · 请先解锁"):"存档已满，请联系房主"
++                      : slots.length
++                        ? `存了 ${slots.length} 个，还能存 ${MAX_SAVES - slots.length} 个`
++                        : "进度一直自动保存。想留一个能回来的点，就点「存档」"}
++                </small>
++                {checkLine(table.room.id)}
++              </div>
++              <div className="library-actions">
++                {here && tools(here)}
++                <button
++                  type="button"
++                  className="primary-button"
++                  disabled={table.disabled || (full&&!table.overwrite66)}
++                  onClick={()=>full?choose(!choose66):table.onSave()}
++                >
++                  存档
++                </button>
++              </div>
++            </header>
++            {full&&table.overwrite66&&<div className="row66 slot66">
++              <button disabled={!first66||table.disabled||!!table.room.vote} onClick={()=>first66&&replace66(first66)}>覆盖最早未锁档</button>
++              <button onClick={()=>choose(!choose66)}>{choose66?"取消覆盖":"选择一个覆盖"}</button>
++            </div>}
++            {table.room.undo65&&table.room.hostId===table.room.me&&<SaveList saves={[table.room.undo65]} undo over={false} ended={false} disabled={table.disabled||!!table.room.vote} onLoad={table.onLoad}/>}
++            {!!slots.length && (
++              <SaveList
++                guest68={table.room.flow68&&table.room.hostId!==table.room.me&&!table.room.ended} lock66={table.lock66} overwrite66={choose66&&full&&table.overwrite66?replace66:undefined} confirm65={table.confirm65} preview65={table.preview65} saves={slots.filter(x=>!q||matches(x,q)||table.room.id.toLowerCase().includes(q))}
++                over={table.room.game?.phase === "finished"}
++                ended={!!table.room.ended}
++                disabled={table.disabled || !!table.room.vote}
++                onLoad={table.onLoad}
++                onDelete={table.onDelete}
++              />
++            )}
++          </section>
++        )}
+         <div className="library-tabs" role="tablist" aria-label="对局分类">
+-          {[false, true].map((tab) => (
++          {(Object.keys(TABS) as Tab[]).map((key) => (
+             <button
+-              key={String(tab)}
++              key={key}
+               type="button"
+               role="tab"
+-              aria-selected={over === tab}
++              aria-selected={shown === key}
+               onClick={() => {
+-                setOver(tab);
+-                setLimit(PAGE);
++                setTab(key);
++                setDoomed(null);
++                setLimit(20);
+               }}
+             >
+-              {tab ? "历史对局" : "没打完"}{" "}
+-              <b>{(tab ? finished : open).length}</b>
++              {TABS[key]} <b>{lists[key].length}</b>
+             </button>
+           ))}
+-          <small>
+-            {import.meta.env.MODE === "android"
+-              ? "对局自动保存在本机"
+-              : "只列出这个浏览器坐过的席位"}
+-          </small>
++          {!table&&recorder()&&<button disabled={!games} onClick={()=>backupSet(true)}>备份与换机</button>}
++          {recorder() && (
++            <label className="library-import">
++              导入对局
++              <input
++                type="file"
++                onChange={(event) => {
++                  const file = event.target.files?.[0];
++                  event.target.value = "";
++                  if(file){if((window as any).nomadRecord?.inspect67)window.dispatchEvent(new CustomEvent("file67",{detail:file}));else load(file)}
++                }}
++              />
++            </label>
++          )}
+         </div>
+-        {!list.length && (
++        {loaded && (
++          <p
++            className="library-check"
++            data-wrong={loaded.bad || undefined}
++            role="status"
++          >
++            {loaded.text}
++          </p>
++        )}
++        {games && !list.length && (
+           <p className="library-empty">
+-            {over ? "还没有打完的对局。" : "没有打到一半的对局。"}
++            {q?"本分类没有其他匹配的对局":shown === "star"
++              ? table && stars.has(table.room.id)
++                ? "除了上面这一局，还没有别的收藏。"
++                : "还没有收藏的对局。在对局旁边点「☆ 收藏」，就会留在这里。"
++              : shown === "done"
++                ? "还没有打完的对局。"
++                : table
++                  ? "没有别的没打完的对局。"
++                  : "没有没打完的对局。"}
+           </p>
+         )}
+-        <ul aria-label={over ? "历史对局" : "没打完的对局"}>
++        <ul>
+           {list.slice(0, limit).map((game) => (
+-            <li key={game.id}>
+-              <Face game={game} />
++            <li key={game.id} data-sure={doomed === game.id || undefined}>
++              {(game.parent66||children(game).length>0)&&<div className="tree66">
++               {children(game).length>0&&<button onClick={()=>fold(fold66.includes(game.id)?fold66.filter(x=>x!==game.id):[...fold66,game.id])}>{fold66.includes(game.id)?"展开":"收起"} {children(game).length} 个分局</button>}
++               <b>{game.id}</b>{game.parent66?<span>来源 {game.parent66.id} · 第 {game.parent66.round} 回合 · 存档 {game.parent66.slot.slice(-5)}</span>:"原局"}
++               <button onClick={()=>{const alias=prompt("对局名称（清空恢复默认）",game.alias66);if(alias===null)return;game.alias66=alias.trim().slice(0,22);localStorage.setItem("nomad:alias66:"+game.id+":"+game.stamp66,game.alias66);fold([...fold66])}}>改名</button>
++              </div>}
++              <RowAvatar game={game} />
+               <div className="library-facts">
+                 <strong>
+-                  {over ? time(game.updatedAt) : progress(game)}
+-                  {mode(game).map((name) => (
+-                    <em key={name}>{name}</em>
+-                  ))}
++                  {game.alias66&&<b>{game.alias66} · </b>}{over(game) ? timeLabel(game) : progress(game)}
++                  <span className="save-tags">
++                    {game.imported && <em>导入的</em>}
++                    {modeTags(game).map((tag) => (
++                      <em key={tag}>{tag}</em>
++                    ))}
++                  </span>
++                  <Star id={game.id} on={stars.has(game.id)} />
++                  {!over(game)&&game.stamp66&&<button className="pin67" aria-pressed={pin===game.id+"|"+game.stamp66} onClick={()=>togglePin(game)}>{pin===game.id+"|"+game.stamp66?"取消默认":"设为默认"}</button>}
+                 </strong>
+-                {game.scores.length ? (
+-                  <ol aria-label="终局得分">
++                {doomed === game.id ? (
++                  <p className="library-check" data-wrong role="status">
++                    {[
++                      stars.has(game.id) && "这局收藏了",
++                      game.saves.length
++                        ? `连同 ${game.saves.length} 个存档一起删，删掉就找不回来了`
++                        : "删掉就找不回来了",
++                    ]
++                      .filter(Boolean)
++                      .join("，")}
++                  </p>
++                ) : game.scores.length ? (
++                  <ol>
+                     {game.scores.map((s, i) => (
+                       <li key={i} data-mine={s.mine || undefined}>
+                         {s.rank}. {s.name} <b>{s.total}</b>
+@@ -133,20 +592,52 @@ export function GameLibrary({
+                   </ol>
+                 ) : (
+                   <small>
+-                    {time(game.updatedAt)} ·{" "}
++                    {timeLabel(game)} ·{" "}
+                     {game.seats.map((s) => s.name).join("、")}
+                   </small>
+                 )}
+-                <small>房间 {game.id}</small>
++                {doomed !== game.id && checkLine(game.id)}
+               </div>
+-              <div className="library-actions">
+-                {game.saves > 0 && (
++              <div className="library-actions" hidden={doomed !== game.id}>
++                <button
++                  type="button"
++                  className="secondary-button"
++                  onClick={() => setDoomed(null)}
++                >
++                  不删
++                </button>
++                <button
++                  type="button"
++                  className="primary-button"
++                  onClick={() => void dropGame(game.id)}
++                >
++                  确定删除
++                </button>
++              </div>
++              <div className="library-actions" hidden={doomed === game.id}>
++                {eraser() && (
++                  <button
++                    type="button"
++                    className="subtle-button"
++                    onClick={() => {
++                      setDoomed(game.id);
++                      setUnfolded(null);
++                    }}
++                  >
++                    删除
++                  </button>
++                )}
++                {tools(game)}
++                {!!game.saves.length && (
+                   <button
+                     type="button"
+                     className="secondary-button"
+-                    onClick={() => openSaves(game.id)}
++                    aria-expanded={unfolded === game.id}
++                    onClick={() =>
++                      setUnfolded(unfolded === game.id ? null : game.id)
++                    }
+                   >
+-                    存档 {game.saves}
++                    存档 {game.saves.length}
+                   </button>
+                 )}
+                 <button
+@@ -154,9 +645,22 @@ export function GameLibrary({
+                   className="primary-button"
+                   onClick={() => onOpen(game.id)}
+                 >
+-                  {over ? "回看" : game.ended ? "打开" : "继续"}
++                  {over(game) ? "回看" : game.ended ? "打开" : "继续"}
+                 </button>
+               </div>
++              {(unfolded === game.id || !!q) && !!game.saves.length && (
++                <SaveList
++                  saves={game.saves.filter(x=>!q||matches(x,q)||game.id.toLowerCase().includes(q))}
++                  over={over(game)}
++                  ended={!!game.ended}
++                  onLoad={(save) => loadSave(game.id, save)}
++                  onDelete={
++                    eraser()
++                      ? (save) => void dropSave(game.id, save)
++                      : undefined
++                  }
++                />
++              )}
+             </li>
+           ))}
+         </ul>
+@@ -164,13 +668,15 @@ export function GameLibrary({
+           <button
+             type="button"
+             className="subtle-button"
+-            onClick={() => setLimit((n) => n + PAGE)}
++            onClick={() => setLimit((n) => n + 20)}
+           >
+-            再显示一些（还有 {list.length - limit} 局）
++            再显示一些（剩 {list.length - limit}）
+           </button>
+         )}
++        {exporting && (
++          <RecordExport id={exporting} onClose={() => setExporting(null)} />
++        )}
+       </div>
+-    </Modal>,
+-    document.querySelector(".app-shell") ?? document.body,
++    </Modal>
+   );
+ }

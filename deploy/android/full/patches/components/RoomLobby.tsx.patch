@@ -1,0 +1,66 @@
+diff --git a/apps/web/src/components/RoomLobby.tsx b/apps/web/src/components/RoomLobby.tsx
+index fa9a283..85f04ea 100644
+--- a/apps/web/src/components/RoomLobby.tsx
++++ b/apps/web/src/components/RoomLobby.tsx
+@@ -1,6 +1,8 @@
++const offline = import.meta.env.MODE === "android";
+ import { cityModel } from "../seat-art.ts";
+ import { TableNotes } from "./TableNotes.tsx";
+ import { assetUrl } from "../resource-media.ts";
++import scoreMark from "../art/score-mark.svg?no-inline";
+ import type { CSSProperties } from "react";
+ import {
+   ruleDifferences,
+@@ -36,6 +38,7 @@ import type { MapDef } from "../../../../packages/rules/src/types.ts";
+ import "../assembly-desk.css";
+ import { useDisplayMode } from "../display-mode.ts";
+ import { PhonePages } from "./PhonePages.tsx";
++import { useSheets } from "./phone-layer.ts";
+
+ // 使用棋盘现有的坐标与路网制作轻量预览，无需加载整张高清棋盘。
+ const PRINTED = { 3: officialMap(3), 4: officialMap(4) };
+@@ -91,7 +94,7 @@ function ExpeditionMap({ four, own }: { four: boolean; own?: MapDef }) {
+
+ const CHINESE = "零一二三四五六七八九十".split("").concat("十一", "十二");
+
+-export function RoomLobby({
++export function RoomLobby({onlinePanel,
+   room,
+   busy,
+   status,
+@@ -102,6 +105,7 @@ export function RoomLobby({
+   onSettings,
+   onLeave,
+ }: {
++  onlinePanel?: React.ReactNode;
+   room: RoomView;
+   busy: boolean;
+   status: "connecting" | "online" | "offline" | "replaced";
+@@ -113,7 +117,7 @@ export function RoomLobby({
+   onLeave?: () => Promise<void>;
+ }) {
+   const { phone } = useDisplayMode();
+-  const offline = import.meta.env.MODE === "android";
++  useSheets(phone);
+   const mine = room.seats.find((s) => s.id === room.me);
+   const isHost = room.me === room.hostId;
+   const readyCount = room.seats.filter(
+@@ -158,7 +162,7 @@ export function RoomLobby({
+   return (
+     <main className="assembly-lobby">
+       <section className="assembly-table" aria-labelledby="assembly-title">
+-        <div className="assembly-heading">
++        <div className="assembly-heading">{onlinePanel}
+           {phone && (
+             <button
+               className="phone-room-details secondary-button"
+@@ -381,7 +385,8 @@ export function RoomLobby({
+         className="assembly-dossier"
+         aria-labelledby="dossier-title"
+         id="phone-room-dossier"
+-        popover={phone ? "auto" : undefined}
++        popover={phone ? "manual" : undefined}
++        data-sheet={phone ? "" : undefined}
+       >
+         {phone && (
+           <button

@@ -1,0 +1,10 @@
+diff --git a/apps/web/src/audio-config.ts b/apps/web/src/audio-config.ts
+index 9e1197b..cf0f9f5 100644
+--- a/apps/web/src/audio-config.ts
++++ b/apps/web/src/audio-config.ts
+@@ -1,4 +1,5 @@
+ export const AUDIO_CUES = {
++  declare: { file: "confirm", gain: 0.58 },
+   click: { file: "click", gain: 0.48 },
+   select: { file: "select", gain: 0.5 },
+   confirm: { file: "confirm", gain: 0.58 },

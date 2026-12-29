@@ -1,0 +1,100 @@
+diff --git a/apps/web/src/components/RhineLabBoard.tsx b/apps/web/src/components/RhineLabBoard.tsx
+index d380bdc..b412737 100644
+--- a/apps/web/src/components/RhineLabBoard.tsx
++++ b/apps/web/src/components/RhineLabBoard.tsx
+@@ -1,4 +1,4 @@
+-import { useState, type CSSProperties } from "react";
++import { useRef, useLayoutEffect, useState, type CSSProperties } from "react";
+ import { ENTERPRISE_IMAGES } from "../../../../packages/rules/src/data.ts";
+ import {
+   RHINE_DEPARTMENTS,
+@@ -7,10 +7,15 @@ import {
+ import type { PlayerView } from "../../../../packages/rules/src/types.ts";
+ import { highResolutionArt } from "../art.ts";
+ import { assetUrl } from "../resource-media.ts";
+-import { departmentDetail, labEffectShort } from "./enterprise-content.ts";
++import {
++  departmentDetail,
++  labEffectShort,
++  RHINE_NOTE,
++} from "./enterprise-content.ts";
+ import { LabLadder } from "./LabLadder.tsx";
+ import { Tokens } from "./LabSwitchGain.tsx";
+ import { ScoreHex } from "./TablePieces.tsx";
++import { PinchZoom } from "./PinchZoom.tsx";
+
+ /** Tab colour and short code of each department, as printed on the boards. */
+ const LAB_LOOK: Record<string, { code: string; color: string }> = {
+@@ -53,11 +58,23 @@ function Reward({ reward }: { reward: OriginalLabReward }) {
+  * department area (levels 2 to 5), as on the table.
+  */
+ export function RhineLabBoard({ lab }: { lab: number }) {
++  const board = useRef<HTMLDivElement>(null);
++  useLayoutEffect(() => {
++    const el = board.current;
++    if (!el || CSS.supports("width", "1cqw")) return;
++    const size = () =>
++      el.style.setProperty("--lab-unit", el.offsetWidth / 100 + "px");
++    size();
++    const observer = new ResizeObserver(size);
++    observer.observe(el);
++    return () => observer.disconnect();
++  }, [lab]);
+   const department = RHINE_DEPARTMENTS[lab];
+   if (!department) return null;
+   const look = LAB_LOOK[department.id] ?? { code: "", color: "#888" };
+   return (
+     <div
++      ref={board}
+       className="rhine-lab-board"
+       style={{ "--lab-color": look.color } as CSSProperties}
+     >
+@@ -121,10 +138,12 @@ export function RhineLabDetail({
+   game,
+   initial,
+   text,
++  sourceLevel,
+ }: {
+   game?: Table | null;
+   initial?: number | null;
+   text?: string;
++  sourceLevel?: number;
+ }) {
+   const [lab, setLab] = useState(initial ?? game?.activeLab ?? 0);
+   const detail = departmentDetail(lab, game ?? undefined);
+@@ -134,20 +153,30 @@ export function RhineLabDetail({
+       <div className="card-artwork rhine-lab-figure">
+         <LabTabs lab={lab} active={game?.activeLab} onLab={setLab} />
+         <div className="artwork-viewport">
+-          <RhineLabBoard lab={lab} />
++          <PinchZoom key={lab}>
++            <RhineLabBoard lab={lab} />
++          </PinchZoom>
+         </div>
+       </div>
+       <div>
+-        {text?.split("\n").map((line, i) => (
+-          <p key={i}>{line}</p>
+-        ))}
++        {/* With the ladder, only what this choice is stays above it; the rules go below. */}
++        {text
++          ?.split("\n")
++          .filter((line) => !detail?.ladder || /^(本次选择|🔒)/.test(line))
++          .map((line, i) => (
++            <p key={i}>{line}</p>
++          ))}
+         {detail?.ladder && (
+           <>
+             <h4 className="rhine-lab-ladder-title">
+               {RHINE_DEPARTMENTS[lab].name}
+               {lab === game?.activeLab ? "（当前激活）" : "（未激活）"}
+             </h4>
+-            <LabLadder rows={detail.ladder} />
++            <LabLadder
++              rows={detail.ladder}
++              note={RHINE_NOTE}
++              focusLevel={lab === initial ? sourceLevel : undefined}
++            />
+           </>
+         )}
+       </div>

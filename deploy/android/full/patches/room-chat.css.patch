@@ -1,0 +1,34 @@
+diff --git a/apps/web/src/room-chat.css b/apps/web/src/room-chat.css
+index 95bb917..ada67b1 100644
+--- a/apps/web/src/room-chat.css
++++ b/apps/web/src/room-chat.css
+@@ -223,3 +223,29 @@
+     animation: none;
+   }
+ }
++
++.phrase-grid {
++  display: grid;
++  grid-template-columns: repeat(2, minmax(0, 1fr));
++  gap: 5px;
++  padding: 7px;
++  max-height: 45dvh;
++  overflow: auto;
++}
++.room-chat .phrase-grid :is(button, input) {
++  border: 1px solid #b79a6577;
++  background: #493926;
++  width: 100%;
++  min-height: 34px;
++  height: auto;
++  padding: 5px;
++  border-radius: 4px;
++  overflow-wrap: anywhere;
++}
++.room-chat .phrase-grid input {
++  background: #fff6df;
++  color: #422812;
++}
++
++/* Above the opponent rail and map controls. */
++.phone-layout .chat-layer { z-index: 10; }

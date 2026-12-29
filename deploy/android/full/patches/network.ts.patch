@@ -1,0 +1,276 @@
+diff --git a/apps/web/src/network.ts b/apps/web/src/network.ts
+index e9dcc06..8a9c04b 100644
+--- a/apps/web/src/network.ts
++++ b/apps/web/src/network.ts
+@@ -20,7 +20,15 @@ import {
+   STATE_SYNC_VERSION,
+   StateReceiver,
+ } from "../../../packages/shared/state-sync.ts";
++import { FarLink, keptKey, type Away } from "./phone/far-link.ts";
++import { isFar } from "./phone/table-link.ts";
++import { useSteadySeats } from "./phone/steady-seats.ts";
++export type ManagedSummary = { first:number; last:number; count:number; built:number; delta:Record<string,number>; lines:string[] };
++export type Profile66={persona:string;difficulty:string};
+ export type RoomView = {
++  lobby67?:boolean;auto68?:number;diff68?:string[];ask68?:{name:string;save:string;until:number;by:string;created:string};flow68?:boolean;setup67?:number;
++  access66?:string;capacity66?:number;code66?:string;waiting66?:{id:string;name:string;until:number}[];
++  manageEnabled?: boolean;
+   id: string;
+   hostId: string;
+   revision: number;
+@@ -44,6 +52,10 @@ export type RoomView = {
+     name: string;
+     ready: boolean;
+     connected: boolean;
++    profile66?:Profile66;offlineSince?: number;
++    missingOnResume?: boolean;
++    delegated?: boolean;
++    managed?: "auto" | "wait";
+     bot?: true;
+     botProfile?: BotProfile;
+     /** Persona other players may see; "random" while a random persona is hidden. */
+@@ -57,6 +69,7 @@ export type RoomView = {
+   /** Why the host's last request did not go through. */
+   voteResult?: { id: string; text: string } | null;
+   /** The room's save slots, newest first; only sent to players in it. */
++  features65?:boolean; undo65?:SaveSummary;
+   saves?: SaveSummary[];
+ };
+ export type TableVote = {
+@@ -70,6 +83,8 @@ export type TableVote = {
+   expires: number;
+ };
+ export type SaveSummary = {
++  locked66?:boolean;
++  compare?:(number[]|null)[];
+   id: string;
+   round: number;
+   phase: string;
+@@ -137,6 +152,19 @@ export function useRoom(roomId: string, token: string) {
+   const [busy, setBusy] = useState(false);
+   const [claims, setClaims] = useState<SeatClaimRequest[]>([]);
+   const [review, setReview] = useState<Review | null>(null);
++  /** A table kept on another phone has its own line (see FarLink). */
++  const far = useRef<FarLink | null>(null);
++  const [away, setAway] = useState<Away | null>(null);
++  const [summary,setSummary]=useState<ManagedSummary|null>(null);
++  const [handedIn, setHandedIn] = useState<{ steps: number } | null>(null);
++  // The home screen offers this game again (see ResumeLast).
++  useEffect(() => {
++    try {
++      localStorage.setItem("nomad:last-room", roomId);
++    } catch {
++      /* Storage blocked: nothing to offer. */
++    }
++  }, [roomId]);
+   const socket = useRef<WebSocket | null>(null);
+   const roomRef = useRef<RoomView | null>(null);
+   const pending = useRef<Record<string, unknown> | null>(null);
+@@ -154,6 +182,7 @@ export function useRoom(roomId: string, token: string) {
+     lastSend.current = -Infinity;
+     setClaims([]);
+     setReview(null);
++    setSummary(null);
+     setStatus("connecting");
+     setError("");
+     roomRef.current = null;
+@@ -167,6 +196,71 @@ export function useRoom(roomId: string, token: string) {
+       pending.current = null;
+     }
+     setBusy(!!pending.current);
++    /** Whatever is not the table itself. */
++    const heardOther = (message: Record<string, any>) => {
++      if(message.type==="nudge66"&&typeof message.name==="string"&&localStorage.getItem("nomad:knock66")!=="off"){
++        const text=message.name.slice(0,18)+" 提醒你完成当前操作";
++        if(document.hidden)(window as any).nomadTable?.alertGame(text);
++        else {window.dispatchEvent(new CustomEvent("tap66",{detail:text}));const wire=(window as any).nomadWire;if(wire)wire.send("buzz66",0,"","","");else navigator.vibrate?.(100)}
++      }
++      if(message.type==="next-table" && /^[A-Z0-9]{6}$/.test(message.id) && typeof message.hostId==="string"&&typeof message.mode==="string")
++        window.dispatchEvent(new CustomEvent("nomad-next",{detail:{from:roomId,branch:message.branch===true,id:message.id,hostId:message.hostId,mode:message.mode}}));
++      if (message.type === "managed-summary") setSummary(message.summary);
++      if (message.type === "relief-returned") setHandedIn({steps:-1});
++      if (message.type === "chat-history") setChat(message.lines);
++      if (message.type === "chat-cooldown" || message.type === "chat-history") {
++        setChatUntil(performance.now() + (message.cooldownMs ?? 0));
++        lastSend.current = -Infinity;
++      }
++      if (message.type === "chat") {
++        const line = { ...message.line, receivedAt: Date.now() };
++        setChat((lines) => [...lines, line].slice(-CHAT_HISTORY));
++      }
++      if (
++        message.type === "seat-claim" &&
++        typeof message.requestId === "string"
++      )
++        setClaims((current) => [
++          ...current.filter((c) => c.requestId !== message.requestId),
++          message as SeatClaimRequest,
++        ]);
++      if (message.type === "review" && Number.isSafeInteger(message.seq))
++        setReview((current) =>
++          current?.seq === message.seq
++            ? {
++                seq: message.seq,
++                loading: false,
++                view: message.view ?? null,
++                missing: message.view
++                  ? null
++                  : String(message.missing ?? "这条记录时的棋桌无法重建"),
++              }
++            : current,
++        );
++      if (message.type === "seat-claim-closed")
++        setClaims((current) =>
++          current.filter((c) => c.requestId !== message.requestId),
++        );
++    };
++    setAway(null);
++    setHandedIn(null);
++    if (isFar(roomId)) {
++      const link = new FarLink(roomId, token, {
++        room: setRoom,
++        status: setStatus,
++        error: setError,
++        busy: setBusy,
++        away: setAway,
++        back: (steps) => setHandedIn({ steps }),
++        socket: (ws) => (socket.current = ws),
++        other: heardOther,
++      });
++      far.current = link;
++      return () => {
++        far.current = null;
++        link.close();
++      };
++    }
+     const isCurrent = (ws: WebSocket) => !disposed && socket.current === ws;
+     const finishPending = () => {
+       pending.current = null;
+@@ -254,7 +348,7 @@ export function useRoom(roomId: string, token: string) {
+             states = new StateReceiver<RoomView>();
+             const queue = (waiting = [event]);
+             armDeadline(65_000);
+-            fetchPacks(missing).then(
++            fetchPacks(missing, roomId).then(
+               () => {
+                 waiting = null;
+                 for (const item of queue) receive(item);
+@@ -274,18 +368,7 @@ export function useRoom(roomId: string, token: string) {
+           recover(ws);
+           return;
+         }
+-        if (message.type === "chat-history") setChat(message.lines);
+-        if (
+-          message.type === "chat-cooldown" ||
+-          message.type === "chat-history"
+-        ) {
+-          setChatUntil(performance.now() + (message.cooldownMs ?? 0));
+-          lastSend.current = -Infinity;
+-        }
+-        if (message.type === "chat") {
+-          const line = { ...message.line, receivedAt: Date.now() };
+-          setChat((lines) => [...lines, line].slice(-CHAT_HISTORY));
+-        }
++        heardOther(message);
+         if (nextRoom) {
+           setRoom(nextRoom);
+           roomRef.current = nextRoom;
+@@ -309,31 +392,6 @@ export function useRoom(roomId: string, token: string) {
+             }
+           }
+         }
+-        if (
+-          message.type === "seat-claim" &&
+-          typeof message.requestId === "string"
+-        )
+-          setClaims((current) => [
+-            ...current.filter((c) => c.requestId !== message.requestId),
+-            message as SeatClaimRequest,
+-          ]);
+-        if (message.type === "review" && Number.isSafeInteger(message.seq))
+-          setReview((current) =>
+-            current?.seq === message.seq
+-              ? {
+-                  seq: message.seq,
+-                  loading: false,
+-                  view: message.view ?? null,
+-                  missing: message.view
+-                    ? null
+-                    : String(message.missing ?? "这条记录时的棋桌无法重建"),
+-                }
+-              : current,
+-          );
+-        if (message.type === "seat-claim-closed")
+-          setClaims((current) =>
+-            current.filter((c) => c.requestId !== message.requestId),
+-          );
+         if (message.type === "ack" || message.type === "error") {
+           if (
+             message.requestId &&
+@@ -356,6 +414,7 @@ export function useRoom(roomId: string, token: string) {
+       ws.onclose = (event) => {
+         if (!isCurrent(ws)) return;
+         clearTimeout(deadline);
++        if(event.code===4004){if(readCredential(roomId)===token)localStorage.removeItem("nomad:seat:"+roomId);setStatus("replaced");setError("席位已转到 App，请在 App 内继续。");return}
+         if (event.code === 4001) {
+           setStatus("replaced");
+           setError("此席位已在另一个标签页打开。关闭另一页后刷新即可继续。");
+@@ -381,6 +440,8 @@ export function useRoom(roomId: string, token: string) {
+     };
+   }, [roomId, token]);
+   function send(type: string, extra: Record<string, unknown> = {}) {
++    if (type === "command" && room?.seats.some(s => s.id === room.me && s.managed)) return;
++    if (far.current) return busy ? undefined : far.current.send(type, extra);
+     if (
+       busy ||
+       status !== "online" ||
+@@ -421,7 +482,7 @@ export function useRoom(roomId: string, token: string) {
+     setClaims((current) => current.filter((c) => c.requestId !== requestId));
+   }
+   /** Asks for the finished game at journal entry `seq`; read only. */
+-  function requestReview(seq: number) {
++  function requestReview(seq: number,saveId?:string) {
+     if (socket.current?.readyState !== WebSocket.OPEN) return;
+     setReview((current) => ({
+       seq,
+@@ -429,13 +490,28 @@ export function useRoom(roomId: string, token: string) {
+       view: current?.view ?? null,
+       missing: null,
+     }));
+-    socket.current.send(JSON.stringify({ type: "review", seq }));
++    socket.current.send(JSON.stringify({ type: "review", seq,saveId }));
+   }
+   return {
+-    room,
++    room: useSteadySeats(room),
++    summary,
++    dismissSummary:()=>setSummary(null),
++    manage(mode:"wait"|"auto"|"off"|{id:string;since:number}[]){
++      if(status!=="online" || socket.current?.readyState!==WebSocket.OPEN || !room?.manageEnabled) return;
++      socket.current.send(JSON.stringify(Array.isArray(mode)?{type:"batch-relief",seats:mode}:{type:"manage",mode}));
++    },
++    relief(seat:string,since:number,enable:boolean){
++      if (status === "online" && !far.current && socket.current?.readyState === WebSocket.OPEN)
++        socket.current.send(JSON.stringify({type:"relief",seat,since,enable}));
++    },
++    /** Set once a broken line to the host is worth mentioning. */
++    away,
++    /** The line came back after it was mentioned. */
++    handedIn,
+     chat,
+     chatUntil,
+-    sendChat(text: string) {
++    knock66(to:string){if(status==="online"&&socket.current?.readyState===1)socket.current.send(JSON.stringify({type:"nudge66",to}))},
++    sendChat(text: string,card66?:{title:string;image?:string;text?:string}) {
+       const now = performance.now();
+       if (
+         now < chatUntil ||
+@@ -443,7 +519,7 @@ export function useRoom(roomId: string, token: string) {
+         socket.current?.readyState !== WebSocket.OPEN
+       )
+         return false;
+-      socket.current.send(JSON.stringify({ type: "chat", text }));
++      socket.current.send(JSON.stringify({ type: "chat", text,card66 }));
+       // Close the gap before the server's cooldown arrives on a slow connection.
+       if (now - lastSend.current < CHAT_WINDOW_MS)
+         setChatUntil(now + CHAT_WINDOW_MS);

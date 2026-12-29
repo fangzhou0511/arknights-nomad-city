@@ -1,0 +1,44 @@
+diff --git a/apps/web/src/creator/save-file.ts b/apps/web/src/creator/save-file.ts
+index d3124f0..7652239 100644
+--- a/apps/web/src/creator/save-file.ts
++++ b/apps/web/src/creator/save-file.ts
+@@ -1,16 +1,36 @@
++type Shell = {
++  saveFile?(name: string, base64: string): string;
++  shareFile?(name: string, base64: string): string;
++};
++const shell = () => (window as { nomadShell?: Shell }).nomadShell;
++
+ /**
+- * Hands a file to the player and answers what to tell them. The phone app
+- * saves files in its own way.
++ * Hands a file to the player and tells where it went. The app puts it in
++ * the phone's downloads, where its file picker opens too.
+  */
+ export function saveFile(
+   name: string,
+   data: string | Uint8Array<ArrayBuffer>,
+   type = "application/json",
+ ): string {
++  const plain = name.replace(/[\\/:*?"<>|\s]+/g, "-");
++  const app = shell();
++  if (app?.saveFile) {
++    const bytes =
++      typeof data === "string" ? new TextEncoder().encode(data) : data;
++    let raw = "";
++    for (let at = 0; at < bytes.length; at += 32768)
++      raw += String.fromCharCode(...bytes.subarray(at, at + 32768));
++    const packed = btoa(raw);
++    if (!app.saveFile(plain, packed)) return `已存到 下载/游城拓荒V71/${plain}`;
++    // Old phones have no such folder; the share sheet always works.
++    const problem = app.shareFile?.(plain, packed);
++    return problem || "请选一个应用来保存或发送";
++  }
+   const a = document.createElement("a");
+   const url = URL.createObjectURL(new Blob([data], { type }));
+   a.href = url;
+-  a.download = name.replace(/[\\/:*?"<>|\s]+/g, "-");
++  a.download = plain;
+   a.click();
+   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+   return `已存成文件「${a.download}」`;

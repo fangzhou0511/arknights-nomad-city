@@ -1,0 +1,65 @@
+.app-shell.phone-layout .route-panel .explore-tolls {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #eadbbd;
+}
+.explore-total,
+.explore-sole,
+.app-shell.phone-layout .route-panel .explore-road button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.explore-total {
+  flex-wrap: wrap;
+  color: #ffe09c;
+}
+.explore-road {
+  display: grid;
+  gap: 4px;
+  padding-top: 5px;
+  border-top: 1px solid #8b754d;
+}
+.explore-tolls span {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.explore-sole,
+.app-shell.phone-layout .route-panel .explore-road button {
+  width: 100%;
+  min-height: 42px;
+  padding: 5px 7px;
+  font-size: 13px;
+  letter-spacing: normal;
+  text-align: left;
+  color: #fff1d2;
+  background: #463925;
+  border: 1px solid #a38c61;
+  border-radius: 4px;
+  box-shadow: none;
+}
+.explore-road .explore-sole {
+  min-height: 30px;
+  background: transparent;
+  border: 0;
+  padding: 2px 0;
+}
+.explore-road b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  padding-left: 5px;
+  border-left: 4px solid var(--payee, #e4c174);
+}
+.app-shell.phone-layout .route-panel .explore-road button[aria-pressed="true"] {
+  border-color: #acdcb7;
+  background: #254e3d;
+  color: #ddffe5;
+}
+.explore-road button[aria-pressed="true"] b::before {
+  content: "✓ ";
+}

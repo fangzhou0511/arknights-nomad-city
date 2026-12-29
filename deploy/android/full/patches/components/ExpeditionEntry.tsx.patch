@@ -1,0 +1,126 @@
+diff --git a/apps/web/src/components/ExpeditionEntry.tsx b/apps/web/src/components/ExpeditionEntry.tsx
+index 923c9e6..59d98a0 100644
+--- a/apps/web/src/components/ExpeditionEntry.tsx
++++ b/apps/web/src/components/ExpeditionEntry.tsx
+@@ -4,7 +4,7 @@ import { ExpeditionPermit } from "./ExpeditionPermit.tsx";
+ import { useState } from "react";
+ import { DuskCover, InkIcon, District } from "./DuskCover.tsx";
+ import { Modal } from "./Modal.tsx";
+-import { useOwnGames } from "./MyGames.tsx";
++import { useEffect } from "react";
+ import { GameLibrary } from "./GameLibrary.tsx";
+ import { useHomeScene } from "../useHomeScene.ts";
+ import { ENTRY_MOTION } from "../entry-motion.ts";
+@@ -12,6 +12,8 @@ import { ExpeditionShortcuts } from "./ExpeditionShortcuts.tsx";
+ import { FoundersDisplay } from "./FoundersDisplay.tsx";
+ import { FrontierPostcard } from "./FrontierPostcard.tsx";
+ import { PhonePages } from "./PhonePages.tsx";
++import { ResumeLast } from "./MyGames.tsx";
++import { PlayAgain, QuickStart, type QuickSetup } from "./QuickStart.tsx";
+
+ export function ExpeditionAtmosphere() {
+   return (
+@@ -37,6 +39,10 @@ type Props = Omit<
+   onDefaults: (ids: string[]) => void;
+   onGuide: () => void;
+   onPractice: () => void;
++  /** Starts a game against the computer at once; offered when given. */
++  onQuick?: (setup: QuickSetup) => void;
++  /** Opens or joins a table on a phone nearby; offered when given. */
++  onTogether?: () => void;
+   paused?: boolean;
+   initialLobby?: boolean;
+ };
+@@ -49,13 +55,15 @@ export function ExpeditionEntry({
+   onSound,
+   onRules,
+   onPractice,
++  onQuick,
++  onTogether,
+   paused,
+   initialLobby,
+   ...permit
+ }: Props) {
+   const { scene, moving, arriving, hidden, start, change, motion, busy } =
+     useHomeScene(permit.code, permit.loading, initialLobby);
+-  const games = useOwnGames();
++  useEffect(() => { const show = () => setLibrary(true); window.addEventListener("switch67",show); return () => window.removeEventListener("switch67",show); }, []);
+   const [library, setLibrary] = useState(false);
+   const [founders, setFounders] = useState(false);
+   const [joinDock, setJoinDock] = useState<HTMLDivElement | null>(null);
+@@ -107,7 +115,7 @@ export function ExpeditionEntry({
+             开始拓荒 <InkIcon name="arrow" />
+           </button>
+           {permit.onResumeGame && (
+-            <button onClick={() => setLibrary(true)} aria-haspopup="dialog">
++            <button className="shortcut-library" onClick={() => setLibrary(true)} aria-haspopup="dialog">
+               <InkIcon name="archive" />
+               我的对局<i>›</i>
+             </button>
+@@ -120,12 +128,17 @@ export function ExpeditionEntry({
+             <InkIcon name="practice" />
+             实操练习<i>›</i>
+           </button>
+-          <Workshop onSave={onDefaults} />
++          {onTogether && <button className="shortcut-together" aria-label="和朋友玩" onClick={onTogether}>和朋友玩<i>›</i></button>}<Workshop onSave={onDefaults} />
+         </nav>
++        {onTogether && <button className="plan66" onClick={()=>window.dispatchEvent(new CustomEvent("room66",{detail:{op:"plans"}}))}>开局方案</button>}
++        <div className="hero-actions v71-recent">
++          {permit.onResumeGame && <ResumeLast onResume={permit.onResumeGame} />}
++          {onQuick && <PlayAgain disabled={permit.loading || busy} onQuick={onQuick} />}
++        </div>
+         <ExpeditionShortcuts {...{ onGuide, onLookup, onSound, onRules }} />
+         {library && permit.onResumeGame && (
+           <GameLibrary
+-            games={games}
++
+             onOpen={permit.onResumeGame}
+             onClose={() => setLibrary(false)}
+           />
+@@ -151,12 +164,31 @@ export function ExpeditionEntry({
+         data-motion={motion("lobby")}
+       >
+         <div className="lobby-story">
+-          <div className="district-title">
+-            <District />
+-            哥伦比亚拓荒区
+-          </div>
+-          <FrontierPostcard oripathy={permit.oripathy} />
+-          {!permit.code && <div ref={setJoinDock} className="join-dock" />}
++          <span className="eyebrow">YOUR NEXT FRONTIER</span>
++          <h1>
++            下一座城，
++            <br />
++            <em>由你铸就。</em>
++          </h1>
++          <p>
++            签下你的名字，召集同行的企业家。
++            <br />
++            从这里启程，去往尚未命名的荒野。
++          </p>
++          {onQuick && !permit.code ? (
++            <QuickStart
++              mode={{
++                expansion: permit.expansion,
++                oripathy: permit.oripathy,
++                expert: permit.expert,
++                fanCards: permit.fanCards,
++              }}
++              disabled={permit.loading || busy}
++              onQuick={onQuick}
++            />
++          ) : (
++            <FrontierPostcard oripathy={permit.oripathy} />
++          )}
+           <button
+             className="subtle-button lobby-return"
+             disabled={permit.loading || busy}
+@@ -174,7 +206,7 @@ export function ExpeditionEntry({
+             label="拓荒许可"
+             pageKey={permit.code || "create"}
+           >
+-            <ExpeditionPermit {...permit} games={games} joinDock={joinDock} />
++            <ExpeditionPermit {...permit}  joinDock={joinDock} />
+           </PhonePages>
+         </div>
+       </section>

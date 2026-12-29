@@ -1,0 +1,21 @@
+diff --git a/apps/web/src/components/SceneMotion.tsx b/apps/web/src/components/SceneMotion.tsx
+index fb1d681..7bcd36e 100644
+--- a/apps/web/src/components/SceneMotion.tsx
++++ b/apps/web/src/components/SceneMotion.tsx
+@@ -3,6 +3,7 @@ import { cityModel } from "../seat-art.ts";
+ import { assetUrl } from "../resource-media.ts";
+ import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+ import type { RoomView } from "../network.ts";
++import { LOAD_SAVE } from "./GameLibrary.tsx";
+ import { useSceneCurtain } from "../useSceneCurtain.ts";
+ import { PracticeCurtain, type PracticeScene } from "./PracticeCurtain.tsx";
+
+@@ -73,6 +74,8 @@ export function SceneMotion({
+       setScene(null);
+       return;
+     }
++    // Going back to a save is no departure: the note about it shows instead.
++    if (sessionStorage.getItem(LOAD_SAVE)) return;
+     // Actual server state drives the cut. Refreshes/reconnects do not replay it.
+     if (old && old.stage !== stage && old.stage !== "connecting")
+       setScene((current) =>

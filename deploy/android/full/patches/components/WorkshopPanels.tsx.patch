@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/components/WorkshopPanels.tsx b/apps/web/src/components/WorkshopPanels.tsx
+index 2751e8f..a63058f 100644
+--- a/apps/web/src/components/WorkshopPanels.tsx
++++ b/apps/web/src/components/WorkshopPanels.tsx
+@@ -352,7 +352,7 @@ function Item({
+         const data = inspect(game, seat, module, key, publicOnly, !!item.each);
+         const value = data?.amount;
+         return (
+-          <div key={seat.id} className="wm-panel-result">
++          <div key={seat.id} className="wm-panel-result" data-full={item.each || data?.cards?.length ? "" : undefined}>
+             {item.each && <small>{seat.name}</small>}
+             {metered(item.type) && typeof value === "number" && (
+               <progress

@@ -1,0 +1,53 @@
+diff --git a/apps/web/src/phone.css b/apps/web/src/phone.css
+index b918b71..6fbffd3 100644
+--- a/apps/web/src/phone.css
++++ b/apps/web/src/phone.css
+@@ -8,7 +8,7 @@
+   --phone-paper: #efe3c8;
+   --phone-brass: #ab8d56;
+   min-width: 0;
+-  padding-bottom: env(safe-area-inset-bottom, 0px);
++  padding-bottom: var(--safe-bottom);
+ }
+ .phone-layout button {
+   -webkit-tap-highlight-color: transparent;
+@@ -22,8 +22,7 @@
+ .phone-layout .topbar {
+   height: 44px;
+   min-height: 44px;
+-  padding: 0 max(8px, env(safe-area-inset-right)) 0
+-    max(8px, env(safe-area-inset-left));
++  padding: 0 max(8px, var(--safe-right)) 0 max(8px, var(--safe-left));
+   border-bottom-width: 1px;
+   gap: 8px;
+ }
+@@ -122,8 +121,7 @@
+   grid-template-columns: minmax(0, 1fr);
+   grid-template-rows: 36px minmax(0, 1fr);
+   gap: 0;
+-  padding: 0 max(4px, env(safe-area-inset-right)) 0
+-    max(4px, env(safe-area-inset-left));
++  padding: 0 max(4px, var(--safe-right)) 0 max(4px, var(--safe-left));
+   overflow: hidden;
+ }
+ .phone-layout .phone-resource-hud {
+@@ -178,8 +176,8 @@
+ .phone-layout .placement-panel {
+   z-index: 20;
+   position: fixed;
+-  left: max(8px, env(safe-area-inset-left));
+-  bottom: max(52px, env(safe-area-inset-bottom));
++  left: max(8px, var(--safe-left));
++  bottom: max(52px, var(--safe-bottom));
+   width: min(260px, calc(100vw - 24px));
+   max-height: calc(var(--app-height, 100dvh) - 144px);
+   padding: 8px;
+@@ -241,7 +239,7 @@
+ .phone-layout .board-toolbar[popover]:popover-open {
+   display: block;
+   position: fixed;
+-  inset: auto 8px max(52px, env(safe-area-inset-bottom)) auto;
++  inset: auto 8px max(52px, var(--safe-bottom)) auto;
+   width: auto;
+   margin: 0;
+   height: 46px;

@@ -1,0 +1,81 @@
+diff --git a/apps/web/src/components/CityPanel.tsx b/apps/web/src/components/CityPanel.tsx
+index ba1fbb0..d61d63a 100644
+--- a/apps/web/src/components/CityPanel.tsx
++++ b/apps/web/src/components/CityPanel.tsx
+@@ -22,6 +22,7 @@ import type {
+ } from "../../../../packages/rules/src/types.ts";
+ import { ResourceStock } from "./ResourceStock.tsx";
+ import { ScoreDetail } from "./ScoreDetail.tsx";
++import { PlayerRoster } from "./PlayerRoster.tsx";
+ import { PresidentBadge } from "./TableMotion.tsx";
+ import { lastingStatus } from "../role-status.ts";
+ import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
+@@ -52,35 +53,22 @@ export function CityPanel({
+   const player = game.players.find((p) => p.id === playerId)!;
+   return (
+     <div className="city-inspector">
+-      <div className="city-roster" role="group" aria-label="切换城市所属玩家">
+-        {game.players.map((p) => (
+-          <button
+-            key={p.id}
+-            className="city-owner"
+-            style={{ "--seat-color": PLAYER_COLORS[p.seat] } as CSSProperties}
+-            aria-label={`查看${p.name}的城市`}
+-            aria-pressed={p.id === playerId}
+-            title={entrepreneurTitle(p)}
+-            onClick={() => onPlayerChange(p.id)}
+-          >
+-            <EntrepreneurPortrait player={p} />
+-            <span className="city-owner-name">{p.name}</span>
+-            {p.id === game.me && <small>你</small>}
+-            <span className="city-owner-symbol" aria-hidden="true">
+-              {PLAYER_SYMBOLS[p.seat]}
+-            </span>
+-          </button>
+-        ))}
+-      </div>
+-      {/* Changing the owner resets inspection and number animations; live updates do not. */}
+-      <CityContents
+-        key={player.id}
++      <PlayerRoster
+         game={game}
+-        player={player}
+-        president={game.players[game.first]?.id === player.id}
+-        pending={!!game.oripathy?.pendingRulings}
+-        onDetail={onDetail}
+-      />
++        playerId={playerId}
++        onChange={onPlayerChange}
++        label="城市"
++      >
++        {/* Changing the owner resets inspection and number animations; live updates do not. */}
++        <CityContents
++          key={player.id}
++          game={game}
++          player={player}
++          president={game.players[game.first]?.id === player.id}
++          pending={!!game.oripathy?.pendingRulings}
++          onDetail={onDetail}
++        />
++      </PlayerRoster>
+     </div>
+   );
+ }
+@@ -267,7 +255,7 @@ function CityContents({
+             })}
+           </div>
+           <p className="city-board-hint">
+-            3 列 × 4 行<span>悬停预览 · 点击放大</span>
++            3 列 × 4 行<span>点格子看说明 · 点牌面放大</span>
+           </p>
+         </section>
+         <section
+@@ -345,7 +333,7 @@ function CityContents({
+               <img {...cityModel(p.seat)} alt="" />
+               <h3 aria-live="polite">空闲格位</h3>
+               <p>这里还没有设施。</p>
+-              <span>将鼠标移到已建建筑上，查看牌面与效果。</span>
++              <span>点一座建好的设施，看它的牌面与效果。</span>
+             </div>
+           )}
+         </section>

@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/journal.css b/apps/web/src/journal.css
+index 2e34803..10167c8 100644
+--- a/apps/web/src/journal.css
++++ b/apps/web/src/journal.css
+@@ -536,7 +536,6 @@
+   background: #73552b;
+ }
+
+-/* A role card used: its face and its sides stand out from what they bring. */
+ .journal-entry.is-role-use {
+   background: linear-gradient(90deg, #24745a1f, transparent 75%);
+ }

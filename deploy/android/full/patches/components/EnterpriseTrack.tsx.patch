@@ -1,0 +1,91 @@
+diff --git a/apps/web/src/components/EnterpriseTrack.tsx b/apps/web/src/components/EnterpriseTrack.tsx
+index f35c429..1f3139b 100644
+--- a/apps/web/src/components/EnterpriseTrack.tsx
++++ b/apps/web/src/components/EnterpriseTrack.tsx
+@@ -25,6 +25,25 @@ import { EnterpriseRuleText } from "./EnterpriseRuleText.tsx";
+ import { enterpriseLevels, type CardDetail } from "./enterprise-content.ts";
+ import { EntrepreneurPortrait } from "./EntrepreneurPortrait.tsx";
+
++/** Which levels of a company are sealed this round, and when the next opens. */
++export function enterpriseSeal(game: PlayerView, company: string) {
++  const limit = companyLimit(company, game.round);
++  // The round a sealed level opens in, asked of the company itself.
++  const opens = (level: number) => {
++    for (let round = game.round; round <= 8; round++)
++      if (companyLimit(company, round) >= level) return round;
++    return null;
++  };
++  const next = opens(limit + 1);
++  return {
++    limit,
++    opens,
++    sealed:
++      limit < 5 ? `${limit + 1}${limit < 4 ? "–5" : ""} 级目前封住` : null,
++    note: `本回合最高合作到 ${limit} 级${next ? ` · 第 ${next} 回合开放 ${limit + 1} 级` : ""}`,
++  };
++}
++
+ export function EnterpriseTrack({
+   game,
+   company,
+@@ -39,15 +58,22 @@ export function EnterpriseTrack({
+   /** Opens a card's face large (the 授勋 cards). */
+   onDetail?: (detail: CardDetail) => void;
+ }) {
+-  const limit = companyLimit(company, game.round);
++  const { limit, opens, sealed, note } = enterpriseSeal(game, company);
+   const current = viewer.enterprise[company];
++  const levels = enterpriseLevels(company, lab, !!game.oripathy);
+   return (
+-    <ol
+-      className="enterprise-track"
+-      aria-label={`${ENTERPRISE_NAMES[company]}等级与能力`}
+-    >
+-      {enterpriseLevels(company, lab, !!game.oripathy).map(
+-        ({ level, kind, text }) => (
++    <>
++      {sealed && (
++        <p className="enterprise-seal">
++          <b>🔒 {sealed}</b>
++          <span>{note}</span>
++        </p>
++      )}
++      <ol
++        className="enterprise-track"
++        aria-label={`${ENTERPRISE_NAMES[company]}等级与能力`}
++      >
++        {levels.map(({ level, kind, text }) => (
+           <li
+             key={level}
+             style={
+@@ -61,7 +87,7 @@ export function EnterpriseTrack({
+             }
+             data-level={level}
+             data-kind={kind}
+-            className={`enterprise-step ${current !== undefined && level <= current ? "is-reached" : ""} ${level === current ? "is-current" : ""} ${level <= limit && current !== undefined && level === current + 1 ? "is-next" : ""}`}
++            className={`enterprise-step ${level > limit ? "is-sealed" : ""} ${current !== undefined && level <= current ? "is-reached" : ""} ${level === current ? "is-current" : ""} ${level <= limit && current !== undefined && level === current + 1 ? "is-next" : ""}`}
+           >
+             <span className="enterprise-level-flag" aria-label={`${level} 级`}>
+               <b>{level}</b>
+@@ -86,7 +112,7 @@ export function EnterpriseTrack({
+                 )}
+                 {level > limit ? (
+                   <span className="next-level-label">
+-                    🔒 第 {level} 回合开放
++                    🔒 封住 · 第 {opens(level) ?? level} 回合开放
+                   </span>
+                 ) : current !== undefined && level === current + 1 ? (
+                   <span className="next-level-label">下一等级</span>
+@@ -135,9 +161,9 @@ export function EnterpriseTrack({
+                 ))}
+             </div>
+           </li>
+-        ),
+-      )}
+-    </ol>
++        ))}
++      </ol>
++    </>
+   );
+ }
+

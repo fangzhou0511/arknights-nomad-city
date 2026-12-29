@@ -1,0 +1,25 @@
+.row66{display:flex;gap:5px;flex-wrap:wrap;align-items:center;padding:5px 0}.row66 b{flex:1;overflow-wrap:anywhere}
+.row66 button,.apply66,.plan66,.slot66 button,.tree66 button,.share66{min-height:32px;padding:4px 10px;border:1px solid #bca782;border-radius:3px;background:#f3e9d2;color:#48371d;font:600 13px sans-serif;cursor:pointer}
+.row66 button[aria-pressed=true],.row66 button:last-child,.share66{color:#fff;background:#893827}
+.row66 button:disabled{opacity:.5}.row66 input{min-width:0;flex:1;min-height:35px}
+.toast66{position:fixed;bottom:13%;left:50%;transform:translateX(-50%);z-index:2147483646;padding:9px 16px;background:#29281f;color:#ffe9bb;border:1px solid #c3a460;border-radius:5px;pointer-events:none}
+.plan66{position:fixed;right:16px;top:52px;z-index:9;background:#28251dee;color:#efd9a8}
+.access66{grid-column:1/-1;justify-content:center}.batch66{gap:4px}.batch66 button{padding:4px 7px}
+.library-saves button.lock66{min-width:38px;min-height:27px;padding:2px 5px;color:#6e4027;background:#f7efd9;border:1px solid #b29869}
+.tree66{display:flex;grid-column:1/-1;align-items:center;gap:9px;flex-wrap:wrap;color:#734b29;font-size:12px;background:#e7dabf;padding:3px 6px}
+.tree66 button{min-height:27px;font-size:12px;padding:2px 7px}
+.share66{flex:none;white-space:nowrap;background:#943624;border-radius:4px}
+.slot66{grid-column:1/-1}
+
+
+.phone-layout .invitation-controls .invitation-bot-seat .apply66{width:auto!important;min-width:40px!important;min-height:32px!important;height:32px!important;padding:3px 4px!important;font:600 12px sans-serif!important;white-space:nowrap!important;flex:none}
+.phone-layout .invitation-controls .invitation-bot-seat>div{min-width:0;flex:1}
+.phone-layout .invitation-controls .invitation-bot-seat img{display:none}
+.phone-layout .invitation-controls .invitation-bot-seat small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phone-layout .invitation-controls .invitation-bot-list{grid-template-columns:repeat(auto-fit,minmax(164px,1fr));gap:5px}
+.phone-layout .invitation-pass.by-code .invitation-mode-tabs{margin-bottom:3px}
+.phone-layout .invitation-controls .host-ways{gap:4px}
+.host-ways ol.how66{display:block;padding:0;list-style:none}
+.how66 li+li{display:none}
+.phone-layout .invitation-controls .invitation-bot-style button{min-height:32px;padding-block:2px}
+.phone-layout .invitation-controls .invitation-bots{gap:5px}

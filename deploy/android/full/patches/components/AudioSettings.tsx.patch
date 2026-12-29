@@ -1,0 +1,28 @@
+diff --git a/apps/web/src/components/AudioSettings.tsx b/apps/web/src/components/AudioSettings.tsx
+index 6a8435f..37cca4b 100644
+--- a/apps/web/src/components/AudioSettings.tsx
++++ b/apps/web/src/components/AudioSettings.tsx
+@@ -3,6 +3,7 @@ import { gameAudio } from "../audio.ts";
+ import type { MusicTrack } from "../audio-config.ts";
+ import { MusicDeck } from "./MusicDeck.tsx";
+ import { useDisplayMode } from "../display-mode.ts";
++import { DisplaySettings, displayChoices } from "./DisplaySettings.tsx";
+ export function AudioSettings() {
+   const { phone } = useDisplayMode();
+   const [panel, setPanel] = useState("music");
+@@ -29,6 +30,7 @@ export function AudioSettings() {
+             ["music", "唱片机"],
+             ["levels", "音量与音效"],
+             ["voice", "角色语音"],
++            ...(displayChoices() ? [["display", "显示与省电"]] : []),
+           ].map(([id, label]) => (
+             <button
+               key={id}
+@@ -40,6 +42,7 @@ export function AudioSettings() {
+           ))}
+         </nav>
+       )}
++      {phone && panel === "display" && <DisplaySettings />}
+       <div className="audio-heading">
+         <span className="eyebrow">SOUND / PREFERENCES</span>
+         <h3>为你的拓荒调音</h3>

@@ -1,0 +1,79 @@
+/* 手机端 · 显示与省电设置（V17） */
+/* ==== 第 17 版：显示与省电 ==== */
+.phone-layout
+  .audio-settings[data-phone-panel="display"]
+  > :not(.phone-audio-tabs, .display-settings) {
+  display: none;
+}
+.display-settings {
+  display: grid;
+  gap: 8px;
+}
+.display-settings section {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 14px;
+  border: 1px solid #bba67b;
+  background: #e9dcbf;
+}
+.display-settings section > strong {
+  font-size: 16px;
+  color: #554127;
+}
+.display-settings section > div {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.display-settings button {
+  min-height: 48px;
+  font-size: 15px;
+  background: #f6eeda;
+  border: 1px solid #ad966a;
+  color: #554127;
+}
+.display-settings button[aria-pressed="true"] {
+  background: #745b36;
+  border-color: #745b36;
+  color: #f4e6c9;
+}
+.display-settings p {
+  grid-column: 2;
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: #65533a;
+}
+@media (min-height: 390px) {
+  .display-settings section {
+    padding: 10px 14px;
+    row-gap: 6px;
+  }
+  .display-settings button {
+    min-height: 48px;
+    font-size: 16px;
+  }
+  .display-settings p {
+    font-size: 13px;
+  }
+}
+@media (max-height: 389px) {
+  .display-settings {
+    gap: 6px;
+  }
+  .display-settings section {
+    padding: 6px 10px;
+    row-gap: 2px;
+  }
+  .display-settings button {
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .display-settings p {
+    font-size: 12px;
+    line-height: 16px;
+  }
+}

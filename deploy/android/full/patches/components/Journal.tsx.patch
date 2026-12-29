@@ -1,0 +1,283 @@
+diff --git a/apps/web/src/components/Journal.tsx b/apps/web/src/components/Journal.tsx
+index 3decdc6..3565a9f 100644
+--- a/apps/web/src/components/Journal.tsx
++++ b/apps/web/src/components/Journal.tsx
+@@ -278,23 +278,33 @@ function Changes({ game, row }: { game: PlayerView; row: JournalRow }) {
+     </span>
+   );
+ }
+-export type JournalFilter = "all" | "role" | "build" | "influence" | "recap";
+-export const JOURNAL_FILTERS: { id: JournalFilter; label: string }[] = [
+-  { id: "all", label: "全部" },
+-  { id: "role", label: "角色" },
+-  { id: "build", label: "建设" },
+-  { id: "influence", label: "影响力" },
+-  { id: "recap", label: "对手回顾" },
+-];
++export type JournalFilter = "all" | "role" | "build" | "influence" | "site";
+ const ROLE_ENTRY = /^(盖放|招募|退役)/;
+ const BUILD_ENTRY = /^(建设|宣告)/;
+-function matchesFilter(text: string, filter: JournalFilter): boolean {
++function logSites(game: PlayerView, text: string) {
++  return [...new Set(text.match(/\b[A-GR]-\d{1,2}\b/g) ?? [])].filter(
++    (id) => !!game.sites[id],
++  );
++}
++
++function matchesFilter(
++  game: PlayerView,
++  text: string,
++  filter: JournalFilter,
++): boolean {
++  if (filter === "all") return true;
+   if (filter === "role")
+-    return [ROLE_USE, RECALL, ROLE_EXIT, ROLE_LASTING, ROLE_ENTRY].some((r) =>
+-      r.test(text),
++    return (
++      ROLE_USE.test(text) ||
++      RECALL.test(text) ||
++      ROLE_EXIT.test(text) ||
++      ROLE_LASTING.test(text) ||
++      ROLE_ENTRY.test(text)
+     );
+   if (filter === "build") return isBuild(text) || BUILD_ENTRY.test(text);
+-  return filter !== "influence" || text.includes("影响力");
++  return filter === "site"
++    ? logSites(game, text).length > 0
++    : text.includes("影响力");
+ }
+
+ function Entry({
+@@ -302,14 +312,19 @@ function Entry({
+   row,
+   onReview,
+   reviewing,
++  onLocate,
+ }: {
+   game: PlayerView;
+   row: JournalRow;
+   onReview?: (seq: number) => void;
+   reviewing?: number | null;
++  onLocate?: (siteId: string) => void;
+ }) {
+   const e = row.event;
+   const actor = game.players.find((p) => p.id === e.actor)?.name;
++  const sites = onLocate && !onReview ? logSites(game, e.text) : [];
++  const move =
++    sites.length === 2 && /从.+(?:移动至|移动到|移至|到)|→/.test(e.text);
+   // After the game, each entry opens the table as it stood then.
+   const review = onReview
+     ? {
+@@ -344,6 +359,21 @@ function Entry({
+         ) : (
+           <JournalText text={e.text} answer={e.answer} players={game.players} />
+         )}
++        {sites.map((site, i) => (
++          <button
++            key={site}
++            type="button"
++            className="recap-locate"
++            onClick={(ev) => {
++              ev.stopPropagation();
++              onLocate!(site);
++            }}
++            aria-label={`在地图上定位 ${site}`}
++          >
++            ⌖ {move ? (i === 0 ? "起点 " : "终点 ") : ""}
++            {site}
++          </button>
++        ))}
+         <Changes game={game} row={row} />
+       </p>
+     </div>
+@@ -361,6 +391,7 @@ export function Journal({
+   reviewing,
+   showAll = false,
+   filter = "all",
++  onLocate,
+ }: {
+   game: PlayerView;
+   /** Show every entry at once, as a search through the journal needs. */
+@@ -370,30 +401,30 @@ export function Journal({
+   onReview?: (seq: number) => void;
+   /** The entry being reviewed, if any. */
+   reviewing?: number | null;
+-  /** Only the entries of one kind; the rounds' summaries stay out then. */
+   filter?: JournalFilter;
++  onLocate?: (siteId: string) => void;
+ }) {
+-  const all = useMemo(() => journalRows(game), [game.log]);
+-  const rows = useMemo(
++  const rows = useMemo(() => journalRows(game), [game.log]);
++  const filtered = useMemo(
+     () =>
+       filter === "all"
+-        ? all
+-        : all.filter((r) => matchesFilter(r.event.text, filter)),
+-    [all, filter],
++        ? rows
++        : rows.filter((r) => matchesFilter(game, r.event.text, filter)),
++    [rows, filter, game.sites],
+   );
+   const finished = (round: number) =>
+     round >= 1 && (round < game.round || game.phase === "finished");
+   const [everything, setEverything] = useState(false);
+   // The latest entries keep the drawer light; earlier ones are a click away,
+   // and an entry under review is always on the page.
+-  const cut = Math.max(0, rows.length - JOURNAL_LATEST);
+-  const reviewedAt = rows.findIndex((r) => r.event.seq === reviewing);
++  const cut = Math.max(0, filtered.length - JOURNAL_LATEST);
++  const reviewedAt = filtered.findIndex((r) => r.event.seq === reviewing);
+   const whole =
+     everything ||
+     showAll ||
+     filter !== "all" ||
+     (reviewedAt >= 0 && reviewedAt < cut);
+-  const shown = whole ? rows : rows.slice(cut);
++  const shown = whole ? filtered : filtered.slice(cut);
+   return (
+     <>
+       {!whole && cut > 0 && (
+@@ -404,8 +435,8 @@ export function Journal({
+           显示更早的 {cut} 条记录
+         </button>
+       )}
+-      {filter !== "all" && !shown.length && (
+-        <p className="journal-empty">还没有这一类记录。</p>
++      {filter !== "all" && shown.length === 0 && (
++        <p className="journal-filter-empty">当前筛选下还没有记录。</p>
+       )}
+       {shown.map((row, i) => {
+         const after = shown[i + 1]?.event.round;
+@@ -427,6 +458,7 @@ export function Journal({
+               row={row}
+               onReview={onReview}
+               reviewing={reviewing}
++              onLocate={onLocate}
+             />
+             {ends && onSummary && (
+               <button
+@@ -443,8 +475,19 @@ export function Journal({
+   );
+ }
+
++/**
++ * What everyone did in one round, turn by turn and in order: each player's
++ * entries under their turn, builds and other effects that otherwise hide in
++ * the city or action windows, and each player's net change for the round.
++ */
+ /** What each of the others did since your own last step, in a few lines. */
+-export function OpponentRecap({ game }: { game: PlayerView }) {
++export function OpponentRecap({
++  game,
++  onLocate,
++}: {
++  game: PlayerView;
++  onLocate?: (siteId: string) => void;
++}) {
+   const rows = journalRows(game);
+   // Your own steps at the very end belong to the turn you are taking now.
+   let end = rows.length;
+@@ -453,6 +496,8 @@ export function OpponentRecap({ game }: { game: PlayerView }) {
+   while (start && rows[start - 1].event.actor !== game.me) start--;
+   const done = rows.slice(start, end);
+   const others = game.players.filter((p) => p.id !== game.me);
++  const findSite = (text: string) =>
++    /\b([A-G]-\d{2}|[A-GR]-\d)\b/.exec(text)?.[1];
+   return (
+     <div className="opponent-recap">
+       {others.map((p) => {
+@@ -464,25 +509,42 @@ export function OpponentRecap({ game }: { game: PlayerView }) {
+             </h3>
+             {own.length ? (
+               <ol>
+-                {own.map((row) => (
+-                  <li
+-                    key={row.event.seq}
+-                    className={isBuild(row.event.text) ? "is-build" : undefined}
+-                  >
+-                    <JournalText
+-                      text={row.event.text}
+-                      answer={row.event.answer}
+-                      players={game.players}
+-                    />
+-                    <Changes
+-                      game={game}
+-                      row={{
+-                        ...row,
+-                        changes: row.changes.filter((c) => c.playerId === p.id),
+-                      }}
+-                    />
+-                  </li>
+-                ))}
++                {own.map((row) => {
++                  const site = onLocate ? findSite(row.event.text) : undefined;
++                  return (
++                    <li
++                      key={row.event.seq}
++                      className={
++                        isBuild(row.event.text) ? "is-build" : undefined
++                      }
++                    >
++                      <JournalText
++                        text={row.event.text}
++                        answer={row.event.answer}
++                        players={game.players}
++                      />
++                      {site && (
++                        <button
++                          type="button"
++                          className="recap-locate"
++                          onClick={() => onLocate!(site)}
++                          aria-label={`在地图上定位 ${site}`}
++                        >
++                          ⌖ {site}
++                        </button>
++                      )}
++                      <Changes
++                        game={game}
++                        row={{
++                          ...row,
++                          changes: row.changes.filter(
++                            (c) => c.playerId === p.id,
++                          ),
++                        }}
++                      />
++                    </li>
++                  );
++                })}
+               </ol>
+             ) : (
+               <p>你上次行动之后还没有动作。</p>
+@@ -494,18 +556,15 @@ export function OpponentRecap({ game }: { game: PlayerView }) {
+   );
+ }
+
+-/**
+- * What everyone did in one round, turn by turn and in order: each player's
+- * entries under their turn, builds and other effects that otherwise hide in
+- * the city or action windows, and each player's net change for the round.
+- */
+ export function RoundSummary({
++  newRound,
+   game,
+   round,
+   onClose,
+ }: {
+   game: PlayerView;
+   round: number;
++  newRound?: string;
+   onClose: () => void;
+ }) {
+   const all = useMemo(() => journalRows(game), [game.log]);
+@@ -559,9 +618,9 @@ export function RoundSummary({
+     <Modal
+       title={`第 ${round} 回合小结`}
+       className="round-summary"
+-      paged={false}
+       onClose={onClose}
+     >
++      {newRound && <span className="round-intro">{newRound}</span>}
+       <div className="round-summary-body">
+         <table className="round-summary-net">
+           <thead>

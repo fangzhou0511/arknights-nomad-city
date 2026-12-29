@@ -1,0 +1,80 @@
+diff --git a/apps/web/src/components/RoleSkillReveal.tsx b/apps/web/src/components/RoleSkillReveal.tsx
+index 20db9c5..368e94f 100644
+--- a/apps/web/src/components/RoleSkillReveal.tsx
++++ b/apps/web/src/components/RoleSkillReveal.tsx
+@@ -5,6 +5,7 @@ import {
+   useState,
+   type CSSProperties,
+ } from "react";
++import { createPortal } from "react-dom";
+ import {
+   PLAYER_COLORS,
+   PLAYER_SYMBOLS,
+@@ -18,11 +19,49 @@ import {
+ } from "../role-skills.ts";
+ import { assetUrl } from "../resource-media.ts";
+
++/**
++ * Outside the table, so nothing on it can cover or hide the banner. A browser
++ * without popovers draws an open window over the whole page: there the banner
++ * goes into that window.
++ */
++const bannerRoot = () =>
++  (!("showPopover" in HTMLElement.prototype) ||
++  document.documentElement.classList.contains("no-popover")
++    ? [...document.querySelectorAll("dialog[open]")].at(-1)
++    : null) ?? document.body;
++
+ export function RoleSkillReveal({ game }: { game: PlayerView }) {
+   const previous = useRef(game);
+   const [queue, setQueue] = useState<RoleActivation[]>([]);
+   const current = queue[0];
+   const layer = useRef<HTMLDivElement>(null);
++  // A window opened during the banner would cover it: each one raises it again.
++  const [raised, setRaised] = useState(0);
++  const since = useRef(0);
++  useLayoutEffect(() => {
++    if (!current) return;
++    since.current = performance.now();
++    const watch = new MutationObserver((changes) => {
++      if (changes.some(({ target }) => (target as HTMLDialogElement).open))
++        setRaised((n) => n + 1);
++    });
++    watch.observe(document.body, {
++      subtree: true,
++      attributes: true,
++      attributeFilter: ["open"],
++    });
++    return () => watch.disconnect();
++  }, [current?.id]);
++  useLayoutEffect(() => {
++    const element = layer.current;
++    if (!element || !raised) return;
++    // Shown afresh it would play from the start; it goes on where it was.
++    const played = performance.now() - since.current;
++    element.hidePopover?.();
++    element.showPopover?.();
++    for (const animation of element.getAnimations?.({ subtree: true }) ?? [])
++      animation.currentTime = played;
++  }, [raised]);
+   useEffect(() => {
+     const before = previous.current;
+     previous.current = game;
+@@ -59,7 +98,7 @@ export function RoleSkillReveal({ game }: { game: PlayerView }) {
+   const actor = game.players.find((player) => player.id === current.actor);
+   if (!role || !actor) return null;
+   const names = ROLE_SKILL_NAMES[role.id];
+-  return (
++  return createPortal(
+     <div
+       ref={layer}
+       popover="manual"
+@@ -106,6 +145,7 @@ export function RoleSkillReveal({ game }: { game: PlayerView }) {
+           <span className="role-skill-rule" aria-hidden="true" />
+         </div>
+       </div>
+-    </div>
++    </div>,
++    bannerRoot(),
+   );
+ }

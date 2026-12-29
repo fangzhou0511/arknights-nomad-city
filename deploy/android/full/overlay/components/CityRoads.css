@@ -1,0 +1,41 @@
+.app-shell.phone-layout .route-panel[data-city-roads] {
+  width: 254px;
+  max-height: calc(100% - 64px);
+}
+.route-panel .city-roads {
+  display: grid;
+  gap: 6px;
+}
+.app-shell.phone-layout .route-panel .city-roads button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 5px 8px;
+  border: 1px solid #807351;
+  border-radius: 5px;
+  background: #27362b;
+  color: #f6ecd5;
+  font-size: 13px;
+  line-height: 1.32;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.route-panel .city-roads b {
+  color: #f2ce85;
+  font-size: 15px;
+}
+.route-panel .city-roads strong {
+  font-size: 13px;
+  color: #ffdc9a;
+}
+.app-shell.phone-layout .route-panel .city-roads button[aria-pressed="true"] {
+  border-color: #f7d78c;
+  background: #43563b;
+  box-shadow: inset 3px 0 #ffda84;
+  color: #fff;
+}
+.route-panel .city-roads button[aria-pressed="true"] b::before {
+  content: "✓ ";
+}

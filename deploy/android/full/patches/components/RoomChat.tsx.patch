@@ -1,0 +1,239 @@
+diff --git a/apps/web/src/components/RoomChat.tsx b/apps/web/src/components/RoomChat.tsx
+index 8df5a95..03bb7eb 100644
+--- a/apps/web/src/components/RoomChat.tsx
++++ b/apps/web/src/components/RoomChat.tsx
+@@ -18,16 +18,49 @@ type ChatNetwork = Pick<
+   "room" | "chat" | "sendChat" | "status" | "chatUntil"
+ >;
+
++const normal = [
++  "等我一下",
++  "马上回来",
++  "可以继续",
++  "先让人机代打",
++  "轮到谁了",
++  "我掉线了",
++];
++const tableKey = "nomad:chat-phrases";
++function phrases(phraseKey:string,defaults:string[]) {
++  try {
++    const a = JSON.parse(localStorage.getItem(phraseKey) || "null");
++    if (
++      Array.isArray(a) &&
++      a.length === 6 &&
++      a.every((x) => typeof x === "string" && x.trim() && x.length <= 16)
++    )
++      return a as string[];
++  } catch {}
++  return defaults;
++}
+ export function RoomChat({
+   net,
+   compact,
+-  phone,
++  phone, onPoint,
+ }: {
+   net: ChatNetwork;
+   compact: boolean;
+-  phone: boolean;
++  phone: boolean;onPoint?:(id:string)=>void;
+ }) {
+   const [open, setOpen] = useState(false);
++  const [quick, showQuick] = useState(false);
++  const lobby=!net.room!.game,phraseKey=lobby?"nomad:lobby67":tableKey;
++  const defaults=lobby?["再等一个人","可以开了","换个玩法","我还没准备好","加个人机吧","马上回来"]:normal;
++  const [words, updateWords] = useState(()=>phrases(phraseKey,defaults));
++  const [editing, edit] = useState<string[] | null>(null);
++  const [failed, fail] = useState(false);
++  useEffect(() => {
++    if (!open) {
++      showQuick(false);
++      edit(null);
++    }
++  }, [open]);
+   const [draft, setDraft] = useState("");
+   const [seconds, setSeconds] = useState(0);
+   useLayoutEffect(() => {
+@@ -45,7 +78,7 @@ export function RoomChat({
+   const history = useRef<HTMLDivElement>(null);
+   const field = useRef<HTMLInputElement>(null);
+   const follow = useRef(true);
+-  const players = net.room!.game!.players;
++  const players = net.room!.game?.players??net.room!.seats.map((p,seat)=>({...p,seat}));
+   const last = net.chat.at(-1);
+   const unread =
+     !open &&
+@@ -124,7 +157,18 @@ export function RoomChat({
+         {open && (
+           <div className="chat-paper">
+             <header>
+-              <strong>房间通讯</strong>
++              <strong>{quick ? "快捷短语" : lobby?"大厅聊天":"房间通讯"}</strong>
++              {quick && (
++                <button
++                  type="button"
++                  onClick={() => {
++                    fail(false);
++                    edit(editing ? null : words.slice());
++                  }}
++                >
++                  {editing ? "取消" : "自定义"}
++                </button>
++              )}
+               <button
+                 type="button"
+                 aria-label="收起聊天记录"
+@@ -133,37 +177,103 @@ export function RoomChat({
+                 收起 ▾
+               </button>
+             </header>
+-            <div
+-              className="chat-lines"
+-              ref={history}
+-              role="log"
+-              aria-label="聊天记录"
+-              onScroll={(e) => {
+-                const el = e.currentTarget;
+-                follow.current =
+-                  el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+-              }}
+-            >
+-              {!last && <p className="chat-empty">还没有消息</p>}
+-              {net.chat.map((line) => {
+-                const seat =
+-                  players.find((p) => p.id === line.playerId)?.seat ?? 0;
+-                return (
+-                  <article key={line.id} style={color(seat)}>
+-                    <b>
+-                      <i>{PLAYER_SYMBOLS[seat]}</i> {line.name}
+-                    </b>
+-                    <time>
+-                      {new Date(line.at).toLocaleTimeString("zh-CN", {
+-                        hour: "2-digit",
+-                        minute: "2-digit",
+-                      })}
+-                    </time>
+-                    <p>{line.text}</p>
+-                  </article>
+-                );
+-              })}
+-            </div>
++            {quick ? (
++              <div className="phrase-grid">
++                {editing ? (
++                  <>
++                    {editing.map((text, i) => (
++                      <input
++                        key={i}
++                        aria-label={"短语 " + (i + 1)}
++                        maxLength={16}
++                        value={text}
++                        onChange={(e) =>
++                          edit(
++                            editing.map((x, j) =>
++                              i === j ? e.target.value : x,
++                            ),
++                          )
++                        }
++                      />
++                    ))}
++                    <button
++                      type="button"
++                      onClick={() => edit(defaults.slice())}
++                    >
++                      恢复默认
++                    </button>
++                    <button
++                      type="button"
++                      disabled={editing.some((x) => !x.trim())}
++                      onClick={() => {
++                        const next = editing.map((x) => x.trim());
++                        try {
++                          localStorage.setItem(phraseKey, JSON.stringify(next));
++                          updateWords(next);
++                          edit(null);
++                          fail(false);
++                        } catch {
++                          fail(true);
++                        }
++                      }}
++                    >
++                      保存
++                    </button>
++                    {failed && <span>本机保存失败</span>}
++                  </>
++                ) : (
++                  words.map((word, i) => (
++                    <button
++                      type="button"
++                      key={i}
++                      disabled={seconds > 0 || net.status !== "online"}
++                      onClick={() => {
++                        if (net.sendChat(word)) {
++                          showQuick(false);
++                          if (compact) setOpen(false);
++                        }
++                      }}
++                    >
++                      {word}
++                    </button>
++                  ))
++                )}
++              </div>
++            ) : (
++              <div
++                className="chat-lines"
++                ref={history}
++                role="log"
++                aria-label="聊天记录"
++                onScroll={(e) => {
++                  const el = e.currentTarget;
++                  follow.current =
++                    el.scrollHeight - el.scrollTop - el.clientHeight < 24;
++                }}
++              >
++                {!last && <p className="chat-empty">还没有消息</p>}
++                {net.chat.map((line) => {
++                  const seat =
++                    players.find((p) => p.id === line.playerId)?.seat ?? 0;
++                  return (
++                    <article key={line.id} style={color(seat)}>
++                      <b>
++                        <i>{PLAYER_SYMBOLS[seat]}</i> {line.name}
++                      </b>
++                      <time>
++                        {new Date(line.at).toLocaleTimeString("zh-CN", {
++                          hour: "2-digit",
++                          minute: "2-digit",
++                        })}
++                      </time>
++                      <p>{line.text}</p>
++                      {line.card66&&<button type="button" className="show64" onClick={()=>{setOpen(false);window.dispatchEvent(new CustomEvent("card66",{detail:line.card66}))}}>查看卡牌</button>}
++                      {onPoint && line.text.startsWith("📍 ") && Object.hasOwn(net.room!.game!.sites,line.text.split(" ")[1]) && <button type="button" className="show64" onClick={()=>{setOpen(false);onPoint(line.text.split(" ")[1])}}>查看位置</button>}
++                    </article>
++                  );
++                })}
++              </div>
++            )}
+           </div>
+         )}
+         <form
+@@ -200,6 +310,18 @@ export function RoomChat({
+           </button>
+           {expanded && (
+             <>
++              <button
++                type="button"
++                aria-label="快捷短语"
++                aria-expanded={quick}
++                onClick={() => {
++                  setOpen(true);
++                  showQuick(!quick);
++                  edit(null);
++                }}
++              >
++                {quick ? "记录" : "短语"}
++              </button>
+               <input
+                 ref={field}
+                 value={draft}

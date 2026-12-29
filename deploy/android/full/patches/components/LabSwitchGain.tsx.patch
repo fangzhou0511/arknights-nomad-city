@@ -1,0 +1,28 @@
+diff --git a/apps/web/src/components/LabSwitchGain.tsx b/apps/web/src/components/LabSwitchGain.tsx
+index 00d9bee..ab0e34f 100644
+--- a/apps/web/src/components/LabSwitchGain.tsx
++++ b/apps/web/src/components/LabSwitchGain.tsx
+@@ -5,7 +5,7 @@ import type {
+   Reward,
+ } from "../../../../packages/rules/src/types.ts";
+ import { labEffectShort, rewardText } from "./enterprise-content.ts";
+-import { ResourceToken } from "./TablePieces.tsx";
++import { ResourceToken, ScoreHex } from "./TablePieces.tsx";
+
+ export function Tokens({ reward }: { reward: Reward }) {
+   return (
+@@ -57,7 +57,13 @@ export function LabSwitchGain({
+           <i aria-hidden="true">→</i>
+         </>
+       )}
+-      {reward.gain && <Tokens reward={reward.gain} />}
++      {reward.gain && (
++        <>
++          {!reward.cost && <span className="lab-gain-pay">获得</span>}
++          <Tokens reward={{ ...reward.gain, score: undefined }} />
++          {reward.gain.score ? <ScoreHex value={reward.gain.score} /> : null}
++        </>
++      )}
+       {effect && <em>{effect}</em>}
+     </span>
+   );

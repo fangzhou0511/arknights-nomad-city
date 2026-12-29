@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/components/RoleZones.tsx b/apps/web/src/components/RoleZones.tsx
+index 95e69e6..b775fd2 100644
+--- a/apps/web/src/components/RoleZones.tsx
++++ b/apps/web/src/components/RoleZones.tsx
+@@ -439,6 +439,7 @@ export function RoleZones({
+           <Modal
+             className={`zone-dialog zone-count-${Math.min(4, me[open].length)}`}
+             title={labels[open] + " · " + me[open].length + " 张"}
++            paged={!phone}
+             onClose={() => setOpen(null)}
+           >
+             <div className="zone-caption">

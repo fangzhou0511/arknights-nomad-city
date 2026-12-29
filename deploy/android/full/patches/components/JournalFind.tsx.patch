@@ -1,0 +1,45 @@
+diff --git a/apps/web/src/components/JournalFind.tsx b/apps/web/src/components/JournalFind.tsx
+index ae7e69d..b5fb6dc 100644
+--- a/apps/web/src/components/JournalFind.tsx
++++ b/apps/web/src/components/JournalFind.tsx
+@@ -74,6 +74,7 @@ export function JournalFind({
+   query,
+   onQuery,
+   version,
++  stay = false,
+ }: {
+   /** The scrolling journal the search runs over. */
+   container: RefObject<HTMLElement | null>;
+@@ -81,6 +82,8 @@ export function JournalFind({
+   onQuery: (query: string) => void;
+   /** Changes whenever the journal's text may have changed. */
+   version: string;
++  /** Opened again where it was left: stay there instead of jumping to a match. */
++  stay?: boolean;
+ }) {
+   const [count, setCount] = useState(0);
+   const [current, setCurrent] = useState(0);
+@@ -105,10 +108,13 @@ export function JournalFind({
+     setFound((n) => n + 1);
+     setCurrent((c) => Math.min(c, Math.max(0, ranges.current.length - 1)));
+   }, [container, term, version, ready]);
+-  // A new search starts from the first match and jumps to it.
++  // A new search starts from the first match and jumps to it; a journal opened
++  // again where it was left does not jump to the words still in the box.
++  const opened = useRef(stay);
+   useEffect(() => {
+     setCurrent(0);
+-    jumped.current = false;
++    jumped.current = !!opened.current;
++    opened.current = false;
+   }, [term]);
+
+   // Paint every match and the current one, and bring it into view.
+@@ -176,6 +182,7 @@ export function JournalFind({
+       <input
+         ref={input}
+         type="search"
++        enterKeyHint="search"
+         value={query}
+         placeholder="搜索日志：玩家、设施、行动…"
+         aria-label="搜索拓荒日志"

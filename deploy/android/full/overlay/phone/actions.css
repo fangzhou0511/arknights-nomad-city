@@ -1,0 +1,2782 @@
+/* 手机端 · 建设付款与入场预览（V10/P2-1）与右下拇指菜单（V19） */
+/* 建设：价钱下面写清付款前后，确认键旁边写入场效果和能组成的样式。 */
+.app-shell.phone-layout
+  .action-window
+  .build-picker
+  .payment-options
+  > .action-button {
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 48px;
+  height: auto;
+  padding: 5px 4px;
+}
+.app-shell.phone-layout
+  .build-picker
+  .payment-options
+  > .action-button
+  > span:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0 8px;
+  font-size: 14px;
+  line-height: 18px;
+}
+.app-shell.phone-layout
+  .build-picker
+  .payment-options
+  > .action-button
+  > span:first-child
+  small {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 18px;
+}
+.app-shell.phone-layout
+  .build-picker
+  .payment-options
+  > .action-button
+  > .paid-result {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1px 8px;
+  font-size: 14px;
+  line-height: 19px;
+}
+.paid-result > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+.paid-result i {
+  font-style: normal;
+  opacity: 0.7;
+}
+.app-shell.phone-layout .paid-result .stock-token {
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  object-fit: contain;
+}
+.paid-result.is-free {
+  color: #a9e0a1;
+  font-size: 13px;
+}
+.paid-result.is-open {
+  color: #f6c96e;
+  font-size: 13px;
+}
+.app-shell.phone-layout .build-city-grid > button[data-completes] {
+  border-color: #c98a1d;
+  box-shadow: inset 0 0 0 1px #e0a53a;
+}
+.build-city-grid .completes-label {
+  position: absolute;
+  top: 1px;
+  left: 2px;
+  padding: 0 3px;
+  border-radius: 2px;
+  color: #fff;
+  background: #a8660c;
+  font-size: 11px;
+  font-style: normal;
+  line-height: 14px;
+}
+.app-shell.phone-layout .action-window .commit-tray > .build-outlook {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  gap: 2px 10px;
+  flex: 1 1 0;
+  min-width: 0;
+  max-height: 76px;
+  padding-left: 10px;
+  overflow-y: auto;
+  border-left: 1px solid #a9906466;
+  font-size: 11.5px;
+  line-height: 15px;
+}
+.build-outlook p {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  margin: 0;
+  min-width: 0;
+}
+.build-outlook b {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0 4px;
+  border-radius: 2px;
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.build-outlook .outlook-payment b {
+  color: #e6f3e4;
+  background: #2f5b3a;
+}
+.build-outlook .outlook-payment.is-pending b {
+  color: #2b1d04;
+  background: #f0b84b;
+}
+.build-outlook .outlook-payment.is-free b {
+  color: #e6f3e4;
+  background: #355f4e;
+}
+.build-outlook .outlook-balances {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px 8px;
+}
+.build-outlook .outlook-balances > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+.build-outlook .outlook-balances i {
+  font-style: normal;
+  opacity: 0.7;
+}
+.app-shell.phone-layout .build-outlook .stock-token {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  object-fit: contain;
+}
+.build-outlook .outlook-entry b {
+  color: #f7e4b2;
+  background: #6b4f1b;
+}
+.build-outlook .outlook-entry.is-uncertain {
+  color: #f0e2c4;
+}
+.build-outlook .outlook-next b {
+  color: #ffe8d6;
+  background: #8a4424;
+}
+.build-outlook .outlook-next {
+  color: #ffd5bd;
+}
+.build-outlook .completes b,
+.build-outlook .outlook-pattern b {
+  color: #2e1d03;
+  background: #e5ad42;
+}
+.build-outlook .completes {
+  color: #ffdf9a;
+}
+/* 窄屏换一格或换付款就是改选，不用再占一个「取消选择」的位置。 */
+@media (max-width: 760px) {
+  /* 两种付款并排时只留付款前后；价钱在牌面上，选中后底部也有。 */
+  .app-shell.phone-layout
+    .build-picker
+    .payment-options
+    > .action-button:not(:only-child)
+    small {
+    display: none;
+  }
+  .app-shell.phone-layout
+    .build-picker
+    .payment-options
+    > .action-button
+    > .paid-result {
+    column-gap: 5px;
+    font-size: 13px;
+  }
+  .app-shell.phone-layout .paid-result .stock-token {
+    width: 16px;
+    height: 16px;
+  }
+  .app-shell.phone-layout .build-picker .payment-options > .action-button {
+    justify-content: center;
+  }
+  .app-shell.phone-layout .commit-tray.is-building {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+  .app-shell.phone-layout .commit-tray.is-building > strong {
+    max-width: 24%;
+    font-size: 12.5px;
+  }
+  .app-shell.phone-layout .action-window .commit-tray > .build-outlook {
+    padding-left: 8px;
+    font-size: 11.5px;
+    line-height: 15px;
+  }
+  .app-shell.phone-layout .build-outlook .stock-token {
+    width: 14px;
+    height: 14px;
+  }
+  .app-shell.phone-layout .commit-tray.is-building .secondary-button {
+    display: none;
+  }
+  .app-shell.phone-layout .commit-tray.is-building .primary-button {
+    width: auto;
+    min-width: 108px;
+    padding-inline: 8px;
+    font-size: 14px;
+  }
+  .app-shell.phone-layout .build-card img {
+    height: auto;
+  }
+}
+/* 点一下就进去的行动右边有个 ›，要确认的没有。 */
+.app-shell.phone-layout
+  .helm-controls
+  .action-button.opens-step
+  > span[aria-hidden="true"]:last-child {
+  display: block;
+  margin-left: auto;
+  color: #f0c878;
+  font-size: 20px;
+  line-height: 1;
+}
+
+dialog.phone-thumb[open] {
+  position: fixed;
+  inset: auto max(10px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) auto;
+  margin: 0;
+  padding: 0;
+  width: min(350px, 90vw);
+  max-height: calc(100vh - 24px);
+  background: linear-gradient(115deg, #39291f, #211a16 80%);
+  color: #ffe5b5;
+  border: 1px solid #b18c52;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 3px #271b14, inset 0 0 0 4px #ad854b66, 0 8px 28px #0009;
+}
+dialog.phone-thumb::backdrop {
+  background: #100e0a66;
+}
+.phone-thumb section {
+  padding: 0 10px 10px;
+}
+dialog.phone-thumb header,
+dialog.phone-thumb div button {
+  font-family: var(--table-hand, var(--dusk-heading));
+}
+.phone-thumb header::before {
+  content: "";
+  flex: 0 0 7px;
+  height: 7px;
+  margin-right: 9px;
+  background: #edb65f;
+  transform: rotate(45deg);
+}
+.phone-thumb header button {
+  margin-left: auto;
+}
+.phone-thumb header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 17px;
+  font-weight: 700;
+  padding-left: 5px;
+  letter-spacing: 2px;
+}
+.phone-thumb header button {
+  width: 44px;
+  height: 44px;
+  font-size: 24px;
+  background: none;
+  color: inherit;
+  border: 0;
+}
+.phone-thumb section > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.phone-thumb div button {
+  display: grid;
+  text-align: left;
+  gap: 3px;
+  padding: 7px 10px;
+  min-height: 54px;
+  background: linear-gradient(110deg, #504334, #383129);
+  color: #fff3da;
+  border: 1px solid #867153;
+  border-left: 3px solid #edb65f;
+  border-radius: 4px;
+  font-size: 16px;
+  line-height: 1.2;
+}
+.phone-thumb div button:last-child {
+  border-color: #b77e49;
+  border-left-color: #ffc873;
+  color: #fff1d6;
+  background: linear-gradient(110deg, #8c351e, #572519);
+}
+.phone-thumb div button:last-child small {
+  color: #ffdda7;
+}
+.phone-thumb div button:active {
+  background: #84572f;
+}
+.phone-thumb small {
+  font-size: 12px;
+  color: #e2d8c5;
+}
+
+/* N1: 结束本轮按钮内的温和防呆副标题 */
+.app-shell.phone-layout .map-prompt button .end-turn-hint {
+  display: block;
+  max-width: 100%;
+  font-size: 11px;
+  line-height: 13px;
+  font-weight: 500;
+  color: #ffd599;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-shell.phone-layout .map-prompt button:not(.skip-shift) .end-turn-hint {
+  color: #4f2c06;
+}
+
+/* N6: 建设窗口快捷筛选胶囊与可成样式角标 */
+.app-shell.phone-layout .build-choice {
+  padding-top: 2px;
+}
+.app-shell.phone-layout .build-filter-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 5px;
+  margin: 0 0 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.app-shell.phone-layout .build-filter-chips > button {
+  flex: 0 0 auto;
+  min-width: 0;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid #9c865b;
+  border-radius: 15px;
+  background: #f5ebd5;
+  color: #4c3b22;
+  font-size: 12px;
+  line-height: 28px;
+  white-space: nowrap;
+}
+.app-shell.phone-layout .build-filter-chips > button[aria-pressed="true"] {
+  border-color: #2f5b3a;
+  background: #2f5b3a;
+  color: #eff7ee;
+  font-weight: 600;
+}
+.build-filter-empty {
+  margin: 8px 0;
+  font-size: 12.5px;
+  color: #6b5636;
+}
+.app-shell.phone-layout .build-card > button {
+  position: relative;
+}
+.build-card .card-pattern-badge {
+  position: absolute;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: #a8660cf2;
+  color: #fff;
+  font-size: 10.5px;
+  line-height: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* N7: 样式进度圆点与数字 */
+.pattern-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+.pattern-progress > i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid #8a6d3b;
+  background: transparent;
+}
+.pattern-progress > i.is-filled {
+  background: #c98a1d;
+  border-color: #a8660c;
+}
+.pattern-progress > b {
+  margin-left: 2px;
+  font-size: 11px;
+  color: #6b4f1b;
+}
+
+/* M3: 可宣告样式牌桌轻提醒 */
+.app-shell.phone-layout .phone-resource-hud button.has-declare {
+  border-color: #e5ad42;
+  box-shadow: inset 0 0 0 1px #e5ad42;
+}
+.phone-resource-hud .declare-badge {
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: #d99526;
+  color: #241803;
+  font: 700 10.5px/16px sans-serif;
+  font-style: normal;
+  white-space: nowrap;
+}
+.app-shell.phone-layout .map-prompt button .declare-hint {
+  display: block;
+  font-size: 11px;
+  line-height: 13px;
+  font-weight: 600;
+  color: #4a2a04;
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .phone-resource-hud .declare-badge {
+    padding: 0 3px;
+    font-size: 9.5px;
+  }
+}
+
+.thumb-declarations {
+  border-top: 1px solid #8a724b;
+  margin-top: 8px;
+  padding-top: 6px;
+  font-size: 13px;
+  color: #ffda95;
+}
+.thumb-declarations nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 5px;
+}
+.thumb-declarations button {
+  min-height: 44px;
+  font-size: 14px;
+  color: #fff1cb;
+  border: 1px solid #cca15a;
+  background: linear-gradient(115deg, #67502d, #473725);
+  border-radius: 5px;
+}
+.thumb-declarations button:active {
+  background: #997039;
+}
+@media (max-height: 365px) {
+  .phone-thumb:where([open]) div button {
+    min-height: 48px;
+    padding-block: 5px;
+  }
+}
+
+/* V29 U3: 建设窗口城市样式去掉「牌面 ↗」按钮并放大左侧图（单击图看大图） */
+.app-shell.phone-layout .build-patterns .build-pattern-face {
+  display: none;
+}
+.app-shell.phone-layout .build-patterns .build-pattern-thumb {
+  flex: none;
+  display: block;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 4px;
+  overflow: hidden;
+  line-height: 0;
+}
+.app-shell.phone-layout .build-patterns li > img,
+.app-shell.phone-layout .build-patterns .build-pattern-thumb img {
+  display: block;
+  width: 96px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+@media (max-width: 720px) {
+  .app-shell.phone-layout .build-patterns li > img,
+  .app-shell.phone-layout .build-patterns .build-pattern-thumb img {
+    width: 78px;
+    height: 52px;
+  }
+}
+
+/* V29 U4: 开斯特公爵代理人收尾兑换横屏紧凑排版，保证「结束兑换」与全部按钮直露 */
+.app-shell.phone-layout .batch-choices .batch-heading {
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+}
+.app-shell.phone-layout .batch-choices .batch-heading p {
+  margin: 2px 0 0;
+  font-size: 12px;
+}
+.app-shell.phone-layout .exchange-grid {
+  gap: 6px;
+}
+.app-shell.phone-layout .exchange-grid article {
+  padding: 6px 8px;
+  gap: 3px;
+}
+.app-shell.phone-layout .exchange-grid article > img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+.app-shell.phone-layout .exchange-grid article strong {
+  font-size: 13px;
+}
+.app-shell.phone-layout .exchange-grid article small,
+.app-shell.phone-layout .exchange-grid article b {
+  font-size: 11.5px;
+}
+.app-shell.phone-layout .exchange-grid .batch-stepper {
+  height: 44px;
+  box-sizing: border-box;
+  padding: 3px;
+  align-items: center;
+  grid-template-rows: 36px;
+}
+.app-shell.phone-layout .modal .exchange-grid .batch-stepper button {
+  min-height: 36px;
+  height: 36px;
+}
+.app-shell.phone-layout .exchange-alternatives {
+  margin-top: 6px;
+  gap: 6px;
+}
+.app-shell.phone-layout .exchange-alternatives button {
+  min-height: 36px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+}
+.app-shell.phone-layout .batch-confirm .exchange-skip-btn {
+  border-color: #d9a44c;
+  color: #ffe2a6;
+}
+
+/* V30. Keep the paper visible from the first paint, including cold opens. */
+html.phone-device .modal.dossier-window,
+html.phone-device .dossier-window .composer-body:not(.helm-controls) {
+  background-color: #eee4cf;
+}
+.app-shell.phone-layout .enterprise-original-board .rhine-lab-board {
+  height: min(330px, calc(var(--app-height, 100vh) - 110px));
+  width: auto;
+  aspect-ratio: 650/1850;
+  margin-inline: auto;
+}
+.app-shell.phone-layout .enterprise-original-board .rhine-lab-board > img {
+  height: 100%;
+  width: 100%;
+}
+.app-shell.phone-layout
+  .rhine-lab-board
+  .lab-sheet-reward
+  .lab-gain-token
+  .stock-token {
+  width: calc(9 * var(--lab-unit, 1cqw));
+  height: calc(9 * var(--lab-unit, 1cqw));
+  max-width: none;
+  flex: none;
+}
+.app-shell.phone-layout .enterprise-track .enterprise-step {
+  flex: 1 0 auto;
+  height: auto;
+  min-height: 50px;
+  padding-block: 6px;
+  grid-template-columns: 36px minmax(0, 1fr) 68px;
+}
+.app-shell.phone-layout .enterprise-step-copy p {
+  margin: 2px 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+html.phone-device .app-shell.phone-layout .action-window .commit-tray {
+  height: 74px;
+  min-height: 74px;
+  padding-block: 7px;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .action-window
+  .commit-tray
+  > :is(strong, .action-explanation, .build-outlook) {
+  max-height: 58px;
+  min-height: 0;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  align-content: flex-start;
+  overflow-wrap: anywhere;
+}
+.app-shell.phone-layout .commit-tray .declare-preview {
+  grid-template-columns: 80px minmax(0, 1fr);
+  gap: 3px 8px;
+  align-items: start;
+}
+.app-shell.phone-layout .commit-tray .declare-preview img {
+  width: 80px;
+  height: 52px;
+  object-fit: contain;
+}
+
+.app-shell.phone-layout
+  .enterprise-offer[data-effect]
+  :is(.enterprise-offer-heading, .enterprise-offer-profile) {
+  display: none;
+}
+.app-shell.phone-layout .enterprise-offer[data-effect] .enterprise-offer-copy {
+  padding: 5px;
+  width: 100%;
+  box-sizing: border-box;
+  align-self: center;
+}
+.app-shell.phone-layout
+  .enterprise-offer[data-effect]
+  .enterprise-offer-effect {
+  margin: 0;
+  padding: 6px;
+  line-height: 1.35;
+}
+.app-shell.phone-layout
+  .enterprise-offers:is([data-count="1"], [data-count="2"])
+  .enterprise-offer[data-effect]
+  .enterprise-offer-art {
+  align-self: center;
+}
+.app-shell.phone-layout
+  .enterprise-offers:not([data-count="1"]):not([data-count="2"])
+  .enterprise-offer[data-effect]
+  .enterprise-offer-art {
+  height: clamp(54px, 19vh, 84px);
+  max-height: none;
+}
+.app-shell.phone-layout
+  .enterprise-offer[data-effect].is-picked
+  .enterprise-offer-effect {
+  box-shadow: inset 0 0 0 2px #9a4225;
+}
+
+/* V36: 建设窗右边一开始就是自己的城市；没选设施时格子只是展示，不发暗 */
+.build-city-grid.is-idle button:disabled {
+  opacity: 1;
+}
+.dossier-window .build-city-grid.is-idle button:disabled {
+  background: #f2e7cc;
+}
+.app-shell.phone-layout .build-picker .build-city-grid > button {
+  position: relative;
+  overflow: hidden;
+}
+/* 已建的格子铺满牌面上半截（名字和插图），一眼认得出是什么设施 */
+.app-shell.phone-layout .build-picker .build-city-grid > button > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+  object-position: center top;
+}
+.build-steps h3 .build-steps-wait {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 400;
+  color: #8a6a3a;
+}
+
+/* V36: 城市出售、黑市、商贸大街沿用开斯特兑换窗，资源卡在横屏一行排开，不用上下滚 */
+.app-shell.phone-layout .trade-desk .exchange-grid {
+  grid-template-columns: repeat(var(--trade-columns, 4), minmax(0, 1fr));
+}
+.app-shell.phone-layout .trade-desk .exchange-grid article {
+  min-width: 0;
+  padding-block: 4px;
+}
+.app-shell.phone-layout .trade-desk .exchange-grid article > img {
+  width: 30px;
+  height: 30px;
+}
+.app-shell.phone-layout .trade-desk .exchange-grid article small,
+.app-shell.phone-layout .trade-desk .exchange-grid article b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* V36: 深色选中底（行动行的深绿、付款的深青、舵盘的深棕）上，小字、标签、数字、✓ 一律跟着换浅色 */
+.app-shell.phone-layout
+  :is(
+    .action-window:not([data-helm]) .action-row:not(.has-art) > .action-button,
+    .action-window .action-row.has-art .action-button,
+    .action-window .build-picker .payment-options > .action-button,
+    .action-window .helm-controls .action-list .action-button
+  ).picked
+  :is(span, small, b, em, strong, output, i, del):not(.score-hex-face) {
+  color: inherit;
+}
+.app-shell.phone-layout
+  :is(
+    .action-window:not([data-helm]) .action-row:not(.has-art) > .action-button,
+    .action-window .action-row.has-art .action-button,
+    .action-window .build-picker .payment-options > .action-button,
+    .action-window .helm-controls .action-list .action-button
+  ).picked
+  :is(
+    .lab-gain small,
+    .action-source,
+    .action-source b,
+    .supply-held-tag,
+    .quick-badge
+  ) {
+  border-color: rgb(255 243 210 / 55%);
+  background-color: rgb(255 243 210 / 14%);
+}
+.app-shell.phone-layout
+  :is(
+    .action-window:not([data-helm]) .action-row:not(.has-art) > .action-button,
+    .action-window .action-row.has-art .action-button
+  ).picked
+  > span[aria-hidden="true"]:last-child {
+  color: #ffd98a;
+}
+
+/* V36: 城市、详细结算、感染者档案：玩家条滚动时钉在顶上，一眼看出是谁的；下面左右滑换人 */
+.app-shell.phone-layout :is(.city-window, .score-window) .city-roster,
+.app-shell.phone-layout .entrepreneur-window .oripathy-roster {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  margin: 0;
+  padding-block: 6px;
+  background: #ece2cc;
+  box-shadow: 0 6px 8px -6px #3d2f1c55;
+}
+.app-shell.phone-layout .entrepreneur-window .oripathy-roster {
+  background: #2f2a22;
+}
+.app-shell.phone-layout :is(.city-window, .score-window) .city-owner {
+  flex-wrap: nowrap;
+  min-height: 40px;
+}
+.app-shell.phone-layout :is(.city-window, .score-window) .city-owner-name {
+  width: auto;
+  flex: 0 1 auto;
+}
+.app-shell.phone-layout :is(.city-window, .score-window) .city-owner small {
+  display: inline;
+}
+.app-shell.phone-layout
+  :is(.city-window, .score-window)
+  .city-owner[aria-pressed="true"] {
+  background: #fffbf0;
+  box-shadow: inset 0 -3px var(--seat-color);
+}
+.app-shell.phone-layout .player-roster-page {
+  touch-action: pan-y;
+}
+.app-shell.phone-layout .score-window .player-roster-page {
+  padding: 8px 12px 12px;
+}
+.app-shell.phone-layout .score-window .score-detail {
+  margin: 0;
+}
+
+/* V36：合作企业窗第二行改成棋子图例：哪种颜色是谁、这家企业几级 */
+.enterprise-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.enterprise-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 2px 10px 2px 4px;
+  border: 1px solid #cbb78f;
+  border-radius: 14px;
+  background: #f6edd8;
+  color: #4b3c26;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.enterprise-legend svg {
+  width: 20px;
+  height: 23px;
+  flex: none;
+  overflow: visible;
+}
+.enterprise-legend small {
+  font-size: inherit;
+  color: #8a3a2b;
+}
+.enterprise-legend b {
+  margin-left: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.app-shell.phone-layout .enterprise-legend {
+  gap: 5px 6px;
+}
+.app-shell.phone-layout .enterprise-legend li {
+  padding-right: 7px;
+  font-size: 12px;
+}
+.enterprise-page {
+  margin-top: 10px;
+}
+
+/* V36：拓荒指南按手机重排。顶上一行放两种模式和实操入口，下面两栏各自滚动：
+   左边目录压窄，右边内容占满；示意图缩小；右边可左右滑到上一课/下一条 */
+.phone-layout .guide-window .phone-page-content {
+  height: 100%;
+}
+.phone-layout .guide-window .help-center {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+  overflow: hidden;
+}
+.phone-layout .guide-window .help-center .guide-mode-tabs {
+  grid-column: 1;
+  grid-row: 1;
+  gap: 6px;
+  padding: 6px 10px;
+}
+.phone-layout .guide-window .help-center .guide-mode-tabs button {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 34px;
+  padding: 5px 12px;
+  font-size: 13px;
+}
+.phone-layout .guide-window .help-center .guide-mode-tabs button span {
+  display: inline;
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.phone-layout .guide-window .help-center .guide-practice-entry {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 6px 10px 6px 0;
+  border: 0;
+  border-bottom: 1px solid #bca77e70;
+  background: #e2d4b8;
+}
+.phone-layout .guide-window .help-center .guide-practice-entry > div {
+  display: none;
+}
+.phone-layout .guide-window .help-center .guide-practice-entry .primary-button {
+  min-height: 34px;
+  padding: 5px 14px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.phone-layout
+  .guide-window
+  .help-center
+  :is(.guide-tutorial, .guide-lookup, .guide-no-results) {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-height: 0;
+}
+.phone-layout .guide-window .help-center .guide-tutorial {
+  grid-template-columns: 118px minmax(0, 1fr);
+  height: 100%;
+}
+.phone-layout .guide-window .help-center .lesson-index {
+  height: 100%;
+  overflow-y: auto;
+  padding: 4px 6px;
+}
+.phone-layout .guide-window .help-center .lesson-index button {
+  gap: 6px;
+  padding: 7px 4px 7px 8px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.phone-layout .guide-window .help-center .lesson-index button b {
+  font-size: 15px;
+}
+.phone-layout .guide-window .help-center .lesson-content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  overflow: hidden auto;
+  padding: 10px 14px 0;
+}
+.phone-layout .guide-window .help-center .lesson-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  touch-action: pan-y;
+}
+@media (max-width: 700px) {
+  .phone-layout .guide-window .help-center .lesson-page {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}
+.phone-layout .guide-window .help-center .lesson-copy {
+  padding-top: 0;
+}
+.phone-layout .guide-window .help-center .lesson-copy h3 {
+  margin: 4px 0 6px;
+  font-size: 18px;
+  line-height: 1.35;
+}
+.phone-layout .guide-window .help-center .lesson-copy > p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.phone-layout .guide-window .help-center .lesson-copy ul {
+  margin-top: 8px;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.phone-layout .guide-window .help-center .lesson-copy li {
+  margin-bottom: 4px;
+}
+.phone-layout .guide-window .help-center .lesson-demo {
+  justify-self: stretch;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0;
+  gap: 6px;
+  padding: 10px;
+}
+.phone-layout .guide-window .help-center .lesson-demo-label {
+  margin-bottom: 0;
+}
+.phone-layout
+  .guide-window
+  .help-center
+  .lesson-demo
+  > :is(.primary-button, .secondary-button) {
+  min-height: 32px;
+  margin-top: 0;
+  padding: 5px 14px;
+}
+.phone-layout .guide-window .help-center .lesson-assembly {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding-block: 0;
+}
+.phone-layout .guide-window .help-center .lesson-assembly > div {
+  max-height: 64px;
+}
+.phone-layout .guide-window .help-center .lesson-assembly > p {
+  padding-top: 2px;
+}
+.phone-layout .guide-window .help-center .lesson-practice-hand {
+  min-height: 0;
+  padding-top: 14px;
+}
+.phone-layout .guide-window .help-center .lesson-practice-hand button {
+  width: 62px;
+}
+.phone-layout .guide-window .help-center .lesson-map {
+  width: 100%;
+  max-width: 230px;
+  margin-inline: auto;
+}
+.phone-layout .guide-window .help-center .lesson-resource-point {
+  width: 46px;
+  height: 32px;
+  font-size: 12px;
+}
+.phone-layout .guide-window .help-center .lesson-resource-point img {
+  width: 18px;
+  height: 20px;
+}
+.phone-layout .guide-window .help-center .lesson-city {
+  max-width: 132px;
+  margin-bottom: 6px;
+  padding: 5px;
+  gap: 4px;
+}
+.phone-layout .guide-window .help-center .lesson-city > div {
+  min-height: 0;
+}
+.phone-layout .guide-window .help-center .lesson-navigation {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: auto -14px 0;
+  padding: 6px 14px 8px;
+  border-top: 1px solid #bca77e55;
+  background: #ece2cc;
+}
+.phone-layout .guide-window .help-center .lesson-navigation button {
+  min-height: 32px;
+  padding: 4px 14px;
+  font-size: 13px;
+}
+.phone-layout .guide-window .help-center .guide-lookup {
+  display: grid;
+  grid-template-columns: var(--guide-list, clamp(150px, 24vw, 200px)) minmax(
+      0,
+      1fr
+    );
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 6px 10px;
+  height: 100%;
+  padding: 6px 10px 0;
+}
+.phone-layout .guide-window .help-center .guide-lookup > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.phone-layout .guide-window .help-center .guide-search-row {
+  gap: 6px;
+}
+.phone-layout .guide-window .help-center .guide-search-row input {
+  height: 32px;
+  min-height: 0;
+  padding: 3px 8px;
+  font-size: 13px;
+}
+.phone-layout .guide-window .help-center .guide-search-row > span {
+  min-width: 0;
+  font-size: 11px;
+}
+.phone-layout .guide-window .help-center .guide-categories {
+  align-self: center;
+  gap: 4px;
+  padding: 0;
+}
+.phone-layout .guide-window .help-center .guide-categories button {
+  min-height: 32px;
+  padding: 3px 12px;
+}
+.phone-layout .guide-window .help-center .guide-results {
+  grid-column: 1 / -1;
+  grid-template-columns: var(--guide-list, clamp(150px, 24vw, 200px)) minmax(
+      0,
+      1fr
+    );
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+}
+.phone-layout .guide-window .help-center .guide-result-list {
+  height: 100%;
+  overflow-y: auto;
+  padding: 0 2px 8px 0;
+}
+.phone-layout .guide-window .help-center .guide-result-list button {
+  gap: 6px;
+  padding: 6px 6px 6px 8px;
+}
+.phone-layout .guide-window .help-center .guide-result-list small {
+  padding: 1px 4px;
+}
+.phone-layout .guide-window .help-center .guide-result-list span {
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.phone-layout .guide-window .help-center .guide-result-list b {
+  display: none;
+}
+.phone-layout .guide-window .help-center .guide-result {
+  height: 100%;
+  overflow: hidden auto;
+  margin-bottom: 8px;
+  padding: 10px 14px;
+  touch-action: pan-y;
+}
+.phone-layout .guide-window .help-center .guide-result > h3 {
+  margin: 2px 0 8px;
+  font-size: 18px;
+  line-height: 1.35;
+}
+.phone-layout .guide-window .help-center .guide-result > p {
+  margin-bottom: 8px;
+  line-height: 1.7;
+}
+.phone-layout .guide-window .help-center .guide-result-art {
+  width: 104px;
+  max-height: 150px;
+  margin: 0 0 8px 12px;
+}
+.phone-layout .guide-window .help-center .guide-readonly-note {
+  margin-top: 10px;
+  padding-top: 8px;
+}
+.phone-layout .guide-window .help-center .guide-no-results {
+  min-height: 0;
+  gap: 10px;
+}
+
+/* 两种模式的底纹铺满整行，实操入口叠在它右端 */
+.phone-layout .guide-window .help-center .guide-mode-tabs {
+  grid-column: 1 / -1;
+}
+.phone-layout .guide-window .help-center.is-tutorial .guide-mode-tabs {
+  padding-right: 152px;
+}
+.phone-layout .guide-window .help-center .guide-practice-entry {
+  width: 146px;
+  justify-content: flex-end;
+  border: 0;
+  background: none;
+}
+.phone-layout .guide-window .help-center .guide-practice-entry .primary-button {
+  justify-content: center;
+  width: 100%;
+  padding-inline: 8px;
+  text-align: center;
+}
+.phone-layout .guide-window .help-center .lesson-index {
+  display: block;
+}
+.phone-layout .guide-window .help-center .lesson-index button {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  white-space: normal;
+}
+.phone-layout .guide-window .help-center .lesson-page {
+  flex: 1 0 auto;
+}
+.phone-layout .guide-window .help-center .lesson-navigation {
+  display: flex;
+  flex: none;
+  align-items: center;
+  align-self: stretch;
+  justify-content: space-between;
+  width: auto;
+}
+/* 键盘弹出后窗口只剩一条：让出模式那一行，搜索框才看得见 */
+@media (max-height: 260px) {
+  .phone-layout .guide-window .help-center.is-typing .guide-mode-tabs {
+    display: none;
+  }
+}
+.phone-layout .guide-window .help-center .lesson-building,
+.phone-layout .guide-window .help-center .lesson-summary > * {
+  margin-block: 0 6px;
+}
+.phone-layout .guide-window .help-center .lesson-summary h4 {
+  font-size: 15px;
+}
+/* 行内元素不会跟着滑动位移 */
+.phone-layout .guide-window .guide-result > .eyebrow {
+  display: block;
+}
+
+/* 拖动建设：要落进去的整格标亮，其余变淡，小牌挡不住 */
+.build-ghost {
+  opacity: 0.85;
+}
+.build-hint-rail {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: 0;
+}
+.app-shell.phone-layout .build-picker .build-city-grid > button[data-moving] {
+  touch-action: none;
+}
+.app-shell.phone-layout .build-picker .build-city-grid.is-dragging > button {
+  transition: none;
+}
+.app-shell.phone-layout
+  .build-picker
+  .build-city-grid.is-dragging
+  > button:not(.is-target) {
+  opacity: 0.6;
+}
+.app-shell.phone-layout
+  .build-picker
+  .build-city-grid.is-dragging
+  > button.is-origin:not(.is-target) {
+  border-style: dashed;
+  opacity: 0.4;
+}
+.app-shell.phone-layout
+  .build-picker
+  .build-city-grid.is-dragging
+  > button.is-target,
+.build-steps .instruction-site.is-target {
+  z-index: 3;
+  border-color: #fff6d8;
+  background: #1f7a55;
+  color: #fff;
+}
+/* 描边画在格子里面，贴着滚动区边上的格子也不会被裁掉 */
+.app-shell.phone-layout
+  .build-picker
+  .build-city-grid
+  > button:is(.is-target, .is-placed)::after,
+.build-steps .instruction-site.is-target::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 3px solid #f3c44f;
+  box-shadow: inset 0 0 0 2px #1f7a55;
+  pointer-events: none;
+}
+.build-steps .instruction-site.is-target {
+  position: relative;
+}
+.app-shell.phone-layout
+  .build-picker
+  .build-city-grid
+  > button:is(.is-target, .is-placed)
+  > .overbuild-label {
+  display: none;
+}
+.app-shell.phone-layout
+  .build-picker
+  .build-city-grid.is-dragging
+  > button.is-target
+  > :is(span, small, em) {
+  background: none;
+  color: #fff;
+}
+.app-shell.phone-layout
+  .build-picker
+  .build-city-grid.is-dragging
+  > button.is-target
+  > img {
+  opacity: 0.35;
+}
+/* 选好的设施直接躺在格子里，可以再拖去别的格 */
+.app-shell.phone-layout
+  .build-picker
+  .build-city-grid
+  > button.is-placed
+  > small {
+  z-index: 3;
+}
+.app-shell.phone-layout .batch-choices .batch-heading > .own-wallet {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 3px 10px;
+}
+.app-shell.phone-layout .batch-heading > .own-wallet small {
+  white-space: nowrap;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+.app-shell.phone-layout .batch-heading > .own-wallet .player-stock-strip {
+  gap: 10px;
+}
+/* 牌名要露出来，能成什么样式底栏会写 */
+.app-shell.phone-layout
+  .build-picker
+  .build-city-grid
+  > button.is-placed
+  > .completes-label {
+  display: none;
+}
+.app-shell.phone-layout
+  .build-picker
+  .build-city-grid.is-dragging
+  > button.is-target {
+  border-style: solid;
+}
+
+/* 太长的标题：问什么留在上面，会得到什么写在下面的小字里，不截断 */
+.app-shell.phone-layout .modal .modal-heading h2.has-subtitle {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-right: auto;
+  text-align: left;
+  justify-content: center;
+  gap: 1px;
+  overflow: visible;
+  font-size: 16px;
+  line-height: 1.2;
+  white-space: normal;
+}
+/* 标题栏跟着字长高，再长的标题也不顶出去；两边按钮不把它撑高 */
+.app-shell.phone-layout .modal .modal-heading.two-lines {
+  flex-basis: auto;
+}
+.app-shell.phone-layout
+  .modal
+  .modal-heading.two-lines
+  :is(.modal-back, .icon-button) {
+  margin-block: -4px;
+}
+.app-shell.phone-layout .modal .modal-heading h2 > small {
+  color: #d9c8a4;
+  font:
+    400 12px/1.25 "Noto Sans SC",
+    "Microsoft YaHei",
+    sans-serif;
+  letter-spacing: 0;
+}
+
+/* 宣告选组合：左边的样式牌跟着留在原处；右边先是组合按钮，下面的城市压矮，一屏看全 */
+.app-shell.phone-layout .pattern-picker {
+  align-items: start;
+}
+.app-shell.phone-layout .pattern-picker > aside {
+  position: sticky;
+  top: 0;
+  align-self: start;
+}
+.app-shell.phone-layout .pattern-picker > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.app-shell.phone-layout .pattern-picker > div > p {
+  display: none;
+}
+.app-shell.phone-layout .pattern-picker > div > h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.app-shell.phone-layout .pattern-picker .pattern-combinations {
+  order: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 5px;
+  margin: 0;
+}
+.app-shell.phone-layout .pattern-picker .pattern-combinations .action-button {
+  gap: 0;
+  width: 100%;
+  min-height: 40px;
+  padding: 3px 8px;
+  border: 1px solid #c8b083;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.app-shell.phone-layout .pattern-picker .pattern-city-grid {
+  order: 2;
+  gap: 4px;
+  margin: 0;
+  padding: 6px;
+}
+.app-shell.phone-layout .pattern-picker .pattern-city-grid > div {
+  height: 36px;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+.app-shell.phone-layout .pattern-picker .pattern-city-grid > div > img {
+  object-fit: cover;
+  object-position: center top;
+}
+.app-shell.phone-layout .pattern-picker .pattern-city-grid small {
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: 15px;
+}
+
+/* 玩家条压薄，省下的高度全给下面的牌面 */
+.app-shell.phone-layout .entrepreneur-window .oripathy-roster {
+  padding-block: 3px;
+}
+.app-shell.phone-layout .entrepreneur-window .oripathy-roster button {
+  height: 32px;
+  min-height: 32px;
+}
+.app-shell.phone-layout .entrepreneur-window .dossier-sheet {
+  padding-top: 6px;
+}
+.app-shell.phone-layout .entrepreneur-window .dossier-spread {
+  --card-height: calc(var(--app-height, 100vh) - 141px);
+}
+.app-shell.phone-layout .entrepreneur-window .oripathy-dossier .dossier-round {
+  min-height: 0;
+  margin: 0 0 3px;
+  padding: 0;
+  font-size: 13px;
+  line-height: 20px;
+}
+.app-shell.phone-layout :is(.city-window, .score-window) .city-roster {
+  padding-block: 3px;
+}
+.app-shell.phone-layout :is(.city-window, .score-window) .city-owner {
+  min-height: 34px;
+  padding-block: 2px;
+}
+
+/* 玩家卡：抉择四个一排、留场角色另起一排，后期都有了也不挤；资源横贯整张卡 */
+html.phone-device .app-shell.phone-layout .game-sidebar .player-row {
+  grid-template-columns: auto minmax(0, 1fr) max-content;
+  gap: 5px 9px;
+  padding: 7px 10px 6px 6px;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .game-sidebar
+  .player-row
+  > .player-row-lead {
+  grid-row: 1;
+  align-items: stretch;
+  gap: 5px;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .game-sidebar
+  .player-row
+  .entrepreneur-portrait {
+  width: 50px;
+  height: 67px;
+}
+html.phone-device .app-shell.phone-layout .game-sidebar .player-row .role-slot {
+  justify-content: center;
+  width: 36px;
+  padding: 0;
+}
+/* 一张时放大到和头像差不多高；两张（流形）小一些，上下放得下 */
+html.phone-device
+  .app-shell.phone-layout
+  .game-sidebar
+  .player-row
+  .role-slot
+  > :is(.covered-backs, .played-role) {
+  zoom: 1.55;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .game-sidebar
+  .player-row
+  .role-slot
+  > :is(.covered-backs, .played-role):not(:only-child) {
+  zoom: 1.1;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .game-sidebar
+  .player-row
+  > .entrepreneur-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  gap: 4px 6px;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .game-sidebar
+  .player-row
+  > .entrepreneur-info
+  > strong {
+  flex: 1 1 100%;
+  font-size: 16px;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .game-sidebar
+  .player-row
+  > .entrepreneur-info
+  > small {
+  font-size: 12px;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .game-sidebar
+  .player-row
+  .entrepreneur-special {
+  margin-top: 0;
+  margin-right: 4px;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .game-sidebar
+  .player-row
+  :is(.dilemma-strip, .lasting-strip) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+  margin: 0;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .game-sidebar
+  .player-row
+  :is(.dilemma-chip, .lasting-chip) {
+  min-height: 21px;
+  padding: 0 6px;
+  gap: 3px;
+  border-radius: 3px;
+  font-size: 12px;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .game-sidebar
+  .player-row
+  :is(.dilemma-chip, .lasting-chip)
+  i {
+  font-size: 10px;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .game-sidebar
+  .player-row
+  .lasting-chip
+  b {
+  min-width: 15px;
+  font-size: 11px;
+  line-height: 15px;
+  border-radius: 8px;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .game-sidebar
+  .player-row
+  :is([data-seat-pop], .dilemma-chip):not(.role-slot)::before {
+  inset: -7px -2px;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .game-sidebar
+  .player-row
+  > .entrepreneur-score {
+  grid-row: 1;
+  grid-column: 3;
+  align-self: center;
+}
+/* 大总统小像站在分数上面，不另占一栏，那张卡的文字和别人一样宽 */
+html.phone-device
+  .app-shell.phone-layout
+  .game-sidebar
+  .player-row
+  > .president-badge.compact {
+  grid-row: 1;
+  grid-column: 3;
+  align-self: start;
+  justify-self: center;
+  margin: 0;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .game-sidebar
+  .player-row
+  > .president-badge
+  ~ .entrepreneur-score {
+  align-self: end;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .game-sidebar
+  .player-row
+  > .entrepreneur-score
+  strong {
+  font-size: 28px;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .game-sidebar
+  .player-row
+  > .player-stock-strip {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  padding-top: 5px;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .game-sidebar
+  .player-row
+  > .player-stock-strip
+  .player-stock {
+  font-size: 15px;
+}
+/* 策+计不折行，不多盖牌面 */
+html.phone-device
+  .app-shell.phone-layout
+  .game-sidebar
+  .player-row
+  .played-role
+  > b {
+  padding-inline: 0;
+  font-size: 7px;
+  line-height: 1.35;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+/* 分数图标是画好的六边形，不用再从方图上剪 */
+.app-shell.phone-layout .token-score:not(.wallet-piece) {
+  clip-path: none;
+  object-fit: contain;
+}
+
+/* 标题栏下面一条：这个收益是谁的哪个效果给的，为什么现在触发 */
+.modal-note {
+  flex: none;
+  padding: 4px 16px;
+  border-bottom: 1px solid #8d744780;
+  background: #2f2a24;
+  color: #d9c8a4;
+  font:
+    400 12px/1.35 "Noto Sans SC",
+    "Microsoft YaHei",
+    sans-serif;
+}
+.choice-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+.choice-source > i {
+  padding: 0 4px;
+  border: 1px solid #c79b4d;
+  border-radius: 3px;
+  color: #f3cf85;
+  font-size: 10px;
+  font-style: normal;
+  line-height: 1.35;
+}
+.choice-source b {
+  color: #f6e8c6;
+  font-weight: 700;
+}
+.app-shell.phone-layout .modal .modal-heading .icon-button.peek-table {
+  flex: 0 0 60px;
+  width: 60px;
+  min-width: 60px;
+  padding: 0;
+  white-space: nowrap;
+  font: 600 13px/1.2 "Noto Sans SC", sans-serif;
+}
+.app-shell.phone-layout button.choice-source {
+  width: 100%;
+  min-height: 32px;
+  padding: 0;
+  align-items: center;
+  text-align: left;
+  border: none;
+  background: none;
+  color: inherit;
+  box-shadow: none;
+  font: inherit;
+}
+.app-shell.phone-layout .modal-note button.choice-source { margin: -4px 0; }
+.app-shell.phone-layout button.choice-source em {
+  margin-left: auto;
+  color: #f3cf85;
+  font-style: normal;
+  white-space: nowrap;
+}
+.app-shell.phone-layout .map-prompt button.choice-source {
+  min-height: 26px;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.app-shell.phone-layout .lab-ladder li[data-source-level] {
+  outline: 2px solid #dd9625;
+  outline-offset: -2px;
+}
+
+/* 做选择时，标题栏右边一直看得到自己的资源和分数 */
+.heading-wallet {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  margin-left: auto;
+  padding: 3px 9px;
+  border: 1px solid #8d744780;
+  border-radius: 4px;
+  background: #00000038;
+  color: #f6e8c6;
+  font: 700 14px/1 sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.heading-wallet > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+.heading-wallet > .is-empty {
+  color: #f0a48c;
+}
+.heading-wallet .stock-token,
+.heading-wallet .resource-token,
+.heading-wallet img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+.app-shell.phone-layout .modal .modal-heading h2 {
+  min-width: 0;
+}
+.heading-mark {
+  margin-left: 12px;
+  color: #f0c878;
+  font:
+    500 14px/1.2 "Noto Sans SC",
+    "Microsoft YaHei",
+    sans-serif;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+/* 窄窗口里资源条先缩小，标题放不下就折成两行，不截断 */
+.app-shell.phone-layout .modal .modal-heading.has-aside {
+  container-type: inline-size;
+}
+.app-shell.phone-layout .modal .modal-heading.has-aside h2 {
+  flex: 1 1 0;
+  overflow: visible;
+  font-size: 15px;
+  line-height: 1.2;
+  white-space: normal;
+}
+.app-shell.phone-layout .modal .modal-heading.has-aside h2 > small {
+  font-size: 11px;
+  line-height: 1.2;
+}
+.has-aside .heading-wallet {
+  gap: 5px;
+  padding: 3px 5px;
+  font-size: 12px;
+}
+.has-aside .heading-wallet :is(.stock-token, .resource-token, img) {
+  width: 14px;
+  height: 14px;
+}
+@container (min-width: 700px) {
+  .app-shell.phone-layout .modal .modal-heading.has-aside h2 {
+    font-size: 18px;
+  }
+  .has-aside .heading-wallet {
+    gap: 9px;
+    padding: 3px 9px;
+    font-size: 14px;
+  }
+  .has-aside .heading-wallet :is(.stock-token, .resource-token, img) {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+/* 双用的来源标签排在名字下面，不盖住名字；深底上用浅字 */
+.app-shell.phone-layout
+  .action-window
+  .action-button:is(.has-sources, .has-sources.picked) {
+  flex-wrap: wrap;
+  align-content: center;
+  row-gap: 3px;
+}
+.app-shell.phone-layout .action-window .action-button > .action-sources {
+  flex: 1 1 100%;
+  justify-content: flex-start;
+  max-width: 100%;
+  margin-left: 0;
+}
+.app-shell.phone-layout.playing-table
+  .action-window
+  .action-button
+  .action-source {
+  padding: 1px 6px;
+  border-color: #b8d79a66;
+  background: #2f4a27;
+  color: #e2f3cf;
+  white-space: normal;
+}
+.app-shell.phone-layout.playing-table
+  .action-window
+  .action-button
+  .action-source.spent {
+  border-color: #f0b08a66;
+  background: #6b2f1e;
+  color: #ffe3d2;
+}
+/* 「可叠建」放左下，编号在右下，各占一边 */
+.app-shell.phone-layout .build-picker .build-city-grid .overbuild-label {
+  right: auto;
+  left: 3px;
+}
+/* 米色底上的玩家名：同一个颜色压深，黄和青才看得清 */
+.app-shell.phone-layout
+  :is(
+    .journal-entry p strong.journal-player,
+    .journal-name,
+    .region-influence .region-player
+  ) {
+  filter: brightness(0.62) saturate(1.15);
+}
+
+/* 很窄的屏上企业卡两列，图放在字的上面，不压住字 */
+@media (max-width: 720px) {
+  .app-shell.phone-layout
+    .enterprise-offers:not([data-count="1"], [data-count="2"])
+    .enterprise-offer-select {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .app-shell.phone-layout
+    .enterprise-offers:not([data-count="1"], [data-count="2"])
+    .enterprise-offer-art {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* 首页「我的对局」：没打完的、打完的、存档都在这里 */
+.phone-layout .hero-shortcuts {
+  max-width: 460px;
+}
+.phone-layout
+  .hero-shortcuts
+  .expedition-shortcut:not(
+    .shortcut-together,
+    .shortcut-library,
+    .shortcut-practice,
+    .shortcut-guide
+  ) {
+  display: none;
+}
+.game-library {
+  display: grid;
+  gap: 8px;
+  padding: 0 12px 12px;
+  color: #3b2f1d;
+}
+.library-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  background: #ece2cc;
+}
+.library-tabs button {
+  min-height: 34px;
+  padding: 4px 16px;
+  border: 1px solid #b79a63;
+  border-radius: 4px;
+  background: #f6edd8;
+  color: #4a3a22;
+  font-size: 14px;
+}
+.library-tabs button[aria-selected="true"] {
+  background: #4b3a28;
+  color: #ffeec4;
+}
+.library-tabs small {
+  margin-left: auto;
+  color: #7a6748;
+  font-size: 11px;
+}
+.library-empty {
+  margin: 24px 0;
+  text-align: center;
+}
+.game-library ul,
+.game-library ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.game-library ul {
+  display: grid;
+  gap: 6px;
+}
+.game-library ul > li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 7px 10px;
+  border: 1px solid #cbb78f;
+  border-radius: 4px;
+  background: #fbf4e2;
+}
+.game-library .save-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 44px;
+  border-radius: 4px;
+  background: #372e23;
+  color: #e6bf81;
+}
+.game-library .save-avatar {
+  width: 40px;
+  height: 44px;
+}
+.library-facts {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.library-facts > strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: 14px;
+}
+.library-facts .save-tags {
+  display: inline-flex;
+  gap: 3px;
+}
+.library-facts .save-tags em {
+  padding: 0 6px;
+  border-radius: 8px;
+  background: #3d3326;
+  color: #f3dfb0;
+  font: 400 11px/16px sans-serif;
+}
+.library-facts small {
+  color: #6d5a3d;
+  font-size: 12px;
+}
+.library-facts ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px 12px;
+  color: #5c4a2f;
+  font-size: 12.5px;
+}
+.library-facts ol li[data-mine] {
+  color: #9a2f1c;
+  font-weight: 700;
+}
+.library-check {
+  margin: 0;
+  color: #1f5f4a;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.library-check[data-wrong] {
+  color: #a5301c;
+}
+.phone-layout .guide-window .help-center .lesson-navigation {
+  z-index: 6;
+}
+.library-actions {
+  display: flex;
+  gap: 6px;
+}
+.library-actions[hidden] {
+  display: none;
+}
+.game-library ul > li[data-sure] {
+  border-color: #a5301c;
+  background: #f8e3d4;
+}
+/* 看着是一枚小标签，点的范围上下各多出一截 */
+.library-star {
+  position: relative;
+  min-height: 0;
+  padding: 0 8px;
+  border: 1px solid #b79a63;
+  border-radius: 10px;
+  background: none;
+  color: #6d5a3d;
+  font: 400 12px/20px sans-serif;
+  white-space: nowrap;
+}
+.library-star::after {
+  content: "";
+  position: absolute;
+  inset: -9px -6px;
+}
+.library-star[aria-pressed="true"] {
+  border-color: #a8781c;
+  background: #e9c25c;
+  color: #3b2a0c;
+}
+.library-actions button {
+  min-height: 38px;
+  padding: 4px 13px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .game-library ul > li {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+  .library-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+}
+.library-import {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  height: 34px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid #b79a63;
+  border-radius: 4px;
+  background: #f6edd8;
+  color: #4a3a22;
+  font-size: 13px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.library-import:active {
+  background: #e4d3ab;
+}
+.library-import input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  font-size: 0;
+}
+/* 导出记录：左边写哪里不对，右边列出带了什么 */
+.record-export {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: 10px 18px;
+  min-height: min(320px, calc(100vh - 82px));
+  padding: 10px 14px 12px;
+  color: #3b2f1d;
+}
+.record-export label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(76px, 1fr);
+  gap: 5px 8px;
+  align-items: baseline;
+  margin: 0;
+}
+.record-export label strong {
+  font-size: 14px;
+}
+.record-export label span,
+.record-export small {
+  color: #6d5a3d;
+  font-size: 12px;
+}
+.record-export textarea {
+  grid-column: 1 / -1;
+  align-self: stretch;
+  padding: 7px 9px;
+  border: 1px solid #b79a63;
+  border-radius: 4px;
+  background: #fffaf0;
+  color: #2f2517;
+  font: 14px/1.45 sans-serif;
+  resize: none;
+}
+.record-export ul {
+  display: grid;
+  gap: 6px;
+  align-content: center;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: #fbf4e2;
+  font-size: 13px;
+  line-height: 1.45;
+  list-style: none;
+}
+.record-export li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+.record-export li b {
+  white-space: nowrap;
+}
+.record-actions {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.record-actions button {
+  min-height: 44px;
+  font-size: 15px;
+}
+.record-export p {
+  margin: 0;
+  color: #1f5f4a;
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.record-export p[data-bad] {
+  color: #a5301c;
+}
+.record-export small {
+  text-align: right;
+}
+@media (max-width: 700px) {
+  .record-export {
+    gap: 6px 12px;
+    padding: 6px 10px 8px;
+  }
+  .record-export ul {
+    gap: 3px;
+    padding: 5px 8px;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .app-shell.phone-layout .record-export li,
+  .record-export li {
+    padding: 3px 4px;
+  }
+  .record-export label {
+    grid-template-rows: auto minmax(56px, 1fr);
+  }
+}
+/* 存档：在「我的对局」里，展开在那一局下面；对局中打开时这一局排最前 */
+.library-here {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 2px solid #a9853f;
+  border-radius: 5px;
+  background: #fff8e6;
+}
+.library-here > header {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  align-items: center;
+}
+.library-here .primary-button {
+  min-width: 84px;
+}
+.library-here .primary-button,
+.library-saves .secondary-button {
+  justify-content: center;
+}
+/* 只有一句话和几个按钮的窗：多大内容多大窗，不铺满屏 */
+html.phone-device
+  .app-shell.phone-layout
+  .modal:is(.end-game-prompt, .seat-claim) {
+  width: calc(100vw - 16px);
+  max-width: min(560px, var(--clear-width, 560px));
+  height: fit-content;
+  margin: auto;
+}
+.end-game-prompt .seat-claim-body {
+  display: grid;
+  gap: 10px;
+  padding: 16px 20px 18px;
+  line-height: 1.6;
+}
+.end-game-prompt p {
+  margin: 0;
+}
+.end-game-prompt .seat-claim-note {
+  color: #6d5e45;
+  font-size: 13px;
+}
+.library-saves {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 4px;
+}
+.library-saves > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 6px 4px 10px;
+  border-left: 3px solid #a9853f;
+  border-radius: 3px;
+  background: #efe3c6;
+}
+.library-saves > div[data-sure] {
+  border-left-color: #a5301c;
+  background: #f6dfcf;
+}
+.library-saves p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.library-saves strong {
+  font-size: 13.5px;
+}
+.library-saves time {
+  color: #6d5a3d;
+}
+.library-saves [data-sure] span {
+  color: #a5301c;
+}
+.library-saves button {
+  min-width: 62px;
+  min-height: 38px;
+  padding: 4px 10px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .library-here > header {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+}
+.load-note {
+  position: fixed;
+  left: 50%;
+  top: 64px;
+  z-index: 60;
+  margin: 0;
+  padding: 8px 18px;
+  transform: translateX(-50%);
+  border: 1px solid #d9b566;
+  border-radius: 4px;
+  background: #1f3d33f2;
+  color: #ffefc6;
+  font-size: 14px;
+  pointer-events: none;
+}
+
+/* 手机教程的示意：手指动画，和能上手试的小场景 */
+.phone-layout .guide-window .help-center .lesson-demo.is-phone {
+  display: block;
+  min-height: 0;
+  padding: 10px;
+  color: #f3e6c6;
+}
+.lesson-demo.is-phone p {
+  margin: 8px 0 0;
+  color: #e6d3a6;
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-align: center;
+}
+.demo-gestures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.demo-gestures li {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  text-align: center;
+}
+.demo-gestures b {
+  color: #ffe2a0;
+  font-size: 13px;
+}
+.demo-gestures small {
+  color: #d5c5a0;
+  font-size: 11px;
+}
+.demo-pad {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 47px;
+  overflow: hidden;
+  border: 1px solid #8a7350;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #3b3226, #2a241c);
+}
+.demo-finger {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  margin: -10px;
+  border: 2px solid #fff3d0;
+  border-radius: 50%;
+  background: #f0b04b;
+  box-shadow: 0 0 0 5px #f0b04b33;
+  animation: 2.2s ease-in-out infinite;
+}
+.is-tap .demo-finger {
+  animation-name: demo-tap;
+}
+.is-swipe .demo-finger {
+  animation-name: demo-swipe;
+}
+.is-drag .demo-finger {
+  animation-name: demo-drag;
+}
+.is-double .demo-finger {
+  animation-name: demo-double;
+}
+.is-down .demo-finger {
+  animation-name: demo-down;
+}
+.is-pinch .one {
+  animation-name: demo-pinch-a;
+}
+.is-pinch .two {
+  animation-name: demo-pinch-b;
+}
+@keyframes demo-tap {
+  0%,
+  35%,
+  60%,
+  100% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(0.65);
+  }
+}
+@keyframes demo-double {
+  0%,
+  25%,
+  42%,
+  60%,
+  100% {
+    transform: scale(1);
+  }
+  33%,
+  50% {
+    transform: scale(0.62);
+  }
+}
+@keyframes demo-swipe {
+  0%,
+  15% {
+    transform: translateX(28px);
+  }
+  60%,
+  100% {
+    transform: translateX(-28px);
+  }
+}
+@keyframes demo-drag {
+  0%,
+  12% {
+    transform: translate(-30px, 12px) scale(1);
+  }
+  25% {
+    transform: translate(-30px, 12px) scale(0.75);
+  }
+  75%,
+  100% {
+    transform: translate(30px, -10px) scale(0.75);
+  }
+}
+@keyframes demo-down {
+  0%,
+  15% {
+    transform: translateY(-16px);
+  }
+  65%,
+  100% {
+    transform: translateY(16px);
+  }
+}
+@keyframes demo-pinch-a {
+  0%,
+  15% {
+    transform: translate(-7px, 5px);
+  }
+  65%,
+  100% {
+    transform: translate(-26px, 15px);
+  }
+}
+@keyframes demo-pinch-b {
+  0%,
+  15% {
+    transform: translate(7px, -5px);
+  }
+  65%,
+  100% {
+    transform: translate(26px, -15px);
+  }
+}
+.demo-cards {
+  display: grid;
+  justify-items: center;
+}
+.demo-card {
+  position: relative;
+  height: 170px;
+  aspect-ratio: 5 / 7;
+}
+.demo-card > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.demo-card.is-picked {
+  box-shadow: 0 0 0 3px #f0b04b;
+  border-radius: 6px;
+}
+.demo-card .zone {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  border: 2px dashed;
+  border-radius: 6px;
+  font: 700 13px/1.2 sans-serif;
+  text-shadow: 0 1px 3px #000;
+}
+.demo-card .is-picture {
+  top: 0;
+  border-color: #8fd0ff;
+  background: #123a5c66;
+  color: #e3f4ff;
+}
+.demo-card .is-choice {
+  bottom: 0;
+  border-color: #ffcf73;
+  background: #6b4a10a6;
+  color: #fff0c8;
+}
+.demo-big {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  border: 0;
+  background: #100d09e6;
+  color: #ffe7b0;
+}
+.demo-big img {
+  height: 88%;
+  border-radius: 10px;
+}
+.demo-big span {
+  padding: 10px 16px;
+  border: 1px solid #c9a561;
+  border-radius: 6px;
+  font-size: 15px;
+}
+.demo-board {
+  position: relative;
+  height: 166px;
+  border: 1px solid #6e5b3c;
+  border-radius: 6px;
+  background: radial-gradient(circle at 50% 40%, #54432f, #2b241b);
+  touch-action: none;
+}
+.demo-board svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.demo-board path {
+  fill: none;
+  stroke: #efe4c8;
+  stroke-width: 6px;
+  vector-effect: non-scaling-stroke;
+}
+.demo-spot {
+  position: absolute;
+  width: 62px;
+  height: 52px;
+  margin: -26px -31px;
+  border: 2px solid #a8946c;
+  border-radius: 6px;
+  background: #5a6067;
+}
+.demo-spot.is-open {
+  border: 2px dashed #ffd36f;
+}
+.demo-spot.is-over {
+  border: 3px solid #f3c44f;
+  background: #1f7a55;
+}
+.demo-spot.is-no {
+  border-color: #e0765a;
+  background: #6b2f24;
+}
+.demo-city {
+  position: absolute;
+  width: 74px;
+  touch-action: none;
+  cursor: grab;
+}
+.demo-build {
+  display: grid;
+  grid-template-columns: 82px auto minmax(0, 1fr);
+  gap: 8px 10px;
+  align-items: center;
+}
+.demo-build > p {
+  grid-column: 1 / -1;
+}
+.demo-supply {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-height: 130px;
+  align-content: center;
+  font-size: 12px;
+}
+.demo-build-card {
+  position: relative;
+  z-index: 3;
+  width: 74px;
+  height: 104px;
+  object-fit: cover;
+  object-position: center top;
+  border: 2px solid #edce88;
+  border-radius: 5px;
+  touch-action: none;
+}
+.demo-arrow {
+  color: #ffd36f;
+  font-size: 22px;
+}
+.demo-cells {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.demo-cells > div {
+  display: grid;
+  place-items: center;
+  height: 78px;
+  border: 1px dashed #c8a24e;
+  border-radius: 4px;
+  background: #f0e4c8;
+  color: #6b5328;
+  font-size: 18px;
+}
+.demo-cells > .is-core {
+  background: #7d6a4d;
+  color: #fff0cc;
+  font-size: 13px;
+}
+.demo-cells > .is-over {
+  border: 3px solid #f3c44f;
+  background: #1f7a55;
+  color: #fff;
+}
+.demo-cells .demo-build-card {
+  width: 52px;
+  height: 70px;
+}
+.demo-window {
+  overflow: hidden;
+  border: 1px solid #8a7350;
+  border-radius: 6px;
+  background: #efe3c8;
+  touch-action: pan-y;
+}
+.demo-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  background: #2f2a22;
+}
+.demo-tabs i {
+  flex: 1;
+  height: 8px;
+  border-radius: 2px;
+  background: #a18c65;
+}
+.demo-tabs i[data-on] {
+  background: #ffe2a0;
+}
+.demo-strip {
+  display: flex;
+}
+.demo-strip.is-settling {
+  transition: transform 190ms ease-out;
+}
+.demo-strip figure {
+  flex: 0 0 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  height: 142px;
+  margin: 0;
+  color: #3b2f1d;
+}
+.demo-strip img {
+  height: 124px;
+  border-radius: 4px;
+}
+.demo-strip figcaption {
+  display: grid;
+  gap: 4px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.demo-strip small {
+  color: #6d5a3d;
+  font-size: 12px;
+  font-weight: 400;
+}
+.demo-start {
+  display: grid;
+  gap: 10px;
+}
+.demo-start > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px 8px;
+}
+.demo-start small {
+  grid-column: 1 / -1;
+  font-size: 12px;
+}
+.demo-start span,
+.demo-start > b {
+  padding: 7px 0;
+  border: 1px solid #8a7350;
+  border-radius: 4px;
+  font-size: 13px;
+  text-align: center;
+}
+.demo-start span[data-on] {
+  background: #e6bf70;
+  color: #33250f;
+  font-weight: 700;
+}
+.demo-start > b {
+  border-color: #b5523a;
+  background: #9c3c2a;
+}
+@media (prefers-reduced-motion: reduce) {
+  .demo-finger {
+    animation: none;
+  }
+}
+.quick-ref-icons.is-gestures {
+  gap: 3px 10px;
+}
+
+/* ---- 顶栏各格的宽度只看屏幕，不看内容：数字变位数、可宣告、轮到谁、
+   哪个阶段，都不挪动别的格子。 ---- */
+.app-shell.phone-layout {
+  --bar-seat: 124px;
+  --bar-rest: 498px;
+}
+.app-shell.phone-layout .game-layout {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.app-shell.phone-layout .phone-resource-hud .stock-grid {
+  flex: none;
+  grid-template-columns: repeat(
+    6,
+    clamp(
+      44px,
+      calc(
+        (100vw - var(--phone-left) - var(--phone-right) - var(--bar-rest)) / 6
+      ),
+      78px
+    )
+  );
+}
+.app-shell.phone-layout .phone-resource-hud .stock-cell {
+  justify-content: flex-start;
+  padding-left: 6px;
+}
+.app-shell.phone-layout .phone-resource-hud .flip-number {
+  min-width: 2ch;
+}
+.app-shell.phone-layout .phone-resource-hud > button {
+  box-sizing: border-box;
+  width: var(--bar-seat);
+  min-width: var(--bar-seat);
+  padding: 0 4px;
+}
+.hud-seat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+.phone-resource-hud .hud-seat .declare-badge {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 15px;
+}
+.app-shell.phone-layout .phone-phase-bar > span {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+}
+/* 大总统小像叠在头像角上，不另占位置 */
+.app-shell.phone-layout .phone-phase-bar .hud-president {
+  position: relative;
+  z-index: 1;
+  width: 11px;
+  height: 16px;
+  margin: 12px 0 0 -16px;
+  object-fit: contain;
+}
+@media (max-width: 850px), (max-height: 370px) {
+  .app-shell.phone-layout {
+    --bar-seat: 108px;
+    --bar-rest: 368px;
+  }
+  .app-shell.phone-layout .phone-resource-hud .stock-cell {
+    padding-left: 5px;
+  }
+}
+@media (max-width: 740px), (max-height: 345px) {
+  .app-shell.phone-layout {
+    --bar-rest: 350px;
+  }
+  .app-shell.phone-layout .phone-phase-bar > span > svg {
+    display: none;
+  }
+}
+/* 翻走的旧数字浮在新数字上，不参与排版 */
+.app-shell.phone-layout .flip-number > .flip-before {
+  position: absolute;
+  inset: 0 auto auto 0;
+  font-size: inherit;
+}

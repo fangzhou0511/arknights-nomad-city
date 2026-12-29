@@ -1,0 +1,19 @@
+diff --git a/apps/web/src/card-packs.ts b/apps/web/src/card-packs.ts
+index 462e43c..0659abb 100644
+--- a/apps/web/src/card-packs.ts
++++ b/apps/web/src/card-packs.ts
+@@ -219,10 +219,11 @@ export async function forgetPack(hash: string) {
+ export const missingPacks = (ids: readonly string[] | undefined) =>
+   packsOf(ids ?? []).filter((hash) => !loadedPack(hash));
+ /** Fetches the packs a room uses before its table is shown. */
+-export async function fetchPacks(hashes: string[], signal?: AbortSignal) {
++export async function fetchPacks(hashes: string[], target?: AbortSignal | string) {
+   for (const hash of hashes) {
+-    const response = await gameFetch(`/api/packs/${hash}`, {
+-      signal: signal ?? AbortSignal.timeout(60_000),
++    const room = typeof target === "string" ? "?room=" + encodeURIComponent(target) : "";
++    const response = await gameFetch(`/api/packs/${hash}` + room, {
++      signal: typeof target === "string" || !target ? AbortSignal.timeout(60_000) : target,
+     });
+     if (!response.ok) throw new Error("这个房间的卡包没有找到");
+     const pack = readPack(await response.text());

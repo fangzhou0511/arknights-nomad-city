@@ -1,0 +1,21 @@
+diff --git a/apps/web/src/creator/Creator.tsx b/apps/web/src/creator/Creator.tsx
+index d52e7d9..c410a95 100644
+--- a/apps/web/src/creator/Creator.tsx
++++ b/apps/web/src/creator/Creator.tsx
+@@ -1297,6 +1297,7 @@ function Desk({
+   return (
+     <main
+       className={`mk mk-desk project-desk ${over ? "mk-over" : ""}`}
++      data-strip={conflict || saveStatus === "保存失败" || clash || ai?.news ? "" : undefined}
+       data-workspace={workspace.mode}
+       data-directory={
+         project.open ? (project.compact ? "drawer" : "pinned") : "closed"
+@@ -1334,7 +1335,7 @@ function Desk({
+           <b>{pack.name}</b>
+           <small>{saveStatus} ✎</small>
+         </button>
+-        <span role="status">
++        <span role="status" key={status}>
+           {status}
+           {offer && (
+             <button type="button" onClick={offer.run}>

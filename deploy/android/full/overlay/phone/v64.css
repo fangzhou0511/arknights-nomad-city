@@ -1,0 +1,167 @@
+.phone-finish-card footer {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+}
+.phone-finish-card footer button {
+  padding-inline: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.diff64 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  color: #60351d;
+  background: #f7ebcd;
+  padding: 5px 8px;
+  border-radius: 4px;
+  font-size: 14px;
+}
+.diff64 > span {
+  white-space: nowrap;
+}
+.search64,
+.slot-edit {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.search64 input,
+.slot-edit input,
+.fav64 input {
+  min-width: 90px;
+  max-width: 100%;
+  background: #fffaf0;
+  color: #362816;
+  padding: 7px 10px;
+  border: 1px solid #bca278;
+  border-radius: 4px;
+  font-size: 14px;
+}
+.search64 input {
+  width: min(100%, 350px);
+}
+.library-saves .slot-note {
+  min-height: 30px;
+  padding: 2px 6px;
+  border: none;
+  background: #fffaeb;
+  color: #794213;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.library-saves p {
+  min-width: 0;
+}
+
+.album64,
+.photo64 {
+  position: absolute;
+  z-index: 3;
+  top: 8px;
+  right: 10px;
+  padding: 9px 14px;
+  background: #fff1d0;
+  color: #472b16;
+  border-radius: 5px;
+  font-size: 14px;
+}
+.album64 input {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.photo64 {
+  right: auto;
+  left: 8px;
+  max-width: 60%;
+  background: #35271d;
+  color: white;
+}
+.fav64 .social-line {
+  background: #fff8ea;
+  border: 1px solid #c7b189;
+  padding: 8px;
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+.fav64 small {
+  display: block;
+  color: #775533;
+}
+.together .together-top .library-tabs button {
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+@media (max-width: 740px) {
+  .together .together-top {
+    gap: 5px;
+  }
+  .together .together-name input {
+    width: 105px;
+  }
+  .together .together-top .library-tabs button {
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+  .fav64 .social-line {
+    flex-wrap: wrap;
+  }
+}
+
+.marked64 {
+  filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 9px #ffae22) !important;
+  outline: 3px solid #ffb32d;
+  outline-offset: 3px;
+}
+.app-shell.phone-layout button.return64 {
+  position: absolute;
+  z-index: 22;
+  bottom: 63px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #ffedc2;
+  background: #284c44;
+  border: 1px solid #eac172;
+  border-radius: 4px;
+  min-height: 38px;
+  padding: 5px 13px;
+  pointer-events: auto;
+}
+.room-chat button.show64 {
+  min-height: 32px;
+  background: #72502a;
+  color: #ffedc2;
+  border-radius: 4px;
+}
+.app-shell.phone-layout .phone-site-readout button.share64 {
+  height: 34px;
+  background: #285348;
+}
+html.phone-device dialog.modal.compact64[open],dialog.modal.compact64[open]{inset:0!important;margin:auto!important;width:min(560px,94vw)!important;min-width:0!important;height:fit-content!important;min-height:0!important;max-height:92vh!important;display:flex!important;flex-direction:column;overflow:auto}
+.compact64 .modal-heading{min-height:44px;flex:none}
+.compact64 .social-body{padding:14px 18px;gap:12px}
+.compact64 .social-prefs{border:0;padding-top:0}
+.compact64 .social-prefs button{flex:1 1 auto}
+
+.library-saves>div.slot65{grid-template-columns:minmax(0,1fr) auto auto auto}
+.ops65,.preview65,.strip65{display:flex;align-items:center;gap:5px}
+.preview65,.vote65,.strip65{position:fixed;z-index:1400;top:6px;left:50%;transform:translateX(-50%);background:#292720;color:#f6e5ba;border:1px solid #c0a46a;border-radius:5px;padding:5px 9px;white-space:nowrap;box-shadow:0 3px 12px #0005;font-size:13px}
+.vote65{background:#853620;color:white;min-height:36px}
+.preview65 button,.strip65 button{min-height:30px;padding:3px 10px;font-size:13px}
+.strip65{top:auto;bottom:9px}
+
+.inbox65{position:fixed;z-index:999;right:6px;bottom:54px;background:#88402a;color:white;border:1px solid #e8c484;padding:7px 10px}
+.receipt65{background:#e6ddc6;color:#463820;font-size:13px;padding:6px;max-height:66px;overflow:auto}
+.together .inbox-entry65{justify-self:start;min-height:31px;padding:2px 12px}
+
+
+dialog[open] .vote65,dialog[open] .strip65,dialog[open] .inbox65{position:fixed;z-index:2147483646}
+dialog[open] .strip65{bottom:12%;left:50%;transform:translateX(-50%)}
+dialog[open] .vote65{top:12%;background:#853620;color:#fff}
+body .strip65 button.inspect65,body .strip65 button.later65{position:static!important;inset:auto!important;transform:none!important;min-width:46px!important;min-height:34px!important;width:auto!important;height:auto!important;margin:0!important;padding:5px 10px!important;border:1px solid #c6ab7c!important;border-radius:3px;background:#9d402d!important;color:#fff!important;font:600 13px sans-serif!important}
+body .strip65 button.later65{background:#efe5cf!important;color:#3b2b1e!important}

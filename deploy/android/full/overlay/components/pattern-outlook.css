@@ -1,0 +1,77 @@
+/* Keep the card, choices and 3×4 grid together on short landscape screens. */
+.app-shell.phone-layout .pattern-picker[data-comparing] {
+  grid-template-columns: clamp(118px, 20vw, 158px) minmax(0, 1fr);
+  gap: 12px;
+}
+.app-shell.phone-layout .pattern-picker[data-comparing] > div {
+  gap: 4px;
+}
+.pattern-outlook-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.pattern-outlook-heading small {
+  display: block;
+  color: #983e21;
+  font-size: 12px;
+}
+.pattern-outlook-heading .pattern-outlook-sort {
+  flex: none;
+  min-width: 116px;
+  min-height: 38px;
+  padding: 3px 8px;
+  border: 1px solid #927848;
+  border-radius: 4px;
+  color: #55401d;
+  background: #f9f0da;
+  font-size: 13px;
+  letter-spacing: normal;
+}
+.app-shell.phone-layout .pattern-picker[data-comparing] button {
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+.pattern-outlook-heading .pattern-outlook-sort[aria-pressed="true"] {
+  border-color: #37654b;
+  background: #31593e;
+  color: #fff9dc;
+}
+.app-shell.phone-layout .pattern-picker[data-comparing] .pattern-combinations {
+  grid-template-columns: repeat(auto-fit, minmax(min(166px, 100%), 1fr));
+}
+.app-shell.phone-layout
+  .pattern-picker[data-comparing]
+  .pattern-combinations
+  .action-button {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 1px;
+  padding: 5px 9px;
+  text-align: left;
+  font-size: 13px;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.pattern-picker[data-comparing] .action-button .pattern-keep {
+  color: #205c3c;
+}
+.pattern-picker[data-comparing] .action-button .pattern-lose {
+  color: #94361d;
+}
+.app-shell.phone-layout .pattern-picker[data-comparing] .pattern-city-grid {
+  gap: 3px;
+  padding: 4px;
+}
+.app-shell.phone-layout
+  .pattern-picker[data-comparing]
+  .pattern-city-grid
+  > div {
+  height: clamp(25px, 7.6vh, 36px);
+}

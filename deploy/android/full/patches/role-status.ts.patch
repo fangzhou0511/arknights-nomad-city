@@ -1,0 +1,48 @@
+diff --git a/apps/web/src/role-status.ts b/apps/web/src/role-status.ts
+index 99501c7..697929d 100644
+--- a/apps/web/src/role-status.ts
++++ b/apps/web/src/role-status.ts
+@@ -85,6 +85,43 @@ export function lastingCount(effect: Persistent): number | null {
+   return null;
+ }
+
++/** Pieces and facilities lying on a lasting role, to be drawn on its card. */
++export type LastingHeld = {
++  /** Whose pieces, one entry each. */
++  pieces: string[];
++  /** How many it takes; 0 where there is no such number. */
++  cap: number;
++  /** Pieces are what it is for, so having none is worth saying. */
++  counts: boolean;
++  /** The facilities kept under it. */
++  cards: string[];
++  /** Facilities are what it is for, so having none is worth saying. */
++  holdsCards: boolean;
++  /** A few words where neither says it. */
++  text: string;
++};
++export function lastingHeld(effect: Persistent, owner: string): LastingHeld {
++  const fan = fanRoleLasting(effect.roleId);
++  const limit = (fan ? fan.cap : LASTING_MARKER_CAP[effect.roleId]) ?? 0;
++  const cell = effect.roleId === "o-jessica" ? effect.cell : undefined;
++  return {
++    pieces:
++      effect.roleId === "o-swire"
++        ? (effect.owners ?? [])
++        : Array.from({ length: Math.max(0, effect.markers) }, () => owner),
++    // Some take any number: no "out of" for those.
++    cap: limit < 100 ? limit : 0,
++    counts: limit > 0,
++    cards: effect.stash.map((id) => id.split("@")[0]),
++    holdsCards: effect.roleId === "closure",
++    text: cell
++      ? cell === "instruction"
++        ? "抵押指令卡"
++        : `抵押城市 ${Number(cell) + 1}`
++      : "",
++  };
++}
++
+ export function roleName(id: string) {
+   return ROLE_BY_ID[id]?.name ?? id;
+ }

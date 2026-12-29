@@ -1,0 +1,57 @@
+diff --git a/apps/web/src/components/SiteActionMenu.tsx b/apps/web/src/components/SiteActionMenu.tsx
+index 854de6d..9cd1c5b 100644
+--- a/apps/web/src/components/SiteActionMenu.tsx
++++ b/apps/web/src/components/SiteActionMenu.tsx
+@@ -1,7 +1,8 @@
+ import { useEffect, useLayoutEffect, useRef, useState } from "react";
+ import type { PlayerView } from "../../../../packages/rules/src/types.ts";
+ import { RESOURCE_NAMES } from "../../../../packages/rules/src/data.ts";
+-import { whyNot } from "../why-not.ts";
++import { pressedOver } from "./phone-layer.ts";
++import { whyNot } from "../phone/why-not.ts";
+
+ type Destination = NonNullable<PlayerView["cityDestinations"]>[number];
+ type Exploration = NonNullable<PlayerView["explorationTargets"]>[number];
+@@ -79,7 +80,11 @@ export function SiteActionMenu({
+         ? document.activeElement
+         : null;
+     const away = (e: PointerEvent) => {
+-      if (!box.current?.contains(e.target as Node)) closeRef.current();
++      if (
++        !box.current?.contains(e.target as Node) &&
++        !pressedOver(e.target, box.current)
++      )
++        closeRef.current();
+     };
+     const key = (e: KeyboardEvent) => {
+       if (e.key === "Escape") closeRef.current();
+@@ -137,7 +142,12 @@ export function SiteActionMenu({
+       </header>
+       {move && (
+         <button className="site-action" onClick={onMove}>
+-          <strong>移动城市</strong>
++          <strong>
++            移动城市
++            {(game.cityDestinations?.filter((d) => d.target === site).length ?? 0) > 1
++              ? " · 选择航道"
++              : ""}
++          </strong>
+           <span>
+             {moveCost
+               ? `花费 ${moveCost} 源石 · 移动后剩 ${me.wallet.ore - moveCost} 源石`
+@@ -197,12 +207,12 @@ export function SiteActionMenu({
+           </span>
+         </button>
+       )}
+-      {!move && why.move && (
+-        <p className="site-action-why">不能移动城市：{why.move}</p>
+-      )}
+       {!exploration && why.explore && (
+         <p className="site-action-why">不能探索：{why.explore}</p>
+       )}
++      {!move && why.move && (
++        <p className="site-action-why">不能移动城市：{why.move}</p>
++      )}
+       {canPlace && (
+         <button className="site-action" onClick={onPlace}>
+           <strong>放置影响力</strong>

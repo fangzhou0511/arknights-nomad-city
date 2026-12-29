@@ -1,0 +1,72 @@
+diff --git a/apps/web/src/components/BuildPatterns.tsx b/apps/web/src/components/BuildPatterns.tsx
+index 1c16280..9c3c1a6 100644
+--- a/apps/web/src/components/BuildPatterns.tsx
++++ b/apps/web/src/components/BuildPatterns.tsx
+@@ -1,6 +1,7 @@
+ import { useState } from "react";
+ import { assetUrl } from "../resource-media.ts";
+ import { PATTERN_BY_ID } from "../../../../packages/rules/src/data.ts";
++import { patternProgress } from "../build-preview.ts";
+ import type { PlayerView } from "../../../../packages/rules/src/types.ts";
+ import { patternChances } from "../build-preview.ts";
+ import type { CardDetail } from "./EnterprisePanel.tsx";
+@@ -42,9 +43,7 @@ export function BuildPatterns({
+         onClick={() => setOpen(!open)}
+       >
+         本回合可组成的城市样式
+-        <span>
+-          {ready ? `${ready} 种` : instance ? "暂无" : "选设施后核对"}
+-        </span>
++        <span>{ready ? `${ready} 种` : "暂无"}</span>
+         <i aria-hidden="true">{open ? "▴" : "▾"}</i>
+       </button>
+       {open && (
+@@ -71,7 +70,18 @@ export function BuildPatterns({
+                       : ""
+                 }
+               >
+-                <img src={assetUrl(pattern.image)} alt="" />
++                {onDetail ? (
++                  <button
++                    type="button"
++                    className="build-pattern-thumb"
++                    onClick={face}
++                    aria-label={`查看${pattern.name}的牌面`}
++                  >
++                    <img src={assetUrl(pattern.image)} alt="" />
++                  </button>
++                ) : (
++                  <img src={assetUrl(pattern.image)} alt="" />
++                )}
+                 <span>
+                   <strong>
+                     {pattern.name}
+@@ -79,6 +89,28 @@ export function BuildPatterns({
+                       {pattern.level === 2 ? "Ⅱ级" : "Ⅰ级"} · {pattern.score} 分
+                       {row.claimed ? " · 已宣告过" : ""}
+                     </small>
++                    {!row.claimed &&
++                      (() => {
++                        const prog = patternProgress(game, row.id);
++                        if (!prog) return null;
++                        return (
++                          <span
++                            className="pattern-progress"
++                            aria-label={`进度 ${prog.done}/${prog.total}`}
++                          >
++                            {prog.dots.map((filled, idx) => (
++                              <i
++                                key={idx}
++                                className={filled ? "is-filled" : ""}
++                                aria-hidden="true"
++                              />
++                            ))}
++                            <b>
++                              {prog.done}/{prog.total}
++                            </b>
++                          </span>
++                        );
++                      })()}
+                   </strong>
+                   <em>
+                     {row.now

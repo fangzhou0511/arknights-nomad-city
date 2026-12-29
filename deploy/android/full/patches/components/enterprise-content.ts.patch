@@ -1,0 +1,63 @@
+diff --git a/apps/web/src/components/enterprise-content.ts b/apps/web/src/components/enterprise-content.ts
+index ddb7908..40de69f 100644
+--- a/apps/web/src/components/enterprise-content.ts
++++ b/apps/web/src/components/enterprise-content.ts
+@@ -20,11 +20,14 @@ import type {
+ /** One reward level of a Rhine department, with the players standing on it. */
+ export type LadderRow = {
+   level: string;
++  /** Shown as a small tag under the level: a trigger effect or a one-off reward. */
++  kind?: "effect" | "reward" | "lab" | "empty";
+   text: string;
+   players: { name: string; color: string; me: boolean }[];
+ };
+ export type CardDetail = {
+   sourceLabel?: string;
++  sourceLevel?: number;
+   related?: { title: string; image: string }[];
+   title: string;
+   image?: string;
+@@ -55,6 +58,11 @@ export type EnterpriseLevel = {
+   text: string;
+ };
+
++/** The one rule a level table needs beside it, kept as short as possible. */
++export const LADDER_NOTE =
++  "特效：触发企业特效时，可选自己等级及以下任一项。奖励：只在升到该级时领一次。";
++export const RHINE_NOTE =
++  "奖励：升到该级时，按全体共用的激活科室领一次。切换科室只有操作者领奖。";
+ /** Presentation of the existing rule text, never a separate ability implementation. */
+ export function enterpriseLevels(
+   company: string,
+@@ -177,14 +185,21 @@ export function departmentDetail(
+     return {
+       title: `莱茵生命 · ${department.name}`,
+       rhineLab: index,
+-      text: "所有玩家共用激活科室；升级按达到的等级获得奖励，切换时仅操作者获得当前等级奖励。",
++      text: "",
+       ladder: [
+         ...[5, 4, 3, 2].map((level) => ({
+           level: `${level} 级`,
++          kind: "reward" as const,
+           text: rewardText(department.rewards[String(level)]),
+           players: on((n) => n === level),
+         })),
+-        { level: "0–1 级", text: "没有科室奖励", players: on((n) => n <= 1) },
++        {
++          level: "1 级",
++          kind: "effect" as const,
++          text: enterpriseLevels("rhine", null)[4].text,
++          players: on((n) => n === 1),
++        },
++        { level: "0 级", text: "尚未合作。", players: on((n) => n === 0) },
+       ],
+     };
+   }
+@@ -210,6 +225,7 @@ export function enterpriseLadder(
+ ): LadderRow[] {
+   return enterpriseLevels(company, null, !!game.oripathy).map((entry) => ({
+     level: `${entry.level} 级`,
++    kind: entry.kind,
+     text: entry.text,
+     players: game.players
+       .filter((p) => (p.enterprise[company] ?? 0) === entry.level)

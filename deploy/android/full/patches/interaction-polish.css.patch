@@ -1,0 +1,204 @@
+diff --git a/apps/web/src/interaction-polish.css b/apps/web/src/interaction-polish.css
+index e369a3c..b8137bb 100644
+--- a/apps/web/src/interaction-polish.css
++++ b/apps/web/src/interaction-polish.css
+@@ -292,7 +292,7 @@
+   outline: 2px solid #fff4ce;
+   outline-offset: 1px;
+ }
+-@media (pointer: coarse) {
++@media all {
+   .exchange-grid .batch-stepper button {
+     min-height: 44px;
+   }
+@@ -770,6 +770,10 @@
+ .action-button .lab-gain em {
+   font-style: normal;
+ }
++/* 得分和科室板一样用印刷的金色六边形，数字在里面 */
++.action-button .lab-gain .score-hex {
++  --hex: 26px;
++}
+
+ /* A Rhine department's levels, with every player's marker on their level. */
+ .lab-ladder {
+@@ -796,11 +800,43 @@
+ .lab-ladder b {
+   color: #60431d;
+ }
++/* Two chips a row: four players fit in two short rows beside the text. */
+ .lab-ladder-players {
+-  display: flex;
+-  flex-wrap: wrap;
+-  justify-content: flex-end;
+-  gap: 4px;
++  display: grid;
++  grid-template-columns: repeat(2, max-content);
++  justify-content: end;
++  gap: 3px 4px;
++}
++.lab-ladder-players:empty {
++  display: none;
++}
++.lab-ladder b {
++  display: grid;
++  justify-items: start;
++  gap: 1px;
++  white-space: nowrap;
++}
++.ladder-kind {
++  padding: 0 5px;
++  border-radius: 3px;
++  font-size: 10px;
++  font-weight: 600;
++  line-height: 1.5;
++  color: #fff;
++  background: #6d5a3c;
++}
++.ladder-kind.is-reward,
++.ladder-kind.is-lab {
++  background: #8a3a2b;
++}
++.ladder-note {
++  margin: 6px 0 0;
++  padding: 6px 10px;
++  border-left: 2px solid #b58a43;
++  background: rgb(181 138 67 / 12%);
++  font-size: 12px;
++  line-height: 1.6;
++  color: #5b4630;
+ }
+ .lab-ladder-players em {
+   font-style: normal;
+@@ -838,9 +874,9 @@
+   top: 22.3%;
+   height: 54.1%;
+   display: grid;
+-  grid-template-columns: minmax(0, 1fr) 15.5cqw;
++  grid-template-columns: minmax(0, 1fr) calc(15.5 * var(--lab-unit, 1cqw));
+   grid-template-rows: repeat(4, minmax(0, 1fr));
+-  row-gap: 1.6cqw;
++  row-gap: calc(1.6 * var(--lab-unit, 1cqw));
+   pointer-events: none;
+ }
+ .lab-sheet-row {
+@@ -849,15 +885,22 @@
+   flex-direction: column;
+   align-items: center;
+   justify-content: center;
+-  gap: 1.6cqw;
+-  padding: 1.5cqw 2cqw;
++  gap: calc(1.6 * var(--lab-unit, 1cqw));
++  padding: calc(1.5 * var(--lab-unit, 1cqw)) calc(2 * var(--lab-unit, 1cqw));
+   background:
+-    repeating-linear-gradient(135deg, #0000 0 1.2cqw, #00000008 1.2cqw 2.4cqw),
++    repeating-linear-gradient(
++      135deg,
++      #0000 0 calc(1.2 * var(--lab-unit, 1cqw)),
++      #00000008 calc(1.2 * var(--lab-unit, 1cqw))
++        calc(2.4 * var(--lab-unit, 1cqw))
++    ),
+     linear-gradient(#f3f2ef, #dcdad5);
+-  border-radius: 1cqw 0 0 1cqw;
+-  box-shadow: 0 0.5cqw 1.2cqw #0000003a;
++  border-radius: calc(1 * var(--lab-unit, 1cqw)) 0 0
++    calc(1 * var(--lab-unit, 1cqw));
++  box-shadow: 0 calc(0.5 * var(--lab-unit, 1cqw))
++    calc(1.2 * var(--lab-unit, 1cqw)) #0000003a;
+   color: #2c2b29;
+-  font-size: 4.6cqw;
++  font-size: calc(4.6 * var(--lab-unit, 1cqw));
+   overflow: hidden;
+ }
+ .lab-sheet-reward {
+@@ -865,18 +908,18 @@
+   flex-wrap: wrap;
+   align-items: center;
+   justify-content: center;
+-  gap: 0.8cqw 1.4cqw;
++  gap: calc(0.8 * var(--lab-unit, 1cqw)) calc(1.4 * var(--lab-unit, 1cqw));
+ }
+ .lab-sheet-reward .lab-gain-token {
+   display: inline-flex;
+   align-items: center;
+-  gap: 0.4cqw;
+-  font-size: 5.6cqw;
++  gap: calc(0.4 * var(--lab-unit, 1cqw));
++  font-size: calc(5.6 * var(--lab-unit, 1cqw));
+   font-weight: 700;
+ }
+ .lab-sheet-reward .lab-gain-token .stock-token {
+-  width: 9cqw;
+-  height: 9cqw;
++  width: calc(9 * var(--lab-unit, 1cqw));
++  height: calc(9 * var(--lab-unit, 1cqw));
+ }
+ .lab-sheet-reward i {
+   font-style: normal;
+@@ -891,7 +934,7 @@
+ }
+ /* A score gain as the printed gold hexagon with the points inside. */
+ .lab-sheet-row .score-hex {
+-  --hex: 9.4cqw;
++  --hex: calc(9.4 * var(--lab-unit, 1cqw));
+ }
+ /* The department's tab: every label stays inside its colour band. */
+ .lab-sheet-tab {
+@@ -901,12 +944,15 @@
+   flex-direction: column;
+   align-items: center;
+   justify-content: space-between;
+-  gap: 2cqw;
+-  padding: 3cqw 0 4cqw;
++  gap: calc(2 * var(--lab-unit, 1cqw));
++  padding: calc(3 * var(--lab-unit, 1cqw)) 0 calc(4 * var(--lab-unit, 1cqw));
+   overflow: hidden;
+   background: var(--lab-color);
+-  border-radius: 0 1.6cqw 1.6cqw 0;
+-  box-shadow: 0.4cqw 0.5cqw 1.2cqw #0000003a;
++  border-radius: 0 calc(1.6 * var(--lab-unit, 1cqw))
++    calc(1.6 * var(--lab-unit, 1cqw)) 0;
++  box-shadow: calc(0.4 * var(--lab-unit, 1cqw))
++    calc(0.5 * var(--lab-unit, 1cqw)) calc(1.2 * var(--lab-unit, 1cqw))
++    #0000003a;
+   color: #fff;
+   line-height: 1;
+ }
+@@ -916,17 +962,17 @@
+   white-space: nowrap;
+ }
+ .lab-sheet-tab small {
+-  font-size: 3cqw;
++  font-size: calc(3 * var(--lab-unit, 1cqw));
+   letter-spacing: 0.08em;
+   opacity: 0.9;
+ }
+ .lab-sheet-tab b {
+-  font-size: 8cqw;
++  font-size: calc(8 * var(--lab-unit, 1cqw));
+   letter-spacing: 0.04em;
+   opacity: 0.4;
+ }
+ .lab-sheet-tab strong {
+-  font-size: 7.6cqw;
++  font-size: calc(7.6 * var(--lab-unit, 1cqw));
+   letter-spacing: 0.1em;
+ }
+ .rhine-lab-tabs {
+@@ -986,16 +1032,3 @@
+     width: min(100%, 320px);
+   }
+ }
+-
+-/* Selling and trading: one column for every resource on offer. */
+-.trade-desk .batch-resource-grid.exchange-grid {
+-  grid-template-columns: repeat(var(--trade-columns, 4), minmax(0, 1fr));
+-}
+-.trade-desk article.is-empty {
+-  opacity: 0.7;
+-}
+-@media (max-width: 740px) {
+-  .trade-desk .batch-resource-grid.exchange-grid {
+-    grid-template-columns: repeat(2, minmax(0, 1fr));
+-  }
+-}

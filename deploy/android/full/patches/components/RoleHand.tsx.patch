@@ -1,0 +1,995 @@
+diff --git a/apps/web/src/components/RoleHand.tsx b/apps/web/src/components/RoleHand.tsx
+index 3f7c618..050f50b 100644
+--- a/apps/web/src/components/RoleHand.tsx
++++ b/apps/web/src/components/RoleHand.tsx
+@@ -5,7 +5,13 @@ import {
+   attachedExpert,
+ } from "../../../../packages/rules/src/fan/index.ts";
+ import { assetUrl } from "../resource-media.ts";
+-import { useEffect, useRef, useState, type CSSProperties } from "react";
++import {
++  useEffect,
++  useLayoutEffect,
++  useRef,
++  useState,
++  type CSSProperties,
++} from "react";
+ import {
+   FACILITY_BY_ID,
+   ROLE_BY_ID,
+@@ -17,10 +23,17 @@ import type {
+ import { highResolutionArt } from "../art.ts";
+ import { CardFace } from "./CardArtwork.tsx";
+ import type { CardDetail } from "./ActionComposer.tsx";
++import { CommitProblem } from "./CommitProblem.tsx";
++import { RolePreview } from "./RolePreview.tsx";
+ import { useQuickActivate } from "../useQuickActivate.ts";
+ import { gameAudio } from "../audio.ts";
+-import { ROLE_SKILL_NAMES } from "../role-skills.ts";
+ import { roleCardBack } from "../card-backs.ts";
++import { closedSides, roleStates } from "../hand-state.ts";
++import type { LastingHeld } from "../role-status.ts";
++import { TablePiece } from "./TablePieces.tsx";
++import { pressedOver } from "./phone-layer.ts";
++import { growFrom, push } from "../phone/steps.ts";
++import { useSideSwipe } from "../phone/side-swipe.ts";
+
+ export function RoleHand({
+   touch = false,
+@@ -31,7 +44,7 @@ export function RoleHand({
+   onExpand,
+   onSelect,
+   onCommit,
+-  onQuickCommit,
++  onQuickCommit,card66,
+   onDetail,
+   onAction,
+   multi,
+@@ -44,7 +57,7 @@ export function RoleHand({
+   onExpand: (open: boolean) => void;
+   onSelect: (action: LegalAction | null) => void;
+   onCommit: () => void;
+-  onQuickCommit: (action: LegalAction) => void;
++  card66?:boolean;onQuickCommit: (action: LegalAction) => void;
+   onDetail: (detail: CardDetail) => void;
+   onAction: () => void;
+   multi?: {
+@@ -57,16 +70,60 @@ export function RoleHand({
+ }) {
+   const me = game.players.find((p) => p.id === game.me)!;
+   const selectedFlow = !!me.selected && isExtraRole(me.selected);
+-  const roleLink = game.actions.some((a) => a.command.type === "role");
++  const skills = game.actions.filter((a) => a.command.type === "role");
++  const skillOwner = (a: LegalAction) =>
++    a.command.mode?.startsWith("flow|")
++      ? a.command.mode.split("|")[1]
++      : me.selected;
++  const roleLink = skills.some((a) => skillOwner(a) === me.selected);
++  const ready = [...new Set(skills.map(skillOwner))].filter(
++    (id): id is string => !!id && !!ROLE_BY_ID[id],
++  );
++  const [skillView, setSkillView] = useState<{
++    role: string;
++    revision: number;
++    choice?: string;
++    fromHand: boolean;
++  } | null>(null);
++  const panel =
++    expanded &&
++    skillView?.revision === game.revision &&
++    ready.includes(skillView.role)
++      ? skillView
++      : null;
++  const current = panel && ROLE_BY_ID[panel.role];
++  const options = panel
++    ? skills.filter((a) => skillOwner(a) === panel.role)
++    : [];
++  const armed = options.find((a) => a.id === panel?.choice);
++  function openSkills(role: string | undefined, fromHand = false) {
++    if (!touch || !role || !ready.includes(role)) return onAction();
++    if (fromHand) spot.current = role;
++    setFocus(null);
++    setSkillView({ role, revision: game.revision, fromHand });
++    onExpand(true);
++  }
++  function backFromSkill() {
++    if (panel?.choice) setSkillView({ ...panel, choice: undefined });
++    else {
++      setSkillView(null);
++      if (!panel?.fromHand) fold();
++    }
++  }
+   const flowLink = game.actions.some((a) =>
+     a.command.mode?.startsWith("flow|"),
+   );
+   const quick = useQuickActivate();
++  const [showTip, setShowTip] = useState(
++    () => touch && localStorage.getItem("nomad:cover-tip") !== "seen",
++  );
+   const picking =
+     ["select-role", "trim", "o:cover-flow"].includes(
+       game.decision?.kind ?? "",
+     ) && game.decision?.playerId === me.id;
+-  const trim = game.decision?.kind === "trim";
++  // Only for the player who is choosing: someone else's trim offers me no
++  // options, and filtering by them would empty my hand until they are done.
++  const trim = picking && game.decision?.kind === "trim";
+   // Covering an extra Flow: only the Flow cards can be chosen, so only they
+   // are fanned out.
+   const coverFlow = picking && game.decision?.kind === "o:cover-flow";
+@@ -77,40 +134,30 @@ export function RoleHand({
+           game.actions.some((a) => a.command.optionId === id),
+         )
+       : me.hand;
++  // Reading the hand on a phone, the covered role stands before it and the
++  // roles used or staying in play after it, each saying what it can do.
++  const table = touch && expanded && !picking ? roleStates(game) : null;
++  const row = table
++    ? [
++        ...table.before,
++        ...cards.filter((id) => !table.states.has(id)),
++        ...table.after,
++      ]
++    : cards;
++  const fresh = useFreshCards(me, expanded);
+   const picked =
+     picking && selected?.command.type === "choose"
+       ? ROLE_BY_ID[selected.command.optionId!]
+       : null;
+-  const skills = picked && ROLE_SKILL_NAMES[picked.id];
+   const previous = useRef(me.selected);
+   const [placed, setPlaced] = useState<string | null>(null);
+   const hand = useRef<HTMLElement>(null);
+   // The card the mouse points at, judged on the fan at rest (see aimAt).
+   const [aim, setAim] = useState<number | null>(null);
+-  const [peek, setPeek] = useState<string | null>(null);
+-  // Never resolve a card from another seat or keep a previous turn in view.
+-  const preview =
+-    !touch && peek && (me.selected === peek || me.coveredFlows?.includes(peek))
+-      ? ROLE_BY_ID[peek]
+-      : null;
+-  const previewSkills = preview && ROLE_SKILL_NAMES[preview.id];
+-  const peekHandlers = (id: string) => ({
+-    onPointerEnter: (e: React.PointerEvent<HTMLButtonElement>) => {
+-      if (e.pointerType === "mouse") setPeek(id);
+-    },
+-    onPointerLeave: () => setPeek(null),
+-    onFocus: (e: React.FocusEvent<HTMLButtonElement>) => {
+-      if (e.currentTarget.matches(":focus-visible")) setPeek(id);
+-    },
+-    onBlur: () => setPeek(null),
+-    onKeyDown: (e: React.KeyboardEvent<HTMLButtonElement>) => {
+-      if (e.key === "Escape" && peek) {
+-        e.stopPropagation();
+-        setPeek(null);
+-      }
+-    },
+-    "aria-describedby": preview?.id === id ? "covered-role-tip" : undefined,
+-  });
++  // On a phone a tapped card fills the screen, with the rest tucked below.
++  const [focus, setFocus] = useState<string | null>(null);
++  // The card last opened from the row, to come back to it.
++  const spot = useRef<string | null>(null);
+   const touchedCard = useRef<HTMLButtonElement | null>(null);
+   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+   const cancelFold = () => {
+@@ -119,6 +166,7 @@ export function RoleHand({
+   };
+   const fold = () => {
+     cancelFold();
++    setFocus(null);
+     // Keep the local choice, but move keyboard focus out of the retracted cards.
+     if (hand.current?.contains(document.activeElement))
+       hand.current
+@@ -127,21 +175,31 @@ export function RoleHand({
+     onExpand(false);
+   };
+   const scheduleFold = () => {
+-    if (!closeTimer.current) closeTimer.current = setTimeout(fold, 180);
++    if (!closeTimer.current) closeTimer.current = setTimeout(fold, 280);
+   };
+   useEffect(() => {
+     if (!expanded) {
++      setSkillView(null);
+       cancelFold();
+       return cancelFold;
+     }
+     const outside = (e: PointerEvent) => {
+       if (e.pointerType === "touch") return;
+-      if (e.target instanceof Node && hand.current?.contains(e.target))
++      if (
++        e.target instanceof Node &&
++        (hand.current?.contains(e.target) ||
++          pressedOver(e.target, hand.current))
++      )
+         cancelFold();
+       else scheduleFold();
+     };
+     const outsidePress = (e: PointerEvent) => {
+-      if (e.target instanceof Node && !hand.current?.contains(e.target)) fold();
++      if (
++        e.target instanceof Node &&
++        !hand.current?.contains(e.target) &&
++        !pressedOver(e.target, hand.current)
++      )
++        fold();
+     };
+     document.addEventListener("pointermove", outside);
+     document.addEventListener("pointerdown", outsidePress);
+@@ -152,7 +210,7 @@ export function RoleHand({
+     };
+   }, [expanded, onExpand]);
+   useEffect(() => {
+-    if (me.selected && me.selected !== previous.current) {
++    if (!touch && me.selected && me.selected !== previous.current) {
+       setPlaced(me.selected);
+       const timer = setTimeout(() => setPlaced(null), 1100);
+       previous.current = me.selected;
+@@ -197,7 +255,6 @@ export function RoleHand({
+     return aim + Math.sign(top - aim);
+   };
+   const detail = (id: string) => {
+-    setPeek(null);
+     const card = ROLE_BY_ID[id];
+     onDetail({
+       related: fanRoleDetails(id)?.map((k) => ({
+@@ -209,15 +266,81 @@ export function RoleHand({
+       text: `策略：${card.strategy}\n计谋：${card.tactic}`,
+     });
+   };
++  const focused =
++    touch && expanded && !multi
++      ? ROLE_BY_ID[focus && row.includes(focus) ? focus : (picked?.id ?? "")]
++      : undefined;
++  const focusedState = focused && table?.states.get(focused.id);
++  /** Looking at another card than the one chosen, to compare them. */
++  const comparing = !!focused && !!picked && focused.id !== picked.id;
++  const focusedChoice =
++    picking && focused
++      ? game.actions.find(
++          (a) =>
++            a.command.type === "choose" && a.command.optionId === focused.id,
++        )
++      : undefined;
++  const look = useRef<HTMLDivElement>(null);
++  const chosenAt = useRef(0);
++  /** Where the card opened from the row stood, until it has grown. */
++  const grewFrom = useRef<DOMRect | null>(null);
++  const place = focused ? row.indexOf(focused.id) : -1;
++  const shownCard = useRef({ id: "", place: -1 });
++  /** One layer back: from comparing to the chosen card, from there to the
++   * hand, and what was chosen is free again. */
++  const leaveFocus = () => {
++    setFocus(null);
++    if (picked && !comparing) onSelect(null);
++  };
++  useSideSwipe(
++    !!focused && row.length > 1,
++    look,
++    (by) => !!row[place + by],
++    (by) => setFocus(row[place + by]),
++    // The card has its own way in, beside the one before.
++    { enter: false },
++  );
++  // A card opens from its place in the row; the next one comes in beside it.
++  useLayoutEffect(() => {
++    const was = shownCard.current;
++    shownCard.current = { id: focused?.id ?? "", place };
++    const from = grewFrom.current;
++    grewFrom.current = null;
++    const box = look.current;
++    if (!focused || !box || was.id === focused.id) return;
++    if (touch) void gameAudio.play("cover");
++    const img = box.querySelector<HTMLElement>(":scope > img")!;
++    if (!was.id) growFrom(img, from, img.getBoundingClientRect());
++    else
++      for (const part of box.querySelectorAll(
++        ":scope > img, :scope > .phone-card-text",
++      ))
++        push(part, place < was.place, 160);
++    const text = box.querySelector(".phone-card-text");
++    if (text) text.scrollTop = 0;
++    const strip = box.querySelector<HTMLElement>(".phone-card-others"),
++      face = strip?.querySelector<HTMLElement>("[aria-pressed=true]");
++    if (strip && face)
++      strip.scrollLeft =
++        face.offsetLeft - (strip.clientWidth - face.offsetWidth) / 2;
++  }, [focused?.id]);
++  const resting = touch && expanded && !focused && !panel;
++  useLayoutEffect(() => {
++    if (!expanded) spot.current = null;
++    else if (resting && spot.current)
++      hand.current
++        ?.querySelector(`.hand-slot[data-role="${spot.current}"]`)
++        ?.scrollIntoView({ inline: "center", block: "nearest" });
++  }, [expanded, resting]);
+   return (
+     <section
+       ref={hand}
+-      className={`role-hand fan-hand ${expanded ? "is-expanded" : "is-folded"} ${picking ? "is-picking" : ""} ${multi ? "is-multiselect" : ""}`}
++      className={`role-hand fan-hand ${expanded ? "is-expanded" : "is-folded"} ${picking ? "is-picking" : ""} ${multi ? "is-multiselect" : ""} ${focused ? "is-focused" : ""}`}
+       aria-label="角色手牌"
+       style={
+         {
+-          "--hand-count": cards.length,
+-          "--hand-span": `min(var(--fan-max-span), ${Math.max(0, cards.length - 1) * 64}px)`,
++          "--hand-count": row.length,
++          "--hand-span": `min(var(--fan-max-span), ${Math.max(0, cards.length - 1) * (touch ? 112 : 64)}px)`,
+         } as CSSProperties
+       }
+       onPointerEnter={cancelFold}
+@@ -228,6 +351,7 @@ export function RoleHand({
+       onBlur={(e) => {
+         if (
+           expanded &&
++          !touch &&
+           !e.currentTarget.contains(e.relatedTarget as Node | null)
+         )
+           scheduleFold();
+@@ -242,6 +366,17 @@ export function RoleHand({
+       }}
+     >
+       {expanded && <div className="fan-interaction-zone" aria-hidden="true" />}
++      {expanded && touch && (
++        <div
++          className="phone-hand-dim"
++          aria-hidden="true"
++          onClick={() => {
++            if (panel) return backFromSkill();
++            if (!focused) fold();
++            leaveFocus();
++          }}
++        />
++      )}
+       <button
+         className="fan-toggle"
+         aria-label={`角色手牌 ${me.hand.length} 张`}
+@@ -256,13 +391,157 @@ export function RoleHand({
+               ? "点击收起 ▾"
+               : "移开收起 ▾"
+             : multi?.selected.length
+-              ? `已选 ${multi.selected.length}/${multi.count} · 待确认 ▴`
++              ? `已选 ${multi.selected.length}/${multi.count}${touch ? "" : " · 待确认"} ▴`
+               : picked
+                 ? `${picked.name} · 待确认 ▴`
+                 : "展开 ▴"}
+         </span>
+       </button>
++      {touch && expanded && !focused && !picking && !panel && (
++        <div className="phone-hand-tools">
++          {ready.map((role) => (
++            <button key={role} onClick={() => openSkills(role, true)}>
++              {ROLE_BY_ID[role].name} ·{" "}
++              {table?.states.get(role)?.note ?? "发动技能"} ›
++            </button>
++          ))}
++          <span>
++            {me.hand.length
++              ? "点上半张看大图 · 点下半张看技能"
++              : "手牌已用尽，下次盖放时收回可用弃牌"}
++          </span>
++          <button onClick={fold}>收起</button>
++        </div>
++      )}
++      {panel && current && (
++        <div
++          className="phone-skill-panel"
++          role="region"
++          aria-label="已盖放角色技能"
++        >
++          <img
++            src={assetUrl(highResolutionArt(current.image))}
++            alt={current.name}
++          />
++          <div className="phone-skill-body">
++            <div className="role-preview-heading">
++              <header>
++                <span>已盖放</span>
++                {ready.map((role) => (
++                  <button
++                    key={role}
++                    aria-pressed={role === panel.role}
++                    onClick={() => openSkills(role, panel.fromHand)}
++                  >
++                    {ROLE_BY_ID[role].name}
++                  </button>
++                ))}
++              </header>
++              {options[0] && (
++                <RolePreview game={game} action={options[0]} part="conflict" />
++              )}
++            </div>
++            <div className="phone-skill-options">
++              {options.map((a) => {
++                const mode = a.command.mode?.split("|").at(-1);
++                const order =
++                  mode === "strategy-tactic"
++                    ? "先策略后计谋"
++                    : mode === "tactic-strategy"
++                      ? "先计谋后策略"
++                      : null;
++                const strategy = mode === "strategy";
++                return (
++                  <button
++                    key={a.id}
++                    disabled={disabled}
++                    data-mode={mode}
++                    aria-pressed={a.id === armed?.id}
++                    onClick={() =>
++                      setSkillView({
++                        ...panel,
++                        choice: a.id === armed?.id ? undefined : a.id,
++                      })
++                    }
++                  >
++                    {order ? (
++                      <>
++                        <div className="skill-order-head">
++                          <b>{order}</b>
++                          <RolePreview game={game} action={a} part="order" />
++                          {a.hint && <small>{a.hint}</small>}
++                        </div>
++                        <div className="skill-order-preview">
++                          <div>
++                            <em>
++                              ① {mode === "strategy-tactic" ? "策略" : "计谋"}
++                            </em>
++                            <span>
++                              {mode === "strategy-tactic"
++                                ? current.strategy
++                                : current.tactic}
++                            </span>
++                          </div>
++                          <div>
++                            <em>
++                              ② {mode === "strategy-tactic" ? "计谋" : "策略"}
++                            </em>
++                            <span>
++                              {mode === "strategy-tactic"
++                                ? current.tactic
++                                : current.strategy}
++                            </span>
++                          </div>
++                        </div>
++                      </>
++                    ) : (
++                      <>
++                        <b>{strategy ? "策略" : "计谋"}</b>
++                        <span>
++                          {strategy ? current.strategy : current.tactic}
++                        </span>
++                        {a.hint && <small>{a.hint}</small>}
++                      </>
++                    )}
++                  </button>
++                );
++              })}
++              {closedSides(
++                game,
++                panel.role,
++                options.map((a) => a.command.mode!.split("|").at(-1)!),
++              ).map(({ side, why }) => (
++                <button key={side} data-mode={side} data-closed="" disabled>
++                  <b>{side === "strategy" ? "策略" : "计谋"}</b>
++                  <span>{current[side]}</span>
++                  <small>{why}</small>
++                </button>
++              ))}
++            </div>
++            <footer>
++              <button onClick={backFromSkill}>
++                {armed ? "取消选择" : panel.fromHand ? "返回手牌" : "返回棋桌"}
++              </button>
++              <button
++                className="primary-button"
++                disabled={disabled || !armed}
++                onClick={() => {
++                  if (!armed || disabled) return;
++                  setSkillView(null);
++                  fold();
++                  onQuickCommit(armed);
++                }}
++              >
++                {armed
++                  ? "发动 · " + armed.label.replace(current.name + " · ", "")
++                  : "选择技能"}
++              </button>
++            </footer>
++          </div>
++        </div>
++      )}
+       <div
++        hidden={!!panel}
+         className="hand-cards"
+         id="fan-cards"
+         onPointerMove={(e) => {
+@@ -284,7 +563,7 @@ export function RoleHand({
+           }
+         }}
+       >
+-        {cards.map((id, i) => {
++        {row.map((id, i) => {
+           const card = ROLE_BY_ID[id];
+           const company = companyRole(id);
+           const handLabel = attachedExpert(id)?.presentation?.handLabel;
+@@ -293,6 +572,7 @@ export function RoleHand({
+                 (a) => a.command.type === "choose" && a.command.optionId === id,
+               )
+             : undefined;
++          const state = table?.states.get(id);
+           const offset = i - (cards.length - 1) / 2;
+           const isPicked =
+             !!choice &&
+@@ -303,11 +583,14 @@ export function RoleHand({
+               data-hand-role={id}
+               className={`hand-slot ${isPicked ? "is-picked" : ""} ${aim === i ? "is-aimed" : ""}`}
+               data-index={i}
++              data-role={id}
++              data-state={state?.kind}
++              data-new={(!state && fresh.has(id)) || undefined}
+               style={
+                 {
+-                  "--fan-x": `calc(${offset} * min(64px, var(--fan-max-span) / ${Math.max(1, cards.length - 1)}))`,
+-                  "--fan-angle": `${offset * Math.min(7, 34 / Math.max(1, cards.length - 1))}deg`,
+-                  "--fan-y": `${Math.pow(offset, 2) * Math.min(3, 30 / Math.max(1, Math.pow(cards.length / 2, 2)))}px`,
++                  "--fan-x": `calc(${offset} * min(${touch ? 112 : 64}px, var(--fan-max-span) / ${Math.max(1, cards.length - 1)}))`,
++                  "--fan-angle": `${offset * Math.min(touch ? 2 : 7, (touch ? 9 : 34) / Math.max(1, cards.length - 1))}deg`,
++                  "--fan-y": `${Math.pow(offset, 2) * Math.min(touch ? 1 : 3, (touch ? 12 : 30) / Math.max(1, Math.pow(cards.length / 2, 2)))}px`,
+                   "--fan-index": i,
+                 } as CSSProperties
+               }
+@@ -320,7 +603,7 @@ export function RoleHand({
+               <div className="hand-lift">
+                 <button
+                   className={`hand-card ${card.operative ? "operative" : ""} ${choice ? "playable" : ""} ${isPicked ? "picked" : ""}`}
+-                  aria-label={`${choice ? "选择" : "查看"}角色 ${card.name}`}
++                  aria-label={`${choice ? "选择" : "查看"}角色 ${card.name}${state ? " · " + state.note : ""}`}
+                   aria-pressed={isPicked}
+                   tabIndex={expanded ? 0 : -1}
+                   disabled={
+@@ -354,7 +637,7 @@ export function RoleHand({
+                       void gameAudio.play("select");
+                   }}
+                   onPointerUp={(e) => {
+-                    if (choice && !trim && !disabled)
++                    if (choice && !touch && !trim && !disabled)
+                       quick.touch(id, e, () => onQuickCommit(choice));
+                   }}
+                   onDoubleClick={(e) => {
+@@ -363,7 +646,7 @@ export function RoleHand({
+                       touchedCard.current !== e.currentTarget
+                     )
+                       return;
+-                    if (choice && !trim && !disabled)
++                    if (choice && !trim && !disabled && !touch)
+                       quick.double(id, e, () => onQuickCommit(choice));
+                   }}
+                   onClick={(event) => {
+@@ -381,7 +664,21 @@ export function RoleHand({
+                     if (quick.quiet(id) || (!trim && event.detail > 1)) return;
+                     onExpand(true);
+                     if (choice && multi) multi.toggle(id);
+-                    else if (choice) onSelect(isPicked ? null : choice);
++                    else if (state?.kind === "ready" || state?.kind === "both")
++                      openSkills(id, true);
++                    else if (touch) {
++                      spot.current = id;
++                      const again = focused?.id === id;
++                      grewFrom.current =
++                        hand.current
++                          ?.querySelector(
++                            `.hand-slot[data-role="${id}"] .hand-card img`,
++                          )
++                          ?.getBoundingClientRect() ?? null;
++                      chosenAt.current = performance.now();
++                      setFocus(again ? null : id);
++                      if (picking) onSelect(again || !choice ? null : choice);
++                    } else if (choice) onSelect(isPicked ? null : choice);
+                     else detail(id);
+                   }}
+                   onFocus={(e) => {
+@@ -410,7 +707,13 @@ export function RoleHand({
+                     }
+                   }}
+                 >
+-                  <CardFace src={card.image} title={card.name} />
++                  <CardFace src={card.image} title={card.name} small={touch} />
++                  {touch && choice && (
++                    // Always there, so choosing only changes how it looks.
++                    <i className="hand-tick" aria-hidden="true">
++                      ✓
++                    </i>
++                  )}
+                   <span
+                     className={
+                       handLabel
+@@ -421,8 +724,12 @@ export function RoleHand({
+                     }
+                   >
+                     {card.name}
++                    {state?.held && (
++                      <LastingTokens held={state.held} game={game} />
++                    )}
+                     <small>
+-                      {handLabel ??
++                      {state?.note ??
++                        handLabel ??
+                         (company
+                           ? company.name + "合作"
+                           : card.operative
+@@ -445,8 +752,113 @@ export function RoleHand({
+           );
+         })}
+       </div>
++      {focused && (
++        <div
++          ref={look}
++          className={`phone-card-focus${row.length > 1 ? " has-others" : ""}`}
++          aria-live="polite"
++        >
++          <img
++            key={focused.id}
++            src={assetUrl(highResolutionArt(focused.image))}
++            alt={focused.name}
++            draggable={false}
++            // The small face is there already while the sharp one is read in.
++            style={{ backgroundImage: `url("${assetUrl(focused.image)}")` }}
++          />
++          <div className="phone-card-text">
++            <h3>
++              {focused.name}
++              {comparing && <small>对比中 · 已选 {picked!.name}</small>}
++            </h3>
++            {table && (
++              <p className="phone-card-state" data-state={focusedState?.kind}>
++                {focusedState?.why ?? "在手牌里，盖放后才能发动。"}
++              </p>
++            )}
++            <p>
++              <b>策略</b>
++              {focused.strategy}
++            </p>
++            <p>
++              <b>计谋</b>
++              {focused.tactic}
++            </p>
++            {!!fanRoleDetails(focused.id)?.length && (
++              <button
++                className="subtle-button"
++                onClick={() => detail(focused.id)}
++              >
++                相关设施 ↗
++              </button>
++            )}
++          </div>
++          {row.length > 1 && (
++            <div className="phone-card-others" aria-label="换看其他手牌">
++              {row.map((id) => (
++                <button
++                  key={id}
++                  aria-pressed={id === focused.id}
++                  aria-label={`查看${ROLE_BY_ID[id].name}${id === picked?.id ? "，已选" : ""}`}
++                  data-chosen={id === picked?.id || undefined}
++                  onClick={() => setFocus(id)}
++                >
++                  <img
++                    src={assetUrl(ROLE_BY_ID[id].image)}
++                    alt=""
++                    draggable={false}
++                    decoding="sync"
++                  />
++                  <span>{ROLE_BY_ID[id].name}</span>
++                </button>
++              ))}
++            </div>
++          )}
++          <div className="phone-card-buttons">
++            {card66&&<button className="secondary-button" onClick={()=>detail(focused.id)}>详情分享</button>}
++            {focusedState && ready.includes(focused.id) && (
++              <button
++                className="primary-button"
++                onClick={() => openSkills(focused.id, true)}
++              >
++                发动技能 ›
++              </button>
++            )}
++            <button className="secondary-button" onClick={leaveFocus}>
++              {comparing ? `回到${picked!.name}` : "返回手牌"}
++            </button>
++            {picked && !comparing && (
++              <button
++                className="primary-button"
++                disabled={disabled}
++                onClick={() => {
++                  // The second tap of a nervous finger on 选这张 is no yes.
++                  if (performance.now() - chosenAt.current > 400) onCommit();
++                }}
++              >
++                {trim ? "确认移出" : "确认盖放"}
++              </button>
++            )}
++            {focusedChoice && (!picked || comparing) && (
++              <button
++                className="primary-button"
++                disabled={disabled}
++                onClick={() => {
++                  chosenAt.current = performance.now();
++                  onSelect(focusedChoice);
++                }}
++              >
++                选这张
++              </button>
++            )}
++          </div>
++        </div>
++      )}
+       {expanded && picking && (
+-        <div className="fan-confirm" aria-live="polite">
++        <div
++          className={`fan-confirm ${!multi && !picked ? "is-idle" : ""}`}
++          aria-live="polite"
++        >
+           <div className="action-explanation">
+             <strong>
+               {multi
+@@ -460,30 +872,19 @@ export function RoleHand({
+                       : "选一张角色牌"}
+             </strong>
+             <p>
+-              {multi ? (
+-                multi.selected.length ? (
+-                  multi.selected.map((id) => ROLE_BY_ID[id].name).join("、")
+-                ) : (
+-                  `点选 ${multi.count} 张角色牌，再一次确认。`
+-                )
+-              ) : picked ? (
+-                <>
+-                  <span>
+-                    <b>策略{skills?.[0] && " · " + skills[0]}</b>{" "}
+-                    {picked.strategy}
+-                  </span>
+-                  <span>
+-                    <b>计谋{skills?.[1] && " · " + skills[1]}</b>{" "}
+-                    {picked.tactic}
+-                  </span>
+-                </>
+-              ) : trim ? (
+-                game.decision?.title
+-              ) : coverFlow ? (
+-                "点选一张流形再确认，或不额外盖放。"
+-              ) : (
+-                "点选预览，再确认盖放。"
+-              )}
++              {multi
++                ? multi.selected.length
++                  ? multi.selected.map((id) => ROLE_BY_ID[id].name).join("、")
++                  : touch
++                    ? `点下半张选中，共 ${multi.count} 张 · 点上半张看大图。`
++                    : `点选 ${multi.count} 张角色牌，再一次确认。`
++                : picked
++                  ? `策略：${picked.strategy}`
++                  : trim
++                    ? game.decision?.title
++                    : coverFlow
++                      ? "点选一张流形再确认，或不额外盖放。"
++                      : "点上半张看大图 · 点下半张预选，再确认盖放。"}
+             </p>
+             {picked && (
+               <button
+@@ -494,6 +895,18 @@ export function RoleHand({
+               </button>
+             )}
+           </div>
++          {touch && showTip && !picked && !multi && !trim && !coverFlow && (
++            <button
++              className="cover-tip"
++              onClick={() => {
++                setShowTip(false);
++                localStorage.setItem("nomad:cover-tip", "seen");
++              }}
++            >
++              点上半张看大图，点下半张预选 <b>知道了</b>
++            </button>
++          )}
++          <CommitProblem />
+           <div className="fan-confirm-buttons">
+             <button
+               className="secondary-button"
+@@ -508,7 +921,12 @@ export function RoleHand({
+                 (multi ? multi.selected.length !== multi.count : !picked) ||
+                 disabled
+               }
+-              onClick={multi ? multi.commit : onCommit}
++              onClick={() => {
++                if (!multi) return onCommit();
++                multi.commit();
++                // Nothing more to do with the hand: give the table back.
++                if (touch) fold();
++              }}
+             >
+               {multi
+                 ? `确认放回 ${multi.count} 张`
+@@ -534,7 +952,7 @@ export function RoleHand({
+           )}
+         </div>
+       )}
+-      {!me.hand.length && expanded && (
++      {!row.length && expanded && !panel && (
+         <p className="fan-empty">手牌已用尽，下次盖放时收回可用弃牌。</p>
+       )}
+       {(me.selected || !!me.coveredFlows?.length) && (
+@@ -542,6 +960,7 @@ export function RoleHand({
+         // corner, each a card back with its name; a click shows the card.
+         <div
+           className="selected-role-summary"
++          data-two={(me.selected && me.coveredFlows?.length === 1) || undefined}
+           data-hats={me.coveredFlows?.some((r) => !isExtraRole(r)) || undefined}
+         >
+           {me.selected && (
+@@ -549,11 +968,11 @@ export function RoleHand({
+             // beside it: its face, in the Flow colour.
+             <button
+               className={`selected-role ${selectedFlow ? "covered-flow" : ""}`}
+-              {...peekHandlers(me.selected)}
+               onClick={() => detail(me.selected!)}
+               aria-label="查看本回合盖放的角色"
+             >
+               <img
++                decoding={touch ? "sync" : undefined}
+                 src={assetUrl(
+                   selectedFlow
+                     ? ROLE_BY_ID[me.selected].image
+@@ -581,7 +1000,6 @@ export function RoleHand({
+               <button
+                 key={id}
+                 className="selected-role covered-flow"
+-                {...peekHandlers(id)}
+                 data-short={
+                   back?.short(ROLE_BY_ID[id].name) ??
+                   ROLE_BY_ID[id].name.slice(-1)
+@@ -590,7 +1008,11 @@ export function RoleHand({
+                 aria-label={`查看额外盖放的${label}：${ROLE_BY_ID[id].name}`}
+               >
+                 {/* Only you see it, so it shows its face, not the shared back. */}
+-                <img src={assetUrl(ROLE_BY_ID[id].image)} alt="" />
++                <img
++                  decoding={touch ? "sync" : undefined}
++                  src={assetUrl(ROLE_BY_ID[id].image)}
++                  alt=""
++                />
+                 <span>
+                   <small>额外盖放 · {label}</small>
+                   <strong>{ROLE_BY_ID[id].name}</strong>
+@@ -598,22 +1020,6 @@ export function RoleHand({
+               </button>
+             );
+           })}
+-          {preview && (
+-            <div
+-              className="covered-role-tip"
+-              role="tooltip"
+-              id="covered-role-tip"
+-            >
+-              <CardFace src={preview.image} title={preview.name} />
+-              <div>
+-                <strong>{preview.name}</strong>
+-                <b>策略{previewSkills?.[0] && " · " + previewSkills[0]}</b>
+-                <p>{preview.strategy}</p>
+-                <b>计谋{previewSkills?.[1] && " · " + previewSkills[1]}</b>
+-                <p>{preview.tactic}</p>
+-              </div>
+-            </div>
+-          )}
+           {(roleLink || flowLink) && (
+             // Stacked, so a second covered Flow does not push the row into
+             // the hand.
+@@ -622,16 +1028,19 @@ export function RoleHand({
+                 <button
+                   className="role-ability-link"
+                   disabled={disabled}
+-                  onClick={onAction}
++                  onClick={() => openSkills(me.selected ?? undefined)}
+                 >
+                   安排角色能力 →
+                 </button>
+               )}
+               {flowLink && (
+                 <button
++                  data-extra=""
+                   className="role-ability-link"
+                   disabled={disabled}
+-                  onClick={onAction}
++                  onClick={() =>
++                    openSkills(ready.find((r) => r !== me.selected))
++                  }
+                 >
+                   安排
+                   {me.coveredFlows?.every((id) => id.startsWith("o-flow-"))
+@@ -663,3 +1072,87 @@ export function RoleHand({
+     </section>
+   );
+ }
++
++/**
++ * Cards that came into the hand and have not been looked at yet. Taking your
++ * own used cards back is no news; closing the hand ends it.
++ */
++function useFreshCards(me: PlayerView["players"][number], expanded: boolean) {
++  const known = useRef<{ hand: string[]; mine: Set<string> } | null>(null);
++  const [fresh, setFresh] = useState<Set<string>>(new Set());
++  const open = useRef(expanded);
++  const mine = [
++    ...me.hand,
++    ...me.discard,
++    ...(me.coveredFlows ?? []),
++    ...me.persistent.map((v) => v.roleId),
++    ...(me.selected ? [me.selected] : []),
++  ];
++  const key = mine.join();
++  useEffect(() => {
++    const last = known.current;
++    known.current = { hand: me.hand, mine: new Set(mine) };
++    if (!last?.mine.size) return;
++    const came = me.hand.filter((id) => !last.mine.has(id));
++    setFresh((old) => {
++      const next = [...old, ...came].filter((id) => me.hand.includes(id));
++      return next.length || old.size ? new Set(next) : old;
++    });
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, [key]);
++  useEffect(() => {
++    if (open.current && !expanded) setFresh(new Set());
++    open.current = expanded;
++  }, [expanded]);
++  return fresh;
++}
++
++/** What lies on a card staying in play: the pieces and facilities themselves. */
++function LastingTokens({
++  held,
++  game,
++}: {
++  held: LastingHeld;
++  game: PlayerView;
++}) {
++  const { pieces, cap, counts, cards, holdsCards, text } = held;
++  if (!pieces.length && !counts && !cards.length && !holdsCards && !text)
++    return null;
++  const seat = (id: string) =>
++    Math.max(
++      0,
++      game.players.findIndex((p) => p.id === id),
++    );
++  // Your own pieces are all alike: one and a number; partners show each.
++  const kinds = [...new Set(pieces.length ? pieces : counts ? [game.me] : [])];
++  return (
++    <em className="lasting-tokens">
++      <s>留场</s>
++      {kinds.length > 0 && (
++        <b aria-label={`影响力 ${pieces.length}${cap ? `，最多 ${cap}` : ""}`}>
++          {kinds.map((id) => (
++            <svg key={id} viewBox="-15 -24 30 34" aria-hidden="true">
++              <TablePiece kind="influence" seat={seat(id)} />
++            </svg>
++          ))}
++          {pieces.length}
++          {cap > 0 && <i>/{cap}</i>}
++        </b>
++      )}
++      {(cards.length > 0 || holdsCards) && (
++        <b aria-label={`设施 ${cards.length} 张`}>
++          {cards.slice(0, 2).map((id, i) => (
++            <u
++              key={i}
++              style={{
++                backgroundImage: `url("${assetUrl(FACILITY_BY_ID[id]?.image)}")`,
++              }}
++            />
++          ))}
++          {cards.length} 设施
++        </b>
++      )}
++      {text && <b>{text}</b>}
++    </em>
++  );
++}

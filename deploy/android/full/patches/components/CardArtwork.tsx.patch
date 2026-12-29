@@ -1,0 +1,48 @@
+diff --git a/apps/web/src/components/CardArtwork.tsx b/apps/web/src/components/CardArtwork.tsx
+index 09200df..38ebdc4 100644
+--- a/apps/web/src/components/CardArtwork.tsx
++++ b/apps/web/src/components/CardArtwork.tsx
+@@ -1,6 +1,7 @@
+ import { assetUrl } from "../resource-media.ts";
+ import { useState } from "react";
+ import { highResolutionArt } from "../art.ts";
++import { PinchZoom } from "./PinchZoom.tsx";
+
+ import "../operative-face.css";
+
+@@ -13,15 +14,23 @@ const scans = new Map(OPERATIVES.map((role) => [role.image, role]));
+ export function CardFace({
+   src,
+   title,
++  small = false,
+   // original,
+ }: {
+   src: string;
+   title: string;
++  /** The table's own size, drawn together with the rest of the page. */
++  small?: boolean;
+   // original?: boolean;
+ }) {
+   // const role = scans.get(src);
+   const art = (
+-    <img src={assetUrl(highResolutionArt(src))} alt={title} draggable={false} />
++    <img
++      src={assetUrl(small ? src : highResolutionArt(src))}
++      alt={title}
++      draggable={false}
++      decoding={small ? "sync" : undefined}
++    />
+   );
+   /* 清晰排印文字层
+   if (!role || original) return art;
+@@ -74,7 +83,9 @@ export function CardArtwork({ src, title }: { src: string; title: string }) {
+       */}
+       <div className="artwork-viewport">
+         {/* <CardFace src={src} title={title} original={original} /> */}
+-        <CardFace src={src} title={title} />
++        <PinchZoom>
++          <CardFace src={src} title={title} />
++        </PinchZoom>
+       </div>
+     </div>
+   );

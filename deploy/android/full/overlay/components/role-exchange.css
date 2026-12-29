@@ -1,0 +1,124 @@
+/* Leave the existing role card tap zones and the sticky confirmation bar intact. */
+html.phone-device
+  .app-shell.phone-layout
+  .modal.interaction-window
+  .composer-body[data-role-exchange] {
+  padding: 5px 12px 7px;
+}
+.exchange-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 3px 5px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #644829;
+}
+.exchange-heading b {
+  flex: none;
+  font-size: 15px;
+  color: #2f5849;
+}
+[data-role-exchange="operative-retire"] .exchange-heading span {
+  margin-left: auto;
+}
+[data-role-exchange="rhodes-recall"] .exchange-heading b {
+  color: #984523;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .action-window
+  [data-role-exchange]
+  .action-list.illustrated-choices {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  overflow-x: auto;
+  gap: 6px;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+  scrollbar-width: thin;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .action-window
+  [data-role-exchange]
+  .illustrated-choices
+  .action-row.has-art {
+  min-width: 82px;
+  flex: 1 1 0;
+  max-width: 124px;
+}
+[data-role-exchange] .action-section .action-row:first-child {
+  margin-left: auto;
+}
+[data-role-exchange] .action-section .action-row:last-child {
+  margin-right: auto;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .action-window
+  [data-role-exchange]
+  .illustrated-choices
+  .action-row.has-art
+  .action-button {
+  min-width: 0;
+  width: 100%;
+  padding: 4px 3px;
+  gap: 3px;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .action-window
+  [data-role-exchange]
+  .illustrated-choices
+  .action-row.has-art
+  .action-button
+  > img {
+  width: 100%;
+  max-width: 100%;
+  /* Leave the names and source labels above the full-text handle's hit area. */
+  height: clamp(80px, calc(var(--app-height, 100vh) - 277px), 155px);
+}
+[data-role-exchange] .action-row.has-art .action-button .exchange-card-name {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 100%;
+  line-height: 1.2;
+  font-size: 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-role-exchange] .exchange-card-name small[data-card-zone] {
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 3px;
+  padding: 1px 10px;
+  color: #235b50;
+  background: #d2e5d9;
+}
+[data-role-exchange] .exchange-card-name small[data-card-zone="弃牌"] {
+  color: #814829;
+  background: #f0dec0;
+}
+[data-role-exchange] .picked .exchange-card-name small[data-card-zone] {
+  background: #ffffff24;
+}
+html.phone-device
+  .app-shell.phone-layout
+  .action-window
+  [data-role-exchange]
+  + .commit-tray
+  > strong {
+  min-width: 145px;
+  margin: 0;
+  font-size: 14px;
+}
+[data-role-exchange] + .commit-tray > strong small {
+  display: block;
+  color: #ffdb8f;
+  margin-top: 3px;
+  font-size: 13px;
+}

@@ -1,0 +1,58 @@
+diff --git a/apps/web/src/board-layout.ts b/apps/web/src/board-layout.ts
+index 73b5f13..b74e56c 100644
+--- a/apps/web/src/board-layout.ts
++++ b/apps/web/src/board-layout.ts
+@@ -31,20 +31,20 @@ export const boardPicture = (game: Table & { board: { image: string } }) => {
+  * an author's map only uses the part without.
+  */
+ export const PLAIN_GROUND = { x: 0.44, y: 0.28, size: 0.56 };
+-export function groundStyle(game: Table) {
++export function groundStyle(game: Table, phone = false) {
+   const own = ownMap(game);
+   const { x, y, size } =
+     own && !printedBoard(own.image ?? "")
+       ? PLAIN_GROUND
+       : { x: 0, y: 0, size: 1 };
+-  return layerStyle(mapBounds(game), x, y, size);
++  return layerStyle(mapBounds(game, phone), x, y, size);
+ }
+ /** Where the board's picture lies under the map. */
+-export function boardArtStyle(game: Table) {
++export function boardArtStyle(game: Table, phone = false) {
+   const own = ownMap(game);
+   return own && isWider(own) && !printedBoard(own.image ?? "")
+     ? WHOLE
+-    : layerStyle(mapBounds(game), 0, 0, 1);
++    : layerStyle(mapBounds(game, phone), 0, 0, 1);
+ }
+ /** For a picture made of exactly the part on show. */
+ export const WHOLE = { width: "100%", height: "100%", left: 0, top: 0 };
+@@ -99,13 +99,12 @@ export function boardFade(map: MapDef) {
+     bottom: v.y + v.h > 1000 ? 950 : 959,
+   };
+ }
+-export function mapBounds(game: Table) {
++export function mapBounds(game: Table, phone = false) {
+   const own = ownMap(game);
+-  return own
+-    ? viewOf(own)
+-    : game.players.length === 4
+-      ? MAP_VIEWS.tall
+-      : MAP_VIEWS.wide;
++  if (own) return viewOf(own);
++  const view = game.players.length === 4 ? MAP_VIEWS.tall : MAP_VIEWS.wide;
++  // Leave the right-hand sites clear of the 25-unit score track.
++  return phone ? { ...view, w: 952 } : view;
+ }
+ const drawn = new WeakMap<MapDef, Record<string, SiteLayout>>();
+ export function layoutOf(map: MapDef): Record<string, SiteLayout> {
+@@ -184,6 +183,9 @@ export const colorOf = (map: MapDef | undefined, region: string) =>
+ export const regionName = (map: MapDef | undefined, region: string) =>
+   map?.regions?.[region]?.name ??
+   (region === "R" && !map ? "航道 R" : `${region} 区`);
++/** The same on a narrow label: long names of an author's regions are cut. */
++export const shortRegion = (game: Table, region: string) =>
++  ownMap(game) ? regionName(ownMap(game), region).slice(0, 5) : `${region}区`;
+ /**
+  * The dust boundary, traced on the original 5000px map scans, in the
+  * board's 0–1000 coordinates. Two players use the three-player map

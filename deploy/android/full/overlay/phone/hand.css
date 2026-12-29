@@ -1,0 +1,365 @@
+/* 手机端 · 手牌状态（V11）与首次盖放提示、小标签（V19） */
+/* ---- 第 11 版：手牌的状态 ---- */
+.app-shell.phone-layout
+  .fan-hand.is-expanded
+  .hand-slot[data-state]
+  .hand-card {
+  outline: 2px solid #8a7a60;
+  outline-offset: -1px;
+}
+.app-shell.phone-layout
+  .fan-hand.is-expanded
+  .hand-slot:is([data-state="ready"], [data-state="both"])
+  .hand-card {
+  outline-color: #ffcf78;
+  box-shadow: 0 0 14px #ffcf7899;
+}
+/* 策略和计谋都能用：外面再加一圈。 */
+.app-shell.phone-layout
+  .fan-hand.is-expanded
+  .hand-slot[data-state="both"]
+  .hand-card {
+  box-shadow:
+    0 0 0 2px #2a2118,
+    0 0 0 4px #ffe3a6,
+    0 0 16px 4px #ffcf7888;
+}
+.app-shell.phone-layout
+  .fan-hand.is-expanded
+  .hand-slot:is([data-state="ready"], [data-state="both"])
+  .hand-card
+  > span {
+  background: #6b4a22;
+}
+.app-shell.phone-layout
+  .fan-hand.is-expanded
+  .hand-slot[data-state="lasting"]
+  .hand-card {
+  outline-color: #b08ad8;
+}
+.app-shell.phone-layout
+  .fan-hand.is-expanded
+  .hand-slot[data-state="lasting"]
+  .hand-card
+  > span {
+  background: #493661;
+}
+.app-shell.phone-layout
+  .fan-hand.is-expanded
+  .hand-slot:is([data-state="blocked"], [data-state="spent"])
+  .hand-card
+  img {
+  filter: brightness(0.62) saturate(0.7);
+}
+.app-shell.phone-layout
+  .fan-hand.is-expanded
+  .hand-slot[data-state]
+  .hand-card
+  > span
+  small {
+  display: block;
+  color: #fff1cf;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  opacity: 1;
+}
+/* 可双发动沿用金色双框，单发动用青色单框，锁定时保留可读文字。 */
+.app-shell.phone-layout
+  .fan-hand.is-expanded
+  .hand-slot[data-state="ready"]
+  .hand-card {
+  outline-color: #7fdfcb;
+  box-shadow: 0 0 10px #459c8a88;
+}
+.app-shell.phone-layout
+  .fan-hand.is-expanded
+  .hand-slot[data-state="ready"]
+  .hand-card
+  > span {
+  background: #184e48;
+}
+.app-shell.phone-layout
+  .fan-hand.is-expanded
+  .hand-slot[data-state="blocked"]
+  .hand-card {
+  outline: 2px dashed #c6bcaf;
+}
+.app-shell.phone-layout
+  .fan-hand.is-expanded
+  .hand-slot[data-state="blocked"]
+  .hand-card
+  > span {
+  background: #403e3d;
+}
+/* 新到手的牌：图的左下角写“新”，打开手牌时亮一下。 */
+.app-shell.phone-layout .fan-hand.is-expanded .hand-slot[data-new]::after {
+  content: "新";
+  position: absolute;
+  bottom: 48px;
+  left: 4px;
+  z-index: 3;
+  padding: 1px 7px;
+  border-radius: 3px;
+  background: #3f7a68;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.app-shell.phone-layout .fan-hand.is-expanded .hand-slot[data-new] {
+  animation: phone-new-card 520ms ease-out;
+}
+@keyframes phone-new-card {
+  from {
+    opacity: 0;
+    transform: translateY(-18px) scale(1.06);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell.phone-layout .fan-hand.is-expanded .hand-slot[data-new] {
+    animation: none;
+  }
+}
+.phone-card-text .phone-card-state {
+  padding: 5px 10px;
+  border-left: 4px solid #8a7a60;
+  background: #0000000f;
+  font-size: 14px;
+}
+.phone-card-state:is([data-state="ready"], [data-state="both"]) {
+  border-color: #c98a1c;
+}
+.phone-card-state[data-state="ready"] {
+  border-color: #297369;
+}
+.phone-card-state[data-state="lasting"] {
+  border-color: #8459b3;
+}
+.phone-skill-options button[data-closed] small {
+  color: #ffd3a8;
+  white-space: nowrap;
+}
+
+.app-shell.phone-layout .fan-hand .hand-slot button > span > small,
+.app-shell.phone-layout .phone-skill-options button[data-closed] small {
+  font-size: 13px;
+}
+
+.app-shell.phone-layout .fan-confirm .cover-tip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  color: #ffebbf;
+  font: 14px sans-serif;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.cover-tip b {
+  background: #f2cd86;
+  color: #382a16;
+  border-radius: 4px;
+  padding: 8px 12px;
+}
+
+/* V29 U7: 角色双发动界面收紧弹窗、加大卡图并纵向展示①→②预览 */
+.app-shell.phone-layout .phone-skill-panel {
+  max-width: min(700px, calc(100vw - 24px));
+  grid-template-columns: 33% 1fr;
+  gap: 12px;
+  padding: 10px 14px;
+}
+.app-shell.phone-layout .phone-skill-options {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow-y: auto;
+  justify-content: flex-start;
+  align-items: stretch;
+  min-height: 0;
+}
+.app-shell.phone-layout .phone-skill-options > button {
+  flex: 0 0 auto;
+  height: auto;
+  overflow: visible;
+}
+.app-shell.phone-layout
+  .phone-skill-options
+  button:is([data-mode="strategy"], [data-mode="tactic"]) {
+  min-height: 40px;
+  padding: 4px 10px;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.app-shell.phone-layout
+  .phone-skill-options
+  button:is([data-mode="strategy-tactic"], [data-mode="tactic-strategy"]) {
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 0;
+  gap: 2px;
+  padding: 5px 10px;
+}
+.app-shell.phone-layout .skill-order-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.app-shell.phone-layout .skill-order-head > b {
+  flex: none;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.app-shell.phone-layout .skill-order-head > small {
+  margin-left: auto;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 1.2;
+  color: #dcc398;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-shell.phone-layout .skill-order-preview {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+}
+.app-shell.phone-layout .skill-order-preview > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11.5px;
+  line-height: 1.25;
+}
+.app-shell.phone-layout .skill-order-preview em {
+  flex: none;
+  font-style: normal;
+  font-weight: 700;
+  color: #ffcf77;
+  white-space: nowrap;
+}
+.app-shell.phone-layout .skill-order-preview span {
+  min-width: 0;
+  color: #f6ebd4;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+}
+@media (max-width: 720px), (max-height: 365px) {
+  .app-shell.phone-layout .phone-skill-panel {
+    top: 46px;
+    bottom: 6px;
+    gap: 8px;
+    padding: 6px 10px;
+  }
+  .app-shell.phone-layout .phone-skill-body {
+    gap: 5px;
+  }
+  .app-shell.phone-layout .phone-skill-body :is(header, footer) button {
+    min-height: 36px;
+    padding: 4px 10px;
+  }
+  .app-shell.phone-layout .phone-skill-options {
+    gap: 4px;
+  }
+  .app-shell.phone-layout
+    .phone-skill-options
+    button:is([data-mode="strategy"], [data-mode="tactic"]) {
+    min-height: 34px;
+    padding: 3px 8px;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  .app-shell.phone-layout
+    .phone-skill-options
+    button:is([data-mode="strategy-tactic"], [data-mode="tactic-strategy"]) {
+    padding: 4px 8px;
+    gap: 1px;
+  }
+  .app-shell.phone-layout .skill-order-head > b {
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  .app-shell.phone-layout .skill-order-head > small {
+    font-size: 10px;
+  }
+  .app-shell.phone-layout .skill-order-preview > div {
+    font-size: 10.5px;
+    line-height: 1.18;
+  }
+}
+
+/* V32 A2: 上拉牌堆展开，下拉收起（phone/hand-pull.ts）。竖着归手势，横着归列表。 */
+.app-shell.phone-layout .fan-toggle,
+.phone-hand-dim,
+.app-shell.phone-layout .fan-hand.is-expanded .fan-confirm {
+  touch-action: none;
+}
+.phone-hand-tools {
+  touch-action: pan-x;
+}
+.app-shell.phone-layout .fan-toggle {
+  white-space: nowrap;
+}
+
+/* 持续留场的牌上放着什么：影响力棋子和设施小图，和「留场」写在同一行，代替「持续留场」 */
+.lasting-tokens {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px 6px;
+  white-space: nowrap;
+  margin-block: 1px;
+  font-style: normal;
+}
+.lasting-tokens > b {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #ffe9b0;
+  font: 700 13px/1.2 sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.lasting-tokens i {
+  margin-left: -2px;
+  color: #d9c6ee;
+  font-style: normal;
+  font-weight: 400;
+}
+.lasting-tokens svg {
+  width: 15px;
+  height: 17px;
+  overflow: visible;
+}
+.lasting-tokens s {
+  color: #e2d3f2;
+  font: 400 12px/1.2 sans-serif;
+  text-decoration: none;
+}
+.lasting-tokens u {
+  width: 14px;
+  height: 18px;
+  margin-right: -5px;
+  border: 1px solid #ffe9b0;
+  border-radius: 2px;
+  background: center 25% / 170% no-repeat;
+}
+.lasting-tokens u:last-of-type {
+  margin-right: 1px;
+}
+.app-shell.phone-layout
+  .fan-hand
+  .hand-slot[data-state="lasting"]
+  .hand-card
+  > span
+  .lasting-tokens
+  ~ small {
+  display: none;
+}

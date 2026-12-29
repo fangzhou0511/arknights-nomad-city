@@ -1,0 +1,16 @@
+diff --git a/apps/web/src/display-mode.ts b/apps/web/src/display-mode.ts
+index f445570..26c09d3 100644
+--- a/apps/web/src/display-mode.ts
++++ b/apps/web/src/display-mode.ts
+@@ -12,9 +12,10 @@ type FullscreenRoot = HTMLElement & {
+ };
+ let ownsOrientation = false;
+ const CHANGE = "nomad:display-change";
++// This build runs only in the Android app, where a mouse (an emulator, a
++// Bluetooth one) must not bring back the desktop table.
+ export function isPhone() {
+   return (
+-    matchMedia("(pointer: coarse)").matches &&
+     Math.min(
+       screen.width || innerWidth,
+       screen.height || innerHeight,

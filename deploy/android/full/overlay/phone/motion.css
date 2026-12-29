@@ -1,0 +1,359 @@
+/* 手机端 · 动效（V26）。样式都在这一个文件：去掉 main.tsx 里的引用就能整体关掉。
+   完整档：位置变化不超过 8 像素；简化档（html.calm）：只留明暗；关：直接是结果。 */
+
+/* ---- 按下：描边立即出现，画在里面，不占位置 ---- */
+.app-shell.phone-layout .fan-hand .hand-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 3px #fff4d2,
+    inset 0 0 0 5px #2a2118aa;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 100ms ease-out;
+}
+.app-shell.phone-layout .fan-hand .hand-card[data-pressed]::after {
+  opacity: 1;
+  transition: none;
+}
+:is(
+    .phone-skill-panel,
+    .phone-card-buttons,
+    .phone-card-others,
+    .phone-thumb,
+    .map-prompt,
+    .placement-panel
+  )
+  button[data-pressed] {
+  outline: 2px solid #fff4d2;
+  outline-offset: -3px;
+}
+
+/* ---- 选中：勾一直在原处，只改明暗；取消时原样退回 ---- */
+.app-shell.phone-layout .hand-card > .hand-tick {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid #f2fff8;
+  border-radius: 50%;
+  background: #24745a;
+  color: #fff;
+  font: 800 15px/1 sans-serif;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 110ms ease-out;
+}
+.app-shell.phone-layout .is-picked .hand-card > .hand-tick {
+  opacity: 1;
+}
+
+/* ---- 选点：准星和目标说明第一帧就在，只有真正落子才亮一下 ---- */
+.app-shell.phone-layout .placement-panel,
+.app-shell.phone-layout .fan-confirm {
+  animation: none;
+}
+.map-landing rect {
+  fill: #fff6d0;
+  stroke: #fff;
+  stroke-width: 5;
+  opacity: 0;
+  animation: map-landing 180ms ease-out;
+}
+@keyframes map-landing {
+  0% {
+    opacity: 0.35;
+  }
+  30% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---- 没有成功：原因写在确认按钮旁边 ---- */
+.commit-problem {
+  margin: 4px 0;
+  padding: 5px 8px;
+  border-left: 3px solid #ff9d86;
+  background: #5a2419;
+  color: #ffe9e2;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+/* ---- 资源：数字立刻是新的，差额停一会儿再退 ---- */
+/* Whose turn it is passes by just below the differences, not over them. */
+.app-shell.phone-layout .turn-announcement {
+  top: 87px;
+}
+.app-shell.phone-layout .phone-resource-hud .wallet-delta {
+  animation: wallet-delta-in 110ms ease-out;
+  transition: opacity 120ms ease-in;
+}
+.app-shell.phone-layout
+  .phone-resource-hud
+  .wallet-delta[data-state="leaving"] {
+  opacity: 0;
+}
+.wallet-delta.is-even {
+  color: #ffe3a8;
+}
+@keyframes wallet-delta-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -4px);
+  }
+}
+
+/* ---- 窗口：进 140、退 100 毫秒；窗口里的按钮从第一帧就在最后的位置 ---- */
+.phone-thumb[open] {
+  animation: thumb-in 140ms ease-out;
+}
+.phone-thumb[open]::backdrop {
+  animation: phone-fade-in 140ms ease-out;
+}
+.phone-thumb[data-leaving],
+.phone-thumb[data-leaving]::backdrop {
+  animation: phone-fade-out 100ms ease-in both;
+}
+html.phone-device .modal[open][data-window-motion="enter"] {
+  animation: none;
+}
+html.phone-device .modal[open][data-window-motion="enter"]::backdrop {
+  animation: phone-fade-in 140ms ease-out;
+}
+html.phone-device .modal[open][data-window-motion="leave"],
+html.phone-device .modal[open][data-window-motion="leave"]::backdrop {
+  animation: phone-fade-out 100ms ease-in both;
+}
+/* 正文会动，标题和底栏不动，也不被正文盖住。 */
+html.phone-device
+  .modal
+  :is(.phone-page-controls, .commit-tray, .batch-confirm) {
+  position: relative;
+  z-index: 1;
+}
+html.phone-device .interaction-window .window-composer {
+  overflow-x: hidden;
+}
+@keyframes thumb-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+@keyframes phone-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes phone-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+html.phone-device:not(.still) .floating-window.journal-window,
+html.phone-device:not(.still)
+  #phone-dashboard:is(:popover-open, [data-popover-open]) {
+  animation: drawer-arrive 180ms ease-out;
+}
+html.phone-device .journal-window {
+  --drawer-edge: -110%;
+}
+@keyframes drawer-arrive {
+  from {
+    transform: translateX(var(--drawer-edge, 110%));
+  }
+}
+html.phone-device.calm:not(.still) .floating-window.journal-window,
+html.phone-device.calm:not(.still)
+  #phone-dashboard:is(:popover-open, [data-popover-open]) {
+  animation: phone-fade-in 110ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.phone-device .floating-window.journal-window,
+  html.phone-device #phone-dashboard:is(:popover-open, [data-popover-open]) {
+    animation: none !important;
+  }
+}
+/* ---- 轮到你：当前的行动按钮亮一次 ---- */
+.app-shell.phone-layout .map-prompt > button.is-cue {
+  position: relative;
+}
+.app-shell.phone-layout .map-prompt > button.is-cue::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 3px #ffe9b0,
+    0 0 18px 5px #ffd67acc;
+  opacity: 0;
+  pointer-events: none;
+  animation: turn-cue 620ms ease-in-out;
+}
+@keyframes turn-cue {
+  35%,
+  55% {
+    opacity: 1;
+  }
+}
+
+/* ---- 简化：同样的明暗，不移动 ---- */
+html.calm .phone-thumb[open]:not([data-leaving]),
+html.calm .phone-resource-hud .wallet-delta {
+  animation-name: phone-fade-in;
+}
+html.calm .phone-opponents .rival-deed strong,
+html.calm .phone-opponents .rival-float,
+html.calm .phone-opponents .rival-build {
+  animation-name: calm-hold;
+}
+html.calm .app-shell.phone-layout .fan-hand.is-expanded .hand-slot[data-new] {
+  animation-name: phone-fade-in;
+}
+@keyframes calm-hold {
+  0% {
+    opacity: 0.2;
+  }
+  15%,
+  80% {
+    opacity: 1;
+  }
+}
+
+/* ---- 关：直接显示结果 ---- */
+@media (prefers-reduced-motion: reduce) {
+  .app-shell.phone-layout .fan-hand .hand-card::after,
+  .app-shell.phone-layout .hand-card > .hand-tick {
+    transition: none;
+  }
+  .map-landing {
+    display: none;
+  }
+  .app-shell.phone-layout .phone-resource-hud .wallet-delta {
+    animation: none;
+    transition: none;
+  }
+  .phone-thumb[open],
+  .phone-thumb[open]::backdrop,
+  html.phone-device .modal[open][data-window-motion],
+  html.phone-device .modal[open][data-window-motion]::backdrop {
+    animation: none;
+  }
+  .app-shell.phone-layout .map-prompt > button.is-cue::after {
+    animation: none;
+    content: none;
+  }
+}
+
+/* 抽屉后面的暗色是一整块纯色，不用画。旧内核没有 ::backdrop，才用阴影，
+   那是一张很大的图层，占显存。 */
+html.phone-device #phone-dashboard::backdrop {
+  background: #16130e87;
+  animation: phone-fade-in 180ms ease-out;
+}
+html.still #phone-dashboard::backdrop {
+  animation: none;
+}
+html.phone-device.no-popover #phone-dashboard[data-popover-open] {
+  box-shadow: 0 0 0 100vmax
+    rgba(22, 19, 14, calc(0.53 * var(--drawer-shade, 1)));
+}
+html.phone-device #phone-dashboard,
+html.phone-device .journal-window .floating-body,
+html.phone-device .journal-window .journal,
+html.phone-device .map-dock > button {
+  touch-action: pan-y pinch-zoom;
+}
+
+html.phone-device button[data-pressed]:not(.hand-card) {
+  outline: 2px solid #ffdd95;
+  outline-offset: -3px;
+  filter: brightness(1.14);
+  transition: none;
+}
+html.phone-device:not(.still):not(.calm) .commit-problem {
+  animation: refused 220ms ease-out;
+}
+@keyframes refused {
+  from {
+    background-color: #a32f1e;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.phone-device .commit-problem {
+    animation: none !important;
+  }
+}
+
+.phone-device .influence-travel,
+.phone-device .influence-travel .piece-model,
+.phone-device .influence-deposit .piece-model,
+.phone-device
+  :is(.influence-deposit, .influence-travel)
+  .piece-influence
+  > ellipse {
+  animation-duration: 280ms;
+}
+.phone-device .piece-exit {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: piece-out 130ms ease-in forwards;
+}
+@keyframes piece-out {
+  to {
+    transform: scale(0.25);
+    opacity: 0;
+  }
+}
+.phone-device .piece-replace .piece-model,
+.phone-device .piece-replace .piece-influence > ellipse {
+  animation-delay: 130ms;
+}
+
+.phone-device .build-choice {
+  position: relative;
+}
+.phone-device .build-choice [data-build-id] {
+  touch-action: pan-y;
+}
+.build-ghost,
+.build-hint {
+  pointer-events: none;
+  z-index: 2147483646;
+  border: 1px solid #edce88;
+  border-radius: 6px;
+  box-shadow: 0 3px 12px #0008;
+}
+.build-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 42px;
+  height: 56px;
+  object-fit: cover;
+}
+.build-hint {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 1px;
+  background: #142630f5;
+  padding: 6px 9px;
+  color: white;
+  font: 500 13px/1.45 sans-serif;
+}
+.build-hint b {
+  color: #ffdf98;
+}

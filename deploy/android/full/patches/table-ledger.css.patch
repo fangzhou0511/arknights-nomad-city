@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/table-ledger.css b/apps/web/src/table-ledger.css
+index 1868eaf..71dd20f 100644
+--- a/apps/web/src/table-ledger.css
++++ b/apps/web/src/table-ledger.css
+@@ -652,7 +652,7 @@
+   min-width: 2.5ch;
+   text-align: center;
+ }
+-@media (pointer: coarse) {
++@media all {
+   .phone-layout .map-dock button {
+     display: flex;
+     align-items: center;

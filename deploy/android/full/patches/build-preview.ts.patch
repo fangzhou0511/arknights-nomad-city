@@ -1,0 +1,177 @@
+diff --git a/apps/web/src/build-preview.ts b/apps/web/src/build-preview.ts
+index 95522f9..e2f181f 100644
+--- a/apps/web/src/build-preview.ts
++++ b/apps/web/src/build-preview.ts
+@@ -1,4 +1,5 @@
+ import {
++  FACILITY_BY_ID,
+   PATTERN_BY_ID,
+   RESOURCES,
+   RESOURCE_NAMES,
+@@ -106,8 +107,29 @@ export type BuildPaymentPreview = {
+   kind: "free" | "pending" | "fixed";
+   label: string;
+   changes: { resource: Resource; before: number; after: number }[];
++  nextStep: string | null;
+ };
+
++export type BuildEntryPreview = {
++  label: string;
++  text: string;
++  uncertain: boolean;
++};
++
++export type BuildPatternPreview = {
++  completed: boolean;
++  text: string;
++};
++
++export type BuildPreview = {
++  payment: BuildPaymentPreview | null;
++  entry: BuildEntryPreview;
++  pattern: BuildPatternPreview | null;
++};
++
++const UNCERTAIN_ENTRY_WORDS =
++  /可选择|选择|任意|自选|自行分配|若|随机|抽|最多|至多|照常支付|触发其中一个/;
++
+ /** Separate payment balance preview from the card's own entry effect. */
+ export function describePayment(
+   game: PlayerView,
+@@ -119,6 +141,7 @@ export function describePayment(
+       kind: "free",
+       label: "免费 · 余额不变",
+       changes: [],
++      nextStep: price.includes("叠建") ? "移除 1 枚己方影响力" : null,
+     };
+   }
+   const before = game.players.find((p) => p.id === game.me)!.wallet;
+@@ -128,6 +151,7 @@ export function describePayment(
+       kind: "pending",
+       label: "待抵扣",
+       changes: [],
++      nextStep: price.includes("减免") ? "选择减免付款" : "选择抵扣",
+     };
+   }
+   const changes = RESOURCES.filter((r) => after[r] !== before[r]).map((r) => ({
+@@ -139,5 +163,120 @@ export function describePayment(
+     kind: "fixed",
+     label: changes.length ? "付款后" : "余额不变",
+     changes,
++    nextStep: price.includes("叠建") ? "移除 1 枚己方影响力" : null,
+   };
+ }
++
++/** Read the facility entry effect text without merging gains into payment balance. */
++export function describeEntryGain(effectLine: string): BuildEntryPreview {
++  const isEntry = /^入场：|没有入场/.test(effectLine);
++  const text = effectLine.replace(/^入场：|入场(?=效果。$)/, "");
++  return {
++    label: isEntry ? "入场收益" : "效果",
++    text,
++    uncertain: UNCERTAIN_ENTRY_WORDS.test(text),
++  };
++}
++
++/**
++ * Structured build preview splitting payment balance, entry effect, next step,
++ * and pattern hints (ordinary city builds only — never instruction sites).
++ */
++export function describeBuildPreview(
++  game: PlayerView,
++  input: {
++    cell: string;
++    effectLine: string;
++    price?: string;
++    mode?: string;
++    patterns: { id: string; cells: string[] }[];
++  },
++): BuildPreview {
++  const payment =
++    input.mode && input.price !== undefined
++      ? describePayment(game, input.price, input.mode)
++      : null;
++  const entry = describeEntryGain(input.effectLine);
++  let pattern: BuildPatternPreview | null = null;
++  if (input.cell !== "instruction") {
++    const here = input.patterns.filter((p) => p.cells.includes(input.cell));
++    const elsewhere = input.patterns.filter((p) => !here.includes(p));
++    if (here.length > 0) {
++      pattern = {
++        completed: true,
++        text: `建好组成${here.map((p) => `「${PATTERN_BY_ID[p.id].name}」`).join("")}`,
++      };
++    } else if (elsewhere.length > 0) {
++      pattern = {
++        completed: false,
++        text: elsewhere
++          .map(
++            (p) =>
++              `${p.cells.map((c) => Number(c) + 1).join("、")} 号格可组成「${PATTERN_BY_ID[p.id].name}」`,
++          )
++          .join("；"),
++      };
++    }
++  }
++  return { payment, entry, pattern };
++}
++
++export type PatternProgress = {
++  done: number;
++  total: number;
++  dots: boolean[];
++};
++
++/** Best partial match of a city pattern using unused built facilities only. */
++export function patternProgress(
++  game: PlayerView,
++  patternId: string,
++): PatternProgress | null {
++  const pattern = PATTERN_BY_ID[patternId];
++  if (!pattern || !Array.isArray(pattern.shape) || !pattern.shape.length)
++    return null;
++  const me = game.players.find((p) => p.id === game.me);
++  if (!me) return null;
++  const shape = pattern.shape;
++  const colorMatches = (cardId: string, spec: string) => {
++    const color = FACILITY_BY_ID[cardId]?.color;
++    if (!color) return false;
++    if (color === "wild") return true;
++    return spec.split("|").includes(color);
++  };
++  let best: PatternProgress = {
++    done: 0,
++    total: shape.length,
++    dots: shape.map(() => false),
++  };
++  for (let rot = 0; rot < 4; rot++) {
++    const turned = shape.map(([x, y, spec]): [number, number, string] => {
++      if (rot === 0) return [x, y, spec];
++      if (rot === 1) return [-y, x, spec];
++      if (rot === 2) return [-x, -y, spec];
++      return [y, -x, spec];
++    });
++    const minX = Math.min(...turned.map((v) => v[0]));
++    const minY = Math.min(...turned.map((v) => v[1]));
++    const norm = turned.map(([x, y, spec]): [number, number, string] => [
++      x - minX,
++      y - minY,
++      spec,
++    ]);
++    const maxX = Math.max(...norm.map((v) => v[0]));
++    const maxY = Math.max(...norm.map((v) => v[1]));
++    for (let oy = 0; oy + maxY < 4; oy++) {
++      for (let ox = 0; ox + maxX < 3; ox++) {
++        const dots = norm.map(([dx, dy, spec]) => {
++          const cellIndex = (oy + dy) * 3 + (ox + dx);
++          const built = me.built[cellIndex];
++          return !!built && !built.used && colorMatches(built.cardId, spec);
++        });
++        const done = dots.filter(Boolean).length;
++        if (done > best.done) best = { done, total: norm.length, dots };
++        if (best.done === best.total) return best;
++      }
++    }
++  }
++  return best;
++}

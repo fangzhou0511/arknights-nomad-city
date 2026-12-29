@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/components/CoveredBacks.tsx b/apps/web/src/components/CoveredBacks.tsx
+index 5c71c33..916d74a 100644
+--- a/apps/web/src/components/CoveredBacks.tsx
++++ b/apps/web/src/components/CoveredBacks.tsx
+@@ -24,7 +24,7 @@ onFanChange(() => {
+     if (back) BACK_NAMES[back.id] = back.label;
+ });
+
+-function backImage(back: CardBack, seat: number) {
++export function backImage(back: CardBack, seat: number) {
+   return back === "role"
+     ? `/assets/role-back-${Math.max(0, Math.min(3, seat))}.webp`
+     : "/assets/role-back-rhodes.webp";
