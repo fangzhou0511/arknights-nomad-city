@@ -11,6 +11,7 @@ import {
   effectWorth,
   enterpriseScore,
   roleSidePreference,
+  remainingTriggers,
   upgradeWorth,
 } from "../packages/rules/src/bot-enterprise.ts";
 import { ENTERPRISE_TEXT } from "../packages/rules/src/data.ts";
@@ -43,6 +44,16 @@ function withCompanies(view: PlayerView, levels: Record<string, number>) {
 }
 
 describe("企业型人机的企业估值", () => {
+  it("建设推演只给新解锁的后续触发估值，终局不重复计升级奖励", () => {
+    const view = withCompanies(board(), { bank: 3, rim: 1 });
+    view.round = 2;
+    const early = remainingTriggers(view, { bank: 4, rim: 1 });
+    expect(early).toBeGreaterThan(0);
+    expect(early).toBeLessThanOrEqual(2);
+    expect(remainingTriggers(view, { bank: 3, rim: 1 })).toBe(0);
+    view.round = 8;
+    expect(remainingTriggers(view, { bank: 4, rim: 2 })).toBe(0);
+  });
   it("触发特效时选收益最高的一级，而不是总选 1 级", () => {
     const view = withCompanies(board(), { bank: 5, mama: 0 });
     const fire = (level: number) =>

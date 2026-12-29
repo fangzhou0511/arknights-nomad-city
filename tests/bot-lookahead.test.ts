@@ -242,6 +242,50 @@ describe("困难人机的短程前瞻", () => {
       clock.mockRestore();
     }
   });
+  it("后续采样超时仍保留已验证的组合，整轮都没跑完则沿用首选", () => {
+    const game = actionsPhase(15);
+    const view = projectView(game, "p0");
+    const style = { persona: "balanced" as const, insight: true };
+    const rows = rankBotActions(view, style).slice(0, 2);
+    const ranked = [
+      { action: rows[0].action, score: 100 },
+      { action: rows[1].action, score: 0, comboLead: 500 },
+    ];
+    let remaining = Infinity;
+    const clock = vi
+      .spyOn(performance, "now")
+      .mockImplementation(() => (--remaining >= 0 ? 0 : 20));
+    try {
+      const report = vi.fn();
+      const run = (samples: number) =>
+        lookahead(
+          game,
+          view,
+          ranked,
+          style,
+          chooseBotAction,
+          1,
+          { width: 2, samples, maxSteps: 1, budgetMs: 10 },
+          1,
+          10,
+          report,
+        );
+      expect(run(1)).toEqual(ranked[1].action);
+      // Replay exactly one complete pass, then expire inside the next.
+      remaining = clock.mock.calls.length;
+      expect(run(3)).toEqual(ranked[1].action);
+      expect(report).toHaveBeenLastCalledWith(
+        expect.objectContaining({ samples: 1 }),
+      );
+      remaining = 0;
+      expect(run(3)).toEqual(ranked[0].action);
+      expect(report).toHaveBeenLastCalledWith(
+        expect.objectContaining({ samples: 0 }),
+      );
+    } finally {
+      clock.mockRestore();
+    }
+  });
   it("重抽对手手牌与牌库，但保留自己的手牌和公开局面", () => {
     const game = actionsPhase(8);
     let x = 7;

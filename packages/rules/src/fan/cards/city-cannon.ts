@@ -1,3 +1,4 @@
+import { facilityEntry } from "../entry.ts";
 import type { FanModule } from "../types.ts";
 
 export const cityCannon: FanModule = {
@@ -14,9 +15,7 @@ export const cityCannon: FanModule = {
         copies: 2,
         image: "/assets/fan/107-6.webp",
       },
-      entry: ({ id, api }) => [
-        api.task("remove", id, { count: 2, source: "城防炮" }),
-      ],
+      entry: facilityEntry({ kind: "remove", count: 2, source: "城防炮" }),
       text: "入场：移除两个影响力。",
     },
   ],
