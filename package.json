@@ -8,6 +8,8 @@
   },
   "packageManager": "pnpm@11.25.0",
   "scripts": {
+    "postinstall": "node tools/ipad-assets.mjs --auto",
+    "assets:ipad": "node tools/ipad-assets.mjs",
     "dev": "node tools/dev.mjs",
     "client": "node deploy/windows/launcher.mjs --source --client",
     "client:demo": "node deploy/windows/launcher.mjs --source --client --demo",
