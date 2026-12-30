@@ -30,6 +30,8 @@
 >
 > 使用 Playwright 默认的独立临时浏览器配置，测试结束后关闭浏览器。不要复用日常 Chrome 用户目录或关闭系统安全保护。若未获批，跳过浏览器测试并注明未验证项，继续执行不依赖 Chrome 的检查。
 
+本端共用 [iPad 手册所列的规则、房间和离线存储修复](ipad.md#共享代码审查与回归)。构建后运行 `NOMAD_TEST_CLIENT=mac node deploy/ipad/tests/import-packs.mjs`，核对未打开的导入局仍可读取自制卡、最后一局删除后过期卡包可被清理。该脚本同样会启动 Chrome。
+
 准备 Xcode、Node 24.14 或更高的 24.x 和 pnpm 11.25.0。首次检出按 [iPad 素材说明](ipad.md#素材校验) 准备有权使用的本地压缩包。已有本地缓存可直接执行 `pnpm build:mac`。
 
 ```sh

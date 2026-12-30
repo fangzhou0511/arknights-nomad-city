@@ -21,6 +21,8 @@ open deploy/iphone/native/NomadPhone.xcodeproj
 >
 > 使用 Playwright 默认的独立临时浏览器配置，测试结束后关闭浏览器。不要复用日常 Chrome 用户目录或关闭系统安全保护。若未获批，跳过浏览器测试并注明未验证项，继续执行不依赖 Chrome 的检查。
 
+本端共用 [iPad 手册所列的规则、房间和离线存储修复](ipad.md#共享代码审查与回归)。构建后运行 `NOMAD_TEST_CLIENT=iphone node deploy/ipad/tests/import-packs.mjs`，核对未打开的导入局仍可读取自制卡、最后一局删除后过期卡包可被清理。该脚本同样会启动 Chrome。
+
 `pnpm verify:iphone` 会构建网页并在 iPhone 17 Pro 模拟器运行演习触控、离线资源及两轮启动检查。已有网页时可运行 `bash deploy/iphone/verify.sh`。用 `IPHONE_SIMULATOR` 指定其他 iPhone 的名称或 UDID。脚本只接受唯一匹配的 iPhone，自动化会重启该设备上的试玩应用，建议使用专门的测试设备。测试附件位于 `.data/iphone/DerivedData/Logs/Test`。
 
 已安装 Chrome 时，可运行 `node deploy/iphone/touch.mjs`。脚本在 667×375、734×354、750×382、754×381 和 818×419 五个横屏视口离线进入专项练习、展开手牌、选择并确认盖放。同时检查地图图片、SVG 热区和可见头像的宽高比。运行 `node deploy/iphone/four.mjs` 可在同一组尺寸检查四人感染者专家局的选人页。脚本检查五个候选头像、三名对手的头像比例和席位间距，以及选人确认按钮的可见范围。截图与请求记录在 `.data/iphone/reports`。
