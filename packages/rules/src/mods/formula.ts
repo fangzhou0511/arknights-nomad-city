@@ -309,6 +309,38 @@ export type Library<Env> = {
 /** Shared by everything one step works out, so no card can stall the table. */
 export type Fuel = { left: number };
 
+export const LIST_LIMIT = 600;
+export const TEXT_LIMIT = 2_000;
+
+// Count repeated references each time, just as serialization would. Limit
+// traversal before a compact tree of shared references can expand unboundedly.
+export function checkedValue<T>(value: T, fuel: Fuel): T {
+  let size = 0;
+  function visit(item: unknown, depth: number) {
+    if (depth > 100 || ++size > 50_000) throw new PackError("嵌套内容太多");
+    if (typeof item === "string") {
+      if (item.length > TEXT_LIMIT) throw new PackError("文字太长");
+      size += item.length;
+      if (size > 50_000) throw new PackError("嵌套内容太多");
+    } else if (item && typeof item === "object") {
+      if (Array.isArray(item)) {
+        if (item.length > LIST_LIMIT) throw new PackError("一组里的东西太多");
+        for (const child of item) visit(child, depth + 1);
+      } else {
+        const keys = Object.keys(item);
+        if (keys.length > LIST_LIMIT) throw new PackError("记录里的字段太多");
+        for (const key of keys) {
+          visit(key, depth + 1);
+          visit((item as Record<string, unknown>)[key], depth + 1);
+        }
+      }
+    }
+  }
+  visit(value, 0);
+  if ((fuel.left -= size - 1) < 0) throw new PackError("要算的东西太多");
+  return value;
+}
+
 export function evaluate<Env extends { fuel: Fuel }>(
   ast: Ast,
   scope: Scope,
@@ -317,6 +349,9 @@ export function evaluate<Env extends { fuel: Fuel }>(
 ): any {
   const run = (node: Ast, vars: Scope): any => {
     if (--env.fuel.left < 0) throw new PackError("要算的东西太多");
+    return checkedValue(compute(node, vars), env.fuel);
+  };
+  const compute = (node: Ast, vars: Scope): any => {
     switch (node[0]) {
       case "lit":
         return node[1];
@@ -365,7 +400,11 @@ export function evaluate<Env extends { fuel: Fuel }>(
           comparison(a, op, b);
         switch (op) {
           case "+":
-            if (Array.isArray(a)) return a.concat(b);
+            if (Array.isArray(a)) {
+              if (a.length + (Array.isArray(b) ? b.length : 1) > LIST_LIMIT)
+                throw new PackError("一组里的东西太多");
+              return a.concat(b);
+            }
             return typeof a === "string" || typeof b === "string"
               ? `${a ?? ""}${b ?? ""}`
               : Number(a) + Number(b);

@@ -11,6 +11,7 @@ import {
   evaluate,
   formula,
   PackError,
+  LIST_LIMIT as LIMIT,
   type Fuel,
   type Lambda,
   type Library,
@@ -158,7 +159,6 @@ export const buildFrom = (v: any) =>
   v?.cards
     ? { ...v, source: "special", cards: list(v.cards).map((c) => `${c}@0`) }
     : (v ?? {});
-const LIMIT = 600;
 const sized = (v: any[]) => {
   if (v.length > LIMIT) throw new PackError("一组里的东西太多");
   return v;
@@ -545,7 +545,16 @@ export const FUNCS: Record<string, Func> = {
   flat: {
     label: "把几组合成一组",
     use: "flat(一组, x => 一组)",
-    run: (_, v, f) => sized(list(v).flatMap((x) => (f ? list(fn(f)(x)) : x))),
+    run: (_, v, f) => {
+      const result: any[] = [];
+      for (const x of list(v)) {
+        const part = f ? list(fn(f)(x)) : x;
+        if (Array.isArray(part)) result.push(...part);
+        else result.push(part);
+        sized(result);
+      }
+      return result;
+    },
   },
   sum: {
     label: "加起来",

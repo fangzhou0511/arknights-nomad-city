@@ -11,6 +11,7 @@ import type {
   BotRequest,
 } from "../apps/server/src/bot-pool.ts";
 import { chooseBotCommand, planBotTurn } from "../packages/rules/src/bot.ts";
+import * as engine from "../packages/rules/src/engine.ts";
 import { projectView } from "../packages/rules/src/engine.ts";
 
 const servers: ReturnType<typeof createGameServer>[] = [];
@@ -80,6 +81,7 @@ function controlled() {
     request: BotRequest;
     signal?: AbortSignal;
     finish: () => void;
+    submit: (plan: BotPlan) => void;
   }[] = [];
   const executor: BotExecutor = {
     plan(request, signal) {
@@ -87,6 +89,7 @@ function controlled() {
         tasks.push({
           request,
           signal,
+          submit: resolve,
           finish: () =>
             resolve(
               planBotTurn(
@@ -107,6 +110,57 @@ function controlled() {
 }
 
 describe("人机任务与对局版本", () => {
+  it.each(["空计划", "非法计划", "全部拒绝"])(
+    "%s 不反复计算同一局面",
+    async (mode) => {
+      const c = controlled();
+      const t = await solo({ botDelayMs: 20, botExecutor: c.executor });
+      await expect.poll(() => c.tasks.length).toBe(1);
+      const { request, submit } = c.tasks[0];
+      const rev = t.room().revision;
+      const memory = t.room().seats.find((s) => s.id === t.bot)?.botMemory;
+      const plan = planBotTurn(
+        projectView(request.game, t.bot),
+        request.profile,
+        request.memory,
+        t.id,
+      );
+      const rejected = vi.spyOn(console, "error").mockImplementation(() => {});
+      if (mode === "全部拒绝") {
+        vi.spyOn(engine, "applyCommand").mockImplementation(() => {
+          throw new engine.RuleError("拒绝");
+        });
+      }
+      submit({
+        ...plan,
+        action:
+          mode === "空计划"
+            ? null
+            : { ...plan.action!, command: { type: "bad" } as any },
+        remarks: ["不应写入"],
+      });
+      if (mode === "全部拒绝") {
+        await expect
+          .poll(() =>
+            rejected.mock.calls.some(([v]) =>
+              String(v).includes("bot-actions-refused"),
+            ),
+          )
+          .toBe(true);
+        await sleep(120);
+        expect(c.tasks).toHaveLength(1);
+        expect(t.room().revision).toBe(rev);
+      } else {
+        await expect.poll(() => t.room().revision).toBe(rev + 1);
+        expect(
+          t.room().game!.log.some((l) => l.text.includes("不应写入")),
+        ).toBe(false);
+        expect(t.room().seats.find((s) => s.id === t.bot)?.botMemory).toEqual(
+          memory,
+        );
+      }
+    },
+  );
   it("读取人机行动前的存档后可以再次行动，不与旧回执冲突", async () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const t = await solo();

@@ -4,7 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { createGameServer } from "../apps/server/src/server.ts";
+import { createGameServer, rememberChat } from "../apps/server/src/server.ts";
 import type { ServerOptions } from "../apps/server/src/server.ts";
 import {
   createGame,
@@ -109,6 +109,47 @@ async function client(
   return { ws, next, frames };
 }
 describe("房间服务", () => {
+  it("保留正在连接和最近发言的房间，淘汰最早的空房间聊天", () => {
+    const chats = new Map<string, number>();
+    const connected = [{ roomId: "0" }];
+    for (let i = 0; i < 500; i++) rememberChat(chats, String(i), i, connected);
+    rememberChat(chats, "1", 501, connected);
+    rememberChat(chats, "500", 502, connected);
+    expect(chats.size).toBe(500);
+    expect(chats.get("0")).toBe(0);
+    expect(chats.get("1")).toBe(501);
+    expect(chats.has("2")).toBe(false);
+  });
+  it("导入局未认领席位不阻断凭证检查和我的对局", async () => {
+    const { app, url } = await start();
+    const { room: view, token } = (
+      await post(url + "/api/rooms", { name: "房主" })
+    ).body;
+    const room = app.store.get(view.id)!;
+    const guest = {
+      id: randomUUID(),
+      name: "访客",
+      tokenHash: "",
+      ready: true,
+    };
+    room.seats.unshift(guest);
+    room.game = createGame(room.seats, { seed: 12 });
+    app.store.save(room);
+    const reply = await post(
+      url + "/api/rooms/" + room.id + "/join",
+      { name: "访客" },
+      { Authorization: "Bearer " + randomUUID() },
+    );
+    expect(reply.status).toBe(409);
+    expect(reply.body.claimable).toContainEqual({
+      id: guest.id,
+      name: guest.name,
+    });
+    const games = await post(url + "/api/games", {
+      seats: [{ id: room.id, token }],
+    });
+    expect(games.body.games).toHaveLength(1);
+  });
   it("首次中英文问候只触发一轮错峰答复，重连与服务重启不重发", async () => {
     const db = join(mkdtempSync(join(tmpdir(), "nomad-hello-")), "test.sqlite");
     const first = await start(db, { botDelayMs: 60000 });
