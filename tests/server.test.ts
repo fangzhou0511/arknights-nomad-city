@@ -1420,3 +1420,48 @@ describe("我的对局", () => {
     expect((await post(url + "/api/games", {})).status).toBe(400);
   });
 });
+
+it("导入的对局里没人认领的席位，不会让旧凭证的请求报错", async () => {
+  const { app, url, ws } = await start();
+  const host = (await post(url + "/api/rooms", { name: "房主" })).body;
+  const id = host.room.id;
+  const join = url + "/api/rooms/" + id + "/join";
+  const guest = (await post(join, { name: "朋友" })).body;
+  const room = app.store.get(id)!;
+  room.game = createGame(room.seats.map(({ id, name }) => ({ id, name })));
+  // As the phone imports a game: only the host's seat has a credential.
+  for (const seat of room.seats)
+    if (seat.id !== room.hostId) seat.tokenHash = "";
+  room.seats.reverse();
+  app.store.save(room);
+
+  const back = await post(
+    join,
+    { name: "朋友" },
+    { Authorization: "Bearer " + guest.token },
+  );
+  expect(back.status).toBe(409);
+  expect(back.body.claimable).toHaveLength(2);
+  const games = await post(url + "/api/games", {
+    seats: [
+      { id, token: guest.token },
+      { id, token: host.token },
+    ],
+  });
+  expect(games.status).toBe(200);
+  expect(games.body.games).toHaveLength(1);
+
+  const socket = new WebSocket(ws);
+  const answer = new Promise<any>((done) =>
+    socket.on("message", (raw) => done(JSON.parse(raw.toString()))),
+  );
+  await new Promise((done) => socket.on("open", done));
+  socket.send(
+    JSON.stringify({ type: "hello", roomId: id, token: guest.token }),
+  );
+  expect(await answer).toMatchObject({
+    type: "error",
+    message: "席位凭证无效",
+  });
+  socket.close();
+});

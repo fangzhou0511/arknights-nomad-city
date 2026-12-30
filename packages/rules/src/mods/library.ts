@@ -10,6 +10,7 @@ import type { GameState, Player, Resource, Reward } from "../types.ts";
 import {
   evaluate,
   formula,
+  LIST_LIMIT,
   PackError,
   type Fuel,
   type Lambda,
@@ -158,7 +159,7 @@ export const buildFrom = (v: any) =>
   v?.cards
     ? { ...v, source: "special", cards: list(v.cards).map((c) => `${c}@0`) }
     : (v ?? {});
-const LIMIT = 600;
+const LIMIT = LIST_LIMIT;
 const sized = (v: any[]) => {
   if (v.length > LIMIT) throw new PackError("一组里的东西太多");
   return v;

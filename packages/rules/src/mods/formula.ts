@@ -309,6 +309,42 @@ export type Library<Env> = {
 /** Shared by everything one step works out, so no card can stall the table. */
 export type Fuel = { left: number };
 
+/** Most items one list may hold. */
+export const LIST_LIMIT = 600;
+const TEXT_LIMIT = 2000;
+/** Nested lists and records count every time they appear, as when saved. */
+const SIZE_LIMIT = 50_000;
+/** What a value would take written out, or more than the limit. */
+function sizeOf(value: unknown): number {
+  let size = 0;
+  const rest = [value];
+  while (rest.length && size <= SIZE_LIMIT) {
+    const v = rest.pop();
+    size++;
+    if (typeof v === "string") size += v.length >> 5;
+    else if (v && typeof v === "object") {
+      const inner = Array.isArray(v) ? v : Object.values(v);
+      if (inner.length > SIZE_LIMIT) return inner.length;
+      for (const x of inner) rest.push(x);
+    }
+  }
+  return size;
+}
+/** Holds what a formula makes to a size a table can carry. */
+function bounded<T>(value: T, fuel: Fuel): T {
+  if (typeof value === "string") {
+    if (value.length > TEXT_LIMIT) throw new PackError("文字太长");
+  } else if (value && typeof value === "object") {
+    if (Array.isArray(value) && value.length > LIST_LIMIT)
+      throw new PackError("一组里的东西太多");
+    const size = sizeOf(value);
+    if (size > SIZE_LIMIT) throw new PackError("一组里的东西太多");
+    // Looking through a large value is work too.
+    fuel.left -= size >> 6;
+  }
+  return value;
+}
+
 export function evaluate<Env extends { fuel: Fuel }>(
   ast: Ast,
   scope: Scope,
@@ -325,9 +361,15 @@ export function evaluate<Env extends { fuel: Fuel }>(
           ? vars[node[1]]
           : library.value(env, node[1]);
       case "list":
-        return node[1].map((v) => run(v, vars));
+        return bounded(
+          node[1].map((v) => run(v, vars)),
+          env.fuel,
+        );
       case "rec":
-        return Object.fromEntries(node[1].map(([k, v]) => [k, run(v, vars)]));
+        return bounded(
+          Object.fromEntries(node[1].map(([k, v]) => [k, run(v, vars)])),
+          env.fuel,
+        );
       case "get": {
         const target = run(node[1], vars);
         if (target && typeof target === "object" && !Array.isArray(target))
@@ -344,10 +386,13 @@ export function evaluate<Env extends { fuel: Fuel }>(
         return fn;
       }
       case "call":
-        return library.call(
-          env,
-          node[1],
-          node[2].map((v) => run(v, vars)),
+        return bounded(
+          library.call(
+            env,
+            node[1],
+            node[2].map((v) => run(v, vars)),
+          ),
+          env.fuel,
         );
       case "un": {
         const v = run(node[2], vars);
@@ -365,9 +410,9 @@ export function evaluate<Env extends { fuel: Fuel }>(
           comparison(a, op, b);
         switch (op) {
           case "+":
-            if (Array.isArray(a)) return a.concat(b);
+            if (Array.isArray(a)) return bounded(a.concat(b), env.fuel);
             return typeof a === "string" || typeof b === "string"
-              ? `${a ?? ""}${b ?? ""}`
+              ? bounded(`${a ?? ""}${b ?? ""}`, env.fuel)
               : Number(a) + Number(b);
           case "-":
             return Number(a) - Number(b);

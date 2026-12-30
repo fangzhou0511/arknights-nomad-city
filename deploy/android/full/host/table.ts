@@ -1,5 +1,6 @@
 // 和朋友玩：这台手机开房（把别人的请求转给本机服务端），或者去连别人开的房。
 // 真正的网络在 App 外壳里（Table.java），这里只传话。界面用 window.nomadTable。
+import { guestPath } from "./guest-path.ts";
 import { note } from "./journal.ts";
 import { BUILD } from "./record.ts";
 import {
@@ -173,7 +174,7 @@ async function answer(
   body: string,
 ) {
   const [method, ip, url] = request.split(" ");
-  const path = url.split("?")[0];
+  const path = guestPath(url) ?? "";
   let reply: Answer = {
     status: 404,
     body: JSON.stringify({ error: "房主没有开这个房间" }),

@@ -234,11 +234,14 @@ export function value(v: unknown, vars: Scope, env: Env): any {
 }
 export function words(v: unknown, vars: Scope, env: Env): string {
   if (typeof v !== "string") return v === undefined || v === null ? "" : `${v}`;
-  return template(v)
+  const text = template(v)
     .map((part) =>
       typeof part === "string" ? part : evaluate(part, vars, env, library),
     )
     .join("");
+  // A long text is work too, so a loop cannot fill the journal.
+  env.fuel.left -= text.length >> 6;
+  return text;
 }
 
 const who: FieldDef = { type: "who", label: "谁", optional: true };
