@@ -229,7 +229,7 @@ test("关窗保留待选步骤，刷新后仍需亲自落子确认", async ({ pa
   await page.keyboard.press("Enter");
   await expect(page.locator(".placement-panel")).toBeVisible();
   await page.getByRole("button", { name: "进行行动", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "行动安排" })).toBeVisible();
+  await expect(page.locator("dialog.interaction-window")).toBeVisible();
   if (!(await page.getByRole("button", { name: "确认选择" }).isEnabled()))
     await page.locator(".action-list .action-button").first().click();
   const selection = await page.locator(".commit-tray > strong").textContent();

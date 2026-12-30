@@ -417,6 +417,68 @@ export function createGameServer(options: ServerOptions = {}) {
       throw new SecurityRejection(401, "匹配凭证无效，请重新开始匹配");
     return token;
   }
+  /**
+   * How many of the recall rewards that follow one another are still to be
+   * answered, so they can be shared out in one go. Nothing after another
+   * effect is counted: that would give away what has yet to be settled.
+   */
+  function recallRewards(state: NonNullable<Room["game"]>, id: string) {
+    const d = state.decision;
+    if (state.parallel || d?.kind !== "recall" || d.playerId !== id) return 0;
+    const [cash, move, more] = d.options;
+    const [gain] = cash?.steps ?? [];
+    const [shift] = move?.steps ?? [];
+    if (
+      more ||
+      cash?.id !== "cash" ||
+      move?.id !== "shift" ||
+      cash.steps.length !== 1 ||
+      move.steps.length !== 1 ||
+      gain.kind !== "gain" ||
+      gain.actor !== id ||
+      (gain.data?.reward as { cash?: number } | undefined)?.cash !== 5 ||
+      shift.kind !== "shift" ||
+      shift.actor !== id ||
+      shift.data?.count !== 1
+    )
+      return 0;
+    const rest = state.queue.findIndex(
+      (step) => step.kind !== "recall-reward" || step.actor !== id,
+    );
+    return 1 + (rest < 0 ? state.queue.length : rest);
+  }
+  /**
+   * Which action a question comes from, for the player who answers it. Left
+   * out while players choose side by side, and for a plain main action of
+   * their own, which they have only just picked.
+   */
+  function gameView(state: NonNullable<Room["game"]>, id: string) {
+    const projected = projectView(state, id);
+    const recallCount = recallRewards(state, id);
+    const shown =
+      recallCount && projected.decision
+        ? { ...projected, decision: { ...projected.decision, recallCount } }
+        : projected;
+    const cause = state.phase === "actions" ? state.cause : null;
+    if (
+      !cause ||
+      state.parallel ||
+      shown.decision?.playerId !== id ||
+      (cause.actor === id && !cause.text.includes(" · "))
+    )
+      return shown;
+    const owner = state.players.find((p) => p.id === cause.actor);
+    return {
+      ...shown,
+      decision: {
+        ...shown.decision,
+        source: {
+          text: cause.text,
+          ...(owner && owner.id !== id ? { owner: owner.name } : {}),
+        },
+      },
+    };
+  }
   function view(room: Room, playerId?: string) {
     return {
       id: room.id,
@@ -442,7 +504,7 @@ export function createGameServer(options: ServerOptions = {}) {
           : {}),
         connected: seat.bot === true || online(room.id, seat.id),
       })),
-      game: room.game && playerId ? projectView(room.game, playerId) : null,
+      game: room.game && playerId ? gameView(room.game, playerId) : null,
       me: playerId ?? null,
       ended: room.ended ?? null,
       ...(playerId

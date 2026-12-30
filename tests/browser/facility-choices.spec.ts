@@ -50,7 +50,9 @@ test("流形乙把设施放到牌堆底时按牌面挑选：同名设施合成�
   }
   await page.reload();
   const composer = page.locator(".composer-body");
-  await expect(composer.locator(".decision-title")).toHaveText(
+  await expect(page.locator(
+      "dialog.interaction-window .modal-heading h2, .decision-title",
+    )).toHaveText(
     "流形乙：将不同名称的设施放到牌堆底",
     { timeout: 20000 },
   );

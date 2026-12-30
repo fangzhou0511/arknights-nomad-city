@@ -34,7 +34,9 @@ test("物流中枢的延伸枢纽像建设一样选择：左侧三色枢纽，�
   await page.reload();
   const picker = page.locator(".extension-picker");
   await expect(picker).toBeVisible({ timeout: 20000 });
-  await expect(page.locator(".decision-title")).toContainText("延伸枢纽");
+  await expect(page.locator(
+      "dialog.interaction-window .modal-heading h2, .decision-title",
+    )).toContainText("延伸枢纽");
   const hubs = picker.locator(".build-card");
   await expect(hubs).toHaveCount(3);
   await expect(

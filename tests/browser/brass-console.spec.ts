@@ -7,7 +7,7 @@ test("驾驶舱保留四人桌选项、选中反馈和键盘取消，窄屏不�
   await fixture(page, "actions");
   await expect(page.locator(".room-chat .sticker-toggle")).toHaveCount(0);
   await page.getByRole("button", { name: "进行行动" }).click();
-  const panel = page.getByRole("dialog", { name: "行动安排", exact: true });
+  const panel = page.locator("dialog.interaction-window");
   await expect(panel).toHaveAttribute("data-docked", "true");
   await expect(panel.locator(".helm-screen")).toBeVisible();
   for (const selector of [

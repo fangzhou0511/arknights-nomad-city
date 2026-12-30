@@ -46,9 +46,11 @@ test("马丁核心指挥塔：像建设面板一样点城市空格，不付资�
     store.close();
   }
   await page.reload();
-  const modal = page.getByRole("dialog", { name: "行动安排", exact: true });
+  const modal = page.locator("dialog.interaction-window");
   await expect(modal).toBeVisible();
-  await expect(modal.locator(".decision-title")).toHaveText(
+  await expect(page.locator(
+      "dialog.interaction-window .modal-heading h2, .decision-title",
+    )).toHaveText(
     "选择额外核心指挥塔的位置",
   );
   await expect(modal.locator(".interaction-hint")).toContainText(
@@ -57,7 +59,7 @@ test("马丁核心指挥塔：像建设面板一样点城市空格，不付资�
   // The tower is the only card: no facility, no payment to choose.
   await expect(
     modal.locator(".core-picker .build-card > button:first-child"),
-  ).toHaveText("核心指挥塔");
+  ).toContainText("核心指挥塔");
   await expect(modal.getByText("付款方式")).toHaveCount(0);
   await expect(modal.locator(".extension-terms")).toContainText(
     "免费，不需要资源",

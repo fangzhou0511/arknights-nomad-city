@@ -60,7 +60,7 @@ test("光明把样式和企业家特殊行动直接列入快速行动", async ({
   await page.reload();
   await expect(page.locator(".connection")).toContainText("已连接");
   await page.getByRole("button", { name: "进行行动", exact: true }).click();
-  const modal = page.getByRole("dialog", { name: "行动安排", exact: true });
+  const modal = page.locator("dialog.interaction-window");
   const quick = modal
     .locator('.action-button[data-action-kind="quick"]')
     .filter({ hasText: "光明" });
@@ -266,7 +266,7 @@ test("代理人 · 逆序选人、抉择与可选情报", async ({ page }, info)
       { id, token: seatTokens[room.seats.findIndex((s) => s.id === actor)] },
     );
     await page.reload();
-    const modal = page.getByRole("dialog", { name: "行动安排", exact: true });
+    const modal = page.locator("dialog.interaction-window");
     await expect(modal.locator(".entrepreneur-choices article")).toHaveCount(6);
     const agent = modal.locator(
       '[data-identity="fan-caster-agent"] .oripathy-choice-art',
@@ -392,7 +392,7 @@ test("对手单独使用额外灰礼帽，自己的盖牌和另一张灰礼帽�
       animations: "disabled",
     });
     await page.getByRole("button", { name: "进行行动" }).click();
-    const modal = page.getByRole("dialog", { name: "行动安排", exact: true });
+    const modal = page.locator("dialog.interaction-window");
     const use = modal.getByRole("button", { name: /灰礼帽之一.*策略/ });
     await expect(use).toHaveCount(1);
     await use.click();

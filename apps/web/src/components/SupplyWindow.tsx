@@ -2,6 +2,7 @@ import { assetUrl } from "../resource-media.ts";
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -20,6 +21,7 @@ import type {
   Resource,
 } from "../../../../packages/rules/src/types.ts";
 import type { CardDetail } from "./ActionComposer.tsx";
+import { patternOutlook } from "./pattern-outlook.ts";
 import { PatternScoreBadge, ResourceToken, ScoreHex } from "./TablePieces.tsx";
 import { useHoverTip } from "./HoverTip.tsx";
 import { HubsLeft, buildsHub, facilityDetail } from "./HubsLeft.tsx";
@@ -349,8 +351,24 @@ export function PatternPicker({
   const card = patternId ? PATTERN_BY_ID[patternId] : undefined;
   const cells = option?.preview?.cells ?? [];
   const me = game.players.find((p) => p.id === game.me)!;
+  const outlook = useMemo(
+    () => patternOutlook(game, patternId),
+    [game, patternId],
+  );
+  const [sortByKeep, setSortByKeep] = useState(false);
+  const rows = game.actions.map((action, index) => ({
+    action,
+    index,
+    impact: outlook?.get(action.id),
+  }));
+  const sortable = new Set(rows.map((row) => row.impact?.keep.length)).size > 1;
+  if (sortable && sortByKeep)
+    rows.sort(
+      (a, b) =>
+        b.impact!.keep.length - a.impact!.keep.length || a.index - b.index,
+    );
   return (
-    <div className="pattern-picker">
+    <div className="pattern-picker" data-comparing={outlook ? "" : undefined}>
       {card && (
         <aside>
           <button
@@ -371,9 +389,34 @@ export function PatternPicker({
         </aside>
       )}
       <div>
-        <h3>选择使用的设施组合</h3>
+        {outlook ? (
+          <div className="pattern-outlook-heading">
+            <div>
+              <strong>其他样式 · 只看剩余设施</strong>
+              {me.availableMarkers <= 1 && (
+                <small>标记将用完，补回后才能再宣告</small>
+              )}
+            </div>
+            {sortable && (
+              <button
+                type="button"
+                className="pattern-outlook-sort"
+                aria-pressed={sortByKeep}
+                onClick={() => setSortByKeep(!sortByKeep)}
+              >
+                {sortByKeep ? "✓ " : ""}保留多的在前
+              </button>
+            )}
+          </div>
+        ) : (
+          <h3>选择使用的设施组合</h3>
+        )}
         <p>高亮的设施将在确认后用于本次宣告，已经用过的设施不能再次参与。</p>
-        <div className="pattern-city-grid" aria-label="宣告使用的城市格">
+        <div
+          className="pattern-city-grid"
+          aria-label="宣告使用的城市格"
+          data-picked={cells.length ? "" : undefined}
+        >
           {Array.from({ length: 12 }, (_, i) => {
             const built = me.built[i];
             return (
@@ -401,16 +444,37 @@ export function PatternPicker({
           })}
         </div>
         <div className="pattern-combinations">
-          {game.actions.map((a, i) => (
+          {rows.map(({ action: a, index, impact }) => (
             <button
               key={a.id}
+              data-combination={a.id}
               disabled={disabled}
               className={`action-button ${selected?.id === a.id ? "picked" : ""}`}
               aria-pressed={selected?.id === a.id}
               onClick={() => onSelect(a)}
             >
-              <b>组合 {i + 1}</b>
-              {a.label}
+              {impact ? (
+                <>
+                  <b>
+                    组合 {index + 1} · {a.label}
+                  </b>
+                  {impact.keep.length > 0 && (
+                    <span className="pattern-keep">
+                      保留　{impact.keep.join("、")}
+                    </span>
+                  )}
+                  {impact.lose.length > 0 && (
+                    <span className="pattern-lose">
+                      失去　{impact.lose.join("、")}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <>
+                  <b>组合 {index + 1}</b>
+                  {a.label}
+                </>
+              )}
             </button>
           ))}
         </div>

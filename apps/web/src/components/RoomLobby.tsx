@@ -98,6 +98,10 @@ export function RoomLobby({
   onReady,
   onStart,
   onInvite,
+  onArrangeBots,
+  onAddBot,
+  onFillBots,
+  starting = false,
   onResume,
   onSettings,
   onLeave,
@@ -108,6 +112,11 @@ export function RoomLobby({
   onReady: () => void;
   onStart: () => void;
   onInvite: () => void;
+  onArrangeBots: () => void;
+  onAddBot: () => void;
+  /** Computer players in every empty seat, then off. */
+  onFillBots: () => void;
+  starting?: boolean;
   onResume?: () => void;
   onSettings?: (isPublic: boolean, players: PlayerCount) => void;
   onLeave?: () => Promise<void>;
@@ -234,6 +243,14 @@ export function RoomLobby({
                 </div>
                 {seat ? (
                   <>
+                    {seat.bot && isHost && !room.game && (
+                      <button
+                        className="assembly-seat-tune"
+                        onClick={onArrangeBots}
+                      >
+                        换风格 / 移除
+                      </button>
+                    )}
                     <div className="assembly-portrait">
                       <EntrepreneurPortrait
                         player={
@@ -297,6 +314,15 @@ export function RoomLobby({
                     <b aria-hidden="true">＋</b>
                   </button>
                 )}
+                {!seat && isHost && !room.game && (
+                  <button
+                    className="assembly-seat-bot"
+                    disabled={busy || starting || status !== "online"}
+                    onClick={onAddBot}
+                  >
+                    ＋ 添加人机
+                  </button>
+                )}
               </article>
             );
           })}
@@ -338,9 +364,18 @@ export function RoomLobby({
               </button>
             ) : (
               <>
+                {isHost && room.seats.length < capacity(room) && (
+                  <button
+                    className="secondary-button assembly-fill"
+                    disabled={busy || starting || status !== "online"}
+                    onClick={onFillBots}
+                  >
+                    {starting ? "正在入座…" : "补满人机并开局"}
+                  </button>
+                )}
                 <button
                   className={`secondary-button ${mine?.ready ? "is-ready" : ""}`}
-                  disabled={busy || status !== "online"}
+                  disabled={busy || starting || status !== "online"}
                   onClick={onReady}
                   aria-busy={busy}
                 >

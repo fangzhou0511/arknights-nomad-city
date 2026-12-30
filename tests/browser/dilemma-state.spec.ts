@@ -102,7 +102,7 @@ test("抉择牌标出可用、已使用与持续效果，自己可用的牌能�
 
   // The action window: entrepreneur skills apart from main and quick actions.
   await page.getByRole("button", { name: "进行行动", exact: true }).click();
-  const window = page.getByRole("dialog", { name: "行动安排", exact: true });
+  const window = page.locator("dialog.interaction-window");
   await expect(window).toBeVisible();
   await page.waitForTimeout(600);
   const expert = page.locator('.action-button[data-action-kind="expert"]');
@@ -220,7 +220,7 @@ test("艾格尼丝的战术：同一战术的两种用法并排，主要在左�
   await page.reload();
   await page.getByRole("button", { name: "进行行动", exact: true }).click();
   await expect(
-    page.getByRole("dialog", { name: "行动安排", exact: true }),
+    page.locator("dialog.interaction-window"),
   ).toBeVisible();
   await page.waitForTimeout(600);
   const skill = (name: RegExp) =>

@@ -60,7 +60,9 @@ test("马丁技术补贴的付款选项开头用资源图标标出金券替代�
   }
   await page.reload();
   const composer = page.locator(".composer-body");
-  await expect(composer.locator(".decision-title")).toContainText(
+  await expect(page.locator(
+      "dialog.interaction-window .modal-heading h2, .decision-title",
+    )).toContainText(
     "马丁技术补贴",
     { timeout: 20000 },
   );
@@ -147,7 +149,9 @@ test("卡包里的付法：两份、至纯源石、分数都画成图标", async
   }
   await page.reload();
   const composer = page.locator(".composer-body");
-  await expect(composer.locator(".decision-title")).toContainText(
+  await expect(page.locator(
+      "dialog.interaction-window .modal-heading h2, .decision-title",
+    )).toContainText(
     "可以换一种付法",
     { timeout: 20000 },
   );

@@ -29,11 +29,14 @@ const DIFFICULTY_CHOICES = [
 ] as const;
 
 export function InvitationPass({
+  start = "friends",
   room,
   disabled,
   onAddBot,
   onRemoveBot,
 }: {
+  /** Which side opens first. */
+  start?: "friends" | "bots";
   room: RoomView;
   disabled: boolean;
   onAddBot: (profile: BotProfile) => void;
@@ -41,7 +44,7 @@ export function InvitationPass({
 }) {
   const offline = import.meta.env.MODE === "android";
   const [mode, setMode] = useState<"friends" | "bots">(
-    offline ? "bots" : "friends",
+    offline ? "bots" : start,
   );
   const [profile, setProfile] = useState<BotProfile>({
     persona: "random",

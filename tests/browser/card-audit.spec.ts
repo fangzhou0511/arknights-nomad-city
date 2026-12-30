@@ -33,13 +33,17 @@ async function entering(page: Page, card: "camp" | "mercenary") {
     store.close();
   }
   await page.reload();
-  await expect(page.locator(".decision-title")).toBeVisible();
+  await expect(page.locator(
+      "dialog.interaction-window .modal-heading h2, .decision-title",
+    )).toBeVisible();
   return id;
 }
 
 test("简陋工程营的后续建设显示付款选择，确认后按原价扣款", async ({ page }) => {
   const id = await entering(page, "camp");
-  await expect(page.locator(".decision-title")).toContainText("支付方式");
+  await expect(page.locator(
+      "dialog.interaction-window .modal-heading h2, .decision-title",
+    )).toContainText("支付方式");
   await page
     .getByRole("button", { name: "选择设施 固源岩提纯厂", exact: true })
     .click();
@@ -65,7 +69,9 @@ test("佣兵指挥部展示二选一，选择放置后只增加一枚影响力",
       (n, site) => n + site.slots.filter((v) => v === actor).length,
       0,
     );
-  await expect(page.locator(".decision-title")).toContainText("替换或放置");
+  await expect(page.locator(
+      "dialog.interaction-window .modal-heading h2, .decision-title",
+    )).toContainText("替换或放置");
   await expect(
     page.getByRole("button", { name: "替换一个影响力", exact: true }),
   ).toBeVisible();
@@ -74,7 +80,9 @@ test("佣兵指挥部展示二选一，选择放置后只增加一枚影响力",
     .click();
   await page.getByRole("button", { name: "确认选择" }).click();
   await expect.poll(() => read(id).decision?.kind).toBe("place");
-  if (!(await page.locator(".decision-title").isVisible()))
+  if (!(await page.locator(
+      "dialog.interaction-window .modal-heading h2, .decision-title",
+    ).isVisible()))
     await page.getByRole("button", { name: "进行行动", exact: true }).click();
   await page.locator(".action-list .action-button").first().click();
   await page.getByRole("button", { name: "确认选择" }).click();

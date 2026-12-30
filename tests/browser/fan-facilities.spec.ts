@@ -48,7 +48,9 @@ test("同人设施：人工海滩减价、黑市购买、写字楼提升企业�
     });
   const picker = page.locator(".build-picker");
   const payments = page.locator(".payment-options button");
-  const title = page.locator(".decision-title");
+  const title = page.locator(
+      "dialog.interaction-window .modal-heading h2, .decision-title",
+    );
   const confirm = page.getByRole("button", { name: /^确认选择/ });
   // Buying and selling: every amount in one window, confirmed once.
   const desk = page.locator(".trade-desk");

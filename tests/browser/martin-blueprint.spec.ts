@@ -59,7 +59,7 @@ test("马丁图纸：左边私人图纸拖到右边同色公共设施上，并�
     store.close();
   }
   await page.reload();
-  const modal = page.getByRole("dialog", { name: "行动安排", exact: true });
+  const modal = page.locator("dialog.interaction-window");
   await expect(modal).toBeVisible();
   // The move is named before anything is dropped.
   await expect(modal.locator(".blueprint-mode")).toContainText("盖到上方");

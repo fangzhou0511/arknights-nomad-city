@@ -10,6 +10,7 @@ import {
   piecesOf,
 } from "../../../../packages/rules/src/fan/pieces.ts";
 import { PhonePages } from "./PhonePages.tsx";
+import { CityRoads } from "./CityRoads.tsx";
 import { roadPath, smoothPath } from "../board-layout.ts";
 import type {
   LegalAction,
@@ -48,11 +49,13 @@ function SiteToll({ full, short }: { full: string; short: ReactNode }) {
 export function RouteOverlay({
   game,
   target,
+  optionId,
   dragging,
   dragTarget,
 }: {
   game: PlayerView;
   target: string;
+  optionId?: string;
   dragging: boolean;
   dragTarget: string;
 }) {
@@ -75,14 +78,19 @@ export function RouteOverlay({
     ...options.flatMap((o) => o.preview?.roads ?? []),
     ...moves.map((m) => m.road),
   ]);
-  const focus = options.find(
-    (o) => o.target === (dragTarget || target),
-  )?.preview;
+  const focusTarget = dragTarget || target;
+  // A stop reached by several roads lights them all until one is chosen.
   const focused = new Set(
-    focus?.roads ??
-      moves
-        .filter((m) => m.target === (dragTarget || target))
-        .map((m) => m.road),
+    d?.kind === "city"
+      ? options
+          .filter(
+            (o) =>
+              o.target === focusTarget &&
+              (dragging || !optionId || o.id === optionId),
+          )
+          .flatMap((o) => o.preview?.roads ?? [])
+      : (options.find((o) => o.target === focusTarget)?.preview?.roads ??
+        moves.filter((m) => m.target === focusTarget).map((m) => m.road)),
   );
   const selected = new Set(d?.map?.roads ?? []);
   const roadTolls = new Map(
@@ -280,6 +288,7 @@ export function RoutePanel({
   onSend,
   onBack,
   plannedCity,
+  cityTarget,
 }: {
   game: PlayerView;
   selected: LegalAction | null;
@@ -292,6 +301,8 @@ export function RoutePanel({
   /** Back to the choice of action, while the rules still allow it. */
   onBack?: () => void;
   plannedCity: { target: string; label: string } | null;
+  /** The stop picked on the map; several roads may lead there. */
+  cityTarget: string;
 }) {
   const d = game.decision;
   // Harvest sites keep one order for the whole harvest, cheapest toll first,
@@ -302,7 +313,11 @@ export function RoutePanel({
   });
   // Sites reachable for free are picked once at the start; a site the player
   // drops is never picked again.
-  const autoPicked = useRef<{ key: string; tried: Set<string> }>({
+  const autoPicked = useRef<{
+    key: string;
+    tried: Set<string>;
+    manual?: boolean;
+  }>({
     key: "",
     tried: new Set(),
   });
@@ -344,6 +359,8 @@ export function RoutePanel({
       game.actions.find((a) => a.command.optionId === "done")?.label ?? "",
     );
     if (total !== 0) return;
+    // A plan just cleared must not be filled in again at once.
+    if (autoPicked.current.manual) return;
     const free = d?.options.find(
       (o) =>
         o.target &&
@@ -380,7 +397,23 @@ export function RoutePanel({
       d.playerId !== game.me)
   )
     return null;
+  const paths =
+    d?.kind === "city" && cityTarget
+      ? game.actions.filter((a) => a.target === cityTarget)
+      : [];
+  const pickRoad = paths.length > 1;
   const harvest = d?.kind === "harvest";
+  const reset = harvest
+    ? game.actions.find(
+        (a) => a.command.type === "choose" && a.command.optionId === "reset",
+      )
+    : undefined;
+  const clearHarvest = () => {
+    if (!reset || !onSend || disabled || !harvestKey) return;
+    autoPicked.current = { key: harvestKey, tried: new Set(), manual: true };
+    onSelect(null);
+    onSend(reset);
+  };
   const toll = d?.kind === "toll";
   const parallel = game.parallel?.kind === "harvest";
   const chosen = d?.options.find((o) => o.id === selected?.command.optionId);
@@ -456,7 +489,9 @@ export function RoutePanel({
         <small>地图操作</small>
         <h3>
           {plannedCity || d?.kind === "city"
-            ? "移动城市"
+            ? pickRoad
+              ? `前往 ${cityTarget}`
+              : "移动城市"
             : harvest
               ? "规划采集路线"
               : toll
@@ -473,6 +508,15 @@ export function RoutePanel({
         {harvest && (
           <>
             <p>点击高亮资源点加入路线，再次点击撤回。共用航道只付一次。</p>
+            {selectedNodes.length > 0 && reset && onSend && (
+              <button
+                className="harvest-reset"
+                disabled={disabled}
+                onClick={clearHarvest}
+              >
+                清空重选
+              </button>
+            )}
             <div className="route-target-list">
               {d?.options
                 .filter((o) => o.target)
@@ -539,7 +583,19 @@ export function RoutePanel({
           </>
         )}
         {plannedCity && <p className="route-total">{plannedCity.label}</p>}
-        {!harvest && !toll && !plannedCity && (
+        {pickRoad && (
+          <>
+            <p>有几条航道能到，选一条经过的。</p>
+            <CityRoads
+              game={game}
+              actions={paths}
+              selected={selected}
+              disabled={disabled}
+              onSelect={onSelect}
+            />
+          </>
+        )}
+        {!harvest && !toll && !plannedCity && !pickRoad && (
           <p>
             {selected
               ? selected.label
@@ -597,7 +653,7 @@ export function RoutePanel({
           </>
         )}
         <div className="route-controls">
-          {selected && !toll && (
+          {(selected || pickRoad) && !toll && (
             <button
               className="secondary-button"
               disabled={disabled}

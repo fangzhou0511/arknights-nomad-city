@@ -3,7 +3,7 @@ import scoreMark from "../art/score-mark.svg?no-inline";
 import { useState } from "react";
 import { FACILITIES, ROLES } from "../../../../packages/rules/src/data.ts";
 import { highResolutionArt } from "../art.ts";
-import { GUIDE_TOPICS, LESSONS } from "./guide-content.ts";
+import { GUIDE_TOPICS, LESSONS, TABLE_REFERENCE } from "./guide-content.ts";
 
 export type GuideMode = "tutorial" | "lookup";
 const practiceRoles = ROLES.filter((role) => !role.operative).slice(0, 3);
@@ -264,13 +264,20 @@ export function HelpCenter({
   const [category, setCategory] = useState("全部");
   const [selected, setSelected] = useState("");
   const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  const results = GUIDE_TOPICS.filter(
+  const reference = category === "标记" || category === "快捷";
+  function browse(group: string) {
+    setMode("lookup");
+    setCategory(group);
+    setSelected("");
+    setQuery("");
+  }
+  const results = [...TABLE_REFERENCE, ...GUIDE_TOPICS].filter(
     (topic) =>
       (category === "全部"
         ? terms.length > 0 || topic.category === "操作"
         : topic.category === category) &&
       terms.every((term) =>
-        `${topic.title} ${topic.keywords} ${topic.text}`
+        `${topic.title} ${topic.keywords} ${topic.text} ${topic.rows?.flat().join(" ") ?? ""}`
           .toLocaleLowerCase()
           .includes(term),
       ),
@@ -287,11 +294,23 @@ export function HelpCenter({
           新手教程 <span>从入座到结算</span>
         </button>
         <button
-          aria-pressed={mode === "lookup"}
-          onClick={() => setMode("lookup")}
+          aria-pressed={mode === "lookup" && !reference}
+          onClick={() => (reference ? browse("全部") : setMode("lookup"))}
         >
           功能查询 <span>操作 · 角色 · 设施 · 企业</span>
         </button>
+        {[
+          ["标记", "标记图例", "超 · 平 · ● · ✓ · ∞"],
+          ["快捷", "便捷操作", "拖放 · 双击 · 复盘"],
+        ].map(([group, name, hint]) => (
+          <button
+            key={group}
+            aria-pressed={mode === "lookup" && category === group}
+            onClick={() => browse(group)}
+          >
+            {name} <span>{hint}</span>
+          </button>
+        ))}
       </div>
       {mode === "tutorial" ? (
         <>
@@ -371,15 +390,17 @@ export function HelpCenter({
             <span aria-live="polite">{results.length} 项</span>
           </div>
           <div className="guide-categories" role="group" aria-label="查询分类">
-            {["全部", "操作", "角色", "设施", "企业"].map((item) => (
-              <button
-                key={item}
-                aria-pressed={category === item}
-                onClick={() => setCategory(item)}
-              >
-                {item}
-              </button>
-            ))}
+            {["全部", "标记", "快捷", "操作", "角色", "设施", "企业"].map(
+              (item) => (
+                <button
+                  key={item}
+                  aria-pressed={category === item}
+                  onClick={() => setCategory(item)}
+                >
+                  {item}
+                </button>
+              ),
+            )}
           </div>
           {current ? (
             <div className="guide-results">
@@ -404,6 +425,19 @@ export function HelpCenter({
                   {current.category} / FIELD REFERENCE
                 </span>
                 <h3 id="guide-result-title">{current.title}</h3>
+                {current.rows && (
+                  <div className="reference-rows">
+                    {current.rows.map(([symbol, meaning, detail]) => (
+                      <div key={symbol}>
+                        <b data-symbol={symbol}>{symbol}</b>
+                        <div>
+                          <strong>{meaning}</strong>
+                          {detail}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {current.image && (
                   <img
                     className="guide-result-art"

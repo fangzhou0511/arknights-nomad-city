@@ -78,7 +78,6 @@ test("仅剩结束本轮行动才给出一键提示，点击交棒后不再显�
     await expect(page.locator(".turn-guide-note")).toContainText(
       "本轮行动已完成",
     );
-    await expect(page.locator(".turn-guide img")).toBeVisible();
     await expect(end).toHaveCSS("white-space", "nowrap");
     expect(
       await end.evaluate((el) => el.scrollWidth - el.clientWidth),

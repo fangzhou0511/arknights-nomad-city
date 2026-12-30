@@ -35,7 +35,7 @@ test("五位企业家完整展示，第五号可确认，已选身份保留在�
     { id, token: seatTokens[3] },
   );
   await page.reload();
-  const modal = page.getByRole("dialog", { name: "行动安排", exact: true });
+  const modal = page.locator("dialog.interaction-window");
   await expect(modal).toBeVisible();
   await expect(modal.locator(".entrepreneur-choices article")).toHaveCount(5);
   await expect(modal.locator(".oripathy-choice-art:enabled")).toHaveCount(5);
@@ -301,7 +301,7 @@ test("保罗使用雷蛇策略连续两次从地图放置帮派标记", async ({
     await panel
       .getByRole("button", { name: "确认放置 →", exact: true })
       .click();
-    const modal = page.getByRole("dialog", { name: "行动安排", exact: true });
+    const modal = page.locator("dialog.interaction-window");
     await modal
       .getByRole("button", { name: "帮派影响力", exact: true })
       .click();
@@ -359,7 +359,7 @@ test("抉择以完整 A/B 牌展示，查看与预选不提交，确认后保留
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { id } = await infectionFixture(page, true);
-  const modal = page.getByRole("dialog", { name: "行动安排", exact: true });
+  const modal = page.locator("dialog.interaction-window");
   await expect(modal).toBeVisible();
   await expect(page.locator(".dilemma-choices article")).toHaveCount(2);
   await fits(page, modal);

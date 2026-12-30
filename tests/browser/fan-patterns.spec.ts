@@ -77,7 +77,9 @@ test("同人城市样式：供应窗口、付费采集、额外主要行动与�
 
   const picker = page.locator(".build-picker");
   for (const step of ["第 1 张，共 2 张", "第 2 张，共 2 张"]) {
-    await expect(page.locator(".decision-title")).toContainText(step);
+    await expect(page.locator(
+      "dialog.interaction-window .modal-heading h2, .decision-title",
+    )).toContainText(step);
     await expect(picker).toBeVisible();
     await shot(`build-${step[2]}`);
     await picker.locator(".build-card > button:first-child").first().click();

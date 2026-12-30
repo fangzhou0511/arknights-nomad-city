@@ -2,6 +2,8 @@ import type {
   InfluencePlacement,
   PlayerView,
 } from "../../../../packages/rules/src/types.ts";
+import { ownMap, regionName } from "../board-layout.ts";
+import { deploymentOutlook } from "./deployment-outlook.ts";
 
 /** Both main-action previews and resumed placement effects use server options. */
 export function placementOptions(game: PlayerView): InfluencePlacement[] {
@@ -18,6 +20,59 @@ export function placementOptions(game: PlayerView): InfluencePlacement[] {
         : [],
     );
   return game.influencePlacements ?? [];
+}
+
+function DeploymentEstimate({
+  game,
+  selected,
+}: {
+  game: PlayerView;
+  selected: InfluencePlacement;
+}) {
+  const result = deploymentOutlook(game, selected);
+  if (!result) return <small>区块分按所选标记结算</small>;
+  const { before, options, region, team } = result;
+  const name = regionName(ownMap(game), region);
+  return (
+    <div
+      className="deployment-estimate"
+      data-branches={options.length > 1 || undefined}
+      aria-live="polite"
+    >
+      {options.map(({ label, after, swing }) => (
+        <div key={label} className="deployment-result" data-marker={label}>
+          <div className="deployment-count">
+            <span>
+              {options.length > 1 ? label + " · " : ""}
+              {name}
+              {team ? "队伍" : ""}影响力
+            </span>
+            <b>
+              {before.own} → {after.own}
+            </b>
+          </div>
+          <div className="deployment-standing" data-change={swing}>
+            {before.status} → {swing === "追平" ? "追平" : after.status}
+            {after.tie && <span> · {after.tie}</span>}
+          </div>
+          <div className="deployment-points">
+            <span>预计{team ? "我队" : "我的"}区块分</span>
+            <b>
+              {before.points} → {after.points}
+            </b>
+          </div>
+          {before.opponentPoints !== after.opponentPoints && (
+            <div className="deployment-opponent">
+              <span>{before.opponents > 1 ? "对手各自" : "对手"}区块分</span>
+              <b>
+                {before.opponentPoints} → {after.opponentPoints}
+              </b>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /**
@@ -65,6 +120,7 @@ export function PlacementPreview({
           放置影响力 <span>{selected.target}</span>
         </h3>
       </header>
+      <DeploymentEstimate game={game} selected={selected} />
       <p>{markerCost}</p>
       <div className="placement-controls">
         <button

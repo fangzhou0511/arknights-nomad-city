@@ -45,6 +45,7 @@ import {
   type MarkerTip,
 } from "./OripathyMapMarkers.tsx";
 import type { RegionFocus } from "./RegionInfluence.tsx";
+import { deploymentOutlook } from "./deployment-outlook.ts";
 import {
   useInfluenceDrag,
   useInfluenceTravel,
@@ -303,6 +304,7 @@ export function BoardMap({
         <RouteOverlay
           game={game}
           target={target || confirm?.target || ""}
+          optionId={confirm?.command.optionId}
           dragging={!!drag}
           dragTarget={drag?.target ?? ""}
         />
@@ -786,15 +788,17 @@ export function BoardMap({
             .map((choice) => {
               const p = influencePoint(game, choice.optionId);
               const picked = placement?.optionId === choice.optionId;
+              const swing = deploymentOutlook(game, choice)?.swing;
               return (
                 <g
                   key={choice.optionId}
                   className={`deployment-slot ${picked ? "picked" : ""}`}
                   data-placement-slot={choice.optionId}
+                  data-swing={swing}
                   transform={`translate(${p.x},${p.y - 7})`}
                   role="button"
                   tabIndex={0}
-                  aria-label={`在 ${choice.target} 放置影响力`}
+                  aria-label={`在 ${choice.target} 放置影响力${swing ? `，可${swing}` : ""}`}
                   aria-pressed={picked}
                   onPointerDown={(event) => event.stopPropagation()}
                   onClick={(event) => {
@@ -818,8 +822,22 @@ export function BoardMap({
                     }
                   }}
                 >
+                  {swing && (
+                    <title>
+                      {swing === "反超"
+                        ? "放在这里就能反超，成为区块领先"
+                        : "放在这里就能追平领先的对手"}
+                    </title>
+                  )}
                   <circle r="10" />
-                  {!picked && <path d="M-4 0H4 M0-4V4" />}
+                  {!picked &&
+                    (swing ? (
+                      <text className="deployment-badge" y="4.5">
+                        {swing === "反超" ? "超" : "平"}
+                      </text>
+                    ) : (
+                      <path d="M-4 0H4 M0-4V4" />
+                    ))}
                 </g>
               );
             })}

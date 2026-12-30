@@ -1,0 +1,93 @@
+:root dialog.modal.finish-window {
+  width: min(880px, calc(100vw - 48px));
+}
+.finish-result {
+  padding: 18px 24px 12px;
+  text-align: center;
+  color: #402e21;
+}
+.finish-result > small {
+  color: #75583a;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
+.finish-result h3 {
+  margin: 4px 0 0;
+  color: #8a2f16;
+  font-size: 30px;
+  line-height: 1.35;
+}
+.finish-table {
+  width: calc(100% - 48px);
+  margin: 0 24px;
+  border-collapse: collapse;
+  color: #3b2c1f;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.finish-table :is(th, td) {
+  padding: 9px 10px;
+  border-bottom: 1px solid #c8ae83;
+  text-align: center;
+  font-weight: 400;
+}
+.finish-table thead th {
+  color: #6d543a;
+  font-size: 13px;
+}
+.finish-table :is(thead th:nth-child(2), tbody th) {
+  text-align: left;
+}
+.finish-player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+}
+.finish-player img {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.finish-player em {
+  margin-left: 6px;
+  padding: 1px 6px;
+  color: #fff3da;
+  background: #75583a;
+  border-radius: 3px;
+  font: 12px/1.4 sans-serif;
+}
+.finish-table td > small {
+  display: block;
+  max-width: 180px;
+  margin-inline: auto;
+  color: #6d543a;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.finish-table .is-winner {
+  background: #f6d9914d;
+}
+.finish-place,
+.finish-table .finish-total {
+  font-size: 22px;
+  font-weight: 700;
+}
+.finish-table .finish-total {
+  color: #8a2f16;
+}
+.finish-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px 24px 20px;
+}
+.finish-actions button {
+  min-width: 128px;
+}
+.final-summary .final-report {
+  width: 100%;
+  margin-bottom: 10px;
+}

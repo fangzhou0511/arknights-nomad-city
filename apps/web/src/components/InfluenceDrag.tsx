@@ -11,6 +11,9 @@ import type { PlayerView } from "../../../../packages/rules/src/types.ts";
 import { influenceLook, TablePiece } from "./TablePieces.tsx";
 import { gameAudio } from "../audio.ts";
 import { slotPoint } from "../board-layout.ts";
+import { movedChange } from "./influence-change.ts";
+import { InfluenceChanges } from "./InfluenceChanges.tsx";
+import { harvestAccess } from "./HarvestAccess.tsx";
 
 export type InfluenceTransfer = { from: string; to: string; owner: string };
 export function useInfluenceTravel(game: PlayerView) {
@@ -249,6 +252,8 @@ export function InfluencePreview({
         移动 {game.players.find((p) => p.id === move.owner)?.name} 的 1
         个影响力。
       </p>
+      <InfluenceChanges game={game} changes={movedChange(game, move)} />
+      {harvestAccess(game, move.from, "move", move.to)}
       <p>确认后落子；仍有移动次数时继续选择。</p>
       <button className="primary-button" disabled={disabled} onClick={onCommit}>
         确认移动影响力

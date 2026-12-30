@@ -18,7 +18,9 @@ const ARCHETTO = "fan-archetto";
 test.use({ actionTimeout: 10000 });
 
 async function openPrompt(page: Page) {
-  const title = page.locator(".decision-title");
+  const title = page.locator(
+      "dialog.interaction-window .modal-heading h2, .decision-title",
+    );
   // The window may also open by itself, so a blocked click is tried again.
   await expect(async () => {
     if (!(await title.isVisible()))

@@ -126,7 +126,7 @@ test("主要行动确认无需滚动或翻页，末项可达，取消不提交�
   const { id } = await fixture(page);
   const before = read(id);
   await page.getByRole("button", { name: "进行行动", exact: true }).click();
-  const modal = page.getByRole("dialog", { name: "行动安排", exact: true });
+  const modal = page.locator("dialog.interaction-window");
   const deploy = modal.getByRole("button", {
     name: "部署 · 放置一次影响力",
     exact: true,
@@ -351,7 +351,7 @@ test("重复资源一次搭配提交，关闭窗口后保留未提交选择", as
   page,
 }, info) => {
   const { id, before } = await setup(page, "allocate");
-  const modal = page.getByRole("dialog", { name: "行动安排", exact: true });
+  const modal = page.locator("dialog.interaction-window");
   const commit = modal.getByRole("button", {
     name: "确认分配资源 →",
     exact: true,

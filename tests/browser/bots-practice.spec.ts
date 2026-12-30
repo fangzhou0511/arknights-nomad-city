@@ -71,10 +71,16 @@ test("大厅添加移除人机，单人开局后人机独立准备并执行回�
   await invitation
     .getByRole("button", { name: "人机同行", exact: false })
     .click();
-  await page.getByRole("button", { name: /添加人机/ }).click();
+  await page
+    .locator(".invitation-pass, dialog")
+    .getByRole("button", { name: /添加人机/ })
+    .click();
   await expect(page.locator(".assembly-seat.occupied")).toHaveCount(2);
   await expect(page.locator(".assembly-seat").nth(1)).toContainText("自动准备");
-  await page.getByRole("button", { name: /添加人机/ }).click();
+  await page
+    .locator(".invitation-pass, dialog")
+    .getByRole("button", { name: /添加人机/ })
+    .click();
   await expect(page.locator(".assembly-seat.occupied")).toHaveCount(3);
   await page
     .getByRole("button", { name: "移除人机企业家 2", exact: true })

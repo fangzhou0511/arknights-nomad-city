@@ -1465,3 +1465,105 @@ it("导入的对局里没人认领的席位，不会让旧凭证的请求报错"
   });
   socket.close();
 });
+
+it("选择来源只发给正在选择的人，别人的回合与自己的普通行动不带", async () => {
+  const { app, url, ws } = await start();
+  const host = (await post(url + "/api/rooms", { name: "甲" })).body;
+  const id = host.room.id;
+  const guest = (await post(`${url}/api/rooms/${id}/join`, { name: "乙" }))
+    .body;
+  const seen = async (cause: { actor: string; text: string }) => {
+    const room = app.store.get(id)!;
+    const [a] = room.seats;
+    const game = createGame(room.seats, { seed: 7 });
+    game.phase = "actions";
+    game.parallel = null;
+    game.cause = cause;
+    game.decision = {
+      playerId: a.id,
+      kind: "resource",
+      title: "选择一种资源",
+      private: false,
+      options: [{ id: "ore", label: "源岩", steps: [] }],
+    };
+    room.game = game;
+    app.store.save(room);
+    const found = [];
+    for (const token of [host.token, guest.token]) {
+      const conn = await client(ws, id, token);
+      const { room } = await conn.next((m) => m.type === "state");
+      found.push(room.game.decision?.source);
+      conn.ws.close();
+    }
+    return found;
+  };
+  const [a, b] = app.store.get(id)!.seats;
+  expect(await seen({ actor: b.id, text: "锡人 · 策略" })).toEqual([
+    { text: "锡人 · 策略", owner: "乙" },
+    undefined,
+  ]);
+  expect(await seen({ actor: a.id, text: "锡人 · 策略" })).toEqual([
+    { text: "锡人 · 策略" },
+    undefined,
+  ]);
+  expect(await seen({ actor: a.id, text: "建设设施" })).toEqual([
+    undefined,
+    undefined,
+  ]);
+});
+
+it("连续的收回奖励一次报出份数，只给本人，后面夹着别的效果就停", async () => {
+  const { app, url, ws } = await start();
+  const host = (await post(url + "/api/rooms", { name: "甲" })).body;
+  const id = host.room.id;
+  const guest = (await post(`${url}/api/rooms/${id}/join`, { name: "乙" }))
+    .body;
+  const seen = async (queue: { kind: string; actor: string }[]) => {
+    const room = app.store.get(id)!;
+    const [a] = room.seats;
+    const game = createGame(room.seats, { seed: 7 });
+    game.phase = "actions";
+    game.parallel = null;
+    game.queue = queue;
+    game.decision = {
+      playerId: a.id,
+      kind: "recall",
+      title: "选择收回奖励",
+      private: false,
+      options: [
+        {
+          id: "cash",
+          label: "5 金券",
+          steps: [{ kind: "gain", actor: a.id, data: { reward: { cash: 5 } } }],
+        },
+        {
+          id: "shift",
+          label: "移动",
+          steps: [{ kind: "shift", actor: a.id, data: { count: 1 } }],
+        },
+      ],
+    };
+    room.game = game;
+    app.store.save(room);
+    const found = [];
+    for (const token of [host.token, guest.token]) {
+      const conn = await client(ws, id, token);
+      const { room } = await conn.next((m) => m.type === "state");
+      found.push(room.game.decision?.recallCount);
+      conn.ws.close();
+    }
+    return found;
+  };
+  const [a, b] = app.store.get(id)!.seats;
+  const more = { kind: "recall-reward", actor: a.id };
+  expect(await seen([more, more])).toEqual([3, undefined]);
+  expect(await seen([])).toEqual([1, undefined]);
+  expect(await seen([{ kind: "gain", actor: a.id }, more])).toEqual([
+    1,
+    undefined,
+  ]);
+  expect(await seen([more, { ...more, actor: b.id }, more])).toEqual([
+    2,
+    undefined,
+  ]);
+});

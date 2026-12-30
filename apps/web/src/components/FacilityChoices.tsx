@@ -54,8 +54,9 @@ export function FacilityChoices({
   // Some facilities share a name across colours: then the colour leads.
   const cards = [...groups.keys()].map((id) => FACILITY_BY_ID[id]);
   const named = (card: (typeof cards)[number]) =>
+    COLOR_NAMES[card.color] &&
     cards.filter((v) => v.name === card.name).length > 1
-      ? `${COLOR_NAMES[card.color] ?? ""}色${card.name}`
+      ? `${COLOR_NAMES[card.color]}色${card.name}`
       : card.name;
   return (
     <div className="facility-choices">

@@ -51,6 +51,7 @@ import { CityPanel } from "./components/CityPanel.tsx";
 import { RoomLobby } from "./components/RoomLobby.tsx";
 import { Modal } from "./components/Modal.tsx";
 import { BatchChoices } from "./components/BatchChoices.tsx";
+import { RecallRewards, useRecallRewards } from "./components/RecallRewards.tsx";
 import { TradeDesk, TRADE_KINDS } from "./components/TradeDesk.tsx";
 import { whyNot } from "./why-not.ts";
 import { GameSoundFeedback } from "./components/GameSoundFeedback.tsx";
@@ -70,6 +71,10 @@ import {
 import { parallelWords } from "./parallel-words.ts";
 import { useMapTouch } from "./useMapTouch.ts";
 import { InvitationPass } from "./components/InvitationPass.tsx";
+import { FinishCard } from "./components/FinishCard.tsx";
+import { ChoiceSource, choiceOrigin } from "./components/ChoiceSource.tsx";
+import { useQuickStart } from "./components/QuickStart.tsx";
+import { capacity } from "../../../packages/shared/lobby.ts";
 import {
   boardArtStyle,
   boardPicture,
@@ -145,9 +150,17 @@ function Marker({ seat }: { seat: number }) {
  */
 function journalSpot() {
   const rail = document.querySelector(".round-rail")?.getBoundingClientRect();
+  // A review keeps its bar across the top: the journal opens below it.
+  const bar = document.querySelector(".review-bar")?.getBoundingClientRect();
   return {
     x: Math.round((rail?.right ?? 48) + 10),
-    y: Math.round(Math.max(rail?.top ?? 0, window.innerHeight * 0.1)),
+    y: Math.round(
+      Math.max(
+        rail?.top ?? 0,
+        window.innerHeight * 0.1,
+        bar ? bar.bottom + 8 : 0,
+      ),
+    ),
   };
 }
 
@@ -248,7 +261,8 @@ export default function GameRoom({
     !!live.game &&
     (live.game.phase === "finished" || !!live.ended);
   const game = room.game;
-  const [invite, setInvite] = useState(false);
+  const [invite, setInvite] = useState<"friends" | "bots" | null>(null);
+  const quickStart = useQuickStart(net);
   // Ending the game and the save slots (see SaveScreen).
   const [saveScreen, setSaveScreen] = useState(() => {
     // Came from 我的对局 for this game's saves.
@@ -262,14 +276,18 @@ export default function GameRoom({
   // RoundSummary). Opening or reloading the room shows none; earlier rounds
   // stay one click away in the log.
   const [summaryRound, setSummaryRound] = useState<number | null>(null);
+  // The last round ends in the result instead; its summary is a click away.
+  const [finishOpen, setFinishOpen] = useState(false);
   const roundSeen = useRef<{ room: string; done: number } | null>(null);
   useEffect(() => {
     if (!game || training || reviewing) return;
     const done = game.phase === "finished" ? game.round : game.round - 1;
     const seen = roundSeen.current;
     roundSeen.current = { room: room.id, done };
-    if (seen?.room === room.id && done > seen.done && done >= 1)
-      setSummaryRound(done);
+    if (seen?.room === room.id && done > seen.done && done >= 1) {
+      if (game.phase === "finished") setFinishOpen(true);
+      else setSummaryRound(done);
+    }
   }, [game?.round, game?.phase, room.id, !!training]);
   const isHost = room.me === room.hostId;
   const tableOpen = !!game && !training && !!onHome;
@@ -324,6 +342,7 @@ export default function GameRoom({
     revision: number;
     stage: "pay" | "city";
   } | null>(null);
+  const recall = useRecallRewards(net, !reviewing && !training);
   const { receipt, closeReceipt } = useTableReceipt(game, reviewing);
   const { roll, closeRoll } = useDiceNotice(game, reviewing);
   const [drawer, setDrawer] = useState<
@@ -407,7 +426,19 @@ export default function GameRoom({
     : game?.revision;
   useEffect(() => {
     setTarget("");
-    setConfirm(null);
+    // One way on (资源不足，跳过): it is picked already, 确认 is all that is left.
+    const only = game?.actions.length === 1 ? game.actions[0] : null;
+    setConfirm(
+      only?.command.type === "choose" &&
+        !only.target &&
+        game?.decision?.playerId === room.me &&
+        game.decision.options.length === 1 &&
+        !["build", "extend", "o:core", "select-role", "trim"].includes(
+          game.decision.kind,
+        )
+        ? only
+        : null,
+    );
     setBatchSelected([]);
     setPlannedInfluence(null);
     setPlannedPlacement(null);
@@ -465,7 +496,7 @@ export default function GameRoom({
   }, [overview]);
   useEffect(() => {
     if (overview) {
-      setInvite(false);
+      setInvite(null);
       setDetail(null);
       setCityPlayer(null);
       setDrawer(null);
@@ -660,6 +691,7 @@ export default function GameRoom({
   function stepBack() {
     if (!game || net.busy || net.status !== "online") return;
     steppedBack.current = game.revision + 1;
+    recall.cancel();
     queuedPlacement.current = null;
     queuedInfluence.current = null;
     queuedMove.current = null;
@@ -813,6 +845,16 @@ export default function GameRoom({
     !waiting &&
     interaction === "action" &&
     decision?.playerId === room.me;
+  // A question names its own window; choosing an action keeps 行动安排.
+  const question =
+    !phone &&
+    interaction === "action" &&
+    !waiting &&
+    !investing &&
+    decision?.playerId === room.me
+      ? decision.title
+      : null;
+  const origin = question ? choiceOrigin(game) : null;
   const openAction = () => {
     if (plannedPlacement) {
       setPlannedPlacement(null);
@@ -1033,7 +1075,7 @@ export default function GameRoom({
             <button
               className="subtle-button"
               onClick={() => {
-                setInvite(true);
+                setInvite("friends");
               }}
             >
               {offline ? "安排人机 ↗" : "邀请朋友 ↗"}
@@ -1106,6 +1148,27 @@ export default function GameRoom({
           onClose={() => setSummaryRound(null)}
         />
       )}
+      {live.game?.phase === "finished" &&
+        finishOpen &&
+        !reviewing &&
+        summaryRound === null &&
+        !receipt && (
+          <FinishCard
+            game={live.game}
+            onClose={() => setFinishOpen(false)}
+            onRound={() => setSummaryRound(live.game!.round)}
+            onReview={
+              canReview && live.game.log.length
+                ? () => {
+                    setFinishOpen(false);
+                    setJournalOpen(true);
+                    net.requestReview(live.game!.log.at(-1)!.seq);
+                  }
+                : undefined
+            }
+            onHome={training ? undefined : onHome}
+          />
+        )}
       {tableOpen && endAsk && (
         <EndGamePrompt
           onClose={() => setEndAsk(false)}
@@ -1174,9 +1237,18 @@ export default function GameRoom({
             })
           }
           onStart={() => net.send("start")}
-          onInvite={() => {
-            setInvite(true);
-          }}
+          onInvite={() => setInvite("friends")}
+          onArrangeBots={() => setInvite("bots")}
+          onAddBot={() =>
+            net.send("add-bot", { persona: "random", difficulty: "normal" })
+          }
+          onFillBots={() =>
+            quickStart.begin({
+              id: room.id,
+              bots: capacity(room) - room.seats.filter((s) => !s.bot).length,
+            })
+          }
+          starting={quickStart.pending}
         />
       ) : (
         <main
@@ -1528,12 +1600,6 @@ export default function GameRoom({
                   <strong>博士，</strong>
                   本轮行动已完成！
                 </div>
-                <img
-                  src={assetUrl("/assets/turn-guide-amiya.png")}
-                  alt="阿米娅"
-                  draggable={false}
-                  onError={(e) => (e.currentTarget.hidden = true)}
-                />
                 <button
                   disabled={net.busy || net.status !== "online"}
                   onClick={() => submit(lastAction)}
@@ -1732,6 +1798,7 @@ export default function GameRoom({
               }}
               onBack={onStepBack}
               plannedCity={plannedCity}
+              cityTarget={target}
             />
             {plannedInfluence && (
               <InfluencePreview
@@ -1951,6 +2018,14 @@ export default function GameRoom({
               {game.phase === "finished" && (
                 <div className="final-summary">
                   <ResultHeading game={game} />
+                  {!reviewing && (
+                    <button
+                      className="secondary-button final-report"
+                      onClick={() => setFinishOpen(true)}
+                    >
+                      打开终局战报
+                    </button>
+                  )}
                   {game.finalScores.map((s) => (
                     <div key={s.playerId}>
                       <strong>
@@ -2018,7 +2093,7 @@ export default function GameRoom({
                     ? "探索事件"
                     : investing
                       ? "基金投资"
-                      : "行动安排"
+                      : (question ?? "行动安排")
               }
               aside={
                 walletInHeading ? (
@@ -2055,6 +2130,13 @@ export default function GameRoom({
                   <div className="window-composer">
                     {trainingHint && (
                       <p className="coach-message">{trainingHint}</p>
+                    )}
+                    {origin && (
+                      <ChoiceSource
+                        origin={origin}
+                        game={game}
+                        onDetail={setDetail}
+                      />
                     )}
                     {boardChoice && (
                       <button
@@ -2097,6 +2179,12 @@ export default function GameRoom({
                           )
                         }
                       />
+                    ) : recall.count > 1 ? (
+                      <RecallRewards
+                        key={game.revision}
+                        rewards={recall}
+                        disabled={net.busy || net.status !== "online"}
+                      />
                     ) : (decision?.batch &&
                         (decision.batch.exchange || decision.batch.count > 1) &&
                         decision.kind !== "trim") ||
@@ -2131,6 +2219,7 @@ export default function GameRoom({
                         hideOptions={interaction === "hand"}
                         preferredFacility={preferredFacility}
                         walletShown={walletInHeading}
+                      titled={!!question}
                       />
                     )}
                   </div>
@@ -2205,6 +2294,7 @@ export default function GameRoom({
               title="拓荒日志"
               storageKey="nomad-journal-window"
               place={journalSpot}
+              placeKey={reviewing}
               className="dossier-window journal-window"
               onClose={() => setJournalOpen(false)}
             >
@@ -2298,9 +2388,10 @@ export default function GameRoom({
         <Modal
           className="invitation-window"
           title={offline ? "人机同行" : "邀请朋友加入"}
-          onClose={() => setInvite(false)}
+          onClose={() => setInvite(null)}
         >
           <InvitationPass
+            start={invite}
             room={room}
             disabled={net.busy || net.status !== "online"}
             onAddBot={(profile) => net.send("add-bot", profile)}

@@ -40,6 +40,14 @@ function fit(frame: Frame): Frame {
   };
 }
 
+/** At this spot, cut short rather than pushed up when it is too tall. */
+const put = (frame: Frame, spot: { x: number; y: number }) =>
+  fit({
+    ...frame,
+    ...spot,
+    h: Math.min(frame.h, window.innerHeight - spot.y - EDGE),
+  });
+
 /**
  * A window that leaves the table usable behind it: drag its heading to move
  * it, its corner to size it. Its size is remembered on this device; where it
@@ -50,6 +58,7 @@ export function FloatingWindow({
   storageKey,
   className = "",
   place,
+  placeKey,
   onClose,
   children,
 }: {
@@ -58,6 +67,8 @@ export function FloatingWindow({
   className?: string;
   /** Where the window opens, in screen pixels, whatever was remembered. */
   place?: () => { x: number; y: number };
+  /** A change puts an open window back at `place`. */
+  placeKey?: unknown;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -70,8 +81,14 @@ export function FloatingWindow({
       x: window.innerWidth - 440,
       y: Math.round(window.innerHeight * 0.15),
     };
-    return fit(place ? { ...saved, ...place() } : saved);
+    return place ? put(saved, place()) : fit(saved);
   });
+  const placed = useRef(placeKey);
+  useLayoutEffect(() => {
+    if (placed.current === placeKey) return;
+    placed.current = placeKey;
+    if (place) setFrame((f) => put(f, place()));
+  }, [placeKey]);
   const drag = useRef<{ dx: number; dy: number } | null>(null);
   const latest = useRef(frame);
   latest.current = frame;

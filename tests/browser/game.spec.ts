@@ -34,7 +34,9 @@ test("秘密企业选择可以先查看完整效果，预览不提交行动", as
     store.close();
   }
   await page.reload();
-  await expect(page.locator(".decision-title")).toContainText("初始合作企业");
+  await expect(page.locator(
+      "dialog.interaction-window .modal-heading h2, .decision-title",
+    )).toContainText("初始合作企业");
   const revision = await page
     .locator(".room-toolbar")
     .getAttribute("data-revision");

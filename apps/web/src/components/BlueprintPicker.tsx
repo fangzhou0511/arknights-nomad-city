@@ -51,7 +51,9 @@ const COLOR_NAMES: Record<string, string> = {
 /** Blueprints share a name across colours; the colour tells them apart. */
 const named = (instance: string) => {
   const card = facility(instance);
-  return `${COLOR_NAMES[card.color] ?? ""}色${card.name}`;
+  // A facility of every colour has no colour to tell it apart by.
+  const color = COLOR_NAMES[card.color];
+  return color ? `${color}色${card.name}` : card.name;
 };
 
 /**

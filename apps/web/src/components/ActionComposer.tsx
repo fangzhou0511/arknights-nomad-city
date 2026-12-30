@@ -30,6 +30,8 @@ import { EnterpriseChoices, enterpriseForImage } from "./EnterpriseChoices.tsx";
 import { ActionEmblem } from "./ActionEmblem.tsx";
 import { NamedText } from "./NamedText.tsx";
 import { SubsidyPayment } from "./SubsidyPayment.tsx";
+import { RolePreview } from "./RolePreview.tsx";
+import { SlotOutlook } from "./InfluenceChanges.tsx";
 import { OwnWallet, PlayerResourceStrip } from "./ResourceStock.tsx";
 import { FACILITY_CHOICE_KINDS, FacilityChoices } from "./FacilityChoices.tsx";
 
@@ -142,16 +144,24 @@ function BuildPicker({
   preferredFacility?: string;
   walletShown: boolean;
 }) {
-  const [chosen, setInstance] = useState(() =>
-    preferredFacility &&
-    game.actions.some((a) =>
-      a.command.optionId?.startsWith(`${preferredFacility}:`),
-    )
-      ? preferredFacility
-      : "",
-  );
-  const [chosenCell, setCell] = useState("");
+  // The logistics hub's extension and Martin's extra core tower are free: they
+  // share the picking and dragging, and have no payment step.
+  const extension = game.decision?.kind === "extend";
+  const core = game.decision?.kind === "o:core";
+  const special = extension || core;
+  const skip = extension
+    ? game.actions.find((a) => a.command.optionId === "no")
+    : undefined;
   const options = game.actions.flatMap((action) => {
+    if (special) {
+      const id = action.command.optionId ?? "";
+      const hub = extension && /^(extension-[a-z]+):(\d+)$/.exec(id);
+      if (hub)
+        return [{ action, instance: hub[1], cell: hub[2], mode: "free" }];
+      return core && /^\d+$/.test(id)
+        ? [{ action, instance: "core", cell: id, mode: "free" }]
+        : [];
+    }
     const match = /^(.+):(\d+|instruction):(resources|cash|free)$/.exec(
       action.command.optionId ?? "",
     );
@@ -160,6 +170,26 @@ function BuildPicker({
       : [];
   });
   const cards = [...new Set(options.map((o) => o.instance))];
+  const [chosen, setInstance] = useState(() =>
+    special
+      ? cards.length === 1
+        ? cards[0]
+        : ""
+      : preferredFacility && cards.includes(preferredFacility)
+        ? preferredFacility
+        : "",
+  );
+  const [chosenCell, setCell] = useState("");
+  // 取消选择 also empties the cell a free building was put in.
+  useLayoutEffect(() => {
+    if (special && !selected) setCell("");
+  }, [special, selected]);
+  const nameOf = (id: string) => {
+    const card = FACILITY_BY_ID[id.split("@")[0]];
+    return extension
+      ? `${HUB_COLOR_NAMES[card.color] ?? ""}色延伸枢纽`
+      : card.name;
+  };
   const player = game.players.find((p) => p.id === game.me)!;
   /** The city cells a card may go to. */
   const cellsFor = (id: string) => [
@@ -182,8 +212,9 @@ function BuildPicker({
   );
   const { root, preview } = useBuildDrag(!disabled, (id, cell, moved) => {
     // Moved to another cell, it is still paid for the way it was.
-    const mode =
-      moved && options.find((o) => o.action.id === selected?.id)?.mode;
+    const mode = special
+      ? "free"
+      : moved && options.find((o) => o.action.id === selected?.id)?.mode;
     const same = options.find(
       (o) => o.instance === id && o.cell === cell && o.mode === mode,
     );
@@ -194,7 +225,8 @@ function BuildPicker({
   const instance = preview?.id ?? chosen;
   const cell = preview ? preview.cell : chosenCell;
   // Moving from cell to cell keeps the prices, or the window would jump.
-  const paying = preview ? (preview.from ? chosenCell : "") : chosenCell;
+  const paying =
+    special || (preview && !preview.from) ? "" : chosenCell;
   const placedImage = instance && FACILITY_BY_ID[instance.split("@")[0]]?.image;
   const buildSite = fanExpert(player.oripathy?.entrepreneur)?.presentation
     ?.buildSite;
@@ -209,25 +241,38 @@ function BuildPicker({
     return "";
   };
   return (
-    <div className="build-picker" ref={root}>
+    <div
+      className={`build-picker${special ? " extension-picker" : ""}${core ? " core-picker" : ""}`}
+      ref={root}
+    >
       {/* A long supply (Martin's blueprints, stacked builds) must not push
           the city and payment out of sight: they keep their own column. The
           two columns share a box so that column stops above the patterns. */}
       <div className="build-main">
         <div className="build-choice">
           <h3>
-            <b>1</b> 选择设施
+            <b>1</b>{" "}
+            {extension ? "选择延伸枢纽" : core ? "放置的设施" : "选择设施"}
           </h3>
           <div className="build-cards">
             {cards.map((id) => {
               const card = FACILITY_BY_ID[id.split("@")[0]];
-              const from = source(id);
+              const from = special ? "" : source(id);
+              const name = nameOf(id);
               return (
-                <div className="build-card" key={id}>
+                <div
+                  className="build-card"
+                  key={id}
+                  data-hub={extension ? card.color : undefined}
+                >
                   <button
                     data-build-id={id}
                     className={instance === id ? "picked" : ""}
-                    aria-label={`选择设施 ${card.name}${from ? `（${from}）` : ""}`}
+                    aria-label={
+                      special
+                        ? `选择${name}`
+                        : `选择设施 ${name}${from ? `（${from}）` : ""}`
+                    }
                     aria-pressed={instance === id}
                     disabled={disabled}
                     onClick={() => {
@@ -237,7 +282,7 @@ function BuildPicker({
                     }}
                   >
                     <img src={assetUrl(card.image)} alt="" />
-                    <strong>{card.name}</strong>
+                    <strong>{name}</strong>
                     {!!chances.get(id)?.length && (
                       <span
                         className="card-pattern-badge"
@@ -256,10 +301,10 @@ function BuildPicker({
                   </button>
                   <button
                     className="subtle-button"
-                    aria-label={`查看${card.name}的牌面`}
+                    aria-label={`查看${name}的牌面`}
                     onClick={() =>
                       onDetail({
-                        title: card.name,
+                        title: name,
                         image: card.image,
                         text: facilityDetail(game, card.id),
                       })
@@ -276,7 +321,7 @@ function BuildPicker({
           {/* The city is there from the start; a card opens its cells. */}
           {
             <>
-              {instance && buildsHub(instance.split("@")[0]) && (
+              {!special && instance && buildsHub(instance.split("@")[0]) && (
                 <HubsLeft game={game} />
               )}
               <h3>
@@ -286,7 +331,7 @@ function BuildPicker({
                   : "放入城市"}
                 {!instance && (
                   <small className="build-steps-hint">
-                    先在左边选一张设施，或直接拖进来
+                    先在左边选一张{extension ? "枢纽" : "设施"}，或直接拖进来
                   </small>
                 )}
               </h3>
@@ -313,7 +358,13 @@ function BuildPicker({
               )}
               <div
                 className={`build-city-grid ${instance ? "" : "is-idle"} ${preview ? "is-dragging" : ""}`}
-                aria-label="选择建设城市格"
+                aria-label={
+                  extension
+                    ? "选择延伸枢纽的城市格"
+                    : core
+                      ? "选择核心指挥塔的城市格"
+                      : "选择建设城市格"
+                }
               >
                 {Array.from({ length: 12 }, (_, i) => {
                   const built = player.built[i];
@@ -351,7 +402,14 @@ function BuildPicker({
                       className={`${here ? "picked" : ""} ${here && preview ? "is-target" : ""} ${preview?.from === String(i) ? "is-origin" : ""} ${built && legal ? "can-overbuild" : ""} ${built?.used ? "is-declared" : ""}`}
                       onClick={() => {
                         setCell(String(i));
-                        onSelect(null);
+                        onSelect(
+                          (special &&
+                            options.find(
+                              (o) =>
+                                o.instance === instance && o.cell === String(i),
+                            )?.action) ||
+                            null,
+                        );
                       }}
                     >
                       {placed ? (
@@ -383,6 +441,39 @@ function BuildPicker({
                   );
                 })}
               </div>
+              {special && (
+                <div className="extension-terms">
+                  <p>
+                    {extension ? (
+                      <>
+                        <b>免费建设</b>：不支付资源或金券，建成时失去 1 分。
+                      </>
+                    ) : (
+                      <>
+                        <b>技能放置</b>
+                        ：免费，不需要资源或金券。拖进城市或点空格，再确认放置。
+                      </>
+                    )}
+                  </p>
+                  {skip && (
+                    <button
+                      className={`action-button ${selected?.id === skip.id ? "picked" : ""}`}
+                      aria-pressed={selected?.id === skip.id}
+                      disabled={disabled}
+                      onClick={() => {
+                        setCell("");
+                        setInstance("");
+                        onSelect(skip);
+                      }}
+                    >
+                      <span>跳过，不建设延伸枢纽</span>
+                      <span aria-hidden="true">
+                        {selected?.id === skip.id ? "✓" : "›"}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              )}
               {stacked.length > 0 && (
                 <p className="stacked-hint">
                   已叠建的格子：
@@ -497,225 +588,17 @@ function PaidResult({
   );
 }
 
-/**
- * The logistics hub's free extension: pick one of the hubs still on offer,
- * then a free cell of your city. No payment step, the build is free.
- */
-function ExtensionPicker({
-  game,
-  selected,
-  onSelect,
-  onDetail,
-  disabled,
-}: {
-  game: PlayerView;
-  selected: LegalAction | null;
-  onSelect: (a: LegalAction | null) => void;
-  onDetail: (d: CardDetail) => void;
-  disabled: boolean;
-}) {
-  const options = game.actions.flatMap((action) => {
-    const match = /^(extension-[a-z]+):(\d+)$/.exec(
-      action.command.optionId ?? "",
-    );
-    return match ? [{ action, hub: match[1], cell: match[2] }] : [];
-  });
-  const skip = game.actions.find((a) => a.command.optionId === "no");
-  const hubs = [...new Set(options.map((o) => o.hub))];
-  const picked = options.find((o) => o.action.id === selected?.id);
-  const [hub, setHub] = useState(() => (hubs.length === 1 ? hubs[0] : ""));
-  const player = game.players.find((p) => p.id === game.me)!;
-  const hubName = (id: string) =>
-    `${HUB_COLOR_NAMES[FACILITY_BY_ID[id].color] ?? ""}色延伸枢纽`;
-  return (
-    <div className="build-picker extension-picker">
-      <h3>
-        <b>1</b> 选择延伸枢纽
-      </h3>
-      <div className="build-cards">
-        {hubs.map((id) => {
-          const card = FACILITY_BY_ID[id];
-          return (
-            <div className="build-card" key={id} data-hub={card.color}>
-              <button
-                className={hub === id ? "picked" : ""}
-                aria-label={`选择${hubName(id)}`}
-                aria-pressed={hub === id}
-                disabled={disabled}
-                onClick={() => {
-                  setHub(id);
-                  if (picked && picked.hub !== id) onSelect(null);
-                }}
-              >
-                <img src={assetUrl(card.image)} alt="" />
-                <strong>{hubName(id)}</strong>
-              </button>
-              <button
-                className="subtle-button"
-                aria-label={`查看${hubName(id)}的牌面`}
-                onClick={() =>
-                  onDetail({
-                    title: hubName(id),
-                    image: card.image,
-                    text: facilityText(card.id),
-                  })
-                }
-              >
-                牌面 ↗
-              </button>
-            </div>
-          );
-        })}
-      </div>
-      <h3>
-        <b>2</b> 放入城市
-      </h3>
-      <div className="build-city-grid" aria-label="选择延伸枢纽的城市格">
-        {Array.from({ length: 12 }, (_, i) => {
-          const built = player.built[i];
-          const option = options.find(
-            (o) => o.hub === hub && o.cell === String(i),
-          );
-          const isPicked = picked?.cell === String(i) && picked.hub === hub;
-          return (
-            <button
-              key={i}
-              disabled={disabled || !option}
-              aria-label={`城市 ${i + 1}${built ? `，已有${FACILITY_BY_ID[built.cardId].name}${built.used ? "，已用于宣告" : ""}` : "，空地"}`}
-              aria-pressed={isPicked}
-              className={`${isPicked ? "picked" : ""} ${built?.used ? "is-declared" : ""}`}
-              onClick={() => option && onSelect(option.action)}
-            >
-              {built ? (
-                <img
-                  src={assetUrl(FACILITY_BY_ID[built.cardId].image)}
-                  alt={FACILITY_BY_ID[built.cardId].name}
-                />
-              ) : isPicked ? (
-                <img src={assetUrl(FACILITY_BY_ID[hub].image)} alt="" />
-              ) : (
-                <span>+</span>
-              )}
-              <small>{i + 1}</small>
-              {built?.used && <span className="declared-label">已宣告</span>}
-            </button>
-          );
-        })}
-      </div>
-      <div className="extension-terms">
-        <p>
-          <b>免费建设</b>：不支付资源或金券，建成时失去 1 分。
-          {!hub && " 先在左侧选择一张枢纽。"}
-        </p>
-        {skip && (
-          <button
-            className={`action-button ${selected?.id === skip.id ? "picked" : ""}`}
-            aria-pressed={selected?.id === skip.id}
-            disabled={disabled}
-            onClick={() => onSelect(skip)}
-          >
-            <span>跳过，不建设延伸枢纽</span>
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/**
- * Martin Fisher's extra core command tower: a skill placement, so there is no
- * card or payment to choose, only a free cell of your own city.
- */
-function CorePicker({
-  game,
-  selected,
-  onSelect,
-  onDetail,
-  disabled,
-}: {
-  game: PlayerView;
-  selected: LegalAction | null;
-  onSelect: (a: LegalAction | null) => void;
-  onDetail: (d: CardDetail) => void;
-  disabled: boolean;
-}) {
-  const card = FACILITY_BY_ID.core;
-  const player = game.players.find((p) => p.id === game.me)!;
-  const options = game.actions.filter((a) =>
-    /^\d+$/.test(a.command.optionId ?? ""),
-  );
-  return (
-    <div className="build-picker extension-picker core-picker">
-      <h3>
-        <b>1</b> 放置的设施
-      </h3>
-      <div className="build-cards">
-        <div className="build-card">
-          <button className="picked" aria-pressed disabled>
-            <img src={assetUrl(card.image)} alt="" />
-            <strong>{card.name}</strong>
-          </button>
-          <button
-            className="subtle-button"
-            aria-label={`查看${card.name}的牌面`}
-            onClick={() =>
-              onDetail({
-                title: card.name,
-                image: card.image,
-                text: facilityText(card.id),
-              })
-            }
-          >
-            牌面 ↗
-          </button>
-        </div>
-      </div>
-      <h3>
-        <b>2</b> 放入城市
-      </h3>
-      <div className="build-city-grid" aria-label="选择核心指挥塔的城市格">
-        {Array.from({ length: 12 }, (_, i) => {
-          const built = player.built[i];
-          const option = options.find((a) => a.command.optionId === String(i));
-          const isPicked = !!option && selected?.id === option.id;
-          return (
-            <button
-              key={i}
-              disabled={disabled || !option}
-              aria-label={`城市 ${i + 1}${built ? `，已有${FACILITY_BY_ID[built.cardId].name}${built.used ? "，已用于宣告" : ""}` : "，空地"}`}
-              aria-pressed={isPicked}
-              className={`${isPicked ? "picked" : ""} ${built?.used ? "is-declared" : ""}`}
-              onClick={() => option && onSelect(option)}
-            >
-              {built ? (
-                <img
-                  src={assetUrl(FACILITY_BY_ID[built.cardId].image)}
-                  alt={FACILITY_BY_ID[built.cardId].name}
-                />
-              ) : isPicked ? (
-                <img src={assetUrl(card.image)} alt="" />
-              ) : (
-                <span>+</span>
-              )}
-              <small>{i + 1}</small>
-              {built?.used && <span className="declared-label">已宣告</span>}
-            </button>
-          );
-        })}
-      </div>
-      <div className="extension-terms">
-        <p>
-          <b>技能放置</b>：免费，不需要资源或金券。点城市里的空格，再确认放置。
-        </p>
-      </div>
-    </div>
-  );
-}
-
-type ActionKind = "main" | "quick" | "expert" | "end" | "choice";
-const ACTION_KINDS: ActionKind[] = ["main", "quick", "expert", "end"];
+type ActionKind = "main" | "special" | "quick" | "expert" | "end" | "choice";
+const ACTION_KINDS: ActionKind[] = [
+  "main",
+  "special",
+  "quick",
+  "expert",
+  "end",
+];
 const ACTION_SECTION_TITLES: Partial<Record<ActionKind, string>> = {
   main: "主要行动",
+  special: "特殊行动 · 占用主要行动",
   quick: "快速行动 · 不占主要行动",
   expert: "企业家技能 · 抉择与专属能力",
 };
@@ -747,6 +630,7 @@ function pairSkills(items: LegalAction[]) {
 function actionKind(a: LegalAction): ActionKind {
   if (a.group === "free" && a.id.startsWith("mod-command:")) return "quick";
   if (a.id.startsWith("expert:")) return "expert";
+  if (a.group === "main" && a.command.type === "special") return "special";
   return a.group === "main" || a.group === "quick" || a.group === "end"
     ? a.group
     : "choice";
@@ -764,6 +648,7 @@ export function ActionComposer({
   hideOptions = false,
   preferredFacility,
   walletShown = false,
+  titled: titleShown = false,
 }: {
   game: PlayerView;
   selected: LegalAction | null;
@@ -777,6 +662,8 @@ export function ActionComposer({
   preferredFacility?: string;
   /** The window's own bar already shows what you hold. */
   walletShown?: boolean;
+  /** The window's own bar already asks the question. */
+  titled?: boolean;
 }) {
   const [search, setSearch] = useState("");
   const decision = game.decision;
@@ -905,9 +792,11 @@ export function ActionComposer({
         className={`composer-body ${isEnterpriseChoice ? "enterprise-composer" : ""}${atHelm ? " helm-controls" : ""}`}
         ref={body}
       >
-        <p className="decision-title">
-          {decision?.title ?? (atHelm ? "选择行动" : "这一步，由你决定")}
-        </p>
+        {!titleShown && (
+          <p className="decision-title">
+            {decision?.title ?? (atHelm ? "选择行动" : "这一步，由你决定")}
+          </p>
+        )}
         <p className="interaction-hint">
           {isEnterpriseChoice
             ? "挑选合作伙伴，查看企业能力，再确认你的选择。"
@@ -916,9 +805,9 @@ export function ActionComposer({
               : isBuild
                 ? "设施、位置和费用都由你选择。"
                 : isExtend
-                  ? "挑一张延伸枢纽，再点城市里的空格。"
+                  ? "挑一张延伸枢纽，拖进城市或点空格。"
                   : isCore
-                    ? "技能放置不用付资源：点城市里的空格，再确认放置。"
+                    ? "技能放置不用付资源：拖进城市或点空格，再确认放置。"
                     : boardChoice
                       ? "点击棋盘高亮位置，再确认落子。"
                       : decision?.kind === "select-role"
@@ -1024,8 +913,9 @@ export function ActionComposer({
             onDetail={onDetail}
             disabled={disabled}
           />
-        ) : isBuild ? (
+        ) : isBuild || isExtend || isCore ? (
           <BuildPicker
+            key={decision?.kind}
             game={game}
             selected={selected}
             onSelect={onSelect}
@@ -1033,22 +923,6 @@ export function ActionComposer({
             disabled={disabled}
             preferredFacility={preferredFacility}
             walletShown={walletShown}
-          />
-        ) : isExtend ? (
-          <ExtensionPicker
-            game={game}
-            selected={selected}
-            onSelect={onSelect}
-            onDetail={onDetail}
-            disabled={disabled}
-          />
-        ) : isCore ? (
-          <CorePicker
-            game={game}
-            selected={selected}
-            onSelect={onSelect}
-            onDetail={onDetail}
-            disabled={disabled}
           />
         ) : isFacilityChoice ? (
           <FacilityChoices
@@ -1257,6 +1131,8 @@ export function ActionComposer({
             "先选择，再执行"
           )}
         </strong>
+        {selected && <RolePreview game={game} action={selected} />}
+        {selected && <SlotOutlook game={game} action={selected} />}
         <div>
           <button
             className="secondary-button"

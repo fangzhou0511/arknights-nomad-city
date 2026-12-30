@@ -1063,3 +1063,512 @@
     font-size: 13px;
   }
 }
+
+/* Special markers stand on the same dark rows as the rest of the seat. */
+:root .playing-table .game-sidebar .entrepreneur-info > .entrepreneur-special {
+  color: #fff3da;
+}
+:root .playing-table .game-sidebar .entrepreneur-info .entrepreneur-special b {
+  color: #ffdb85;
+}
+:root
+  .playing-table
+  .game-sidebar
+  .entrepreneur-info
+  .entrepreneur-special
+  > .special-chip {
+  color: #fff3da;
+  background: #59361c;
+  border: 1px solid #f4cc85;
+}
+:root
+  .playing-table
+  .game-sidebar
+  .entrepreneur-info
+  .entrepreneur-special
+  > .special-chip:is(:hover, [aria-expanded="true"]) {
+  background: #74441e;
+}
+/* The city and the supply stay in reach however long the seats grow. */
+:root .playing-table:not(.phone-layout) .game-sidebar .table-overviews {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  background: var(--dusk-panel);
+  box-shadow: 0 -8px 12px #1109048c;
+}
+/* The engraved ship would run through the numbers of the wallet. */
+:root
+  dialog.modal:not(.event-card-window)
+  > .modal-heading:has(> .heading-wallet) {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 43px, #ffcd8906 43px 44px),
+    var(--brass-metal);
+}
+.choice-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  width: fit-content;
+  margin: 14px 24px 0;
+  padding: 5px 10px;
+  color: #49351f;
+  background: #ead7ae;
+  border: 1px solid #b99a63;
+  border-radius: 3px;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+}
+.choice-source i {
+  color: #7c5a30;
+  font-size: 12px;
+  font-style: normal;
+}
+.choice-source em {
+  color: #8a2f16;
+  font-size: 12px;
+  font-style: normal;
+}
+button.choice-source:hover {
+  background: #f4e3bd;
+}
+/* The cells this declaration uses, against the ones it leaves alone. */
+:root .playing-table .pattern-picker .pattern-city-grid > .matched {
+  border: 2px solid #fff3ad;
+  background: #ffcf55;
+  box-shadow: 0 0 0 2px #9c330c;
+}
+:root .playing-table .pattern-picker .pattern-city-grid > .matched::before {
+  content: "✓";
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  padding: 1px 5px;
+  color: #fffbe5;
+  background: #972c0c;
+  font: 700 12px/1.5 system-ui, sans-serif;
+}
+:root .playing-table .pattern-picker .pattern-city-grid > .matched small {
+  color: #341900;
+  background: #ffdf8d;
+  font-weight: 700;
+}
+:root
+  .playing-table
+  .pattern-picker
+  .pattern-city-grid[data-picked]
+  > div:not(.matched)
+  img {
+  opacity: 0.3;
+}
+:root .playing-table .pattern-picker .pattern-city-grid > .used {
+  opacity: 0.85;
+  background: #665e55;
+}
+:root .playing-table .pattern-picker .pattern-city-grid > .used img {
+  filter: grayscale(1);
+  opacity: 0.25;
+}
+/* Main actions that use up the turn, but come from a declared pattern. */
+[data-action-kind="special"] {
+  --kind-color: #a03c1c;
+}
+.dossier-window .action-button[data-action-kind="special"] {
+  background: #f5dfcf;
+  border-left: 4px solid var(--kind-color);
+}
+.playing-table .helm-controls [data-action-kind="special"] {
+  --kind-color: #f2a884;
+}
+.reference-rows {
+  display: grid;
+  margin: 4px 0 14px;
+  border-block: 1px solid #c8ae83;
+}
+.reference-rows > div {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.reference-rows > div + div {
+  border-top: 1px solid #dfcaad;
+}
+.reference-rows strong {
+  margin-right: 8px;
+  color: #72341a;
+}
+.reference-rows b[data-symbol] {
+  justify-self: center;
+  padding-inline: 8px;
+  color: #fff5d8;
+  background: #483426;
+  border-radius: 4px;
+  font: 700 14px/26px system-ui, sans-serif;
+  text-align: center;
+  white-space: nowrap;
+}
+.reference-rows b:is([data-symbol="超"], [data-symbol="平"], [data-symbol="＋"]) {
+  width: 30px;
+  padding: 0;
+  background: #963410;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px #ffe7b5;
+  line-height: 30px;
+}
+.reference-rows b[data-symbol="平"] {
+  background: #10585b;
+  box-shadow: inset 0 0 0 2px #bcfff9;
+}
+.reference-rows b[data-symbol="＋"] {
+  background: #55472f;
+}
+.assembly-seat-bot,
+.assembly-seat-tune {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px;
+  color: #ffe7be;
+  background: #6b3b1f;
+  border: 0;
+  border-top: 1px solid #b98a4f;
+  font-size: 14px;
+}
+.assembly-seat-tune {
+  min-height: 30px;
+  padding: 4px;
+  color: #e9d2a8;
+  background: #3a271a;
+  font-size: 12px;
+}
+:is(.assembly-seat-bot, .assembly-seat-tune):hover:enabled {
+  background: #8c4c25;
+}
+/* Seats with special markers are tall. On a usual screen the three boards
+   share one row then, so that all four seats still show. */
+@media (max-height: 1040px) {
+  :root
+    .playing-table:not(.phone-layout)
+    .game-sidebar:has(.entrepreneur-special)
+    .table-overviews {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  :root
+    .playing-table:not(.phone-layout)
+    .game-sidebar:has(.entrepreneur-special)
+    .table-thumbnail {
+    display: block;
+    min-height: 0;
+    padding: 6px 4px;
+    text-align: center;
+  }
+  :root
+    .playing-table:not(.phone-layout)
+    .game-sidebar:has(.entrepreneur-special)
+    .table-thumbnail
+    > :not(:has(strong)),
+  :root
+    .playing-table:not(.phone-layout)
+    .game-sidebar:has(.entrepreneur-special)
+    .table-thumbnail
+    small {
+    display: none;
+  }
+}
+/* On a low screen they always do: stacked they would leave the seats no room. */
+@media (max-height: 800px) {
+  :root
+    .playing-table:not(.phone-layout)
+    .game-sidebar
+    .table-overviews {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  :root
+    .playing-table:not(.phone-layout)
+    .game-sidebar
+    .table-thumbnail {
+    display: block;
+    min-height: 0;
+    padding: 6px 4px;
+    text-align: center;
+  }
+  :root
+    .playing-table:not(.phone-layout)
+    .game-sidebar
+    .table-thumbnail
+    > :not(:has(strong)),
+  :root
+    .playing-table:not(.phone-layout)
+    .game-sidebar
+    .table-thumbnail
+    small {
+    display: none;
+  }
+}
+:root .playing-table:not(.phone-layout) .game-sidebar .table-thumbnail :is(strong, div > span) {
+  white-space: nowrap;
+}
+@media (max-height: 1040px) {
+  :root
+    .playing-table:not(.phone-layout)
+    .game-sidebar
+    .table-thumbnail
+    > div
+    > span {
+    font-size: 12px;
+  }
+}
+/* In the side column nothing is above the tools: the panel takes its own place
+   there, or it would open past the top of the page. */
+:root .playing-table .tablet-tools .placement-panel {
+  position: static;
+  width: auto;
+  max-height: none;
+  margin-bottom: 10px;
+}
+
+/* Several roads lead to one stop: each says what it costs and removes. */
+.route-panel .city-roads {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.route-panel .city-roads button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 5px 8px;
+  border: 1px solid #807351;
+  border-radius: 4px;
+  background: #27362b;
+  color: #f6ecd5;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: center;
+}
+.route-panel .city-roads button:hover:enabled {
+  background: #35482f;
+}
+.route-panel .city-roads b {
+  color: #f2ce85;
+  font-size: 15px;
+}
+.route-panel .city-roads strong {
+  color: #ffdc9a;
+}
+.route-panel .city-roads button[aria-pressed="true"] {
+  border-color: #f7d78c;
+  background: #43563b;
+  box-shadow: inset 3px 0 #ffda84;
+}
+.route-panel .harvest-reset {
+  width: 100%;
+  min-height: 32px;
+  margin-bottom: 8px;
+  color: #ffe8b9;
+  background: #423424;
+  border: 1px solid #ac915e;
+  border-radius: 4px;
+  font-size: 13px;
+}
+/* What the order of 策略 and 计谋 changes, beside the confirm button. */
+.commit-tray > .role-preview {
+  flex: 0 1 300px;
+  margin-inline: 12px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.commit-tray .role-order-note,
+.commit-tray .role-conflict {
+  display: block;
+  color: #a7f2d8;
+}
+.commit-tray .role-conflict {
+  color: #ffcf92;
+}
+/* Which other patterns a combination leaves possible. */
+.pattern-outlook-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pattern-outlook-heading small {
+  display: block;
+  color: #983e21;
+}
+.pattern-outlook-heading .pattern-outlook-sort {
+  flex: none;
+  padding: 6px 12px;
+  color: #55401d;
+  background: #f9f0da;
+  border: 1px solid #927848;
+  border-radius: 4px;
+}
+.pattern-outlook-heading .pattern-outlook-sort[aria-pressed="true"] {
+  color: #fff9dc;
+  background: #31593e;
+}
+.pattern-picker[data-comparing] .action-button span {
+  display: block;
+}
+.pattern-picker .pattern-keep {
+  color: #205c3c;
+}
+.pattern-picker .pattern-lose {
+  color: #94361d;
+}
+
+/* Shares several recall rewards out in one go. */
+.action-window .recall-rewards {
+  display: grid;
+  flex: 1 1 auto;
+  align-content: center;
+  align-content: safe center;
+  gap: 6px;
+  padding: 14px 18px;
+  overflow: auto;
+  min-height: 0;
+  background: var(--fibre), #eee4cf;
+  color: #392918;
+  font-size: 15px;
+}
+.recall-heading,
+.recall-row,
+.recall-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.recall-heading span {
+  font-size: 13px;
+  color: #6a5337;
+  flex: 1;
+}
+.recall-row {
+  border: 1px solid #b79a68;
+  background: #fffaecd9;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.recall-row img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+.recall-row b {
+  flex: 1;
+}
+.action-window .recall-rewards button {
+  background: #eed9b5;
+  border: 1px solid #ac8954;
+  border-radius: 5px;
+  min-height: 39px;
+  min-width: 0;
+  color: #492e0d;
+  padding: 4px 10px;
+  font-size: 14px;
+  font-weight: bold;
+}
+.action-window .recall-row > button {
+  width: 106px;
+}
+.action-window .recall-heading > button {
+  background: transparent;
+  border: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.action-window .recall-step button {
+  width: 46px;
+  font-size: 20px;
+  line-height: 1;
+}
+.recall-step output {
+  font-size: 20px;
+  font-weight: bold;
+  min-width: 30px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.recall-confirm strong small {
+  display: block;
+  font-weight: normal;
+  margin-top: 3px;
+  font-size: 12px;
+}
+
+/* Region counts and harvest rights once the chosen piece is gone or moved. */
+.influence-changes {
+  display: grid;
+  gap: 3px;
+  margin: 2px 0;
+  padding: 0;
+  list-style: none;
+}
+.influence-changes li {
+  display: flex;
+  /* A long name keeps its line; the numbers move below it. */
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 6px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: #f3e4c6;
+}
+.influence-changes span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.influence-changes b {
+  flex: none;
+  margin-left: auto;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.influence-changes .is-up {
+  color: #9fe08b;
+}
+.influence-changes .is-down {
+  color: #ffab8a;
+}
+.influence-changes i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 50%;
+}
+.harvest-access,
+.slot-warning {
+  display: block;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #ffe3a0;
+}
+.harvest-access[data-access="kept"] {
+  color: #a4ebc2;
+}
+.harvest-access[data-access="lost"],
+.slot-warning {
+  color: #ffba98;
+}
+.commit-tray > .slot-outlook {
+  flex: 0 1 230px;
+  margin-inline: 12px;
+}

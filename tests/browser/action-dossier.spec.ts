@@ -64,7 +64,9 @@ test("企业档案保留同企业不同等级的选择，键盘确认只执行�
     store.close();
   }
   await page.reload();
-  await expect(page.locator(".decision-title")).toContainText(
+  await expect(page.locator(
+      "dialog.interaction-window .modal-heading h2, .decision-title",
+    )).toContainText(
     "已解锁的企业特效",
   );
   const first = page.getByRole("button", {
@@ -222,7 +224,9 @@ test("选择提升的企业时，每个企业右边可打开它的企业板，�
     store.close();
   }
   await page.reload();
-  await expect(page.locator(".decision-title")).toContainText(
+  await expect(page.locator(
+      "dialog.interaction-window .modal-heading h2, .decision-title",
+    )).toContainText(
     "选择提升的不同企业",
   );
   const name = ENTERPRISE_NAMES[companies[0]];
