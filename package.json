@@ -1,6 +1,6 @@
 {
   "name": "nomad-city-friends",
-  "version": "0.46.0",
+  "version": "0.47.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -14,6 +14,10 @@
     "client": "node deploy/windows/launcher.mjs --source --client",
     "client:demo": "node deploy/windows/launcher.mjs --source --client --demo",
     "client:manifest": "node tools/client-manifest.ts",
+    "build:mac:web": "pnpm assets:ipad:full && node deploy/ipad/build-web.mjs --mac && node deploy/mac/icon.mjs",
+    "build:mac": "pnpm build:mac:web && bash deploy/mac/build.sh",
+    "test:mac": "node deploy/mac/tests/desktop.mjs",
+    "verify:mac": "bash deploy/mac/verify.sh",
     "build:iphone": "pnpm assets:ipad:full && node deploy/ipad/build-web.mjs --iphone",
     "verify:iphone": "pnpm build:iphone && bash deploy/iphone/verify.sh",
     "build:ipad": "pnpm assets:ipad:full && node deploy/ipad/build-web.mjs",

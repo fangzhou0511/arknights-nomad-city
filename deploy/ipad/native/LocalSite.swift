@@ -5,7 +5,9 @@ import Network
 /// The port is part of the IndexedDB origin. Never fall back to a random port.
 final class LocalSite {
     static let host = "127.0.0.1"
-    #if NOMAD_PHONE
+    #if os(macOS)
+    static let port: UInt16 = 39718
+    #elseif NOMAD_PHONE
     static let port: UInt16 = 39717
     #else
     static let port: UInt16 = 39716

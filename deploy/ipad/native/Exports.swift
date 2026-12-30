@@ -2,11 +2,16 @@ import WebKit
 
 /// A single native operation at a time. The controller owns this handler through WebKit.
 @MainActor
-final class Exports: NSObject, WKScriptMessageHandlerWithReply, WKDownloadDelegate, UIDocumentPickerDelegate {
+final class Exports: NSObject, WKScriptMessageHandlerWithReply, WKDownloadDelegate {
+    #if os(macOS)
+    weak var owner: WKWebView?
+    var picker: NSSharingServicePicker?
+    #else
     weak var owner: UIViewController?
+    private weak var picker: UIDocumentPickerViewController?
+    #endif
     private var file: URL?
     private var download: WKDownload?
-    private weak var picker: UIDocumentPickerViewController?
     private var reply: ((String?, String?) -> Void)?
     private var recent: [UUID] = []
 
@@ -19,10 +24,14 @@ final class Exports: NSObject, WKScriptMessageHandlerWithReply, WKDownloadDelega
     }
 
     private var available: Bool {
+        #if os(macOS)
+        file == nil && owner?.window != nil && owner?.window?.attachedSheet == nil
+        #else
         file == nil && owner?.view.window != nil && owner?.presentedViewController == nil
+        #endif
     }
 
-    private func finish(_ status: String? = nil, error: String? = nil) {
+    func finish(_ status: String? = nil, error: String? = nil) {
         if let file { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
         file = nil
         download = nil
@@ -57,13 +66,39 @@ final class Exports: NSObject, WKScriptMessageHandlerWithReply, WKDownloadDelega
         }
         do {
             let target = try reserve(name)
+            #if os(macOS)
+            try data.write(to: target, options: .atomic)
+            #else
             try data.write(to: target, options: [.atomic, .completeFileProtection])
+            #endif
             if action == "share" { share(target) } else { save(target) }
         } catch {
             finish(error: "写入临时文件失败，请检查可用空间")
         }
     }
 
+    // Browser-style blob downloads, e.g. a workshop file, use the same system picker.
+    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
+                  suggestedFilename: String) async -> URL? {
+        guard available, !suggestedFilename.hasPrefix("."), !suggestedFilename.isEmpty,
+              suggestedFilename == (suggestedFilename as NSString).lastPathComponent else { return nil }
+        guard let target = try? reserve(suggestedFilename) else { return nil }
+        self.download = download
+        return target
+    }
+
+    func downloadDidFinish(_ download: WKDownload) {
+        guard download === self.download, let file else { return }
+        save(file)
+    }
+
+    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+        if download === self.download { finish() }
+    }
+}
+
+#if !os(macOS)
+extension Exports: UIDocumentPickerDelegate {
     private func share(_ target: URL) {
         guard let owner else { return finish(error: "界面已关闭") }
         let sheet = UIActivityViewController(activityItems: [target], applicationActivities: nil)
@@ -93,23 +128,5 @@ final class Exports: NSObject, WKScriptMessageHandlerWithReply, WKDownloadDelega
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         if controller === picker { finish(urls.isEmpty ? "cancelled" : "saved") }
     }
-
-    // Browser-style blob downloads, e.g. a workshop file, use the same system picker.
-    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
-                  suggestedFilename: String) async -> URL? {
-        guard available, !suggestedFilename.hasPrefix("."), !suggestedFilename.isEmpty,
-              suggestedFilename == (suggestedFilename as NSString).lastPathComponent else { return nil }
-        guard let target = try? reserve(suggestedFilename) else { return nil }
-        self.download = download
-        return target
-    }
-
-    func downloadDidFinish(_ download: WKDownload) {
-        guard download === self.download, let file else { return }
-        save(file)
-    }
-
-    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
-        if download === self.download { finish() }
-    }
 }
+#endif

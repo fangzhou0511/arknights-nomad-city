@@ -14,7 +14,7 @@ import {
 } from "../../../packages/rules/src/engine.ts";
 import { isolated, launch, origin } from "./browser.mjs";
 
-function record(count) {
+function record(count, declared) {
   const seats = Array.from({ length: 4 }, (_, i) => ({
     id: "player" + i,
     name: "拓荒者" + (i + 1),
@@ -29,6 +29,10 @@ function record(count) {
     });
   }
   const me = game.players[0];
+  if (declared) {
+    me.built[7] = { cardId: "core", used: true };
+    me.built[8] = { cardId: "smelter-red", used: true };
+  }
   me.wallet =
     count === 3
       ? { rock: 7, ore: 0, iron: 3, prime: 0, cash: 13, score: 3 }
@@ -46,7 +50,7 @@ function record(count) {
     format: "nomad-record",
     version: 1,
     room: {
-      id: "BUIL0" + count,
+      id: (declared ? "USED0" : "BUIL0") + count,
       hostId: me.id,
       seats,
       game,
@@ -78,6 +82,7 @@ const sizes = [
   [1376, 980],
   [1194, 785],
   [1024, 730],
+  ...(process.env.NOMAD_TEST_CLIENT === "mac" ? [[1024, 690]] : []),
 ];
 async function viewport(width, height) {
   await page.setViewportSize({ width, height });
@@ -88,11 +93,11 @@ async function viewport(width, height) {
       ),
   );
 }
-async function open(count) {
+async function open(count, declared = false) {
   await viewport(...sizes[0]);
   const { id } = await page.evaluate(
     (r) => window.nomadRecord.load(new Blob([JSON.stringify(r)])),
-    record(count),
+    record(count, declared),
   );
   await page.goto(origin + "/room/" + id);
   await lab.ready();
@@ -184,7 +189,7 @@ try {
   for (const [w, h] of sizes) {
     await viewport(w, h);
     await expect(note).toBeVisible();
-    await verify("payment-" + w);
+    await verify("payment-" + w + (h === 690 ? "-min" : ""));
   }
   await viewport(...sizes[0]);
   await cards.nth(1).tap();
@@ -210,7 +215,16 @@ try {
   await expect(picker.locator(".ipad-build-space")).toHaveCount(0);
   for (const [w, h] of sizes) {
     await viewport(w, h);
-    await verify("six-" + w);
+    await verify("six-" + w + (h === 690 ? "-min" : ""));
+  }
+  if (process.env.NOMAD_TEST_CLIENT === "mac") {
+    await open(6, true);
+    await cards.first().tap();
+    await cells.nth(4).tap();
+    await expect(payment).toHaveCount(2);
+    await viewport(1024, 690);
+    await expect(picker.locator(".declared-hint")).toBeVisible();
+    await verify("declared-min");
   }
   assert.deepEqual(lab.errors, []);
   assert.deepEqual(lab.blocked, []);

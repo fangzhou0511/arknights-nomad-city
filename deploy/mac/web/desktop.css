@@ -1,0 +1,129 @@
+/* Keep system editing, drag selection and scrolling inside text fields. */
+:root .app-shell button:not(:disabled),
+:root .app-shell [role="button"]:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+:root
+  .app-shell
+  :is(button, [role="button"], a, input, select, textarea):focus-visible {
+  outline: 2px solid #ffce80;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px #372110;
+}
+:root .playing-table [data-ipad-wide] .board-viewport.can-pan {
+  cursor: grab;
+  overscroll-behavior: contain;
+}
+:root .playing-table [data-ipad-wide] .board-viewport.can-pan:active {
+  cursor: grabbing;
+}
+:root
+  .playing-table
+  [data-ipad-wide]
+  .ipad-tools
+  .map-dock
+  button:hover:not(:disabled),
+:root .playing-table [data-ipad-wide] .ipad-events:hover {
+  border-color: #efc57e;
+  filter: brightness(1.12);
+}
+
+/* Leave room for four-character actions at the minimum window width. */
+@media (max-width: 1199px) {
+  :root .playing-table .ipad-tools .route-controls .primary-button {
+    padding-inline: 3px;
+    font-size: 14px;
+    letter-spacing: normal;
+    text-wrap: balance;
+  }
+  :root .ipad-tools .map-prompt .ipad-orders button {
+    font-size: 14px;
+    letter-spacing: normal;
+  }
+}
+
+/* Fit both rows of the market on a laptop, keeping the role art and the
+   three rows of player information. Extra scenario panels may still scroll. */
+@media (max-height: 780px) {
+  /* Three columns fit the longest base facility (seven characters) at 12px. */
+  :root
+    .playing-table
+    .game-layout[data-ipad-wide]:has(
+      .player-panel > .player-row:nth-of-type(4)
+    ) {
+    --stock-width: clamp(288px, 22.3vw, 348px);
+  }
+  :root
+    .playing-table
+    [data-ipad-wide]
+    > .game-sidebar:has(.player-panel > .player-row:nth-of-type(4)) {
+    --seat-gap: 2px;
+    .zoom-controls button {
+      min-height: 30px;
+      padding-block: 1px;
+    }
+    .player-row {
+      min-height: 50px;
+      padding-block: 1px;
+      margin-top: 1px;
+    }
+    .table-thumbnail:is(.city-thumbnail, .facility-thumbnail) {
+      min-height: 40px;
+      padding-block: 1px;
+    }
+    .table-thumbnail:is(.city-thumbnail, .facility-thumbnail)
+      > div:last-of-type
+      > span {
+      display: none;
+    }
+    .table-thumbnail:is(.city-thumbnail, .facility-thumbnail) strong::after {
+      content: " ↗";
+      color: var(--rail-gold);
+    }
+    .ipad-supply .ipad-subtitle {
+      min-height: 28px;
+      padding-block: 3px;
+    }
+    .ipad-offers button {
+      min-height: 46px;
+      padding-block: 1px;
+      row-gap: 1px;
+    }
+    .ipad-offers span {
+      font-size: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}
+
+/* Reserve the space below all four city rows for the payment amounts,
+   above the fixed confirmation bar on a short desktop. */
+@media (max-height: 760px) {
+  :root
+    .playing-table:not(.phone-layout)
+    dialog.modal
+    .build-main
+    .build-cards:has(.build-card:nth-child(4))
+    .build-card
+    img {
+    height: clamp(78px, calc(50dvh - 267px), 92px);
+  }
+  :root .playing-table dialog.modal .build-main .build-city-grid button {
+    height: clamp(58px, calc(25dvh - 115px), 72px);
+    padding-block: 2px;
+  }
+}
+
+/* Retain the specific warning about used facilities and the step title.
+   The generic instruction repeats that title and would push costs down. */
+@media (max-height: 780px) {
+  :root
+    .playing-table
+    dialog.modal
+    .composer-body:has(> .build-picker:not(.extension-picker) .declared-hint)
+    > .interaction-hint {
+    display: none;
+  }
+}

@@ -375,11 +375,13 @@ startTable({
 });
 
 // App 本来就是全屏横屏，告诉网页已经全屏，不用再提示。
-Object.defineProperty(Document.prototype, "fullscreenElement", {
-  get: () => document.documentElement,
-});
-Element.prototype.requestFullscreen = async () => {};
-Document.prototype.exitFullscreen = async () => {};
+if (document.documentElement.dataset.client !== "mac") {
+  Object.defineProperty(Document.prototype, "fullscreenElement", {
+    get: () => document.documentElement,
+  });
+  Element.prototype.requestFullscreen = async () => {};
+  Document.prototype.exitFullscreen = async () => {};
+}
 
 // 没开房时，点空席位直接切到“人机同行”，相关文字也换掉。开了房就保持原样。
 const wording: Record<string, string> = {

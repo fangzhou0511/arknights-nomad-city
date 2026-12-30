@@ -70,6 +70,10 @@ _实际浏览器界面。截图使用独立演示房间和虚构昵称，点击�
 
 ## 在自己的电脑上开桌
 
+本机离线试玩版支持 [Mac](docs/mac.md)、[iPad](docs/ipad.md) 和 [iPhone](docs/iphone.md)。Mac 准备好开发素材后运行 `pnpm build:mac`，即可打开独立应用。
+
+### 启动网页服务
+
 需要 **Node.js 24.14+（24.x）与 pnpm 11**。获取源码后，在项目根目录运行：
 
 ```sh

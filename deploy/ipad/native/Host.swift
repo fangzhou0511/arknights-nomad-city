@@ -18,7 +18,7 @@ final class Host: NSObject, WKScriptMessageHandlerWithReply {
         var name: String { ip.rawValue.map(String.init).joined(separator: ".") }
 
         static func current() -> Address? {
-            #if targetEnvironment(simulator) || os(macOS)
+            #if targetEnvironment(simulator)
             return Address(ip: .loopback, mask: UInt32.max)
             #else
             var list: UnsafeMutablePointer<ifaddrs>?
@@ -26,7 +26,14 @@ final class Host: NSObject, WKScriptMessageHandlerWithReply {
             defer { freeifaddrs(first) }
             for link in Swift.sequence(first: first, next: { $0.pointee.ifa_next }) {
                 let entry = link.pointee
-                guard String(cString: entry.ifa_name) == "en0", entry.ifa_flags & UInt32(IFF_UP) != 0,
+                let interface = String(cString: entry.ifa_name)
+                #if os(macOS)
+                // Wi-Fi and wired adapters on Mac need not be en0. Skip tunnels and bridges.
+                guard interface.range(of: #"^en[0-9]+$"#, options: .regularExpression) != nil else { continue }
+                #else
+                guard interface == "en0" else { continue }
+                #endif
+                guard entry.ifa_flags & UInt32(IFF_UP) != 0,
                       let addr = entry.ifa_addr, addr.pointee.sa_family == AF_INET,
                       let netmask = entry.ifa_netmask else { continue }
                 func read(_ ptr: UnsafeMutablePointer<sockaddr>) -> UInt32 {
@@ -139,7 +146,12 @@ final class Host: NSObject, WKScriptMessageHandlerWithReply {
         else { return replyHandler(nil, "无效的房主请求") }
         switch action {
         case "host":
-            guard UIApplication.shared.applicationState != .background else {
+            #if os(macOS)
+            let foreground = web?.window?.isVisible == true && web?.window?.isMiniaturized == false
+            #else
+            let foreground = UIApplication.shared.applicationState != .background
+            #endif
+            guard foreground else {
                 return replyHandler(nil, "请回到前台再开房")
             }
             guard let port = UInt16(a), port >= 1024, port != LocalSite.port else {

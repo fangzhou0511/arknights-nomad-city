@@ -54,9 +54,12 @@ export async function exportFile(
     });
     if (reply?.id !== id) throw Error("导出响应编号不匹配");
     if (reply.status === "cancelled") return "已取消";
-    if (reply.status === "saved" && how === "save") return "已保存到「文件」";
+    if (reply.status === "saved" && how === "save")
+      return document.documentElement.dataset.client === "mac"
+        ? "文件已保存"
+        : "已保存到「文件」";
     if (reply.status === "shared" && how === "share") return "已分享";
-    throw Error("导出未确认，请检查「文件」");
+    throw Error("导出未确认，请检查保存位置");
   } finally {
     exporting = false;
   }

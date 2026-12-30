@@ -18,7 +18,9 @@ import { root, withPhoneTree } from "../android/full/source-tree.mjs";
 
 const web = fileURLToPath(new URL("./web/", import.meta.url));
 const phone = process.argv.includes("--iphone");
-const client = phone ? "iphone" : "ipad";
+const mac = process.argv.includes("--mac");
+if (phone && mac) throw Error("请指定一个目标平台");
+const client = mac ? "mac" : phone ? "iphone" : "ipad";
 const out = join(root, ".data", client, "www");
 for (const path of [join(root, ".data"), join(root, ".data", client), out]) {
   if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink())
@@ -39,6 +41,10 @@ await withPhoneTree(async (work, stamp) => {
     adaptActionRoom(work);
   }
   preview(work);
+  if (mac) {
+    const { adaptMac } = await import("../mac/web/adapt.mjs");
+    adaptMac(work);
+  }
   // The normal type check covers the iPad sources, but cannot see JSX inserted
   // into the temporary Android tree or imported from the adapted room.
   if (!phone && process.argv.includes("--check-tree")) {
@@ -85,11 +91,31 @@ await withPhoneTree(async (work, stamp) => {
           "pad-journal.css",
           "regional.css",
           "action-room.css",
+          ...(mac ? ["../../mac/web/desktop.css"] : []),
         ]
-          .map((name) => readFileSync(join(web, name), "utf8"))
+          .map((name) => {
+            const css = readFileSync(join(web, name), "utf8");
+            // Keep up to five cards individually clickable even on a short Mac window.
+            if (mac && name === "table-actions.css")
+              return css.replace(
+                "@media (min-width: 1120px) and (min-height: 750px)",
+                "@media (min-width: 1024px) and (min-height: 690px)",
+              );
+            return css;
+          })
           .join("\n"),
   );
+  if (mac)
+    cpSync(
+      join(web, "../../mac/web/desktop.js"),
+      join(out, "local/desktop.js"),
+    );
   const html = readFileSync(index, "utf8")
+    .replace(
+      "<head>",
+      mac ? '<head><script defer src="/local/desktop.js"></script>' : "<head>",
+    )
+    .replace("<html ", mac ? '<html data-client="mac" ' : "<html ")
     .replace('<script src="/local/page.js"></script>', "")
     .replace(
       /<script type="module" crossorigin src="(\/assets\/[^"]+\.js)"><\/script>/,
@@ -103,7 +129,7 @@ await withPhoneTree(async (work, stamp) => {
     !html.includes('id="ipad-start"') ||
     html.includes('src="/local/page.js"')
   )
-    throw Error("iOS 启动入口未正确替换");
+    throw Error("Apple 客户端启动入口未正确替换");
   writeFileSync(index, html);
   if (!stamp.platform.resources)
     throw Error("缺少 iPad 素材摘要，请先运行 pnpm assets:ipad:full");

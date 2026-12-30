@@ -5,16 +5,27 @@ import { mkdirSync, statSync, writeFileSync } from "node:fs";
 
 export const origin = "http://127.0.0.1:3011";
 export const www = fileURLToPath(
-  new URL("../../../.data/ipad/www/", import.meta.url),
+  new URL(
+    process.env.NOMAD_TEST_CLIENT === "mac"
+      ? "../../../.data/mac/www/"
+      : "../../../.data/ipad/www/",
+    import.meta.url,
+  ),
 );
 export const launch = () =>
   chromium.launch({ channel: process.env.BROWSER_CHANNEL || "chrome" });
 
-export async function isolated(browser, suite, mobile = false, site = www) {
+export async function isolated(
+  browser,
+  suite,
+  mobile = false,
+  site = www,
+  hasTouch = true,
+) {
   const dir = resolve(site, "../reports", suite);
   mkdirSync(dir, { recursive: true });
   const context = await browser.newContext({
-    hasTouch: true,
+    hasTouch,
     isMobile: mobile,
     viewport: { width: 1194, height: 834 },
     reducedMotion: "reduce",

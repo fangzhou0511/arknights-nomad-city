@@ -96,6 +96,12 @@ if (api) {
     if (game.bundle) throw Error("嵌套换机包无法导入");
     return preview;
   };
+  const platform =
+    document.documentElement.dataset.client === "mac"
+      ? "Mac"
+      : navigator.userAgent.includes("iPhone")
+        ? "iPhone"
+        : "iPad";
   api.bundle68 = async (items, share) => {
     if (!items.length || items.length > 5000)
       throw Error("请分批选择，每包 1 到 5000 项");
@@ -103,7 +109,7 @@ if (api) {
     if (
       !canRestore(items) &&
       window.confirm?.(
-        `此换机包仅供安卓端恢复，本版 ${navigator.userAgent.includes("iPhone") ? "iPhone" : "iPad"} 无法恢复所选内容。请保留原应用及其资料，直到在安卓端验证恢复成功。仍要继续导出吗？`,
+        `此换机包仅供安卓端恢复，本版 ${platform} 无法恢复所选内容。请保留原应用及其资料，直到在安卓端验证恢复成功。仍要继续导出吗？`,
       ) !== true
     )
       return "已取消";

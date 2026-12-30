@@ -64,6 +64,12 @@ R4 请在模拟器再走一遍：导入带自制卡的对局，先不打开，�
 
 ## 回归
 
+> **自动化测试前先检查 Chrome 启动权限**
+>
+> `pnpm test:ipad`、`pnpm verify:ipad` 和 `verify.sh` 的网页及完整回归会启动 Chrome。在 macOS 受限沙箱中用 Playwright 启动 Chrome 时，图形服务访问可能被拒绝，导致浏览器启动即闪退。即便使用无头模式，也应在首次启动前为该测试命令申请沙箱外执行权限，获批后再运行。不要先在沙箱内试跑或反复重试。
+>
+> 使用 Playwright 默认的独立临时浏览器配置，测试结束后关闭浏览器。不要复用日常 Chrome 用户目录或关闭系统安全保护。若未获批，跳过浏览器测试并注明未验证项，继续执行不依赖 Chrome 的检查。
+
 - `bash deploy/ipad/verify.sh --web` 检查素材、类型、构建产物和 Chrome 离线启动。
 - `pnpm verify:ipad` 追加模拟器检查。用 `IPAD_SIMULATOR` 指定专用测试模拟器，避免测试影响日常存档。
 - `bash deploy/ipad/verify.sh --full` 扩展到棋桌交互、存档迁移、工坊、局域网及原生测试。需要 Xcode 和 Chrome。

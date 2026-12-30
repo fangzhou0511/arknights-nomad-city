@@ -112,7 +112,7 @@ export const withFriends = (room: any) =>
 
 export async function makeRecord(id: string, words: string, feedback = true) {
   const { room, rows, saves, packs } = await readGame(id);
-  if (!room) throw new Error("这局不在手机里");
+  if (!room) throw new Error("本机没有这局的记录");
   // 文件里有所有人的手牌，和朋友一起打的局没打完不给。
   if (withFriends(room) && room.game?.phase !== "finished" && !room.ended)
     throw new Error("和朋友的这局还没打完。记录里有所有人的手牌，打完才能导出");

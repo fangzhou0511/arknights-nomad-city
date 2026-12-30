@@ -211,6 +211,24 @@ try {
         text.y + text.height <= box.y + box.height,
     );
     await shot("selected-" + w);
+    if (process.env.NOMAD_TEST_CLIENT === "mac" && id === "B-01") {
+      await zoom(4);
+      await expect
+        .poll(async () => {
+          const viewport = await page.locator(".board-viewport").boundingBox();
+          const target = await hit.boundingBox();
+          return (
+            target.x >= viewport.x &&
+            target.y >= viewport.y &&
+            target.x + target.width <= viewport.x + viewport.width &&
+            target.y + target.height <= viewport.y + viewport.height
+          );
+        })
+        .toBeTruthy();
+      await shot("selected-200");
+      await page.locator("[data-fit-map]").tap();
+      await expect(page.locator(".zoom-controls span")).toHaveText("100%");
+    }
     assert.equal(
       await page.locator(".room-toolbar").getAttribute("data-revision"),
       revision,
@@ -296,8 +314,11 @@ try {
     await shot("deployment-" + w);
   }
   await resize(1024, 690);
+  // At 690px height the Mac still has a mouse and keeps the preview in the rail.
   await expect(
-    page.locator(".entrepreneur-station .placement-panel"),
+    process.env.NOMAD_TEST_CLIENT === "mac"
+      ? panel
+      : page.locator(".entrepreneur-station .placement-panel"),
   ).toBeVisible();
   await expect(page.locator(".placement-panel h3 span")).toHaveText("A-01");
   await resize(...sizes[1]);
