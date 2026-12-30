@@ -24,6 +24,7 @@ import {
   projectView,
   RuleError,
 } from "../../../packages/rules/src/engine.ts";
+import type { LegalAction } from "../../../packages/rules/src/types.ts";
 import { lastRound, RULES_VERSION } from "../../../packages/rules/src/data.ts";
 import { PackError } from "../../../packages/rules/src/mods/formula.ts";
 import {
@@ -154,6 +155,8 @@ export type ServerOptions = {
   trustProxy?: boolean;
   /** Decision pacing; tests use a short interval with the same rule policy. */
   botDelayMs?: number;
+  /** Rooms whose recent chat is kept in memory; see publishChat. */
+  chatRooms?: number;
   botWorkers?: number;
   /** A local executor may be supplied by integration tests. */
   botExecutor?: BotExecutor;
@@ -201,7 +204,19 @@ export function createGameServer(options: ServerOptions = {}) {
     };
     lines.push(line);
     if (lines.length > CHAT_HISTORY) lines.shift();
+    // Set again so the rooms that spoke last come last.
+    chats.delete(roomId);
     chats.set(roomId, lines);
+    const most = options.chatRooms ?? 500;
+    if (chats.size > most) {
+      // Rooms are never closed for good, so the longest silent ones nobody is
+      // connected to make way.
+      const open = new Set([...clients.values()].map((c) => c.roomId));
+      for (const id of chats.keys()) {
+        if (chats.size <= most) break;
+        if (id !== roomId && !open.has(id)) chats.delete(id);
+      }
+    }
     for (const [peer, other] of clients)
       if (other.roomId === roomId) send(peer, { type: "chat", line });
     return lines;
@@ -242,6 +257,15 @@ export function createGameServer(options: ServerOptions = {}) {
     string,
     { revision: number; controller: AbortController }
   >();
+  /** Seats with no move the rules accept: not asked again until the game moves on. */
+  const stuckBots = new Map<string, { revision: number; seats: Set<string> }>();
+  const askable = (room: Room) => {
+    const stuck = stuckBots.get(room.id);
+    if (stuck?.revision === room.revision)
+      return room.seats.filter((seat) => !stuck.seats.has(seat.id));
+    stuckBots.delete(room.id);
+    return room.seats;
+  };
   const botExecutor =
     options.botExecutor ?? new BotPool({ size: options.botWorkers });
   let closing = false;
@@ -599,6 +623,7 @@ export function createGameServer(options: ServerOptions = {}) {
       botTimers.delete(roomId);
       botJobs.get(roomId)?.controller.abort();
       botJobs.delete(roomId);
+      stuckBots.delete(roomId);
       return;
     }
     const job = botJobs.get(roomId);
@@ -607,7 +632,7 @@ export function createGameServer(options: ServerOptions = {}) {
       botJobs.delete(roomId);
     }
     if (botTimers.has(roomId) || botJobs.has(roomId)) return;
-    const actor = room.seats.find(
+    const actor = askable(room).find(
       (seat) => seat.bot && projectView(room.game!, seat.id).actions.length,
     );
     if (!actor) return;
@@ -630,7 +655,7 @@ export function createGameServer(options: ServerOptions = {}) {
             !current.seats.some((s) => !s.bot && online(roomId, s.id))
           )
             return;
-          const bot = current.seats.find(
+          const bot = askable(current).find(
             (seat) =>
               seat.bot && projectView(current.game!, seat.id).actions.length,
           );
@@ -693,6 +718,29 @@ export function createGameServer(options: ServerOptions = {}) {
     timer.unref();
     botTimers.set(roomId, timer);
   }
+  /** The planned move or, if the rules refuse it, the first legal one they accept. */
+  function botMove(
+    game: NonNullable<Room["game"]>,
+    playerId: string,
+    plan: BotPlan | null,
+  ) {
+    let refused: unknown;
+    const attempt = (action: LegalAction, planned: boolean) => {
+      try {
+        const next = applyCommand(game, playerId, action.command);
+        return { action, planned, game: next, refused };
+      } catch (error) {
+        refused ??= error;
+      }
+    };
+    const planned = plan?.action && attempt(plan.action, true);
+    if (planned) return planned;
+    for (const action of projectView(game, playerId).actions) {
+      const move = attempt(action, false);
+      if (move) return move;
+    }
+    return { game: null, refused };
+  }
   function acceptBotPlan(
     roomId: string,
     playerId: string,
@@ -713,14 +761,34 @@ export function createGameServer(options: ServerOptions = {}) {
         return;
       const bot = current.seats.find((s) => s.id === playerId && s.bot);
       if (!bot) return;
-      const command = plan
-        ? plan.action?.command
-        : projectView(current.game, bot.id).actions[0]?.command;
-      if (!command) return;
       // Room revisions are monotonic even when a save restores an old game.
       const commandId = `bot-room-${current.revision}-${bot.id}`;
       const before = current.game;
-      current.game = applyCommand(current.game, bot.id, command);
+      const move = botMove(before, bot.id, plan);
+      if (move.refused || !move.game)
+        console.error(
+          JSON.stringify({
+            event: "bot-move-refused",
+            room: roomId,
+            revision: current.revision,
+            stuck: !move.game,
+            error: String(move.refused),
+          }),
+        );
+      if (!move.game) {
+        // Asking again at this revision would only get the same answer.
+        const stuck = stuckBots.get(roomId);
+        if (stuck?.revision === current.revision) stuck.seats.add(bot.id);
+        else
+          stuckBots.set(roomId, {
+            revision: current.revision,
+            seats: new Set([bot.id]),
+          });
+        return;
+      }
+      const { command } = move.action;
+      if (!move.planned) plan = null;
+      current.game = move.game;
       // Journal entries the server writes after the command (a bot's persona
       // switch or remarks) are recorded with it, so a review replays them.
       const applied = current.game.log.length;

@@ -390,6 +390,14 @@ export async function importRecord(
   delete room.code66;
   delete room.access66;
   delete room.ask68;
+  // 手机里已有的卡包先续期，免得对局写好之前被当成没人用的清掉。
+  const hashes = Object.keys(record.packs ?? {});
+  if (hashes.length)
+    await fetch("/api/packs/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hashes }),
+    });
   // 卡包交给本机服务端检查和保存，和开房时一样；内容不对它会拒绝。
   for (const [hash, body] of Object.entries(record.packs ?? {})) {
     const answer = await fetch("/api/packs", {
