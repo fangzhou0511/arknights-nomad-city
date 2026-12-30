@@ -142,8 +142,8 @@ export const peek = (id: string) => rooms.get(id);
 // synchronous cache ahead of disk, so this Worker must not resume or retry.
 export const settled = () => flushing ?? Promise.resolve(true);
 
-/** 网页自己写进来一局（导入）：下次要用时重新读。 */
-export function roomAdded(id: string, replace = false) {
+/** Install the committed snapshot synchronously before any cleanup. History stays lazy. */
+export function roomAdded(id: string, replace: boolean, body: string) {
   if (replace) {
     rooms.delete(id);
     commands.delete(id);
@@ -151,6 +151,7 @@ export function roomAdded(id: string, replace = false) {
     saves.delete(id);
     roomTotal--;
   }
+  rooms.set(id, body);
   loaded.delete(id);
   gone.delete(id);
   roomTotal++;

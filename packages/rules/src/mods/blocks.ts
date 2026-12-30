@@ -28,6 +28,8 @@ import { holder, storedValue, valueError, variableHome } from "./variables.ts";
 import { describeChange, tracing, idleOption } from "./trace.ts";
 import type { ModuleDef } from "./compile.ts";
 import {
+  checkedValue,
+  TEXT_LIMIT,
   evaluate,
   formula,
   PackError,
@@ -233,12 +235,15 @@ export function value(v: unknown, vars: Scope, env: Env): any {
   return typeof v === "string" ? evaluate(formula(v), vars, env, library) : v;
 }
 export function words(v: unknown, vars: Scope, env: Env): string {
-  if (typeof v !== "string") return v === undefined || v === null ? "" : `${v}`;
-  return template(v)
-    .map((part) =>
-      typeof part === "string" ? part : evaluate(part, vars, env, library),
-    )
-    .join("");
+  if (typeof v !== "string") return checkedValue(String(v ?? ""), env.fuel);
+  let text = "";
+  for (const part of template(v)) {
+    const next =
+      typeof part === "string" ? part : evaluate(part, vars, env, library);
+    text += String(next ?? "");
+    if (text.length > TEXT_LIMIT) throw new PackError("文字太长");
+  }
+  return checkedValue(text, env.fuel);
 }
 
 const who: FieldDef = { type: "who", label: "谁", optional: true };

@@ -139,7 +139,8 @@ note("打开", {
   load: (file: Blob, choice?: string) =>
     importRecord(
       file,
-      (id, replace) => server.postMessage({ t: "imported", id, replace }),
+      (id, replace, body) =>
+        server.postMessage({ t: "imported", id, replace, body }),
       choice,
     ),
 };

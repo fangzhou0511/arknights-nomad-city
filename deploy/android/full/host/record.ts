@@ -369,7 +369,7 @@ export async function bundle68(items: any[], share: boolean) {
 }
 export async function importRecord(
   file: Blob,
-  added: (id: string, replace?: boolean) => void,
+  added: (id: string, replace: boolean, body: string) => void,
   choice = "keep",
 ) {
   const record = await parseRecord(file),
@@ -390,6 +390,26 @@ export async function importRecord(
   delete room.code66;
   delete room.access66;
   delete room.ask68;
+  // Adding a missing pack can trigger cleanup. Refresh existing dependencies first.
+  const hashes = [
+    ...new Set([
+      ...Object.keys(record.packs ?? {}),
+      ...Array.from(
+        JSON.stringify(room).matchAll(
+          /mod-([0-9a-f]{16})-|\/api\/packs\/([0-9a-f]{16})/g,
+        ),
+        (m) => m[1] ?? m[2],
+      ),
+    ]),
+  ];
+  for (let i = 0; i < hashes.length; i += 32) {
+    const response = await fetch("/api/packs/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hashes: hashes.slice(i, i + 32) }),
+    });
+    if (!response.ok) throw Error("无法核对本局卡包");
+  }
   // 卡包交给本机服务端检查和保存，和开房时一样；内容不对它会拒绝。
   for (const [hash, body] of Object.entries(record.packs ?? {})) {
     const answer = await fetch("/api/packs", {
@@ -492,8 +512,8 @@ export async function importRecord(
       localStorage.removeItem(key);
       throw e;
     }
-    added(extra);
-    if (update) added(original, true);
+    added(extra, false, JSON.stringify(fresh.room));
+    if (update) added(original, true, JSON.stringify(room));
     if (had)
       try {
         localStorage.setItem(

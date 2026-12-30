@@ -100,6 +100,12 @@ import {
 const hash = (token: string) =>
   createHash("sha256").update(token).digest("hex");
 function validToken(token: string, stored: string) {
+  if (
+    typeof stored !== "string" ||
+    stored.length !== 64 ||
+    !/^[a-f0-9]+$/i.test(stored)
+  )
+    return false;
   const candidate = hash(token);
   return timingSafeEqual(
     Buffer.from(candidate, "hex"),
@@ -164,6 +170,22 @@ export type ServerOptions = {
   aiDesk?: string;
 };
 
+export function rememberChat<T>(
+  chats: Map<string, T>,
+  roomId: string,
+  lines: T,
+  clients: Iterable<{ roomId: string }>,
+) {
+  chats.delete(roomId);
+  chats.set(roomId, lines);
+  if (chats.size <= 500) return;
+  const connected = new Set(Array.from(clients, (c) => c.roomId));
+  for (const id of chats.keys()) {
+    if (!connected.has(id)) chats.delete(id);
+    if (chats.size <= 500) break;
+  }
+}
+
 export function createGameServer(options: ServerOptions = {}) {
   const { platform, desktop } = options;
   const compatible = (req: IncomingMessage) => {
@@ -199,7 +221,7 @@ export function createGameServer(options: ServerOptions = {}) {
     };
     lines.push(line);
     if (lines.length > CHAT_HISTORY) lines.shift();
-    chats.set(roomId, lines);
+    rememberChat(chats, roomId, lines, clients.values());
     for (const [peer, other] of clients)
       if (other.roomId === roomId) send(peer, { type: "chat", line });
     return lines;
@@ -235,6 +257,8 @@ export function createGameServer(options: ServerOptions = {}) {
   }
   const queues = new Map<string, Promise<void>>();
   const queued = new Map<string, number>();
+  // Never spin on a revision for which every projected action failed.
+  const refused = new Map<string, number>();
   const botTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const botJobs = new Map<
     string,
@@ -593,12 +617,15 @@ export function createGameServer(options: ServerOptions = {}) {
       room.ended ||
       !room.seats.some((s) => !s.bot && online(roomId, s.id))
     ) {
+      refused.delete(roomId);
       clearTimeout(botTimers.get(roomId));
       botTimers.delete(roomId);
       botJobs.get(roomId)?.controller.abort();
       botJobs.delete(roomId);
       return;
     }
+    if (refused.get(roomId) === room.revision) return;
+    refused.delete(roomId);
     const job = botJobs.get(roomId);
     if (job && job.revision !== room.revision) {
       job.controller.abort();
@@ -661,7 +688,7 @@ export function createGameServer(options: ServerOptions = {}) {
                 await waitForTurn(remaining, undefined, {
                   signal: job.controller.signal,
                 });
-              acceptBotPlan(roomId, bot.id, job, plan);
+              return acceptBotPlan(roomId, bot.id, job, plan);
             })
             .catch((error: unknown) => {
               if (job.controller.signal.aborted || closing) return;
@@ -676,7 +703,7 @@ export function createGameServer(options: ServerOptions = {}) {
                 );
                 // A broken worker must not strand a game; a legal first choice
                 // is the bounded fallback, never another synchronous AI search.
-                acceptBotPlan(roomId, bot.id, job, null);
+                return acceptBotPlan(roomId, bot.id, job, null);
               }
             })
             .finally(() => {
@@ -711,14 +738,37 @@ export function createGameServer(options: ServerOptions = {}) {
         return;
       const bot = current.seats.find((s) => s.id === playerId && s.bot);
       if (!bot) return;
-      const command = plan
-        ? plan.action?.command
-        : projectView(current.game, bot.id).actions[0]?.command;
-      if (!command) return;
+      const before = current.game;
+      let action = plan?.action;
+      let next: typeof before | undefined;
+      const attempt = (candidate: NonNullable<BotPlan["action"]>) => {
+        try {
+          next = applyCommand(before, bot.id, candidate.command);
+          return true;
+        } catch (error) {
+          if (!(error instanceof RuleError)) throw error;
+          return false;
+        }
+      };
+      if (!action || !attempt(action)) {
+        plan = null;
+        action = projectView(before, bot.id).actions.find(attempt);
+      }
+      if (!action || !next) {
+        refused.set(roomId, current.revision);
+        console.error(
+          JSON.stringify({
+            event: "bot-actions-refused",
+            room: roomId,
+            revision: current.revision,
+          }),
+        );
+        return;
+      }
+      const command = action.command;
       // Room revisions are monotonic even when a save restores an old game.
       const commandId = `bot-room-${current.revision}-${bot.id}`;
-      const before = current.game;
-      current.game = applyCommand(current.game, bot.id, command);
+      current.game = next;
       // Journal entries the server writes after the command (a bot's persona
       // switch or remarks) are recorded with it, so a review replays them.
       const applied = current.game.log.length;
@@ -762,6 +812,8 @@ export function createGameServer(options: ServerOptions = {}) {
       });
       broadcast(roomId);
     });
+    // Keep this job registered until its queued action has finished.
+    return queues.get(roomId);
   }
   function rate(key: string, limit: number) {
     gate.rate(key, limit);

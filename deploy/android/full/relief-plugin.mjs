@@ -211,8 +211,8 @@ export function withRelief(input) {
     "    monitor,\n    http,\n    store,\n    wsServer,",
   );
   change(
-    "      const before = current.game;",
-    "      const managedLabel = bot.bot ? null : (plan?.action?.label || projectView(current.game,bot.id).actions[0]?.label || '行动');\n      const before = current.game;",
+    "      const command = action.command;",
+    "      const managedLabel = bot.bot ? null : action.label;\n      const command = action.command;",
   );
   change(
     "            current.game!.log.slice(applied),\n          ),\n        );\n      });\n      broadcast(roomId);",

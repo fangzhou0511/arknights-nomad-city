@@ -203,7 +203,7 @@ let opening: Promise<unknown> = Promise.resolve();
 self.onmessage = ({ data: m }: MessageEvent) => {
   if (m.t === "speed") botDelay = m.ms;
   else if (m.t === "bot-failed") botFailed(m.id, m.message);
-  else if (m.t === "imported") roomAdded(m.id, m.replace);
+  else if (m.t === "imported") roomAdded(m.id, m.replace, m.body);
   else if (m.t === "delete-save")
     void ready
       .then(() => (m.save ? removeSave(m.room, m.save) : removeRoom(m.room)))

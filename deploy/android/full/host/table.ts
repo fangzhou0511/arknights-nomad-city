@@ -1,5 +1,6 @@
 // 和朋友玩：这台手机开房（把别人的请求转给本机服务端），或者去连别人开的房。
 // 真正的网络在 App 外壳里（Table.java），这里只传话。界面用 window.nomadTable。
+import { guestRoomPath } from "./guest-path.ts";
 import { note } from "./journal.ts";
 import { BUILD } from "./record.ts";
 import {
@@ -253,11 +254,7 @@ async function answer(
     ) {
       // 这间房用的自制卡，朋友进房时来拿。
       reply = await server.ask(method, path, {}, "", ip);
-    } else if (
-      hosting &&
-      (path === `/api/rooms/${hosting.room}` ||
-        path.startsWith(`/api/rooms/${hosting.room}/`))
-    )
+    } else if (hosting && guestRoomPath(url, hosting.room))
       reply = await server.ask(
         method,
         url,
