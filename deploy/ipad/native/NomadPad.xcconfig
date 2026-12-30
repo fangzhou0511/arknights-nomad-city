@@ -1,0 +1,13 @@
+PRODUCT_NAME = NomadPad
+PRODUCT_BUNDLE_IDENTIFIER = app.nomadcity.ipad.preview
+CURRENT_PROJECT_VERSION = 1
+MARKETING_VERSION = 0.46.0
+TARGETED_DEVICE_FAMILY = 2
+SUPPORTS_MACCATALYST = NO
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+CODE_SIGN_STYLE = Automatic
+GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_KEY_CFBundleDisplayName = 游城拓荒
+INFOPLIST_KEY_UILaunchScreen_Generation = YES
+INFOPLIST_FILE = Info.plist
+INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown

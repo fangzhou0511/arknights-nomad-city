@@ -1,0 +1,247 @@
+/* The compact paginator wraps the grid in a flow-root, so a zero flex basis
+   collapses the text into its padding. Size from the copy instead, keeping
+   the footer outside the scrolling text even at narrow Split View widths. */
+:root .playing-table.phone-layout dialog.modal.event-card-window[open] {
+  height: fit-content;
+  margin: auto;
+  .phone-pages,
+  .phone-page-viewport,
+  .event-choice-panel .event-copy {
+    flex: 1 1 auto;
+  }
+  .event-encounter {
+    max-height: calc(100dvh - var(--ipad-top) - var(--ipad-bottom) - 90px);
+  }
+  .event-confirm-buttons button,
+  .event-option {
+    min-height: 44px;
+  }
+}
+
+/* Undo the old Android WebView 101 full-height workaround on the two-pane
+   encounter. */
+:root .playing-table:not(.phone-layout) dialog.modal.event-card-window[open] {
+  height: fit-content;
+  margin: auto;
+  max-height: calc(100dvh - var(--ipad-top) - var(--ipad-bottom) - 24px);
+
+  .modal-heading :is(.modal-back, .icon-button),
+  .event-confirm-buttons button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .event-option-number {
+    align-self: center;
+    text-align: center;
+    border-right: 1px solid #996b3955;
+    padding-right: 0.6em;
+  }
+  .event-option-text {
+    gap: 0.25em;
+  }
+  .event-option-text strong {
+    color: var(--event-accent);
+  }
+  .event-option-text > span {
+    font-family: system-ui, sans-serif;
+    line-height: 1.5;
+  }
+  .event-option.picked {
+    background: linear-gradient(115deg, #ffebbd, #f4ce8a);
+    box-shadow: inset 5px 0 var(--event-accent);
+    border-color: var(--event-accent);
+  }
+  .event-option.picked .event-option-mark {
+    background: var(--event-accent);
+  }
+  .event-resolution {
+    padding-block: 0.8em;
+    background: #b78a4b19;
+    border-top: 1px solid #93663566;
+  }
+  .event-confirm-buttons {
+    padding: 0;
+    border: 0;
+  }
+  @media (min-height: 680px) and (min-width: 950px) {
+    --event-gap: clamp(18px, 1.8vw, 26px);
+    width: min(1170px, 92vw);
+    font-size: clamp(17px, 1.32vw, 19px);
+    .event-encounter {
+      grid-template-columns: minmax(0, 47fr) minmax(0, 53fr);
+    }
+    .event-copy .event-story {
+      font:
+        0.96em/1.65 system-ui,
+        sans-serif;
+      color: #4c3725;
+    }
+    .event-options {
+      gap: 0.65em;
+    }
+    .event-option {
+      min-height: 4em;
+      padding-block: 0.7em;
+    }
+    .event-confirm-buttons button {
+      min-height: 50px;
+    }
+  }
+}
+
+@media (min-width: 940px) {
+  :root .playing-table:not(.phone-layout) dialog.modal {
+    .helm-controls .action-list .action-button,
+    .window-composer .interaction-hint,
+    .window-composer .commit-tray button {
+      font-size: clamp(16px, 1.3vw, 18px);
+    }
+    .helm-controls .action-section-title,
+    .commit-tray > strong,
+    .commit-tray > small {
+      font-size: 15px;
+    }
+    .commit-tray button,
+    .build-patterns-toggle,
+    .build-card > button.subtle-button {
+      min-height: 44px;
+    }
+    .build-picker .build-steps > h3,
+    .build-card > button strong,
+    .build-patterns-toggle,
+    .build-card > button.subtle-button {
+      font-size: 15px;
+    }
+    /* Fit both facility rows above the confirmation tray in shorter windows.
+       A longer supply or expanded pattern list keeps its scroll container. */
+    @media (max-height: 820px) {
+      .build-main .build-card img {
+        height: clamp(92px, calc(50dvh - 280px), 130px);
+      }
+      .composer-body:has(> .build-picker) .interaction-hint {
+        margin-bottom: 8px;
+        padding-bottom: 8px;
+      }
+      .build-picker {
+        padding-bottom: 6px;
+      }
+    }
+    .build-main .build-patterns {
+      margin: 0 0 10px;
+      padding: 0;
+      border: 0;
+    }
+    .build-main .build-choice:not(:has(> h3))::before {
+      content: "1　选择设施";
+      display: block;
+      margin: 12px 0 8px;
+      padding-inline-start: 7px;
+      font-size: 15px;
+      line-height: 23px;
+      color: #68502a;
+      background: linear-gradient(to right, #79613a 23px, transparent 23px);
+    }
+    .build-main .build-choice:not(:has(> h3))::first-letter {
+      color: #fbf7df;
+      font:
+        bold 12px system-ui,
+        sans-serif;
+    }
+    .build-main .build-steps {
+      border-left: 1px solid #92694059;
+      padding-left: 20px;
+    }
+    .build-main .build-city-grid {
+      max-width: none;
+      gap: 4px;
+      padding: 4px;
+    }
+    .build-main .build-city-grid button:enabled:not(.picked) {
+      color: #795122;
+      background: #fff3d6;
+      border-color: #a6854a;
+    }
+    .build-city-grid button > small {
+      font:
+        600 14px/1.4 system-ui,
+        sans-serif;
+    }
+    .build-main .build-city-grid button.picked {
+      background: #ffda91;
+      color: #96391e;
+      box-shadow: inset 0 0 0 2px #96391e;
+    }
+    .pattern-picker {
+      grid-template-columns: minmax(0, 34fr) minmax(0, 66fr);
+      gap: 26px;
+    }
+    .pattern-picker p {
+      color: #60482e;
+      font-size: 15px;
+    }
+    .pattern-city-grid small {
+      font:
+        500 13px/1.4 system-ui,
+        sans-serif;
+    }
+    .pattern-city-grid .matched small {
+      background: #f5d787;
+      color: #492c12;
+    }
+    .composer-body:not(.helm-controls)
+      > .action-list:not(.illustrated-choices)
+      > .action-row
+      > .action-button,
+    .payment-options .action-button,
+    .pattern-combinations .action-button {
+      background: #fff6e2aa;
+      border: 1px solid #9a74477d;
+      min-height: 52px;
+      font-size: 16px;
+    }
+    .payment-options .action-button small {
+      color: #6a4527;
+      font-size: 15px;
+    }
+    .composer-body:not(.helm-controls)
+      > .action-list:not(.illustrated-choices)
+      > .action-row
+      > .action-button.picked,
+    :is(.payment-options, .pattern-combinations) .action-button.picked {
+      background: #ffe3ae;
+      border-color: #923a23;
+      box-shadow: inset 4px 0 #923a23;
+      color: #612817;
+    }
+    &:has(.table-receipt) {
+      width: min(760px, 90vw);
+    }
+    .table-receipt {
+      align-items: center;
+      grid-template-columns: minmax(0, 41fr) minmax(0, 59fr);
+      gap: 32px;
+      padding: 28px;
+    }
+    .receipt-main-card {
+      max-height: 45dvh;
+      object-fit: contain;
+    }
+    .table-receipt :is(p, h4, small),
+    .receipt-changes > span {
+      font-size: 15px;
+      color: #60482e;
+    }
+    .receipt-changes:not(:empty) {
+      padding-block: 14px;
+      border-block: 1px solid #92694059;
+    }
+    .table-receipt .primary-button {
+      min-height: 48px;
+      width: 100%;
+      text-align: center;
+      justify-content: center;
+      font-size: 17px;
+    }
+  }
+}

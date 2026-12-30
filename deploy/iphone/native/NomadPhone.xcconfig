@@ -1,0 +1,15 @@
+PRODUCT_NAME = NomadPhone
+PRODUCT_BUNDLE_IDENTIFIER = app.nomadcity.iphone.preview
+CURRENT_PROJECT_VERSION = 1
+MARKETING_VERSION = 0.46.0
+TARGETED_DEVICE_FAMILY = 1
+SUPPORTS_MACCATALYST = NO
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+CODE_SIGN_STYLE = Automatic
+GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_KEY_CFBundleDisplayName = 游城拓荒
+INFOPLIST_KEY_UILaunchScreen_Generation = YES
+INFOPLIST_FILE = ../../ipad/native/Info.plist
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) NOMAD_PHONE
+INFOPLIST_KEY_UIStatusBarHidden = YES
+INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight

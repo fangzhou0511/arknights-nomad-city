@@ -1,0 +1,189 @@
+/* SVG sizes are in printed board units. Keep IDs within the existing city
+   strip above the city sprite, beside the discovery compass and slots. */
+:root [data-ipad-wide] .board-surface svg[data-ipad-map] {
+  .ipad-site-label {
+    pointer-events: none;
+    fill: #365365;
+  }
+  .ipad-site-label[data-region="A"] {
+    fill: #2b4d7e;
+  }
+  .ipad-site-label[data-region="B"] {
+    fill: #a0441b;
+  }
+  .ipad-site-label[data-region="C"] {
+    fill: #2e7164;
+  }
+  .ipad-site-label[data-region="D"] {
+    fill: #624f85;
+  }
+  .ipad-site-label[data-region="E"] {
+    fill: #885b14;
+  }
+  .ipad-site-label[data-region="F"] {
+    fill: #983728;
+  }
+  .ipad-site-label[data-region="G"] {
+    fill: #216749;
+  }
+  .ipad-site-label text {
+    fill: #fffbee;
+    font:
+      750 16px/1 system-ui,
+      sans-serif;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.4px;
+  }
+  .map-resource-token > rect {
+    fill: #221a12;
+    stroke: #efcc85;
+    stroke-width: 1.5;
+  }
+  .map-resource-token > image {
+    filter: brightness(1.16) saturate(1.15);
+    transform-box: fill-box;
+    transform-origin: center top;
+    transform: translateY(-1px) scale(1.08);
+  }
+  .map-resource-token > .count {
+    paint-order: stroke fill;
+    stroke: #211709;
+    stroke-width: 2.7;
+    stroke-linejoin: round;
+    fill: #fff5da;
+    font:
+      800 17px/1 system-ui,
+      sans-serif;
+    font-variant-numeric: tabular-nums;
+    transform: translateY(1px);
+  }
+  /* Retain the distinct green exploration outline and all swing markers.
+     The hit rectangles, deployment circles and gesture surfaces stay put. */
+  .board-hit.legal:not(.selected, .drop-target, :focus-visible) {
+    stroke: #ffdb7f;
+    stroke-dasharray: 9 4;
+    fill: #ffd97232;
+    filter: drop-shadow(0 0 2px #431e05);
+  }
+  .board-hit.legal.explorable:not(.selected, .drop-target, :focus-visible) {
+    stroke: #b2f6ac;
+    fill: #9ef39121;
+  }
+  .board-hit.legal.deployable:not(.selected, .drop-target, :focus-visible) {
+    stroke: #ffde97;
+    fill: #ffd97217;
+  }
+  .board-hit.selected:not(:focus-visible) {
+    stroke: #ffebad;
+    stroke-dasharray: none;
+  }
+  .placement-preview rect {
+    stroke: #ffda74;
+    stroke-dasharray: none;
+  }
+  .placement-preview text {
+    paint-order: stroke fill;
+    stroke: #201b11;
+    stroke-linejoin: round;
+    stroke-width: 5;
+    font-weight: 800;
+    fill: #ffebb2;
+  }
+  .placement-preview .ipad-place-hint {
+    font:
+      700 15.5px/1 system-ui,
+      sans-serif;
+    fill: #fff5cc;
+    stroke: #3c2511;
+    stroke-width: 4;
+  }
+  .deployment-slot:not([data-swing], .picked, :focus-visible, :hover) circle {
+    fill: #342611;
+    stroke: #ffdf94;
+    stroke-dasharray: none;
+  }
+  .deployment-slot:not([data-swing]) path {
+    stroke: #fff5cf;
+    stroke-width: 2.8;
+    stroke-linecap: round;
+  }
+}
+
+/* The ordinary placement preview replaces the action prompt. Keep the dock
+   where it was, so a second tap never hits a newly displaced command. */
+:root
+  .playing-table
+  [data-ipad-wide]
+  .ipad-tools
+  .ipad-prompt:has(> .placement-panel) {
+  flex: none;
+  .placement-panel {
+    position: static;
+    inset: auto;
+    width: 100%;
+    max-height: none;
+    overflow: visible;
+    padding: 10px 8px;
+    border: 1px solid #ad8350;
+    border-top: 3px solid #dbac69;
+    background: linear-gradient(140deg, #49311f, #281b12 78%);
+    box-shadow: inset 0 0 18px #1a0c0a50;
+    color: #f8e8c9;
+    overflow-wrap: anywhere;
+  }
+  header small {
+    color: #d4b681;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  h3 {
+    margin: 6px 0 0;
+    font: 600 15px/1.4 var(--dusk-heading);
+    gap: 3px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  h3 span {
+    font:
+      700 15px/1.4 system-ui,
+      sans-serif;
+    color: #ffdb94;
+  }
+  p {
+    margin: 8px 0;
+    line-height: 1.55;
+    font-size: 13px;
+    color: #f0debf;
+    word-break: keep-all;
+  }
+  .placement-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .placement-controls button {
+    min-height: 44px;
+    font-size: 15px;
+    padding: 5px;
+    border-radius: 2px;
+    justify-content: center;
+  }
+  .secondary-button {
+    color: #f5deb9;
+    background: #362417;
+  }
+  .primary-button {
+    color: #311d0d;
+    background: #efc47e;
+    border-color: #fada9b;
+  }
+  .primary-button:is(:active, :hover):not(:disabled) {
+    background: #ffda9b;
+  }
+  .placement-hint {
+    font-size: 12px;
+    color: #d4b681;
+    line-height: 1.5;
+    word-break: keep-all;
+  }
+}

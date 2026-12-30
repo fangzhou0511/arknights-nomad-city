@@ -1,0 +1,321 @@
+/* A full four-seat table still scrolls when an expansion adds more panels. */
+:root
+  .playing-table
+  [data-ipad-wide]
+  > .game-sidebar:has(.player-panel > .player-row:nth-of-type(4)) {
+  --seat-gap: 5px;
+  gap: var(--seat-gap);
+  padding-bottom: 0;
+
+  .tablet-tools {
+    padding: 0;
+    margin: 0;
+    min-height: 0;
+    flex: none;
+  }
+  .zoom-controls {
+    gap: 0;
+  }
+  .zoom-controls button {
+    min-height: 44px;
+    min-width: 44px;
+    padding-inline: 4px;
+  }
+
+  .resource-tray {
+    padding: 3px 6px 4px;
+  }
+  .section-label {
+    padding-block: 1px;
+    min-height: 25px;
+  }
+  .section-label h2 {
+    font-size: 16px;
+  }
+  .marker-box svg {
+    height: 26px;
+    width: 38px;
+  }
+  .stock-counter,
+  .counter-purse {
+    margin-top: 3px;
+  }
+  .stock-cell.mineral-counter {
+    grid-template-rows: 26px 22px 19px;
+  }
+  .counter-legend .stock-token {
+    height: 22px;
+    width: 25px;
+  }
+  .counter-axles {
+    bottom: 10px;
+  }
+  .counter-face {
+    bottom: 11px;
+  }
+  .mineral-bank::before {
+    bottom: 9px;
+  }
+  .counter-purse .stock-cell {
+    grid-template-rows: 25px auto;
+    min-height: 46px;
+    padding: 2px 4px;
+    gap: 0 3px;
+  }
+  .counter-purse .stock-token {
+    height: 25px;
+    width: min(100%, 35px);
+  }
+  .counter-purse .flip-number :is(strong, .flip-before) {
+    font-size: clamp(14px, calc(60px / var(--value-length)), 22px);
+  }
+
+  .player-row {
+    column-gap: 4px;
+    padding: 3px 5px;
+    margin-top: 3px;
+    min-height: 57px;
+  }
+  .entrepreneur-info {
+    gap: 2px;
+    line-height: 1.18;
+  }
+  .entrepreneur-info > strong {
+    font-size: 15px;
+  }
+  .player-row .president-badge.compact {
+    grid-column: 3;
+    align-self: center;
+  }
+  .president-badge.compact :is(.president-model, .president-face) {
+    width: 24px;
+    height: 34px;
+  }
+  .player-row:has(> .president-badge) .entrepreneur-score {
+    padding-top: 0;
+    align-self: center;
+  }
+  .player-stock-strip {
+    padding-top: 1px;
+    margin-top: 2px;
+  }
+  .player-stock strong {
+    font-size: 13px;
+  }
+
+  .table-overviews {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .table-thumbnail {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 4px 6px;
+    min-height: 60px;
+    line-height: 1.15;
+  }
+  .table-thumbnail > div:first-child {
+    position: absolute;
+    right: 0;
+    top: 0;
+    opacity: 0.22;
+    pointer-events: none;
+  }
+  .table-thumbnail > div:last-of-type :is(small, span) {
+    font-size: 13px;
+    line-height: 1.15;
+  }
+  .table-thumbnail:last-child:nth-child(odd) {
+    grid-column: span 2;
+  }
+
+  .ipad-supply {
+    margin-top: 0;
+  }
+  .ipad-offers {
+    padding-top: 4px;
+    gap: 4px;
+  }
+  .ipad-offers button {
+    padding: 3px;
+    min-height: 58px;
+    column-gap: 4px;
+  }
+}
+@media (max-height: 875px) {
+  :root
+    .playing-table
+    [data-ipad-wide]
+    > .game-sidebar:has(.player-panel > .player-row:nth-of-type(4)) {
+    --seat-gap: 3px;
+    .table-thumbnail {
+      min-height: 54px;
+      padding: 2px 3px;
+    }
+    .table-thumbnail > div:last-of-type :is(small, span) {
+      font-size: 12px;
+    }
+    .entrepreneur-info {
+      gap: 1px;
+    }
+    .entrepreneur-info > small {
+      font-size: 13px;
+    }
+    .player-stock-strip {
+      margin-top: 0;
+    }
+    .ipad-offers {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 3px;
+    }
+    .ipad-offers button {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      text-align: center;
+      min-height: 52px;
+      padding: 2px 1px;
+      gap: 3px;
+    }
+    .ipad-offers img {
+      grid-area: 1 / 1;
+      width: 28px;
+      height: 27px;
+      justify-self: end;
+    }
+    .ipad-offers b {
+      grid-area: 1 / 2;
+      text-align: left;
+    }
+    .ipad-offers span {
+      grid-column: 1/-1;
+    }
+    .player-row {
+      padding-block: 2px;
+      margin-top: 2px;
+    }
+  }
+}
+
+/* Give the role preview its own hit area inside the public city button.
+   A single card and a pair occupy the same column, including after a flip. */
+:root
+  .playing-table
+  [data-ipad-wide]
+  > .game-sidebar
+  .player-panel:has(> .player-row:nth-of-type(4))
+  > .player-row:has(.role-slot) {
+  .role-slot {
+    width: 44px;
+    -webkit-tap-highlight-color: transparent;
+    min-height: 44px;
+    padding: 2px 0;
+    justify-content: center;
+    background: #21140ba1;
+    box-shadow: inset 0 0 0 1px #e4c18c5c;
+  }
+  .role-slot:is(:focus-visible, :active, [aria-expanded="true"]) {
+    background: #825432;
+    box-shadow: inset 0 0 0 2px #ffd995;
+  }
+  .played-role,
+  .covered-backs,
+  .covered-back {
+    width: 26px;
+    height: 37px;
+  }
+  .covered-back[data-back="role"] {
+    border-color: #bda27c;
+  }
+  .played-role b,
+  .covered-back b {
+    font-size: 10px;
+  }
+  .covered-back[data-back="rhodes"] b {
+    font-size: 8px;
+  }
+  .covered-backs:has(.covered-back:nth-child(2)) {
+    width: 40px;
+    height: 40px;
+    .covered-back {
+      width: 26px;
+      height: 30px;
+    }
+    .covered-back:first-child b {
+      inset: 0 0 auto;
+    }
+    .covered-back:nth-child(2) {
+      left: 14px;
+      top: 10px;
+    }
+    .covered-back:nth-child(3) {
+      left: 7px;
+      top: 5px;
+    }
+  }
+  .role-slot:has(.played-role + :is(.played-role, .covered-backs)) {
+    flex-flow: row wrap;
+    align-content: center;
+    gap: 2px;
+    .played-role b {
+      font-size: 9px;
+    }
+    .played-role,
+    .covered-backs:has(:only-child),
+    .covered-back:only-child {
+      width: 20px;
+      height: 31px;
+    }
+  }
+}
+/* Borrow the space under the score for the hand and marker counts. Leave
+   rows with extra scenario or entrepreneur badges to their native layout. */
+@media (max-width: 1360px) {
+  :root
+    .playing-table
+    [data-ipad-wide]
+    > .game-sidebar
+    .player-panel:has(> .player-row:nth-of-type(4))
+    > .player-row:has(.role-slot):has(
+      > .entrepreneur-info > small:nth-child(2):last-child
+    ) {
+    column-gap: 3px;
+    padding-inline: 3px;
+    .player-row-lead {
+      grid-row: 1/4;
+    }
+    .entrepreneur-portrait {
+      width: 29px;
+      height: 43px;
+      align-self: center;
+    }
+    .entrepreneur-info {
+      display: contents;
+    }
+    .entrepreneur-info > strong {
+      grid-area: 1/2;
+      min-width: 0;
+    }
+    .entrepreneur-info > small {
+      grid-area: 2/2/3/-1;
+      line-height: 1.2;
+    }
+    .player-stock-strip {
+      grid-area: 3/2/4/-1;
+    }
+    .president-badge.compact :is(.president-model, .president-face) {
+      width: 14px;
+      height: 19px;
+    }
+    .entrepreneur-score :is(strong, .flip-before) {
+      font-size: 17px;
+    }
+    .player-stock {
+      gap: 1px;
+    }
+    .player-stock .stock-token {
+      width: 13px;
+      height: 14px;
+    }
+    .player-stock strong {
+      font-size: 12px;
+    }
+  }
+}

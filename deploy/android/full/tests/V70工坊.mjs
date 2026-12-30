@@ -1,4 +1,4 @@
-// node deploy/android/full/tests/V70工坊.mjs <截图目录> <旧版草稿.json> [网页目录] [视口宽度]
+// node deploy/android/full/tests/V70工坊.mjs <截图目录> <旧版草稿.json> [网页目录] [视口宽度] [--ipad]
 // 省略网页目录则使用 MuMu 触屏。TOUCH70=dom 可直接调用 WebView 按钮。
 // 工坊使用带本轮唯一前缀的临时存储，不修改原有作品。
 import assert from "node:assert/strict";
@@ -21,16 +21,22 @@ const [
 if (!out) throw Error("请提供截图目录");
 mkdirSync(out, { recursive: true });
 const old = readFileSync(fixture, "utf8");
-const name = web ? "Edge" + width : "MuMu";
+const ipad = !!web && process.argv.includes("--ipad");
+const name = ipad ? "iPad" + width : web ? "Edge" + width : "MuMu";
 const touch = !web && process.env.TOUCH70 !== "dom";
-const server = web ? serve(web) : null;
+const server = web ? serve(web, ipad ? 3011 : 0) : null;
 if (server) {
   await once(server, "listening");
   server.unref();
 }
 const port = server?.address().port;
 const client = web
-  ? await open({ port, width: Number(width), height: 360, notch: 0 })
+  ? await open({
+      port,
+      width: Number(width),
+      height: ipad ? 768 : 360,
+      notch: 0,
+    })
   : await connect();
 const cdp = web ? client.cdp.send.bind(client.cdp) : client.cdp;
 const js = web ? (s) => client.page.evaluate(s) : client.js;
@@ -174,6 +180,8 @@ try {
     true,
     "需要无联机的首页",
   );
+  // iPad starts its host asynchronously after acquiring the Web Lock.
+  if (ipad) await client.page.waitForSelector("html[data-ipad=ready]");
   original = await client.rooms({});
   const source =
     "(" +
@@ -215,6 +223,7 @@ try {
   hook = await cdp("Page.addScriptToEvaluateOnNewDocument", { source });
   await cdp("Page.reload", { ignoreCache: true });
   await wait(web ? 1300 : 4000);
+  if (ipad) await client.page.waitForSelector("html[data-ipad=ready]");
   assert.equal(await js("window.suite70"), prefix);
   console.log(
     "视口",
@@ -222,7 +231,9 @@ try {
     "构建",
     await js("nomadRecord.build.commit"),
     web
-      ? "Edge 触屏模拟"
+      ? ipad
+        ? "iPad 网页触屏模拟"
+        : "Edge 触屏模拟"
       : touch
         ? "MuMu WebView CDP 触屏"
         : "MuMu WebView 校验中心可见后调用页面按钮",
@@ -318,6 +329,7 @@ try {
       await cdp("Page.removeScriptToEvaluateOnNewDocument", hook);
       await cdp("Page.navigate", { url: home });
       await wait(web ? 1800 : 4000);
+      if (ipad) await client.page.waitForSelector("html[data-ipad=ready]");
       await page(async (prefix) => {
         for (const key of Object.keys(localStorage))
           if (key.startsWith(prefix)) localStorage.removeItem(key);

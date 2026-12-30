@@ -1,0 +1,283 @@
+/* Restrict the controls to My Games. The LAN dialog reuses .library-tabs. */
+:root .app-shell dialog.modal.library-window[open] {
+  width: min(1120px, calc(100vw - 36px));
+  .modal-heading :is(.icon-button, .modal-back),
+  .game-library
+    :is(
+      .library-actions button,
+      .library-tabs button,
+      .library-star,
+      .tree66 button,
+      .pin67,
+      .library-saves button
+    ),
+  .game-library > .subtle-button,
+  .search64 > *,
+  .library-import {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .library-import input {
+    width: 100%;
+    height: 100%;
+  }
+  .game-library {
+    --library-inset: clamp(10px, 1.6vw, 22px);
+    padding: 0 var(--library-inset) var(--library-inset);
+    gap: 10px;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    font:
+      15px/1.45 system-ui,
+      sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  .search64 {
+    padding-top: 12px;
+    flex-wrap: nowrap;
+  }
+  .search64 input {
+    width: 100%;
+    flex: 1;
+    min-width: 0;
+    padding: 8px 12px;
+  }
+  .library-tabs {
+    flex-wrap: wrap;
+    position: static;
+    padding: 0;
+    background: none;
+  }
+  .library-tabs button,
+  .library-import {
+    font-size: 15px;
+    padding-inline: 12px;
+  }
+  .library-tabs b {
+    padding-left: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+  .game-library > ul {
+    gap: 10px;
+  }
+  .game-library > ul > li {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    padding: 10px 16px;
+    border-radius: 2px;
+  }
+  .game-library > ul > li:not([data-sure]) {
+    border-color: #ad875e8a;
+    background: #fff8e9dc;
+  }
+  .game-library > ul > li > :is(.save-icon, .save-avatar) {
+    justify-self: center;
+  }
+  /* Let the ordered scores use the full row below the metadata and tools. */
+  .game-library > ul > li > .library-facts {
+    display: contents;
+    & > strong {
+      grid-column: 2;
+    }
+    & > :is(ol, small, .library-check) {
+      grid-column: 1/-1;
+      order: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+  .library-facts > strong {
+    font-size: 16px;
+    gap: 4px 10px;
+    overflow-wrap: anywhere;
+  }
+  .library-facts .save-tags {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .library-facts .save-tags em {
+    background: #e9dcc0;
+    border-radius: 2px;
+    font:
+      500 13px/1.8 system-ui,
+      sans-serif;
+    color: #654827;
+  }
+  .library-star {
+    border-radius: 2px;
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+  .library-star::after {
+    content: none;
+  }
+  .library-star:not([aria-pressed="true"]) {
+    color: #755127;
+    border-color: transparent;
+  }
+  .library-facts small,
+  .library-check,
+  .library-saves p {
+    font-size: 14px;
+  }
+  .library-facts ol {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    font-size: 15px;
+    line-height: 1.4;
+    color: #543e25;
+    border-top: 1px solid #af8d604d;
+    padding-block: 7px 0;
+    gap: 5px 0;
+  }
+  .library-facts ol li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding-inline: 14px;
+    border-inline-start: 1px solid #af8d605e;
+    overflow-wrap: anywhere;
+  }
+  .library-facts ol li:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .library-facts ol li:last-child {
+    padding-right: 0;
+  }
+  .library-facts ol b {
+    font-size: 21px;
+    line-height: 1.35;
+    font-weight: 650;
+    flex: none;
+  }
+  .library-actions {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .library-actions button {
+    font-size: 15px;
+    padding: 7px 12px;
+  }
+  .game-library .library-actions button.primary-button {
+    min-width: 88px;
+    justify-content: center;
+    text-align: center;
+  }
+  .game-library
+    > ul
+    > li:not([data-sure])
+    > .library-actions
+    > .subtle-button:first-child {
+    color: #88412d;
+    margin-inline-end: 10px;
+    border-inline-end: 1px solid #af8d6066;
+    padding-right: 18px;
+    @media (max-width: 939px) {
+      margin-right: auto;
+      border-right: 0;
+      padding-right: 8px;
+    }
+  }
+  .library-saves {
+    order: 3;
+  }
+  @media (min-width: 940px) {
+    .game-library:not(:has(.library-here)) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0 20px;
+      & > :not(.search64, .library-tabs) {
+        grid-column: 1/-1;
+      }
+      & > .search64 {
+        padding-block: 16px;
+      }
+    }
+    .game-library > ul > li > .library-actions {
+      grid-column: 3;
+      justify-content: flex-end;
+    }
+  }
+  @media (max-width: 939px) {
+    .game-library > ul > li {
+      grid-template-columns: 44px minmax(0, 1fr);
+      padding: 8px 12px;
+    }
+    .game-library > ul > li > .library-actions {
+      grid-column: 1/-1;
+      order: 2;
+      justify-content: flex-end;
+    }
+  }
+  @media (max-width: 780px) {
+    .library-facts ol {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .library-facts ol li:nth-child(odd) {
+      padding-left: 0;
+      border-left: 0;
+    }
+    .library-facts ol li:nth-child(even) {
+      padding-right: 0;
+    }
+    .library-tabs button,
+    .library-import {
+      padding-inline: 8px;
+      font-size: 14px;
+    }
+    .library-actions button {
+      padding-inline: 8px;
+    }
+  }
+  @media (max-width: 500px) {
+    .library-tabs {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .library-tabs > * {
+      grid-column: span 3;
+    }
+    .library-tabs > [role="tab"] {
+      grid-column: span 2;
+    }
+    .library-facts ol {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+    .library-facts ol li:nth-child(n) {
+      padding-inline: 0;
+      border: 0;
+    }
+    .library-facts ol b {
+      font-size: 18px;
+    }
+  }
+}
+
+/* Keep the window heading and filters stationary without creating a second
+   scroll area. Split View keeps its own built-in paged scroll controls. */
+:root .app-shell:not(.phone-layout) dialog.modal.library-window[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  & > .game-library {
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+    @media (min-height: 490px) {
+      &:not(:has(.library-here)) > ul {
+        align-self: stretch;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        min-height: 0;
+      }
+    }
+  }
+}

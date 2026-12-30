@@ -1,0 +1,190 @@
+/* Only the packaged iPad table uses these rules. */
+:root {
+  --ipad-top: env(safe-area-inset-top, 0px);
+  --ipad-bottom: env(safe-area-inset-bottom, 0px);
+  --ipad-left: env(safe-area-inset-left, 0px);
+  --ipad-right: env(safe-area-inset-right, 0px);
+}
+:root .app-shell :is(button, [role="button"]) {
+  touch-action: manipulation;
+}
+:root .app-shell :is(input, textarea, select) {
+  font-size: max(16px, 1em);
+  scroll-margin-block: 24px;
+}
+:root dialog.modal[open] {
+  max-height: calc(100dvh - var(--ipad-top) - var(--ipad-bottom) - 16px);
+  max-width: calc(100vw - var(--ipad-left) - var(--ipad-right) - 16px);
+}
+
+/* Allow the header and real buttons to remain reachable on touch screens.
+   The native container pins the web view to its safe area. */
+:root .playing-table:not(.phone-layout) {
+  position: relative;
+  padding: var(--ipad-top) var(--ipad-right) var(--ipad-bottom) var(--ipad-left);
+  --ipad-bars: 44px;
+  --ipad-board-height: calc(
+    100dvh - var(--ipad-bars) - var(--ipad-top) - var(--ipad-bottom)
+  );
+}
+:root .playing-table:not(.phone-layout) .game-layout {
+  height: var(--ipad-board-height);
+}
+:root .playing-table:not(.phone-layout) .topbar.in-game,
+:root .playing-table:not(.phone-layout) .room-toolbar.in-game {
+  height: 44px;
+}
+:root .playing-table:not(.phone-layout) .room-toolbar.in-game {
+  top: var(--ipad-top);
+}
+:root
+  .playing-table:not(.phone-layout)
+  :is(.topbar, .room-toolbar, .tablet-tools)
+  button {
+  min-height: 38px;
+}
+:root .playing-table:not(.phone-layout) .table-area {
+  grid-template-rows: minmax(0, 1fr) 48px;
+}
+:root .playing-table:not(.phone-layout) .fan-toggle,
+:root .playing-table:not(.phone-layout) .fan-confirm-buttons button,
+:root .playing-table:not(.phone-layout) .modal-heading button,
+:root .playing-table:not(.phone-layout) .commit-tray button {
+  min-height: 44px;
+}
+:root .playing-table:not(.phone-layout) .fan-confirm .subtle-button {
+  min-height: 38px;
+  font-size: 13px;
+}
+:root .playing-table:not(.phone-layout) .map-dock {
+  left: 36px;
+  width: 116px;
+  gap: 3px;
+}
+:root .playing-table:not(.phone-layout) .map-dock button {
+  min-height: 48px;
+  padding: 6px;
+  white-space: nowrap;
+}
+:root .playing-table:not(.phone-layout) .entrepreneur-station {
+  left: 34px;
+}
+:root .playing-table:not(.phone-layout) .game-sidebar {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (max-width: 1010px) {
+  :root .playing-table:not(.phone-layout) {
+    --ipad-bars: 88px;
+  }
+  :root .playing-table:not(.phone-layout) .room-toolbar.in-game {
+    position: static;
+    padding-inline: 14px;
+    background: #352519;
+    overflow-x: auto;
+  }
+}
+@media (orientation: portrait) {
+  :root .playing-table:not(.phone-layout) .game-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) clamp(230px, 26vh, 320px);
+    display: grid;
+  }
+  :root .playing-table:not(.phone-layout) .table-area {
+    height: auto;
+    min-height: 0;
+  }
+  :root .playing-table:not(.phone-layout) .game-sidebar {
+    height: auto;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto minmax(min-content, 1fr);
+    gap: 8px;
+    padding: 6px;
+  }
+  :root .playing-table:not(.phone-layout) .tablet-tools {
+    grid-column: 1 / -1;
+    justify-content: end;
+  }
+  :root .playing-table:not(.phone-layout) .game-sidebar > section {
+    min-width: 0;
+    margin: 0;
+  }
+  :root .playing-table:not(.phone-layout) .game-sidebar .player-panel {
+    overflow-y: auto;
+    min-height: 0;
+  }
+}
+/* Split View: separate status, resources and board. The phone's two-row
+   landscape grid otherwise stretches the status row into half the viewport. */
+@media (max-width: 700px) {
+  :root .app-shell.phone-layout .phone-rotate-hint {
+    display: none;
+  }
+  :root .app-shell.phone-layout .game-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 46px 46px minmax(0, 1fr);
+  }
+  :root .app-shell.phone-layout .phone-resource-hud {
+    grid-area: 1/1;
+    overflow-x: auto;
+  }
+  :root .app-shell.phone-layout .phone-resource-hud .stock-grid {
+    flex: 1;
+    grid-template-columns: repeat(6, minmax(44px, 1fr));
+  }
+  :root .app-shell.phone-layout .phone-phase-bar {
+    grid-area: 2/1;
+  }
+  :root .app-shell.phone-layout .table-area {
+    grid-area: 3/1;
+    height: auto;
+    min-height: 0;
+  }
+  :root.phone-menu .app-shell.phone-layout .room-toolbar.in-game,
+  :root.phone-menu .app-shell.phone-layout .topbar {
+    overflow-x: auto;
+  }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  :root .app-shell.phone-layout .phone-rail-guide {
+    width: clamp(4px, calc(50vw - 54dvh + 218px), 138px);
+  }
+  :root .app-shell.phone-layout .room-chat {
+    bottom: 112px;
+  }
+  :root .app-shell.phone-layout .phone-opponents {
+    max-height: 90px;
+    overflow: auto;
+  }
+}
+
+/* The V71 square cover has its title printed in the upper margin. */
+:root .dusk-entry .cover-camera .box-art[src$="founders-manual-v71.jpg"] {
+  object-position: 50% -7.6vw;
+}
+:root .dusk-cover:has(.box-art[src$="founders-manual-v71.jpg"])::after {
+  background:
+    linear-gradient(0deg, #24140c 1%, transparent 18%),
+    linear-gradient(270deg, #190b0766, transparent 25%);
+}
+:root .dusk-entry .dusk-menu :is(.shortcut-together, .shortcut-plan)::before {
+  content: "⇄";
+  display: inline-grid;
+  place-items: center;
+  width: 1.2em;
+  color: var(--dusk-gold);
+  font-family: system-ui, sans-serif;
+  letter-spacing: normal;
+}
+:root .dusk-entry .dusk-menu .shortcut-plan::before {
+  content: "☷";
+}
+@media (orientation: portrait) {
+  :root .dusk-entry .dusk-menu:has(.shortcut-plan) {
+    top: min(51%, 72vw, calc(100dvh - 370px));
+  }
+  :root .dusk-entry .dusk-menu:has(.shortcut-plan) button:not(.dusk-launch) {
+    height: clamp(44px, 5.6dvh, 64px);
+  }
+}

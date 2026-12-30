@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { createRequire } from "node:module";
 import { sourcePlugin } from "./source-plugin.mjs";
 import { reliefPlugin } from "./relief-plugin.mjs";
-import { here, output as out, withPhoneTree } from "./source-tree.mjs";
+import { here, output, withPhoneTree } from "./source-tree.mjs";
 
 const require = createRequire(import.meta.url);
 const postcss = createRequire(require.resolve("vite"))("postcss");
@@ -19,8 +19,55 @@ const delay = Number(process.env.BOT_DELAY ?? 650);
 if (!Number.isSafeInteger(delay) || delay < 0)
   throw Error("BOT_DELAY must be a nonnegative integer");
 
-await withPhoneTree(async (work, stamp) => {
-  console.log("Android host", stamp);
+if (import.meta.main) {
+  await withPhoneTree((work, stamp) => buildLocal(work, stamp));
+  console.log("Android WebView · .data/android/full-www");
+}
+
+// Both offline clients need identical rules, worker shims and resource checks.
+export async function buildLocal(
+  work,
+  stamp,
+  {
+    out = output,
+    target = "chrome101",
+    page = join(here, "host/page.ts"),
+    bot = join(here, "host/bot.ts"),
+    guest = true,
+  } = {},
+) {
+  console.log("Local host", stamp);
+  // Normalize only the temporary tree before Vite hashes the resource pack.
+  const publicDir = join(work, "apps/web/public");
+  const media = {};
+  const bundled = (path) =>
+    typeof path === "string" &&
+    /^\/audio\/[a-zA-Z0-9_/-]+\.[a-zA-Z0-9]+$/.test(path) &&
+    existsSync(join(publicDir, path));
+  for (const [file, list] of [
+    ["music", "tracks"],
+    ["voices", "voices"],
+  ]) {
+    const path = "/audio/" + file + ".json";
+    const entries = JSON.parse(readFileSync(join(publicDir, path), "utf8"))[
+      list
+    ];
+    media[path] = {
+      [list]: entries
+        .filter((item) => bundled(item.src))
+        .map(({ cover, ...item }) =>
+          bundled(cover) ? { ...item, cover } : item,
+        ),
+    };
+    // A direct asset read (including the guest browser) must see the same
+    // available tracks as the page shim. No recordings is a valid build.
+    if (file === "music" && entries.length !== media[path][list].length)
+      writeFileSync(
+        join(publicDir, path),
+        JSON.stringify(media[path], null, 2) + "\n",
+      );
+  }
+  console.log("Bundled tracks", media["/audio/music.json"].tracks.length);
   await build({
     configFile: join(work, "apps/web/vite.config.ts"),
     logLevel: "warn",
@@ -28,8 +75,8 @@ await withPhoneTree(async (work, stamp) => {
     build: {
       outDir: out,
       emptyOutDir: true,
-      target: "chrome101",
-      cssTarget: "chrome101",
+      target,
+      cssTarget: target,
     },
   });
   // 给 host/power.ts 用的两个开关。:where 不加权重，所以规则之间谁盖过谁和原来一样。
@@ -107,32 +154,6 @@ await withPhoneTree(async (work, stamp) => {
   if (counts.still < 30 || counts.rest < 15)
     throw new Error("省电样式生成得太少：" + JSON.stringify(counts));
   const shims = join(here, "host/node-shims.ts");
-  const media = {};
-  const bundled = (path) =>
-    typeof path === "string" &&
-    /^\/audio\/[a-zA-Z0-9_/-]+\.[a-zA-Z0-9]+$/.test(path) &&
-    existsSync(join(out, path));
-  for (const [file, list] of [
-    ["music", "tracks"],
-    ["voices", "voices"],
-  ]) {
-    const path = "/audio/" + file + ".json";
-    const entries = JSON.parse(readFileSync(join(out, path), "utf8"))[list];
-    media[path] = {
-      [list]: entries
-        .filter((item) => bundled(item.src))
-        .map(({ cover, ...item }) =>
-          bundled(cover) ? { ...item, cover } : item,
-        ),
-    };
-    // A direct asset read (including the guest browser) must see the same
-    // available tracks as the page shim. No recordings is a valid build.
-    if (file === "music" && entries.length !== media[path][list].length)
-      writeFileSync(
-        join(out, path),
-        JSON.stringify(media[path], null, 2) + "\n",
-      );
-  }
   stamp.platform = platformBuild(out);
   if (
     !stamp.platform.resources &&
@@ -142,12 +163,12 @@ await withPhoneTree(async (work, stamp) => {
       readFileSync(join(out, "resource-packs/contents.json"), "utf8").trim() !==
         "[]")
   )
-    throw Error("安卓素材与资源包清单不同，请检查图片和音频。");
+    throw Error("本机素材与资源包清单不同，请检查图片和音频。");
   for (const [name, entry] of [
-    ["page", join(here, "host/page.ts")],
+    ["page", page],
     ["server", join(here, "host/server-worker.ts")],
-    ["bot", join(here, "host/bot.ts")],
-    ["guest", join(here, "host/guest.ts")],
+    ["bot", bot],
+    ...(guest ? [["guest", join(here, "host/guest.ts")]] : []),
   ])
     await build({
       configFile: false,
@@ -175,7 +196,7 @@ await withPhoneTree(async (work, stamp) => {
       build: {
         outDir: join(out, "local"),
         emptyOutDir: false,
-        target: "chrome101",
+        target,
         lib: {
           entry,
           formats: ["iife"],
@@ -195,20 +216,20 @@ await withPhoneTree(async (work, stamp) => {
     throw new Error("index.html 的结构变了，没有插入本机服务");
   writeFileSync(index, marked);
   // 朋友用浏览器进房时看的首页：不带本机服务端，请求都发回房主手机（Table.java）。
-  writeFileSync(
-    join(out, "guest.html"),
-    marked.replace("/local/page.js", "/local/guest.js"),
-  );
+  if (guest)
+    writeFileSync(
+      join(out, "guest.html"),
+      marked.replace("/local/page.js", "/local/guest.js"),
+    );
 
   for (const file of [
     "page.js",
     "server.js",
     "bot.js",
-    "guest.js",
+    ...(guest ? ["guest.js"] : []),
     "local.css",
   ]) {
     if (!existsSync(join(out, "local", file)))
       throw Error("Missing local/" + file);
   }
-  console.log("Android WebView · .data/android/full-www");
-});
+}

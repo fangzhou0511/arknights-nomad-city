@@ -1,0 +1,601 @@
+/* The SwiftUI container already reserves the island and home indicator. */
+:root .app-shell :is(button, [role="button"]) {
+  touch-action: manipulation;
+}
+:root .app-shell :is(input, textarea, select) {
+  font-size: max(16px, 1em);
+  scroll-margin-block: 24px;
+}
+:root dialog[open] {
+  max-height: calc(100dvh - 12px);
+  max-width: calc(100vw - 12px);
+  overflow: auto;
+}
+/* The first hand hint sits on the light confirmation strip. */
+:root .app-shell.phone-layout .fan-confirm .cover-tip {
+  color: #50351e;
+}
+/* Keep the utility row clear of the setup shortcut on compact screens. */
+:root .app-shell .dusk-entry :is(.dusk-guides, .dusk-utilities) button {
+  font-size: 14px;
+  min-height: 44px;
+}
+:root .app-shell .dusk-entry .home-scene-index button {
+  min-width: 40px;
+  min-height: 40px;
+  font-size: 14px;
+}
+:root .plan66 {
+  top: 61px;
+  min-height: 40px;
+  font-size: 14px;
+}
+:root .phone-layout .modal-heading :is(.modal-back, .peek-table),
+:root .phone-layout .modal-back span,
+:root .phone-layout .map-decision-title {
+  font-size: 14px;
+}
+:root .app-shell.phone-layout .route-panel {
+  width: clamp(166px, 23vw, 208px);
+  padding-inline: 6px;
+}
+:root .app-shell.phone-layout .route-panel .route-controls {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+:root .app-shell.phone-layout .route-panel .route-controls button {
+  width: 100%;
+  min-height: 42px;
+  height: 42px;
+  font-size: 14px;
+}
+/* WebKit: keep the SVG out of intrinsic flex sizing. Board.tsx supplies
+   the width and the aspect ratio of the current map's cropped viewBox. */
+:root .app-shell.phone-layout .board-stage {
+  align-items: flex-start;
+}
+:root .app-shell.phone-layout .board-stage > .board-surface {
+  flex: none;
+  min-height: 0;
+  height: auto;
+}
+:root .app-shell.phone-layout .board-surface > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+:root .phone-layout .phone-opponents button {
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+}
+:root .phone-layout .phone-opponents .entrepreneur-image {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  align-self: start;
+}
+:root .phone-layout .phone-phase-bar .entrepreneur-image {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+:root .app-shell.phone-layout .map-dock {
+  --dock-key: clamp(85px, calc(var(--phone-side) - 54px), 116px);
+}
+:root .app-shell.phone-layout .map-dock > button:not(.phone-last),
+:root .app-shell.phone-layout .map-dock > button.phone-last {
+  width: var(--dock-key);
+  min-width: 0;
+  max-width: var(--dock-key);
+}
+:root .app-shell.phone-layout .map-dock .role-zones {
+  left: calc(var(--dock-key) + 4px);
+  width: 46px;
+  grid-template-columns: minmax(0, 1fr);
+}
+:root .app-shell.phone-layout .role-zones .zone-description {
+  font-size: 13px;
+}
+:root .app-shell.phone-layout .role-zones .zone-description b {
+  position: absolute;
+  top: 22px;
+  right: 0;
+  margin: 0;
+  padding: 2px 4px;
+  background: #231a15;
+  font-size: 13px;
+}
+:root
+  .app-shell.phone-layout
+  .build-picker
+  .build-card
+  > button[data-build-id] {
+  display: grid;
+  grid-template-rows: auto minmax(38px, auto);
+  justify-items: center;
+  padding: 2px;
+  gap: 2px;
+}
+:root .app-shell.phone-layout .build-picker .build-card img {
+  height: clamp(58px, calc(100dvh - 304px), 110px) !important;
+  min-height: 0;
+  width: auto;
+  object-fit: contain;
+}
+:root .app-shell.phone-layout .build-picker .build-card strong {
+  font-size: 14px;
+  line-height: 1.2;
+  align-self: center;
+}
+:root .app-shell.phone-layout .build-picker .build-card .card-pattern-badge {
+  bottom: 42px;
+  font-size: 12px;
+}
+:root .app-shell.phone-layout .build-main {
+  height: 100%;
+}
+:root .app-shell.phone-layout .build-steps {
+  padding-block: 0;
+}
+:root .app-shell.phone-layout .build-steps h3 {
+  margin: 0;
+}
+:root .app-shell.phone-layout .build-city-grid {
+  gap: 2px;
+}
+:root .phone-layout .build-picker {
+  padding-block: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+/* Keep the city grid still when payment choices appear. The dialog title already names this step. */
+:root .app-shell.phone-layout .build-steps > h3:first-child {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+}
+:root .app-shell.phone-layout .build-steps .payment-options > .action-button {
+  height: auto;
+  min-height: 44px !important;
+  padding-block: 1px !important;
+}
+:root .phone-layout .table-receipt .receipt-refill img {
+  max-height: calc(100dvh - 188px);
+  width: auto;
+  object-fit: contain;
+}
+:root .phone-layout .table-receipt .receipt-changes .stock-token {
+  object-fit: contain;
+}
+:root .app-shell.phone-layout .route-panel:has(.parallel-route-note) {
+  width: min(240px, 36vw);
+}
+:root .phone-layout .round-summary :is(table, th, td, li, .journal-player) {
+  font-size: 14px;
+  line-height: 1.45;
+}
+:root .app-shell.phone-layout .build-card .market-next,
+:root .app-shell.phone-layout .build-filter-chips button {
+  font-size: 13px !important;
+}
+:root .app-shell.phone-layout .build-card button:has(.market-next) strong {
+  font-size: 14px !important;
+}
+:root .app-shell.phone-layout .supply-card-art,
+:root .app-shell.phone-layout .supply-card-art img {
+  height: clamp(78px, calc(100dvh - 286px), 140px);
+  min-height: 0;
+  object-fit: contain;
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  :root .app-shell.phone-layout .dusk-entry .home-lobby {
+    inset-block: 0;
+    padding-block: 8px;
+    align-items: start;
+  }
+  :root .app-shell.phone-layout .dusk-entry .lobby-story {
+    justify-content: flex-start;
+    overflow-y: auto;
+    gap: 5px;
+  }
+  :root .app-shell.phone-layout .lobby-story > h1 {
+    padding-top: 0;
+    font-size: 18px;
+  }
+  :root .app-shell.phone-layout .quick-start fieldset button {
+    min-height: 40px;
+  }
+}
+/* Keep both review actions on one line for a multi-stop harvest. */
+:root
+  .app-shell.phone-layout
+  .route-panel:has(.parallel-route-note)
+  .route-controls:has(.secondary-button) {
+  grid-template-columns: 72px minmax(0, 1fr);
+}
+:root .phone-layout .phone-opponents:is([data-many], [data-crowd]) button {
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+}
+:root
+  .phone-layout
+  .phone-opponents:is([data-many], [data-crowd])
+  .entrepreneur-image {
+  width: 30px;
+  height: 30px;
+  align-self: center;
+}
+:root .app-shell.phone-layout .build-city-grid .declared-label {
+  top: auto;
+  bottom: 0;
+  left: 0;
+  padding: 0 3px;
+  line-height: 14px;
+}
+:root .app-shell.phone-layout .dusk-entry .is-album .album-photo {
+  height: clamp(32px, calc(100dvh - 336px), 70px);
+}
+:root .app-shell.phone-layout .dusk-entry .is-album .edition-card {
+  gap: 2px;
+  padding-bottom: 4px;
+}
+:root .app-shell.phone-layout .dusk-entry .is-album .edition-card em {
+  font-size: 11px;
+}
+:root .app-shell.phone-layout .role-ability-link {
+  font-size: 14px;
+  min-width: 120px;
+}
+
+@media (max-height: 370px) and (orientation: landscape) {
+  :root .app-shell.phone-layout .dusk-entry .home-lobby {
+    padding-block: 2px;
+  }
+  :root
+    .app-shell.phone-layout
+    .dusk-entry
+    .departure-permit.is-album
+    .album-heading {
+    padding-block: 1px;
+  }
+  :root .app-shell.phone-layout .dusk-entry .is-album .album-heading small {
+    display: none;
+  }
+}
+:root .phone-layout .phone-finish-card .finish-player small {
+  font-size: 13px;
+  line-height: 17px;
+}
+:root .phone-layout img.entrepreneur-image[src*="/avatar-"] {
+  object-fit: contain;
+}
+:root .app-shell.phone-layout .city-roster .city-owner {
+  min-height: 44px;
+}
+:root .app-shell.phone-layout .city-owner > .entrepreneur-image {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+:root .phone-layout .city-owner-name,
+:root .phone-layout .score-window :is(.score-detail, .score-bar-name) {
+  font-size: 14px;
+}
+:root .phone-layout .score-window .score-bars i {
+  font-size: 13px;
+}
+/* Keep WebKit from independently enlarging paragraphs inside the scrolling draft. */
+:root .phone-layout .entrepreneur-draft {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+:root
+  .app-shell.phone-layout
+  dialog:has(.entrepreneur-draft)
+  .modal-heading
+  h2 {
+  font-size: 16px;
+  text-wrap: balance;
+}
+:root .phone-layout .draft-faces > button > span {
+  width: 42px;
+  height: 42px;
+}
+:root .app-shell.phone-layout .draft-text section > p,
+:root .app-shell.phone-layout .draft-dilemmas p {
+  font-size: 15px !important;
+  line-height: 21px !important;
+}
+:root .phone-layout .draft-text h4 {
+  font-size: 14px;
+  line-height: 22px;
+}
+:root .app-shell.phone-layout .enterprise-offer-profile {
+  font-size: 14px;
+  line-height: 20px;
+}
+:root .app-shell.phone-layout .enterprise-offer-feature {
+  font-size: 15px;
+  line-height: 21px;
+}
+:root .app-shell.phone-layout .enterprise-offer .choice-detail-button {
+  min-height: 44px;
+  font-size: 14px;
+}
+:root .phone-layout .lab-ladder li {
+  font-size: 14px;
+  line-height: 20px;
+}
+:root
+  .app-shell.phone-layout
+  .interaction-window:has(.return-to-map)
+  .composer-body {
+  padding-block: 6px;
+}
+:root
+  .app-shell.phone-layout
+  .interaction-window:has(.return-to-map)
+  .composer-body
+  > .action-list {
+  gap: 6px;
+}
+/* Leave the source row and confirmation bar outside the cards. */
+:root
+  .app-shell.phone-layout
+  .composer-body
+  .dilemma-choices
+  .oripathy-choice-art
+  img {
+  height: clamp(130px, calc(var(--app-height, 100dvh) - 198px), 250px);
+  width: auto;
+  object-fit: contain;
+}
+:root .app-shell.phone-layout .dilemma-choices .phone-side-benefit {
+  font-size: 15px;
+  line-height: 20px;
+}
+:root .app-shell.phone-layout .dilemma-choices > article > p {
+  justify-content: safe center;
+  text-wrap: balance;
+}
+:root .app-shell.phone-layout .phone-opponents[data-many] button {
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  column-gap: 4px;
+  padding-inline: 3px;
+  font-size: 13px;
+}
+:root .app-shell.phone-layout .phone-opponents[data-many] .entrepreneur-image {
+  width: 34px;
+  height: 34px;
+}
+:root
+  .phone-layout
+  .phone-opponents[data-many]
+  :is(.rival-stats small, .rival-deed strong, .rival-deed small) {
+  font-size: 12px;
+}
+:root
+  .phone-layout
+  :is(.phone-opponents, .phone-phase-bar, .draft-faces)
+  svg[data-entrepreneur="pioneer"]
+  image {
+  transform: translate(44px, 35px);
+}
+:root
+  .app-shell.phone-layout
+  .action-window
+  .action-button:is(.quick-action, .opens-step, .end-action),
+:root .app-shell.phone-layout .action-window .choice-summary {
+  font-size: 15px !important;
+  line-height: 20px;
+}
+:root
+  .app-shell.phone-layout
+  .entrepreneur-station
+  .map-prompt
+  .build-plan-prompt {
+  min-height: 44px;
+}
+/* The last move also appears in the opponent list and review. */
+:root .phone-layout:has(.role-ability-link) .map-dock .phone-last {
+  display: none;
+}
+:root .app-shell.phone-layout .oripathy-roster button {
+  min-height: 44px;
+}
+:root
+  .app-shell.phone-layout
+  .oripathy-dossier
+  :is(.dossier-counter-note, .dossier-use, .dossier-footer) {
+  font-size: 14px;
+  line-height: 20px;
+}
+:root .app-shell.phone-layout .dossier-decision-status {
+  font-size: 12px;
+  line-height: 16px;
+}
+/* Upgrade comparisons keep the level and effect together above the fixed footer. */
+:root
+  .app-shell.phone-layout
+  .enterprise-offers[data-count="4"]:has(.enterprise-offer-feature)
+  .enterprise-offer {
+  .enterprise-offer-profile {
+    grid-column: 1 / -1;
+    line-height: 18px;
+  }
+  .enterprise-offer-art {
+    display: none;
+  }
+  .enterprise-offer-copy {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 4px;
+    padding: 2px;
+    align-content: start;
+  }
+  .enterprise-offer-heading strong {
+    white-space: nowrap;
+  }
+  .enterprise-offer-check {
+    display: none;
+  }
+  &.is-picked .enterprise-offer-action {
+    background: #71311d;
+    color: #fff6df;
+  }
+  &.is-picked .enterprise-offer-level:first-child::after {
+    content: " ✓";
+    color: #71311d;
+  }
+  .enterprise-offer-action {
+    grid-area: 1 / 2;
+    margin: 0;
+    padding: 2px;
+    font-size: 13px;
+  }
+  .enterprise-offer-feature {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding-top: 3px;
+  }
+  .enterprise-offer-feature > span {
+    line-height: 19px;
+  }
+}
+@media (max-height: 370px), (max-width: 710px) {
+  :root
+    .app-shell.phone-layout
+    .enterprise-offers[data-count="4"]:has(.enterprise-offer-feature)
+    .enterprise-offer
+    .enterprise-offer-profile {
+    display: none;
+  }
+}
+@media (max-width: 710px) {
+  :root .app-shell.phone-layout .draft-faces > button {
+    gap: 4px;
+    padding-right: 2px;
+  }
+  :root .app-shell.phone-layout .phone-opponents[data-many] button {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    column-gap: 2px;
+  }
+  :root
+    .app-shell.phone-layout
+    .phone-opponents[data-many]
+    .entrepreneur-image {
+    width: 28px;
+    height: 28px;
+  }
+  :root
+    .app-shell.phone-layout
+    .enterprise-offers[data-count="4"]
+    .enterprise-offer-heading
+    strong {
+    font-size: 15px;
+    letter-spacing: normal;
+  }
+}
+:root .phone-layout .draft-faces > button > b {
+  text-wrap: balance;
+  letter-spacing: normal;
+}
+/* Seat dots retain the player colour on the pale summary sheet. */
+:root .phone-layout .round-summary .journal-player {
+  color: color-mix(in srgb, var(--seat-color, #68745f) 50%, #281d13);
+}
+:root .phone-layout .round-summary-net :is(td, th):first-child {
+  min-width: 118px;
+  overflow-wrap: anywhere;
+}
+:root
+  .app-shell.phone-layout
+  .interaction-window:has(.return-to-map)
+  .choice-search {
+  min-height: 44px;
+  margin-block: 0 6px;
+}
+:root
+  .app-shell.phone-layout
+  .interaction-window:has(.return-to-map)
+  .action-list:not(.illustrated-choices)
+  .action-button {
+  font-size: 15px !important;
+  line-height: 20px !important;
+  min-height: 50px !important;
+  padding: 5px 8px !important;
+  text-wrap: balance;
+}
+:root .app-shell.phone-layout .map-prompt.is-tight .skip-shift {
+  min-height: 50px;
+}
+/* Keep the four-seat standings between the resource strip and the home indicator. */
+:root .app-shell.phone-layout .phone-finish-overlay {
+  top: 46px;
+  padding-block: 4px;
+}
+:root .app-shell.phone-layout .phone-finish-card {
+  max-height: 100%;
+  padding: 6px 12px;
+  gap: 5px;
+  -webkit-text-size-adjust: 100%;
+  header > div {
+    display: flex;
+    gap: 14px;
+    align-items: baseline;
+  }
+  header small {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  header h2 {
+    font-size: 19px;
+    line-height: 24px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  ol {
+    min-height: 0;
+    overflow-y: auto;
+    gap: 4px;
+  }
+  li {
+    padding-block: 3px;
+  }
+  .finish-player strong {
+    font-size: 16px;
+    line-height: 20px;
+  }
+  .finish-player small {
+    font-size: 14px;
+    line-height: 18px;
+  }
+  .entrepreneur-image {
+    object-fit: contain;
+  }
+  footer button {
+    text-align: center;
+    justify-content: center;
+    flex: 1;
+    padding-block: 6px;
+    min-height: 44px;
+    font-size: 15px;
+  }
+}
+:root .phone-layout .score-detail {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+:root .phone-layout .score-bars i {
+  min-width: max-content;
+  white-space: nowrap;
+  line-height: 18px;
+  font-size: 13px;
+}
+:root .app-shell.phone-layout .oripathy-dossier .dossier-decision-card {
+  height: clamp(144px, 40dvh, 172px) !important;
+  min-height: 0 !important;
+  flex: none;
+  align-self: start;
+}

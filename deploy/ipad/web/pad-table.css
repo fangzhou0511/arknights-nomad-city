@@ -1,0 +1,485 @@
+/* Keep the map's hit targets clear. The rail only mounts in a sufficiently
+   wide landscape window, including when Stage Manager changes the bounds. */
+:root .playing-table .game-layout[data-ipad-wide] {
+  --rail-width: clamp(158px, 14vw, 228px);
+  --stock-width: clamp(248px, 22.3vw, 348px);
+  --rail-ink: #312018;
+  --rail-gold: #e2ba77;
+  display: grid;
+  grid-template-columns: var(--rail-width) minmax(0, 1fr) var(--stock-width);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px;
+}
+:root .playing-table .game-layout[data-ipad-wide]:fullscreen {
+  height: 100dvh;
+}
+:root .playing-table .game-layout[data-ipad-wide] > .table-area {
+  grid-area: 1/2;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  /* Keep the top controls clear of all corner sites. */
+  grid-template-rows: 50px minmax(0, 1fr) clamp(95px, 13dvh, 146px);
+}
+:root .playing-table .game-layout[data-ipad-wide] > .game-sidebar {
+  grid-area: 1/3;
+  min-height: 0;
+  height: 100%;
+  padding: 0 0 10px 8px;
+}
+:root .playing-table .game-layout[data-ipad-wide] .board-viewport {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-row: 2;
+  align-items: safe center;
+}
+:root .playing-table .game-layout[data-ipad-wide] .board-stage {
+  width: max-content;
+  height: fit-content;
+  align-self: safe center;
+}
+:root
+  .playing-table
+  .game-layout[data-ipad-wide]
+  .entrepreneur-station:not(:has(.placement-panel, .target-panel))
+  .active-entrepreneur {
+  display: none;
+}
+:root .playing-table .game-layout[data-ipad-wide] .ipad-tools {
+  grid-area: 1/1;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 7px;
+  border-right: 1px solid #b7905d70;
+  color: var(--dusk-cream);
+  scrollbar-width: thin;
+}
+.ipad-progress,
+.ipad-subtitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ipad-progress {
+  color: var(--rail-gold);
+  font: 600 14px/1.3 var(--dusk-heading);
+  border-block: 1px solid #bd965d77;
+  padding: 12px 3px;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.ipad-progress strong {
+  color: #f5e7cb;
+  font-size: 15px;
+}
+:root .ipad-tools :is(.map-dock, .role-zones, .map-prompt, .practice-guide) {
+  position: static;
+  inset: auto;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  transform: none;
+  margin: 0;
+  pointer-events: auto;
+}
+:root .playing-table .ipad-tools .map-dock {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  width: 100%;
+  position: static;
+}
+:root .playing-table .ipad-tools .map-dock > button {
+  padding: 9px 10px;
+  min-height: 46px;
+  justify-content: start;
+}
+:root .playing-table .ipad-tools .map-dock > button.attention {
+  min-height: 62px;
+}
+:root .playing-table .ipad-tools .role-zones {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  position: static;
+}
+:root .playing-table .ipad-tools .role-zones button {
+  width: 100%;
+  min-height: 44px;
+}
+:root .playing-table .ipad-tools .map-prompt {
+  display: flex;
+  flex-flow: column;
+  gap: 10px;
+  padding: 10px;
+  background: linear-gradient(115deg, #49311eeb, #2c1d13fc);
+  border: 1px solid #af8956;
+  position: static;
+  width: 100%;
+}
+:root .ipad-tools .map-prompt .map-decision-title {
+  font-size: 15px;
+  line-height: 1.55;
+  margin-top: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: block;
+}
+:root .ipad-tools .map-prompt button {
+  width: 100%;
+  min-height: 44px;
+  font-size: 15px;
+  background: #edc78a;
+  color: #321f11;
+  padding: 6px;
+}
+:root .ipad-tools .map-prompt button.skip-shift {
+  background: transparent;
+  color: var(--rail-gold);
+}
+:root .ipad-tools .practice-guide {
+  position: static;
+  width: 100%;
+  min-width: 0;
+  max-height: none;
+  font-size: 15px;
+  container-type: inline-size;
+}
+:root .ipad-tools .practice-guide button {
+  min-height: 44px;
+}
+:root .ipad-tools .practice-guide .course-switch {
+  display: flex;
+  flex-wrap: wrap;
+}
+:root .ipad-tools .practice-guide .course-switch button {
+  flex: 1 0 70px;
+  padding: 4px 2px;
+}
+:root .ipad-tools .practice-guide-body {
+  max-height: none;
+  overflow: visible;
+  padding: 9px;
+}
+.ipad-prompt:empty {
+  display: none;
+}
+:root .ipad-tools .ipad-events {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  min-height: 92px;
+  flex: 1 1 auto;
+  overflow: hidden;
+  background: none;
+  color: #eee1cb;
+  text-align: left;
+  border: none;
+  padding: 0;
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+}
+:root .game-layout .ipad-subtitle {
+  display: flex;
+  background: transparent;
+  border: 0;
+  color: var(--rail-gold);
+  font: 600 16px/1.25 var(--dusk-heading);
+  border-bottom: 1px solid #b38a5590;
+  padding: 10px 1px;
+  width: 100%;
+}
+.ipad-subtitle span {
+  font-size: 13px;
+  font-weight: 400;
+}
+.ipad-event {
+  display: block;
+  padding: 8px 2px;
+  border-bottom: 1px solid #cda76a30;
+}
+.ipad-event b {
+  color: #d2b583;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.ipad-event > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+:root .game-layout .ipad-supply {
+  margin-top: 8px;
+  flex: none;
+  min-width: 0;
+}
+:root .ipad-supply .ipad-subtitle {
+  min-height: 44px;
+}
+.ipad-offers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  padding-top: 6px;
+}
+:root .ipad-offers button {
+  min-width: 0;
+  min-height: 60px;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  text-align: left;
+  gap: 2px 7px;
+  padding: 5px 4px;
+  border: 1px solid #9c795667;
+  background: linear-gradient(110deg, #4e3423, #281a12e6);
+  color: #f3e3bf;
+}
+.ipad-offers img {
+  grid-row: 1/3;
+  width: 38px;
+  height: 51px;
+  object-fit: contain;
+}
+.ipad-offers span {
+  font:
+    600 13px/1.25 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.ipad-offers b {
+  color: var(--rail-gold);
+  font:
+    13px/1.25 system-ui,
+    sans-serif;
+}
+:root .ipad-offers button:active {
+  border-color: #efc989;
+  filter: brightness(1.18);
+}
+@media (max-width: 1120px) {
+  :root .playing-table .game-layout[data-ipad-wide] {
+    gap: 5px;
+    padding: 6px;
+  }
+  :root .ipad-tools .practice-guide .course-switch button {
+    flex-basis: 100%;
+  }
+  .ipad-progress {
+    font-size: 13px;
+  }
+}
+:root .playing-table [data-ipad-wide] .region-influence-toggle {
+  top: 0;
+  right: 0;
+  bottom: auto;
+  min-height: 44px;
+  min-width: 112px;
+}
+:root .playing-table [data-ipad-wide] .board-edge-hints > button {
+  min-height: 44px;
+  padding-inline: 14px;
+  font-size: 14px;
+}
+:root .playing-table [data-ipad-wide] .ipad-music {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 44px;
+  width: min(34%, 310px);
+  z-index: 2;
+  background: #291a11dd;
+  border-block: 1px solid #ae865540;
+}
+.ipad-music img {
+  width: 38px;
+  height: 38px;
+  object-fit: cover;
+  border-radius: 50%;
+  margin-left: 4px;
+}
+.ipad-music > span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+  margin-left: 4px;
+}
+.ipad-music small {
+  font:
+    11px system-ui,
+    sans-serif;
+  color: #d6b07d;
+}
+.ipad-music b {
+  font:
+    600 13px system-ui,
+    sans-serif;
+  color: #f1e2c7;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:root .ipad-music button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: #67472a55;
+  color: #f5cd8a;
+  border: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font:
+    600 15px system-ui,
+    sans-serif;
+}
+:root .ipad-music button:active {
+  background: #925535;
+}
+:root
+  .playing-table
+  .game-layout[data-ipad-wide]
+  .ipad-tools
+  .map-dock
+  .role-zones
+  button[data-zone] {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  height: 47px;
+  gap: 9px;
+  padding: 0 5px;
+}
+:root
+  .playing-table
+  .game-layout[data-ipad-wide]
+  .ipad-tools
+  .map-dock
+  .role-zones
+  .zone-object {
+  width: 40px;
+  height: 38px;
+  flex: none;
+}
+:root
+  .playing-table
+  .game-layout[data-ipad-wide]
+  .ipad-tools
+  .map-dock
+  .role-zones
+  .zone-description {
+  width: auto;
+  flex: 1;
+  font-size: 14px;
+  border-block: 1px solid #cba26f52;
+  padding: 7px;
+}
+:root
+  .playing-table
+  .game-layout[data-ipad-wide]
+  .ipad-tools
+  .map-dock
+  .role-zones
+  .zone-description
+  b {
+  position: static;
+  font-size: 15px;
+  background: none;
+}
+:root
+  .playing-table
+  .game-layout[data-ipad-wide]
+  .ipad-tools
+  .map-dock
+  .role-zones
+  .zone-description
+  small {
+  display: none;
+}
+:root .ipad-tools:has(.practice-guide) .ipad-dock {
+  order: 1;
+}
+:root .ipad-tools:has(.practice-guide) .ipad-events {
+  order: 2;
+}
+:root .ipad-tools .practice-guide .course-switch button {
+  flex: 1 0 44%;
+  white-space: nowrap;
+  font-size: 14px;
+}
+:root .playing-table .game-layout[data-ipad-wide] .fan-toggle {
+  width: auto;
+  max-width: 47%;
+  white-space: nowrap;
+  gap: 8px;
+  padding: 0 12px;
+  font-size: 15px;
+}
+:root
+  .playing-table
+  .game-layout[data-ipad-wide]
+  .fan-hand.is-folded
+  .hand-cards {
+  bottom: 48px;
+  left: 0;
+  width: 100%;
+  display: flex;
+  flex-flow: row nowrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 6px;
+  height: clamp(44px, calc(13dvh - 58px), 85px);
+  overflow: hidden;
+  mask-image: linear-gradient(black 78%, transparent);
+}
+:root
+  .playing-table
+  .game-layout[data-ipad-wide]
+  .fan-hand.is-folded
+  .hand-slot {
+  position: relative;
+  inset: auto;
+  flex: 0 1 clamp(112px, 10.5vw, 165px);
+  min-width: 0;
+  max-width: 100%;
+  transform: none;
+}
+:root
+  .playing-table
+  .game-layout[data-ipad-wide]
+  .fan-hand.is-folded
+  .hand-lift,
+:root
+  .playing-table
+  .game-layout[data-ipad-wide]
+  .fan-hand.is-folded
+  .hand-card {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 5/7;
+}
+:root .ipad-tools .ipad-events {
+  mask-image: linear-gradient(black calc(100% - 12px), transparent);
+}

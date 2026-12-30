@@ -1,0 +1,326 @@
+/* Show current legal main actions next to the turn hint. All paths retain
+   the game's confirmation and choice dialogs. */
+:root .ipad-tools .map-prompt:has(.ipad-orders:not(:empty)) {
+  gap: 7px;
+  padding: 9px;
+  border-color: #bc9058ab;
+  background: linear-gradient(145deg, #4a3222, #291a10 70%);
+}
+:root .ipad-tools .ipad-orders {
+  display: grid;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.ipad-orders:empty {
+  display: none;
+}
+:root .ipad-tools .map-prompt .ipad-orders button {
+  border: 1px solid #c59760a6;
+  background: #49311f;
+  color: #f7e3bb;
+  min-width: 44px;
+  max-width: none;
+  font: 600 15px/1.2 var(--dusk-heading);
+  padding: 4px 1px;
+  letter-spacing: 0.03em;
+}
+:root .ipad-tools .map-prompt .ipad-orders button:last-child:nth-child(odd),
+:root .ipad-tools .map-prompt .ipad-orders button.ipad-end {
+  grid-column: 1/-1;
+}
+:root .ipad-tools .map-prompt .ipad-orders button.ipad-end {
+  border-color: #cf9d7888;
+  background: #572d20;
+  color: #ffe1c5;
+}
+:root .ipad-tools .map-prompt .ipad-orders button:is(:active, :focus-visible) {
+  background: #e7b776;
+  color: #311e10;
+}
+:root .ipad-tools .ipad-prompt:has(.route-panel) {
+  order: -1;
+}
+:root .ipad-tools .ipad-progress {
+  order: -2;
+}
+:root .playing-table [data-ipad-wide] .ipad-tools .route-panel {
+  position: static;
+  inset: auto;
+  max-width: none;
+  width: 100%;
+  height: auto;
+  max-height: none;
+  box-shadow: inset 0 0 18px #09161666;
+  border-radius: 0;
+  padding: 10px 9px;
+  overflow: visible;
+}
+:root .ipad-tools .route-panel button {
+  min-height: 44px;
+  white-space: normal;
+}
+:root .ipad-tools .route-panel .route-controls button {
+  font-size: 14px;
+  line-height: 1.35;
+  padding: 7px 4px;
+}
+:root .ipad-tools .route-panel p {
+  font:
+    14px/1.55 system-ui,
+    sans-serif;
+  margin: 6px 0;
+}
+:root .ipad-tools .route-panel h3 {
+  font-size: 17px;
+}
+:root .ipad-tools .route-panel .route-target-list {
+  max-height: 210px;
+  overflow-y: auto;
+}
+:root .ipad-tools .route-panel .route-total {
+  line-height: 1.5;
+  color: #ebd9a7;
+  font-size: 14px;
+}
+:root .ipad-tools:has(.route-panel) .phone-main-action {
+  display: none;
+}
+/* A flat row exposes the illustrations. Keep the original fan for larger
+   or modified hands which need a different amount of space. */
+@media (min-width: 1120px) and (min-height: 750px) {
+  :root
+    .playing-table
+    [data-ipad-wide]
+    .fan-hand.is-picking.is-expanded:not(:has(.hand-slot:nth-child(6))) {
+    .hand-cards {
+      left: 0;
+      bottom: 126px;
+      width: 100%;
+      height: auto;
+      display: flex;
+      flex-flow: row nowrap;
+      justify-content: center;
+      gap: 7px;
+      align-items: end;
+      padding: 0 6px;
+    }
+    .hand-slot {
+      inset: auto;
+      position: relative;
+      transform: none;
+      min-width: 0;
+      flex: 0 1 clamp(122px, 11.4vw, 174px);
+    }
+    .hand-lift,
+    .hand-card {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 5/7;
+    }
+    .hand-slot .hand-lift {
+      transform: none;
+    }
+    .hand-slot.is-picked {
+      transform: translateY(-14px);
+      filter: drop-shadow(0 0 6px #ffdc8a);
+    }
+    .hand-slot.is-picked .hand-card {
+      outline: 3px solid #fbd892;
+    }
+    .hand-slot:not(.is-picked) .hand-card {
+      border: 1px solid #c9ab87;
+      box-shadow: 0 4px 13px #120e0abb;
+    }
+    .fan-toggle {
+      max-width: 196px;
+      left: 0;
+      padding-inline: 8px;
+    }
+    /* The same detail action is available on the selected card's strip. */
+    .hand-slot .hand-detail {
+      display: none;
+    }
+    .fan-confirm .action-explanation {
+      min-width: 0;
+    }
+    .fan-confirm {
+      inset: auto 0 0 208px;
+      width: auto;
+      min-height: 106px;
+      padding: 8px 12px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 8px;
+      border-radius: 0;
+      border: 1px solid #cfad73;
+      border-left: 4px solid #a0542a;
+      background: linear-gradient(110deg, #fbf0d4, #efe0be);
+    }
+    .fan-confirm .action-explanation strong {
+      font-size: 17px;
+    }
+    .fan-confirm .action-explanation p {
+      font-size: 14px;
+      line-height: 1.45;
+      margin: 1px 0;
+      max-height: 43px;
+    }
+    .fan-confirm .subtle-button {
+      min-height: 44px;
+      font-size: 14px;
+      padding: 2px 0;
+    }
+    .fan-confirm-buttons {
+      margin: 0;
+      display: grid;
+      gap: 4px;
+    }
+    .fan-confirm-buttons button {
+      min-height: 44px;
+      font-size: 15px;
+      padding: 7px 16px;
+    }
+    .fan-confirm-buttons .primary-button {
+      grid-row: 1;
+    }
+    .fan-confirm:has(.flow-skip) {
+      grid-template-columns: 1fr auto auto;
+    }
+    .fan-confirm .commit-problem {
+      grid-column: 1/-1;
+    }
+  }
+}
+/* The opening balance is the anchor. Each pair of subsequent turns reads
+   in normal left-to-right order, without splitting a player's actions. */
+@media (min-width: 1024px) and (orientation: landscape) {
+  :root dialog.modal.round-summary {
+    width: min(1160px, 93vw);
+    max-height: 90dvh;
+    background: #f7efde;
+    color: #402b19;
+  }
+  :root dialog.round-summary .modal-heading {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  :root dialog.round-summary .round-summary-body {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 18px 22px;
+    padding: 18px 24px 26px;
+    font:
+      15px/1.6 system-ui,
+      sans-serif;
+  }
+  :root .round-summary-body > * {
+    min-width: 0;
+  }
+  :root .round-summary-body > :is(table, section) {
+    grid-column: 1/-1;
+  }
+  :root .round-summary-body .journal-player {
+    color: color-mix(in srgb, var(--seat-color) 55%, #29160a);
+  }
+  :root .round-summary-body .journal-player::before {
+    color: var(--seat-color);
+  }
+  :root
+    .round-summary-body
+    :is(.round-summary-builds, .round-summary-role-moves)
+    > ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 24px;
+    list-style: none;
+    padding: 0 10px;
+  }
+  /* A short build list must not reserve as much vertical space as four
+     players' cumulative role histories in the later rounds. */
+  :root .round-summary-body .round-summary-role-table {
+    display: block;
+  }
+  :root .round-summary-role-table tbody {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(204px, 1fr));
+    gap: 8px;
+  }
+  :root .round-summary-role-table tr {
+    display: flex;
+    flex-direction: column;
+    background: #efe3c9;
+  }
+  :root .round-summary-body .round-summary-role-table td:first-child {
+    padding: 5px 10px;
+    border-bottom: 1px solid #a282514d;
+  }
+  :root .round-summary-body .round-summary-role-table td:last-child {
+    padding: 6px 10px;
+    border: 0;
+  }
+  :root .round-summary-role-table td ul li {
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  :root .round-summary-body h3 {
+    background: #e9d9b8;
+    color: #654120;
+    font: 600 17px/1.5 var(--dusk-heading);
+    border-left: 4px solid #a6532a;
+    padding: 7px 12px;
+  }
+  :root .round-summary-body table {
+    font:
+      14px/1.55 system-ui,
+      sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  :root .round-summary-body table :is(td, th) {
+    padding: 9px 10px;
+    vertical-align: middle;
+  }
+  :root .round-summary-body table th {
+    background: #463022;
+    color: #ffedc8;
+    letter-spacing: 0.06em;
+  }
+  :root .round-summary-body table td:first-child {
+    min-width: 130px;
+  }
+  :root .round-summary-body table tr:nth-child(even) {
+    background: #e9dbbc70;
+  }
+  :root .round-summary-body .round-summary-stage {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 22px;
+  }
+  :root .round-summary-stage h3 {
+    grid-column: 1/-1;
+  }
+  :root .round-summary-body .round-summary-turn {
+    padding: 8px 10px;
+    min-width: 0;
+  }
+  :root .round-summary-body ul {
+    line-height: 1.65;
+    margin-top: 6px;
+    overflow-wrap: anywhere;
+  }
+  :root .round-summary-body .journal-changes {
+    font-size: 13px;
+    flex-wrap: wrap;
+  }
+  :root .round-summary-body .round-summary-role-table td ul {
+    margin: 0;
+    list-style: none;
+    padding: 0;
+  }
+}

@@ -1,0 +1,127 @@
+:root [data-ipad-result] .final-summary h3 {
+  margin: 0 0 6px;
+}
+:root .ipad-score-key {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #695036;
+  margin: 0 0 9px;
+}
+:root .game-sidebar .ipad-score-row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 54px;
+  padding: 9px 0;
+  border: 0;
+  background: transparent;
+  border-top: 1px solid #a78c6373;
+  text-align: left;
+  font-size: 14px;
+  gap: 4px;
+  color: inherit;
+  overflow-wrap: anywhere;
+  -webkit-tap-highlight-color: transparent;
+}
+:root .game-sidebar .ipad-score-row:is(:active, :focus-visible) {
+  background: #bc8b4c33;
+}
+:root .ipad-score-row > b {
+  color: #843e24;
+  font-size: 15px;
+}
+:root .game-sidebar .ipad-score-row small {
+  grid-column: 1/-1;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  word-break: keep-all;
+  text-wrap: balance;
+}
+:root .playing-table .ipad-tools .map-dock > .ipad-score-open {
+  color: #332114;
+  background: #e9bf79;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 3px;
+}
+:root .ipad-tools .ipad-score-open small {
+  color: #604120;
+}
+:root
+  .playing-table
+  :is([data-ipad-result], [data-ipad-wide].is-reviewing)
+  .ipad-tools
+  .map-dock
+  > .phone-main-action,
+:root .playing-table [data-ipad-wide].is-reviewing .ipad-prompt {
+  display: none;
+}
+:root .playing-table:not(.phone-layout) .score-window {
+  width: min(960px, calc(100vw - 40px));
+}
+@media (min-width: 940px) and (min-height: 650px) {
+  /* Keep the roster still while short and long histories grow downwards. */
+  :root .playing-table:not(.phone-layout) dialog.score-window[open] {
+    --score-offset: clamp(16px, 50dvh - 288px, 23dvh);
+    margin-block: calc(var(--ipad-top) + var(--score-offset)) auto;
+    max-height: calc(
+      100dvh - var(--ipad-top) - var(--ipad-bottom) - var(--score-offset) - 16px
+    );
+  }
+  :root .score-window .score-detail {
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+  :root .score-window :is(.score-detail h5, .score-round > small) {
+    font-size: 14px;
+    color: #715434;
+  }
+  :root .score-window .score-detail-total {
+    color: #843e24;
+  }
+}
+:root .playing-table:not(.phone-layout) .score-window .score-detail {
+  margin: 12px 20px 20px;
+}
+:root .score-window .city-owner {
+  min-height: 48px;
+}
+:root .score-window .score-detail-log {
+  max-height: min(240px, 25dvh);
+}
+/* A dedicated row keeps the journal controls clear of map and zoom targets. */
+:root .playing-table .game-layout[data-ipad-wide].is-reviewing {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+:root
+  .playing-table
+  .game-layout[data-ipad-wide].is-reviewing
+  > :is(.ipad-tools, .table-area, .game-sidebar) {
+  grid-row: 2;
+}
+:root .playing-table [data-ipad-wide] > .review-bar {
+  position: relative;
+  inset: auto;
+  transform: none;
+  grid-area: 1/1/2/-1;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 8px;
+}
+:root .playing-table [data-ipad-wide] .review-controls button {
+  min-height: 44px;
+  font-size: 14px;
+  padding-inline: 14px;
+}
+/* Closing the floating journal can leave WebKit hovering over the score
+   reference behind it. A deliberate tap still toggles the pinned sheet. */
+@media (hover: none) {
+  :root [data-ipad-wide] .board-edge-hints:not(.pinned) .edge-hint-sheet {
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(-18px);
+  }
+}

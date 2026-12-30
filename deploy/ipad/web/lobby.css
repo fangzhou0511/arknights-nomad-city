@@ -1,0 +1,395 @@
+/* Keep game setup and the room permit side by side on a full-width iPad. */
+:root .app-shell:not(.phone-layout) .lobby-story .quick-start {
+  display: grid;
+  gap: clamp(10px, 2dvh, 22px);
+}
+:root .app-shell:not(.phone-layout) .quick-start fieldset {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+:root .app-shell:not(.phone-layout) .quick-start legend {
+  color: var(--dusk-cream);
+  margin-bottom: 8px;
+  font: bold 16px/1.5 var(--dusk-heading);
+  letter-spacing: 0.1em;
+}
+:root .app-shell:not(.phone-layout) .quick-start fieldset button {
+  flex: 1;
+  min-width: 0;
+  min-height: clamp(44px, 5.8dvh, 58px);
+  font-size: 16px;
+  background: #251911bd;
+  color: #f4dfb8;
+  border: 1px solid #c8a26980;
+}
+:root .app-shell:not(.phone-layout) .quick-start button[aria-pressed="true"] {
+  background: linear-gradient(110deg, #f3d291, #dfaa61);
+  box-shadow:
+    inset 0 0 0 3px #f4cf87,
+    inset 0 0 0 4px #845d31;
+  color: #392314;
+  font-weight: bold;
+}
+:root .app-shell:not(.phone-layout) .quick-start .primary-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(52px, 6.5dvh, 66px);
+  margin-top: 6px;
+  padding-inline: 20px;
+  font: bold 20px var(--dusk-heading);
+  letter-spacing: 0.12em;
+}
+:root .app-shell:not(.phone-layout) .quick-start > small {
+  color: #eac48b;
+  font-size: 14px;
+}
+:root .app-shell .departure-permit.is-album .dusk-invitation {
+  /* Both public server discovery entries are disabled in the app. */
+  display: none;
+}
+
+@media (min-width: 920px) and (orientation: landscape) {
+  :root .app-shell:not(.phone-layout) .dusk-entry .home-lobby {
+    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+    padding: 3dvh max(4vw, 44px);
+    gap: 4vw;
+    overflow-y: auto;
+  }
+  :root .app-shell:not(.phone-layout) .dusk-entry .lobby-story {
+    gap: 1.5dvh;
+  }
+  :root
+    .app-shell:not(.phone-layout)
+    .dusk-entry
+    .lobby-story:has(.quick-start) {
+    height: auto;
+    justify-content: center;
+  }
+  :root .app-shell:not(.phone-layout) .dusk-entry .lobby-return {
+    position: absolute;
+    top: 0;
+    right: 0;
+    font-size: 14px;
+    min-height: 44px;
+  }
+  :root .app-shell:not(.phone-layout) .lobby-story .eyebrow {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  :root .app-shell:not(.phone-layout) .lobby-story h1 {
+    font-size: clamp(32px, 3.3vw, 52px);
+    margin: 0;
+  }
+  :root .app-shell:not(.phone-layout) .lobby-story > p {
+    font-size: clamp(14px, 1.2vw, 18px);
+    margin: 0 0 1dvh;
+  }
+}
+
+/* Stack the two forms in portrait. Keep the back action below the toolbar. */
+@media (orientation: portrait) {
+  :root .app-shell:not(.phone-layout) .dusk-entry .home-lobby {
+    top: clamp(54px, 6.5dvh, 72px);
+    padding: 16px 4.5vw 24px;
+    gap: 24px;
+    overflow-y: auto;
+  }
+  :root .app-shell:not(.phone-layout) .dusk-entry .lobby-story {
+    width: 100%;
+    gap: 14px;
+  }
+  :root .app-shell:not(.phone-layout) .dusk-entry .lobby-story .lobby-return {
+    position: absolute;
+    inset: 0 0 auto auto;
+    min-height: 44px;
+  }
+  :root .app-shell:not(.phone-layout) .lobby-story :is(.eyebrow, h1 br, p) {
+    display: none;
+  }
+  :root .app-shell:not(.phone-layout) .lobby-story h1 {
+    margin: 0;
+    font-size: 30px;
+    line-height: 44px;
+  }
+  :root .app-shell:not(.phone-layout) .lobby-story .quick-start {
+    grid-template-columns: 3fr 4fr;
+    align-items: center;
+    gap: 12px 22px;
+  }
+  :root .app-shell:not(.phone-layout) .quick-start .primary-button {
+    grid-area: 2 / 2;
+  }
+  :root .app-shell:not(.phone-layout) .dusk-entry .permit-folio {
+    flex: none;
+    height: auto;
+    max-height: none;
+  }
+}
+
+@media (min-width: 920px), (min-width: 701px) and (orientation: portrait) {
+  :root .app-shell:not(.phone-layout) .dusk-entry .departure-permit.is-album {
+    --pad: clamp(9px, 1.45dvh, 16px);
+    --gutter: clamp(16px, 1.85vw, 32px);
+    font-size: clamp(15px, 1.35vw, 19px);
+  }
+  :root .app-shell .dusk-entry .is-album .album-name {
+    width: 58%;
+  }
+  :root .app-shell .dusk-entry .is-album .album-name #nickname {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  :root .app-shell .dusk-entry .is-album .edition-card small {
+    display: block;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  :root .app-shell .dusk-entry .is-album .album-photo {
+    height: clamp(86px, 17dvh, 192px);
+  }
+  :root .app-shell .dusk-entry .departure-permit.is-album form .permit-fan {
+    min-height: 52px;
+    padding: 8px;
+  }
+  :root .app-shell .dusk-entry .departure-permit.is-album form .permit-fan b {
+    flex: none;
+    max-width: 32%;
+  }
+  :root .app-shell .is-album .album-recruitment [role="radiogroup"] {
+    flex: 1 1 auto;
+  }
+  :root .app-shell .is-album .album-recruitment label {
+    flex: 1;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 1100px) and (min-height: 750px),
+  (min-width: 760px) and (orientation: portrait) {
+  :root
+    .app-shell
+    .dusk-entry
+    .departure-permit.is-album
+    form
+    .permit-fan
+    small {
+    display: block;
+    font:
+      13px/1.4 system-ui,
+      sans-serif;
+    margin-top: 4px;
+    color: #6b4a32;
+    white-space: normal;
+  }
+}
+
+/* Use the space next to the assembly heading for the single leave action.
+   This keeps the dossier visible even on the 1024 point iPad. */
+@media (min-width: 1000px) and (orientation: landscape) {
+  :root .app-shell:has(.assembly-lobby) .room-toolbar .room-back {
+    min-height: 44px;
+    padding-inline: 16px;
+  }
+  :root .app-shell:not(.phone-layout) .assembly-lobby {
+    grid-template-columns: minmax(0, 1fr) clamp(226px, 22vw, 340px);
+    gap: clamp(18px, 2vw, 32px);
+    padding: 2.5dvh 3vw;
+  }
+  :root .assembly-lobby .assembly-dossier:not([popover]) {
+    display: block;
+  }
+  :root .assembly-lobby .assembly-dossier .dossier-map {
+    height: clamp(118px, 21dvh, 240px);
+  }
+  :root .assembly-lobby .assembly-dossier .dossier-facts > div {
+    padding-block: 10px;
+    font-size: 14px;
+  }
+  :root .assembly-lobby .assembly-table {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    align-items: center;
+  }
+  :root
+    .assembly-table
+    :is(.assembly-seats, .assembly-journey, .assembly-departure) {
+    grid-column: 1 / -1;
+  }
+  :root .assembly-lobby .assembly-heading {
+    justify-content: flex-start;
+    gap: 12px;
+    margin: 0;
+  }
+  :root .assembly-heading > div:has(#assembly-title) {
+    order: -1;
+    margin-right: auto;
+  }
+  :root .assembly-heading .assembly-count {
+    order: -1;
+    margin-right: 10px;
+  }
+  :root .assembly-heading #assembly-title {
+    margin: 8px 0 0;
+  }
+  :root .assembly-lobby .assembly-heading p {
+    display: block;
+    margin-top: 6px;
+    font-size: 14px;
+  }
+  :root .assembly-table .room-recruitment {
+    grid-area: 1 / 2;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: transparent;
+  }
+  :root .assembly-table .room-recruitment-heading > span {
+    display: none;
+  }
+  :root .assembly-table .room-recruitment-heading button.subtle-button,
+  :root .assembly-heading .tool67 {
+    min-height: 44px;
+    padding-inline: 14px;
+    border: 1px solid #c99d607d;
+    color: #efd9af;
+    font-size: 14px;
+  }
+  :root .assembly-table .assembly-seats {
+    margin-top: clamp(18px, 2.5dvh, 32px);
+    gap: clamp(10px, 1vw, 16px);
+  }
+  :root
+    .assembly-table
+    .assembly-seats:not([data-capacity="5"], [data-capacity="6"])
+    .assembly-seat {
+    height: clamp(278px, 43dvh, 490px);
+  }
+  :root .assembly-table .assembly-portrait > img {
+    height: 100%;
+    top: 0;
+    object-position: 50% 12%;
+  }
+  :root .assembly-table .assembly-seat-top {
+    font-size: clamp(10px, 0.85vw, 13px);
+  }
+  :root .assembly-table .assembly-nameplate strong {
+    font-size: 16px;
+  }
+  :root .assembly-table .assembly-nameplate small {
+    font-size: 12px;
+  }
+  :root .assembly-table .assembly-journey {
+    display: flex;
+    margin-top: 12px;
+    font-size: 12px;
+  }
+}
+
+/* Give the styles and difficulty choices the whole width of each row. */
+@media (min-width: 920px) {
+  :root dialog.invitation-window.modal {
+    width: min(92vw, 1040px);
+  }
+  :root .invitation-window .invitation-bot-style [role="radiogroup"] {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  :root .invitation-window .invitation-bot-style button {
+    min-height: 46px;
+    padding-inline: 4px;
+    font-size: 15px;
+  }
+  :root
+    .invitation-window
+    :is(
+      .invitation-bot-style small,
+      .invitation-bot-style legend,
+      .invitation-bots > p
+    ) {
+    font-size: 14px;
+  }
+  :root .invitation-window .invitation-bot-seat > button,
+  :root .invitation-window .modal-heading button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  :root .invitation-window .invitation-seats > div > span {
+    width: clamp(36px, 3.5vw, 48px);
+    height: clamp(48px, 4.7vw, 62px);
+  }
+  :root .invitation-window .invitation-seats > span {
+    font-size: 16px;
+  }
+  :root .invitation-window .invitation-seats > div {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+
+/* Keep both shortcuts above the portrait menu, including compact Split View. */
+:root .app-shell .dusk-entry .home-hero .v71-recent:not(:empty) {
+  inset: auto auto max(12%, 80px) 4%;
+  display: flex;
+  gap: 9px;
+  max-width: 51vw;
+  width: auto;
+  align-items: stretch;
+  flex-wrap: wrap;
+}
+:root .app-shell .dusk-entry .v71-recent button.resume-last {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: start;
+  justify-content: center;
+  min-width: 156px;
+  min-height: 68px;
+  height: auto;
+  width: auto;
+  max-width: 24vw;
+  padding: 10px 16px;
+  color: #f6e9d0;
+  border: 1px solid #d2ae70a6;
+  border-left: 3px solid #edc178;
+  background: linear-gradient(100deg, #271911f5, #3c2115e8);
+  box-shadow: 0 6px 18px #27120144;
+  white-space: nowrap;
+  text-align: left;
+  font: 600 19px/1.25 var(--dusk-heading);
+}
+:root .app-shell .dusk-entry .v71-recent button.resume-last small {
+  font:
+    13px/1.25 system-ui,
+    sans-serif;
+  color: #dec196;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root .app-shell .dusk-entry .v71-recent button.resume-last:active {
+  filter: brightness(1.3);
+}
+@media (orientation: portrait) {
+  :root .app-shell .dusk-entry .home-hero .v71-recent:not(:empty) {
+    inset: auto auto calc(100% - min(48%, 72vw, 100dvh - 370px) + 10px) 50%;
+    translate: -50%;
+    width: min(84vw, 440px);
+    max-width: none;
+  }
+  :root .app-shell .dusk-entry .v71-recent button.resume-last {
+    display: flex;
+    flex: 1;
+    max-width: 100%;
+    min-width: 0;
+    font-size: clamp(15px, 3vw, 19px);
+    padding-inline: clamp(6px, 2vw, 16px);
+  }
+}

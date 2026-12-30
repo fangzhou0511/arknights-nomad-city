@@ -8,10 +8,12 @@ if (result.status !== 0)
 const files = result.stdout.split("\0").filter(Boolean);
 const batch = spawnSync("git", ["cat-file", "--batch"], {
   input: files.map((file) => ":" + file).join("\n") + "\n",
-  maxBuffer: 20 * 1024 * 1024,
+  // git cat-file returns the whole index plus object headers. The iPad
+  // sources bring that stream over 20 MiB. Keep the per-file checks below.
+  maxBuffer: 32 * 1024 * 1024,
 });
 if (batch.status !== 0 || batch.error)
-  throw new Error("Cannot read staged Git content");
+  throw new Error("Cannot read staged Git content", { cause: batch.error });
 let offset = 0;
 const forbidden =
   /(^|\/)(\.data|node_modules|backups|test-results|playwright-report|\.ssh)(\/|$)|(^|\/)\.env(?!\.example$)|\.(sqlite(?:-wal|-shm)?|db|pem|key|exe|dll|nupkg|pdb|apk|aab|idsig|jks|keystore|p12|pass|zip|7z|tar\.gz)$|^music\/|^apps\/web\/public\/(assets|audio\/(sfx|music|voices))\//i;

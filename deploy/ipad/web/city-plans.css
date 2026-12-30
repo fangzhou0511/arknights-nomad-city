@@ -1,0 +1,381 @@
+/* The original roster, city and claim history stay in place. Allow either
+   view to use the same paper panel opposite the twelve actual city cells. */
+:root .city-window:has([data-ipad-city]) {
+  width: min(1160px, calc(100vw - 36px));
+  .city-owner,
+  .score-detail-toggle,
+  .claim-card .secondary-button {
+    min-height: 44px;
+  }
+  .score-detail-toggle {
+    min-width: 44px;
+  }
+  .city-roster {
+    gap: 6px;
+  }
+  .claim-cards {
+    grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+  }
+  .claim-card {
+    flex-direction: row;
+    align-items: center;
+    padding: 6px;
+    gap: 5px;
+  }
+  .claim-card-face {
+    flex: 1;
+    align-items: center;
+    gap: 7px;
+    min-height: 60px;
+  }
+  .claim-card-face img {
+    width: 44px;
+    flex-basis: 44px;
+  }
+  .claim-card-face > span {
+    gap: 1px;
+  }
+  .claim-card .claim-card-face span,
+  .claim-card-face small {
+    font-size: 12px;
+  }
+  .claim-card .claim-card-face .ipad-claim-effect {
+    margin-inline-start: 10px;
+    padding-inline-start: 12px;
+    flex: 1;
+    font-size: 14px;
+    line-height: 1.55;
+    border-inline-start: 1px solid #a08254;
+  }
+  .claim-card strong {
+    font-size: 14px;
+  }
+  .claim-card .secondary-button {
+    font-size: 13px;
+    flex: 0 0 54px;
+    padding-inline: 2px;
+  }
+  .city-claims h3 {
+    font-size: 15px;
+  }
+  .city-claims h3 small {
+    font-size: 13px;
+    color: #715337;
+  }
+  .city-cell strong,
+  .city-cell .city-cell-index,
+  .city-cell .city-cell-used,
+  .city-board-hint,
+  .city-board-heading > div > span {
+    font-size: 13px;
+  }
+  .city-cell .city-cell-used {
+    font-size: 11px;
+  }
+  .city-board-heading h3,
+  .building-preview-copy h4 {
+    font-size: 16px;
+  }
+  .building-preview-copy p,
+  .building-preview-heading,
+  .building-preview-art > span,
+  .claim-card-face span {
+    font-size: 14px;
+  }
+  .building-preview-copy h3 {
+    font-size: 21px;
+  }
+  .building-preview-art > img {
+    max-height: clamp(217px, 100dvh - 500px, 355px);
+  }
+  .building-preview-heading {
+    padding-block: 8px;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .city-building-preview {
+    background: #fffaefc9;
+  }
+}
+.ipad-city-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #ecdfc6;
+  border-bottom: 1px solid #b89b72;
+}
+:root .ipad-city-switch button {
+  border: 0;
+  border-radius: 0;
+  font: 600 17px/1.25 var(--dusk-heading);
+  letter-spacing: 0.06em;
+  min-height: 46px;
+  background: transparent;
+  color: #6a4b31;
+}
+:root .ipad-city-switch button[aria-pressed="true"] {
+  color: #ffe6b2;
+  background: #4c3424;
+  box-shadow: inset 0 -3px #ce9750;
+}
+.ipad-city-plans {
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+  color: #372518;
+  padding: 16px;
+}
+.ipad-plan-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+:root .ipad-plan-choices button {
+  min-height: 70px;
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) auto;
+  align-items: center;
+  grid-template-rows: 1fr 1fr;
+  padding: 7px 10px;
+  gap: 2px 8px;
+  text-align: left;
+  border: 1px solid #ccb78f;
+  background: #f7eedc;
+  color: #472f21;
+  font:
+    16px/1.32 system-ui,
+    sans-serif;
+  border-radius: 3px;
+  overflow-wrap: anywhere;
+}
+:root .ipad-plan-choices button[aria-pressed="true"] {
+  border-color: #a25426;
+  background: linear-gradient(115deg, #fff0c6, #f3d6a3);
+  box-shadow:
+    inset 0 0 0 1px #ae5926,
+    inset 5px 0 #ae5926;
+}
+.ipad-plan-choices b {
+  grid-area: 1/3/3;
+  font-size: 15px;
+  color: #883d20;
+}
+.ipad-plan-choices small {
+  color: #71583e;
+  font-size: 14px;
+}
+.ipad-plan-choices [data-status="2"],
+.ipad-plan-info header strong {
+  color: #22634c;
+  font-weight: 600;
+}
+.ipad-plan-choices [data-status="1"] {
+  color: #91431f;
+}
+.ipad-shape {
+  grid-area: 1/1/3;
+  justify-self: center;
+  display: grid;
+  gap: 3px;
+  grid-auto-columns: 13px;
+  grid-auto-rows: 13px;
+}
+.ipad-shape i {
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px #46280844;
+  --red: #be4837;
+  --yellow: #e6a928;
+  --blue: #477cb0;
+  background: linear-gradient(
+    120deg,
+    var(--red) 33%,
+    var(--yellow) 34% 66%,
+    var(--blue) 67%
+  );
+}
+.ipad-shape i[data-color="red"] {
+  background: var(--red);
+}
+.ipad-shape i[data-color="blue"] {
+  background: var(--blue);
+}
+.ipad-shape i[data-color="yellow"] {
+  background: var(--yellow);
+}
+.ipad-shape i[data-color="blue|red"] {
+  background: linear-gradient(135deg, var(--blue) 49%, var(--red) 51%);
+}
+.ipad-shape i[data-color="blue|yellow"] {
+  background: linear-gradient(135deg, var(--blue) 49%, var(--yellow) 51%);
+}
+.ipad-plan-info {
+  margin-top: 14px;
+  border-top: 1px solid #b99361;
+  padding-top: 10px;
+  font-size: 15px;
+}
+.ipad-plan-info header,
+.ipad-plan-match,
+.ipad-plan-nav {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.ipad-plan-info header {
+  flex-wrap: wrap;
+}
+.ipad-plan-info h3 {
+  font: 600 19px/1.4 var(--dusk-heading);
+}
+.ipad-plan-info p {
+  margin: 7px 0;
+  color: #48331e;
+}
+.ipad-plan-info small {
+  display: block;
+  font-size: 13px;
+  margin-top: 10px;
+  color: #735239;
+}
+:root .ipad-plan-info button {
+  padding: 4px 10px;
+  background: #f6e8cd;
+  color: #6f3c1f;
+  border: 1px solid #b98957;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 15px;
+}
+.ipad-plan-match {
+  background: #ead9b7;
+  border-left: 4px solid #a95a31;
+  padding: 9px 12px;
+  margin-top: 12px;
+}
+.ipad-plan-match strong,
+.ipad-plan-match span:not(.ipad-shape) {
+  display: block;
+}
+.ipad-plan-nav {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+:root .ipad-plan-nav button {
+  font-size: 24px;
+}
+:root [data-ipad-city] .city-grid:has([data-plan-cell]) {
+  .city-cell:not([data-plan-cell]) {
+    filter: grayscale(0.7) brightness(0.72);
+    box-shadow: none;
+  }
+  .city-cell[data-plan-cell] {
+    border: 2px solid #efb347;
+    box-shadow: 0 0 0 1px #ffdf84;
+    background: #655236;
+  }
+  .city-cell[data-plan-cell="match"]::after {
+    content: "✓";
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    display: grid;
+    place-items: center;
+    width: 23px;
+    height: 23px;
+    font:
+      bold 17px/1 system-ui,
+      sans-serif;
+    background: #ffdb7d;
+    color: #392613;
+    border-radius: 50%;
+  }
+  .city-cell[data-plan-cell="gap"] {
+    border-style: dashed;
+    .empty-slot-mark {
+      opacity: 1;
+      color: #ffdc86;
+    }
+  }
+}
+@media (max-height: 840px) {
+  :root .city-window:has([data-ipad-city]) {
+    .city-contents {
+      padding-block: 8px;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .city-overview {
+      margin-top: 8px;
+    }
+    .ipad-city-plans {
+      padding: 10px;
+    }
+    .ipad-plan-choices {
+      gap: 5px;
+    }
+    .ipad-plan-choices button {
+      min-height: 56px;
+      padding-block: 4px;
+    }
+    .ipad-plan-info {
+      padding-top: 4px;
+      margin-top: 7px;
+    }
+    .ipad-plan-match {
+      padding: 5px 10px;
+      margin-top: 6px;
+    }
+    .ipad-plan-info small {
+      margin-top: 6px;
+    }
+    .ipad-plan-info p {
+      margin-block: 3px;
+    }
+  }
+}
+
+:root .card-detail > div:has(> .ipad-pattern-caption) {
+  align-self: center;
+  padding-inline: clamp(10px, 1.35vw, 22px);
+  color: #452c1c;
+}
+:root .card-detail > div:has(> .ipad-pattern-caption) p {
+  font-size: 17px;
+  line-height: 1.65;
+  margin-top: 6px;
+}
+.ipad-pattern-caption {
+  font:
+    16px/1.55 system-ui,
+    sans-serif;
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font: 600 19px/1.4 var(--dusk-heading);
+  }
+  header b {
+    color: #91431f;
+    font-size: 22px;
+  }
+  .ipad-plan-match {
+    gap: 16px;
+    padding: 14px;
+  }
+  .ipad-shape {
+    grid-auto-columns: 18px;
+    grid-auto-rows: 18px;
+  }
+  small {
+    display: block;
+    margin-top: 10px;
+    color: #795435;
+    font-size: 14px;
+  }
+  h3 {
+    font: 600 18px/1.4 var(--dusk-heading);
+    margin-top: 18px;
+    border-top: 1px solid #c9ab7a;
+    padding-top: 14px;
+  }
+}

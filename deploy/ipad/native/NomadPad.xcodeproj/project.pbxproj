@@ -1,0 +1,199 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		808001110000000000000001 /* NomadPad.swift in Sources */ = {isa = PBXBuildFile; fileRef = 808002220000000000000001; };
+		808001110000000000000002 /* LocalSite.swift in Sources */ = {isa = PBXBuildFile; fileRef = 808002220000000000000002; };
+		808001110000000000000003 /* www in Resources */ = {isa = PBXBuildFile; fileRef = 808002220000000000000003; };
+		808001110000000000000007 /* Exports.swift in Sources */ = {isa = PBXBuildFile; fileRef = 808002220000000000000007; };
+		808001110000000000000011 /* Guest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 808002220000000000000011; };
+		808001110000000000000012 /* Host.swift in Sources */ = {isa = PBXBuildFile; fileRef = 808002220000000000000012; };
+		808001110000000000000013 /* HostProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 808002220000000000000013; };
+		808001110000000000000008 /* SimulatorChecks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 808002220000000000000008; };
+		808001110000000000000009 /* NomadPadUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 808002220000000000000009; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		808002220000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NomadPad.swift; sourceTree = "<group>"; };
+		808002220000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalSite.swift; sourceTree = "<group>"; };
+		808002220000000000000003 = {isa = PBXFileReference; lastKnownFileType = folder; name = www; path = ../../../.data/ipad/www; sourceTree = SOURCE_ROOT; };
+		808002220000000000000004 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = NomadPad.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		808002220000000000000005 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = NomadPad.xcconfig; sourceTree = "<group>"; };
+		808002220000000000000006 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		808002220000000000000007 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Exports.swift; sourceTree = "<group>"; };
+		808002220000000000000011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Guest.swift; sourceTree = "<group>"; };
+		808002220000000000000012 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Host.swift; sourceTree = "<group>"; };
+		808002220000000000000013 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostProtocol.swift; sourceTree = "<group>"; };
+		808002220000000000000008 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimulatorChecks.swift; sourceTree = "<group>"; };
+		808002220000000000000009 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NomadPadUITests.swift; sourceTree = "<group>"; };
+		808002220000000000000010 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = NomadPadUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		808003330000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				808002220000000000000001 /* NomadPad.swift */,
+				808002220000000000000002 /* LocalSite.swift */,
+				808002220000000000000003 /* www */,
+				808002220000000000000005 /* NomadPad.xcconfig */,
+				808002220000000000000006 /* Info.plist */,
+				808002220000000000000007 /* Exports.swift */,
+				808002220000000000000011 /* Guest.swift */,
+				808002220000000000000012 /* Host.swift */,
+				808002220000000000000013 /* HostProtocol.swift */,
+				808002220000000000000008 /* SimulatorChecks.swift */,
+				808002220000000000000009 /* NomadPadUITests.swift */,
+				808003330000000000000002 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		808003330000000000000002 = {
+			isa = PBXGroup;
+			children = (808002220000000000000004 /* NomadPad.app */, 808002220000000000000010 /* NomadPadUITests.xctest */);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		808004440000000000000001 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 808007770000000000000002;
+			buildPhases = (808005550000000000000001, 808005550000000000000002);
+			buildRules = ();
+			dependencies = ();
+			name = NomadPad;
+			productName = NomadPad;
+			productReference = 808002220000000000000004;
+			productType = "com.apple.product-type.application";
+		};
+		808004440000000000000002 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 808007770000000000000003;
+			buildPhases = (808005550000000000000003);
+			buildRules = ();
+			dependencies = (808009990000000000000001);
+			name = NomadPadUITests;
+			productName = NomadPadUITests;
+			productReference = 808002220000000000000010;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+		808009990000000000000001 = {isa = PBXTargetDependency; target = 808004440000000000000001; targetProxy = 808009990000000000000002; };
+		808009990000000000000002 = {isa = PBXContainerItemProxy; containerPortal = 808006660000000000000001; proxyType = 1; remoteGlobalIDString = 808004440000000000000001; remoteInfo = NomadPad; };
+
+/* Begin PBXSourcesBuildPhase section */
+		808005550000000000000001 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (808001110000000000000001, 808001110000000000000002, 808001110000000000000007, 808001110000000000000011, 808001110000000000000012, 808001110000000000000013, 808001110000000000000008);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		808005550000000000000003 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (808001110000000000000009);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXResourcesBuildPhase section */
+		808005550000000000000002 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (808001110000000000000003);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXProject section */
+		808006660000000000000001 = {
+			isa = PBXProject;
+			attributes = {BuildIndependentTargetsInParallel = YES; LastSwiftUpdateCheck = 2660; LastUpgradeCheck = 2660;};
+			buildConfigurationList = 808007770000000000000001;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "zh-Hans";
+			knownRegions = ("zh-Hans", Base);
+			mainGroup = 808003330000000000000001;
+			productRefGroup = 808003330000000000000002;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (808004440000000000000001, 808004440000000000000002);
+		};
+/* End PBXProject section */
+
+/* Begin XCConfigurationList section */
+		808007770000000000000001 = {isa = XCConfigurationList; buildConfigurations = (808008880000000000000001, 808008880000000000000002); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		808007770000000000000002 = {isa = XCConfigurationList; buildConfigurations = (808008880000000000000003, 808008880000000000000004); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		808007770000000000000003 = {isa = XCConfigurationList; buildConfigurations = (808008880000000000000005, 808008880000000000000006); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+/* End XCConfigurationList section */
+
+/* Begin XCBuildConfiguration section */
+		808008880000000000000001 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		808008880000000000000002 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		808008880000000000000003 = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 808002220000000000000005;
+			buildSettings = {};
+			name = Debug;
+		};
+		808008880000000000000004 = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 808002220000000000000005;
+			buildSettings = {};
+			name = Release;
+		};
+		808008880000000000000005 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.nomadcity.ipad.preview.uitests;
+				PRODUCT_NAME = NomadPadUITests;
+				TARGETED_DEVICE_FAMILY = 2;
+				TEST_TARGET_NAME = NomadPad;
+			};
+			name = Debug;
+		};
+		808008880000000000000006 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.nomadcity.ipad.preview.uitests;
+				PRODUCT_NAME = NomadPadUITests;
+				TARGETED_DEVICE_FAMILY = 2;
+				TEST_TARGET_NAME = NomadPad;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+	};
+	rootObject = 808006660000000000000001;
+}

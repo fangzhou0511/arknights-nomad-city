@@ -1,0 +1,251 @@
+/* Give the influence matrix the right rail while it's open. The map, zoom
+   level and all board hit targets keep their original size and positions. */
+[data-ipad-wide] .ipad-region-dock {
+  grid-area: 1/3;
+  min-height: 0;
+  min-width: 0;
+  z-index: 2;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  color: #392616;
+  background: #f9eed9;
+  border: 1px solid #b08956;
+  container-type: inline-size;
+}
+.ipad-region-dock:empty {
+  display: none;
+}
+.ipad-region-dock:not(:empty) + .game-sidebar {
+  visibility: hidden;
+}
+:root .ipad-region-dock .region-influence.is-floating {
+  position: static;
+  width: 100%;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
+  max-height: none;
+  background: transparent;
+  font-size: 15px;
+  > header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #412c1e;
+    border-bottom: 2px solid #b28249;
+    color: #fff2d6;
+    align-items: center;
+    padding: 2px 4px 2px 12px;
+  }
+  > header strong {
+    font-size: 18px;
+  }
+  > header button {
+    color: inherit;
+    width: 44px;
+    height: 44px;
+    font-size: 24px;
+  }
+  table {
+    border-spacing: 0;
+    border-collapse: separate;
+    background: #f9eed9;
+  }
+  thead th {
+    height: 40px;
+    font-size: 13px;
+    padding: 0;
+    background: #eedcba;
+  }
+  thead th:first-child {
+    width: 46px;
+  }
+  thead th:last-child {
+    width: 51px;
+  }
+  .region-player b {
+    margin-right: 2px;
+  }
+  tbody :is(td, th) {
+    padding: 0;
+  }
+  tbody tr:nth-child(2n):not(.is-focus) {
+    background: #ab824512;
+  }
+  .region-chip,
+  .ipad-region-cell {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    font:
+      600 16px/1.1 system-ui,
+      sans-serif;
+  }
+  .ipad-region-cell {
+    color: inherit;
+    background: none;
+  }
+  .region-chip {
+    box-shadow: inset 0 0 0 4px #f9eed9;
+  }
+  :is(.is-scorer, .region-owner-points) {
+    color: #fff;
+    background: color-mix(in srgb, var(--seat-color), black 22%);
+  }
+  .region-owner {
+    font-size: 13px;
+  }
+  .region-owner-points {
+    min-width: 0;
+    padding: 2px 4px;
+  }
+  .is-focus .ipad-region-cell[aria-pressed="true"] {
+    outline: 2px solid #ffd983;
+    outline-offset: -5px;
+  }
+  tfoot td {
+    padding: 0;
+    border: 0;
+  }
+}
+.ipad-region-detail {
+  padding: 15px 12px;
+  text-align: left;
+  color: #482f1a;
+  border-top: 2px solid #99754a;
+  background: #f2e2c4;
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+  > strong {
+    font: 600 17px/1.4 var(--dusk-heading);
+  }
+  p {
+    margin: 6px 0 0;
+    color: #714521;
+    font-size: 14px;
+  }
+  > header,
+  footer,
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    align-items: baseline;
+  }
+  > header {
+    padding: 0 0 8px;
+    font-size: 16px;
+    border-bottom: 1px solid #ba9b69;
+  }
+  > header span,
+  li b {
+    flex-shrink: 0;
+  }
+  ul {
+    padding: 0;
+    list-style: none;
+    margin: 6px 0;
+  }
+  li {
+    padding: 5px 0;
+    border-bottom: 1px solid #c6a77755;
+  }
+  small {
+    font-size: 14px;
+    flex: 1;
+    text-align: right;
+    color: #78512c;
+  }
+  footer {
+    font-weight: 700;
+  }
+}
+@container (max-width:276px) {
+  :root .ipad-region-dock .region-influence.is-floating {
+    thead th:first-child {
+      width: 36px;
+    }
+    thead th:last-child {
+      width: 36px;
+    }
+    thead th:last-child,
+    .region-owner {
+      font-size: 11px;
+    }
+    .region-owner-points {
+      padding: 2px;
+    }
+    .region-chip {
+      box-shadow: inset 0 0 0 2px #f9eed9;
+    }
+  }
+}
+
+.ipad-region-totals {
+  padding: 12px;
+  text-align: left;
+  background: #f9eed9;
+  color: #503522;
+  border-top: 1px solid #ae925b;
+  > strong {
+    font: 600 16px/1.4 var(--dusk-heading);
+  }
+  ul {
+    padding: 0;
+    margin: 6px 0 0;
+    list-style: none;
+  }
+  li {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    border-top: 1px solid #c9a97666;
+    font:
+      14px/1.45 system-ui,
+      sans-serif;
+    min-height: 36px;
+  }
+  b {
+    filter: brightness(0.76);
+  }
+  span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    flex: 1;
+  }
+}
+@media (min-height: 900px) {
+  :root
+    .ipad-region-dock
+    .region-influence.is-floating
+    :is(.region-chip, .ipad-region-cell) {
+    min-height: 48px;
+  }
+  .ipad-region-totals li {
+    min-height: 39px;
+  }
+}
+@media (max-height: 840px) {
+  .ipad-region-detail {
+    padding: 8px;
+  }
+  .ipad-region-detail li {
+    padding: 2px 0;
+  }
+  .ipad-region-detail ul {
+    margin: 3px 0;
+  }
+  .ipad-region-detail > header {
+    padding-bottom: 4px;
+  }
+  .ipad-region-totals {
+    padding: 9px;
+  }
+}

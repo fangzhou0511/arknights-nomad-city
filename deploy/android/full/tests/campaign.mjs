@@ -38,21 +38,22 @@ pack.campaign = {
   ],
 };
 writeFileSync(file, JSON.stringify(pack, null, 2));
-const dir = join(root, ".data/android/full-www");
+const ipad = process.argv.includes("--ipad");
+const dir = join(root, ipad ? ".data/ipad/www" : ".data/android/full-www");
 if (!existsSync(join(dir, "index.html")))
-  throw Error("请先构建 Android 完整版网页");
+  throw Error(ipad ? "请先构建 iPad 网页" : "请先构建 Android 完整版网页");
 const digest = createHash("sha256");
 const paths = readdirSync(dir, { recursive: true })
   .filter((f) => /\.(css|js|html)$/.test(f))
   .sort();
 for (const f of paths) digest.update(readFileSync(join(dir, f)));
 console.log(
-  "安卓网页 JS/CSS/HTML 共",
+  ipad ? "iPad 网页 JS/CSS/HTML 共" : "安卓网页 JS/CSS/HTML 共",
   paths.length,
   "项，按相对路径顺序合并的 SHA256",
   digest.digest("hex"),
 );
-const port = 25870;
+const port = ipad ? 3011 : 25870;
 const server = spawn(
   process.execPath,
   [join(import.meta.dirname, "../serve.mjs"), dir, String(port)],
@@ -70,10 +71,15 @@ const ready = async () => {
 };
 try {
   await ready();
-  for (const [width, height, notch] of [
-    [640, 360, 0],
-    [915, 412, 48],
-  ]) {
+  for (const [width, height, notch] of ipad
+    ? [
+        [1024, 768, 0],
+        [1194, 834, 0],
+      ]
+    : [
+        [640, 360, 0],
+        [915, 412, 48],
+      ]) {
     const ctx = await open({ port, width, height, notch }),
       p = ctx.page;
     const button = (name) =>
@@ -93,6 +99,7 @@ try {
       await expect(dialog).toHaveCount(0);
     }
     try {
+      if (ipad) await p.waitForSelector("html[data-ipad=ready]");
       console.log(width, height, "左侧刘海", notch);
       await button(/模组工坊/).tap({ timeout: 18000 });
       const shop = p.getByRole("dialog", { name: "模组工坊" });
@@ -113,6 +120,7 @@ try {
       await button("返回档案").tap();
       await expect(button("继续对局")).toBeVisible();
       await p.goto("http://localhost:" + port);
+      if (ipad) await p.waitForSelector("html[data-ipad=ready]");
       await button(/模组工坊/).tap({ timeout: 18000 });
       await button(/战役档案/).tap();
       await button("查看档案").tap();
