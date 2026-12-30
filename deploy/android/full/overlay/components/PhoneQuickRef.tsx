@@ -125,6 +125,9 @@ export function PhoneQuickRef({
             </p>
             <h3>常用标记</h3>
             <p className="quick-ref-icons">
+              <span><b>超</b> 可反超</span>
+              <span><b>平</b> 可追平</span>
+              <span><b>＋</b> 可部署，单点看预览</span>
               <span>
                 <b>⌖</b> 定位地点
               </span>

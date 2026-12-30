@@ -65,3 +65,29 @@ node deploy/android/full/tests/V70工坊.mjs .data/android/device
 `mumu.mjs` 仅连接指定设备上V71 增强版的 WebView，结束时移除本次端口转发。人机脚本用当前源码和设备 Worker 对照 24 步固定局面，再新建普通、困难两局跑到第二回合，最后清理测试局并核对原对局列表。默认人机间隔为 650 毫秒，测试玩家等待页面绘制后再发指令。命令末尾追加 `--stress` 可测 1 毫秒人机间隔，追加 `--unpaced` 可让测试玩家跳过绘制等待。
 
 工坊脚本省略网页目录时连接测试设备，使用临时存储前缀隔离作品，默认通过 CDP 发送触屏事件。仅排查页面逻辑时可将 `TOUCH70` 设为 `dom` 调用页面按钮，记录结果时请注明输入方式。浏览器与模拟器结果仍需结合实体机验证系统返回、分享、相机、后台保活和跨设备联机。
+
+## 双端牌面与结算
+
+[双端规则与回放说明](card-audit.md#v0442-双端联动复核)列出了本轮裁定。电脑端用鼠标检查投资窗口的确认栏、灰礼帽兑换后继续发动、同名标记的余次和格号。安卓端再检查长选项滚动、改选与取消、确认后的资源变化、工坊筛选及建设拖放。
+
+在仓库根目录按上文构建网页，再用 PowerShell 运行下列命令。图像核对需要本机具有使用权限的牌面素材。测试使用临时对局，输出位于被忽略的 `.data` 目录。
+
+```powershell
+$env:UI_LOG = Join-Path $PWD ".data/card-audit"
+$env:BROWSER_CHANNEL = "msedge"
+node deploy/android/full/tests/card-matrix.mjs
+node deploy/android/full/tests/settle.mjs
+node deploy/android/full/tests/settle-suite.mjs
+$env:UI_SCENE = $null
+node deploy/android/full/tests/ui71.mjs .data/android/full-www 854
+foreach ($scene in "实测马丁","实测马丁异色","实测水月","实测水月满城","实测水月普通","邦德","投资") {
+    $env:UI_SCENE = $scene
+    node deploy/android/full/tests/ui71.mjs .data/android/full-www 854
+    if ($LASTEXITCODE) { throw $scene }
+}
+$env:UI_SCENE = $null
+```
+
+先检查 `matrix.json` 中没有失败项，再核对 `actual.json` 的资源与落点，`failures.json` 应为空数组。结算用例包含同一张牌的多种条件，数量不代表独立牌数。触屏脚本首次运行生成临时测试局，后续按场景复用。马丁同色场景应先叠图纸再置底，异色时不得消耗次数。水月满城时不打开建设界面。
+
+可选的 WebView 对照只在独立模拟器和可调试的完整增强版中执行。确认 `MUMU_SERIAL` 为测试设备，按本机环境设置 `ADB`。在同一输出目录先运行 `node deploy/android/full/tests/settle-device.mjs`，再运行 `node deploy/android/full/tests/settle-report.mjs` 生成逐牌对照页。仅含原生自检页面的 APK 不提供完整游戏。

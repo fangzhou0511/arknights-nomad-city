@@ -297,7 +297,7 @@ const martin: ModuleDef = {
       },
       {
         image: art("1388"),
-        a: "放置一次影响力，获得 10 金券。对手建设时可用 1 金券代替 1 个基础资源。快速行动：将一张图纸盖在同色的供应设施上方，再可将一张供应设施放到牌堆底。",
+        a: "放置一次影响力，获得 10 金券。对手建设时可用 1 金券代替 1 个基础资源。快速行动：先将一张图纸盖在同色的非彩色供应设施上方，才能将一张供应设施置于牌堆底。",
         b: "获得 10 金券。对手建设时可用 1 金券代替 1 个基础资源。特殊行动：支付 2 金券，从自己的图纸中建设。",
         marked: ["A", "B"],
       },
@@ -377,11 +377,12 @@ const martin: ModuleDef = {
         id: "blueprint",
         label: "马丁 · 建设图纸",
         timing: "quick",
+        when: "any(market, f => f.color != 'wild' && any(me.plans, v => v.color == f.color))",
         uses: 5,
         side: "A",
         do: [
           { do: "planMove", mode: "above" },
-          { do: "takeMarket", count: 1, bottom: true, upTo: true },
+          { do: "takeMarket", count: 1, bottom: true },
         ],
       },
       {

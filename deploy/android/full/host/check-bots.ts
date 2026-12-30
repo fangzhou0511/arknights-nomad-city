@@ -89,13 +89,16 @@ export function checkBots(
       continue;
     }
     if (!state) continue;
-    const { playerId, command, notes, engine } = JSON.parse(row.body) as {
+    const { playerId, command, notes, engine, phoneEffects } = JSON.parse(row.body) as {
       playerId: string;
       command: Command;
       notes?: GameEvent[];
       engine?: string;
+      phoneEffects?: true | 2;
     };
     const old: Partial<GameState> = {
+      ...(phoneEffects !== 2 ? { legacyPhonePlacement: true } : {}),
+      ...(!phoneEffects ? { legacyPhoneEffects: true } : {}),
       ...(RULES[engine ?? ""] ?? bCleanup),
       ...(at <= undone ? { legacyReveal: true } : {}),
     };

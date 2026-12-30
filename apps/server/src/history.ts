@@ -48,6 +48,7 @@ export type HistoryCommand = {
    * bot's remarks; replayed as they were written.
    */
   notes?: GameEvent[];
+  phoneEffects?: true | 2;
 };
 
 export function snapshotRow(
@@ -69,6 +70,7 @@ export function commandRow(
       playerId,
       command,
       engine: "v0.34-settle",
+      phoneEffects: 2,
       ...(notes?.length ? { notes } : {}),
     } satisfies HistoryCommand),
   };
@@ -153,8 +155,11 @@ function applyAsThen(
   reading: number,
   /** Someone steps back later on, perhaps from a card turned up. */
   undone: boolean,
+  phoneEffects?: true | 2,
 ): GameState {
   const flags: Reading = {
+    ...(phoneEffects !== 2 ? { legacyPhonePlacement: true } : {}),
+    ...(!phoneEffects ? { legacyPhoneEffects: true } : {}),
     ...(READINGS[engine][reading] ?? READINGS[engine][0]),
     ...(undone ? { legacyReveal: true } : {}),
   };
@@ -194,6 +199,36 @@ const sameEvent = (a: GameEvent, b: GameEvent) =>
  * wording first. Only the words changed: what the cards do is in `READINGS`.
  */
 const REWORDED: string[][] = [
+  [
+    "付 1 源石和合计 3 个源岩或异铁，免费移城并在经过的航道放 1 枚影响力",
+    "付费免费移城，经过的航道放 1 个影响力",
+  ],
+  [
+    "获得 4 金券或 1 个基础资源，再执行一次普通主要行动",
+    "4 金券或 1 基础资源，再执行一次主要行动",
+  ],
+  [
+    "付 6 金券，额外两次主要行动，可用特殊行动，本轮禁用角色",
+    "付 6 金券，额外执行两次主要行动",
+  ],
+  [
+    "额外一次普通主要行动，本轮策略与计谋可连用",
+    "额外一次主要行动，本轮策略与计谋连用",
+  ],
+  [
+    "邦德 · 每次盖牌可查看一名收到灰礼帽的对手的原盖牌，可付 1 情报公示。每次收尾可将一张灰礼帽放回游戏盒，执行策略和计谋，再获得至多 2 情报。可先兑换，结束收尾将放弃本次机会。",
+    "邦德 · 查看收到灰礼帽的对手的盖牌，可付 1 情报公示。收尾可移出一张灰礼帽，执行策略和计谋，再获得 2 情报",
+  ],
+  [
+    "A 方案 · 放置 1 枚影响力，得 10 金券。快速行动：先将图纸盖在同色非彩色供应牌上，才能将 1 张供应牌置底。补贴其他企业家",
+    "A 方案 · 放置 1 枚影响力，得 10 金券。快速行动：同色图纸盖到供应牌上，再将 1 张供应牌置底。补贴其他企业家",
+    "A 方案 · 补贴其他企业家，解锁图纸操作",
+  ],
+  [
+    "B 方案 · 得 10 金券。特殊行动：付 2 金券，从图纸建设。补贴其他企业家",
+    "B 方案 · 补贴其他企业家，解锁图纸操作",
+  ],
+
   ["放置或移除 1 个影响力，得 1 个基础资源", "执行黑钢行动，得 1 份基础资源"],
   ["每次收尾限一次，支付 1 指令执行一项本回合未使用的战术行动", "收尾战术"],
   [
@@ -288,7 +323,7 @@ function rebuildAs(
       const next = rows[j];
       if (next.kind === "start" || next.kind === "load") break;
       if (next.kind === "checkpoint") continue;
-      const { playerId, command, engine, notes } = JSON.parse(
+      const { playerId, command, engine, notes, phoneEffects } = JSON.parse(
         next.body,
       ) as HistoryCommand;
       try {
@@ -312,6 +347,7 @@ function rebuildAs(
             engine,
             reading,
             j <= undone,
+            phoneEffects,
           );
         else break;
       } catch {

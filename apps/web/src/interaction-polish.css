@@ -999,3 +999,107 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Keep the decision visible even when the resource picker scrolls. */
+.window-composer .bond-cleanup {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+}
+.bond-cleanup .batch-options,
+.bond-warning {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px 22px;
+}
+.bond-offer h3,
+.bond-warning h3 {
+  margin: 0;
+  color: #843725;
+}
+.bond-offer small {
+  font-size: 13px;
+  color: #725636;
+  margin-left: 10px;
+}
+.bond-offer p {
+  margin: 5px 0 12px;
+  color: #554430;
+  font-size: 14px;
+}
+.bond-hats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.bond-hats button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: #453221;
+  background: #fff7e4;
+  border: 1px solid #b59a6c;
+  padding: 6px 12px;
+}
+.bond-hats img {
+  height: 55px;
+  width: 40px;
+  object-fit: cover;
+}
+.bond-hats button[aria-pressed="true"] {
+  color: #fff4d2;
+  background: #563325;
+  border-color: #9f382c;
+}
+.bond-hats button:hover:enabled {
+  outline: 2px solid #ac7945;
+}
+.bond-hats button:disabled {
+  opacity: 0.55;
+}
+.bond-cleanup .batch-confirm {
+  margin: 0;
+  padding: 12px 16px;
+  flex-wrap: wrap;
+}
+.bond-cleanup .batch-confirm > span {
+  min-width: 120px;
+}
+.bond-cleanup .batch-heading p {
+  margin: 4px 0 10px;
+}
+.bond-warning {
+  align-self: center;
+  text-align: center;
+}
+
+@media (max-height: 740px) {
+  .bond-cleanup .batch-options {
+    padding: 10px 18px;
+  }
+  .bond-cleanup .batch-resource-grid article {
+    padding: 6px;
+  }
+  .bond-cleanup .batch-resource-grid img {
+    width: 42px;
+    height: 34px;
+    margin: 0 auto 2px;
+  }
+  .bond-cleanup .batch-stepper {
+    margin: 6px 0 3px;
+  }
+  .bond-cleanup .batch-heading h3 {
+    margin: 0;
+    font-size: 20px;
+  }
+  .bond-cleanup .bond-hats {
+    margin-bottom: 8px;
+  }
+  .bond-cleanup .bond-hats img {
+    height: 44px;
+    width: 32px;
+  }
+}

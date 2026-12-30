@@ -995,33 +995,38 @@ export default function GameRoom({
             aria-label={
               bench
                 ? "返回创作台"
-                : campaign ? "返回战役档案"
-                : training
-                  ? "返回练习前页面"
-                  : game && !overview
-                    ? "返回房间大厅"
-                    : offline
-                      ? "返回本机大厅"
-                      : "返回联机大厅"
+                : campaign
+                  ? "返回战役档案"
+                  : training
+                    ? "返回练习前页面"
+                    : game && !overview
+                      ? "返回房间大厅"
+                      : offline
+                        ? "返回本机大厅"
+                        : "返回联机大厅"
             }
           >
             ←{" "}
             <span>
               {bench
                 ? "创作台"
-                : campaign ? "战役档案"
-                : training
-                  ? "返回"
-                  : game && !overview
-                    ? "房间大厅"
-                    : "返回"}
+                : campaign
+                  ? "战役档案"
+                  : training
+                    ? "返回"
+                    : game && !overview
+                      ? "房间大厅"
+                      : "返回"}
             </span>
           </button>
           <span className="eyebrow">
-            {campaign ? "CAMPAIGN" : offline ? "LOCAL EXPEDITION"
-              : room.isPublic
-                ? "PUBLIC EXPEDITION"
-                : "PRIVATE EXPEDITION"}
+            {campaign
+              ? "CAMPAIGN"
+              : offline
+                ? "LOCAL EXPEDITION"
+                : room.isPublic
+                  ? "PUBLIC EXPEDITION"
+                  : "PRIVATE EXPEDITION"}
           </span>
           {!bench && !training && <span className="room-code">{room.id}</span>}
           {!training && (!offline || !game) && (
@@ -2092,9 +2097,13 @@ export default function GameRoom({
                           )
                         }
                       />
-                    ) : decision?.batch &&
-                      (decision.batch.exchange || decision.batch.count > 1) &&
-                      decision.kind !== "trim" ? (
+                    ) : (decision?.batch &&
+                        (decision.batch.exchange || decision.batch.count > 1) &&
+                        decision.kind !== "trim") ||
+                      (decision?.kind === "fan-cleanup" &&
+                        decision.options.some((o) =>
+                          o.id.startsWith("fan-hat-"),
+                        )) ? (
                       <BatchChoices
                         key={game.revision}
                         onAlternative={(id) =>

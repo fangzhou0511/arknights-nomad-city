@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/SupplyWindow.tsx b/apps/web/src/components/SupplyWindow.tsx
-index 28335ac..2a0a046 100644
+index 28335ac..9df04ed 100644
 --- a/apps/web/src/components/SupplyWindow.tsx
 +++ b/apps/web/src/components/SupplyWindow.tsx
 @@ -2,6 +2,7 @@ import { assetUrl } from "../resource-media.ts";
@@ -165,9 +165,12 @@ index 28335ac..2a0a046 100644
          <div>
            <small>公共城市样式</small>
            <h3>用设施组合宣告城市成就</h3>
-@@ -349,8 +405,24 @@ export function PatternPicker({
+@@ -347,10 +403,26 @@ export function PatternPicker({
+   const patternId = game.decision?.options.find((o) => o.preview?.patternId)
+     ?.preview?.patternId;
    const card = patternId ? PATTERN_BY_ID[patternId] : undefined;
-   const cells = option?.preview?.cells ?? [];
+-  const cells = option?.preview?.cells ?? [];
++  const cells = (option?.preview?.cells ?? []).map(String);
    const me = game.players.find((p) => p.id === game.me)!;
 +  const outlook = useMemo(
 +    () => patternOutlook(game, patternId),
@@ -191,7 +194,7 @@ index 28335ac..2a0a046 100644
        {card && (
          <aside>
            <button
-@@ -371,7 +443,28 @@ export function PatternPicker({
+@@ -371,9 +443,30 @@ export function PatternPicker({
          </aside>
        )}
        <div>
@@ -219,8 +222,11 @@ index 28335ac..2a0a046 100644
 +          <h3>选择使用的设施组合</h3>
 +        )}
          <p>高亮的设施将在确认后用于本次宣告，已经用过的设施不能再次参与。</p>
-         <div className="pattern-city-grid" aria-label="宣告使用的城市格">
+-        <div className="pattern-city-grid" aria-label="宣告使用的城市格">
++        <div className="pattern-city-grid" data-picked={cells.length || undefined} aria-label="宣告使用的城市格">
            {Array.from({ length: 12 }, (_, i) => {
+             const built = me.built[i];
+             return (
 @@ -401,16 +494,37 @@ export function PatternPicker({
            })}
          </div>

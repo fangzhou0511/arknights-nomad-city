@@ -41,6 +41,30 @@ export function useBuildDrag(
     let suppress = false;
     const ac = new AbortController(),
       opts = { signal: ac.signal, capture: true };
+    // Only scroll when the finger deliberately dwells on a clipped edge.
+    let edgeTimer = 0, edge = 0;
+    const watchEdge = (e?: PointerEvent) => {
+      const bounds = steps.getBoundingClientRect();
+      const grid = steps.querySelector(".build-city-grid")?.getBoundingClientRect();
+      const next = !e || !grid || e.clientX < bounds.left || e.clientX > bounds.right
+        ? 0
+        : e.clientY < bounds.top + 18 && grid.top < bounds.top
+          ? -1
+          : e.clientY > bounds.bottom - 18 && grid.bottom > bounds.bottom
+            ? 1
+            : 0;
+      if (next === edge) return;
+      clearTimeout(edgeTimer);
+      edge = next;
+      if (edge && grid && e) {
+        edgeTimer = window.setTimeout(() => {
+          if (!ghost) return;
+          steps.scrollTop += edge < 0 ? grid.top - bounds.top : grid.bottom - bounds.bottom;
+          hover = target(e);
+          set({ id, cell: hover, from });
+        }, 260);
+      }
+    };
     const target = (e: PointerEvent) => {
       const node = document
         .elementFromPoint(e.clientX, e.clientY)
@@ -48,11 +72,12 @@ export function useBuildDrag(
       return node && steps.contains(node) ? node.dataset.drop! : "";
     };
     function end(e?: PointerEvent) {
+      watchEdge();
       if (ghost) {
         suppress = true;
         const cell = e ? target(e) : "";
         if (cell && cell !== from) commit.current(id, cell, !!from);
-        else if (!from) restore.current = scroll;
+        else restore.current = scroll;
         ghost.remove();
         ghost = null;
         set(null);
@@ -115,7 +140,7 @@ export function useBuildDrag(
           }
           card.setPointerCapture(e.pointerId);
           scroll = steps.scrollTop;
-          if (!from) steps.scrollTop = 0;
+
           ghost = face;
           ghost.className = "build-ghost";
           (box.closest("dialog") ?? document.body).append(ghost);
@@ -130,13 +155,7 @@ export function useBuildDrag(
           "px," +
           (e.clientY - 28) +
           "px,0) rotate(-6deg)";
-        // The rows above may have been scrolled away for the prices.
-        if (
-          from &&
-          steps.scrollTop > 0 &&
-          e.clientY < steps.getBoundingClientRect().top + 20
-        )
-          steps.scrollTo({ top: 0, behavior: "smooth" });
+        watchEdge(e);
         const cell = target(e);
         if (cell !== hover) {
           hover = cell;
