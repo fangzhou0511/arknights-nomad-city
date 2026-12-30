@@ -27,6 +27,41 @@ open deploy/ipad/native/NomadPad.xcodeproj
 | 路径 | ZIP 缓存在 `.data/ipad/cache/`。校验成功后补到 `apps/web/public/` 下的 `assets/`、`audio/sfx/`、`audio/voices/` 和 `audio/music/`。不要把生成文件加入 Git。 |
 | 适用范围 | 供源码构建使用。网页内「导入 ZIP」要求另一种[浏览器资源包](resource-pack.md)。勿用旧版网页 ZIP 替换开发包。 |
 
+## 待修问题 · 2026-12-30 代码审查
+
+以下问题在 `ebfd249`（v0.46.0）上逐条核对过源码，尚未在 iPad 上复现。同样的代码在 #32 所在的 `fix/v71-desktop-mobile-cards` 分支已修好，对应提交是 `23c6452` 和 `beb4dc1`。
+
+**先确认这两个提交是否已推送。** 能拉到时直接取用，不要手工重写，以免以后合并 #32 时冲突。在 `ebfd249` 上试过，两个提交依次取用没有冲突，合入后的测试还没有跑。
+
+```sh
+git fetch origin fix/v71-desktop-mobile-cards
+git cherry-pick -x 23c6452 beb4dc1
+pnpm install --frozen-lockfile
+```
+
+拉不到时按下表修改。远端名不是 `origin` 时，换成自己 Fork 的远端名。
+
+| 编号 | 问题与影响 | 位置 | 修法 | 完成条件 |
+|---|---|---|---|---|
+| R1 · 高 | 自制卡公式反复翻倍列表或文字时，计算量很小，内存却按指数增长。一个卡包就能让网页进程退出。 | `packages/rules/src/mods/formula.ts`、`library.ts`、`blocks.ts` | 一组最多 600 项，一段文字最多 2,000 字，嵌套内容总量最多 50,000。列表、记录、函数结果和加法都要检查，并把大小计入 `fuel`。 | 翻倍 36 次的公式报「太多」或「太长」，内存不明显上涨。600 项以内的列表照常使用。 |
+| R2 · 高 | 导入的对局里，未认领席位的 `tokenHash` 是空串。带旧凭证重新加入时，`timingSafeEqual` 因长度不同抛错，返回 400，看不到可认领的席位。 | `apps/server/src/server.ts` 的 `validToken` | 比较前先判断 `stored.length !== 64`，成立就返回 `false`。 | 旧凭证加入返回 409 和可认领席位。「我的对局」仍能列出有效席位。 |
+| R3 · 高 | 人机给出的行动被规则拒绝后，按原局面反复重算，对局停住。 | `apps/server/src/server.ts` 的 `acceptBotPlan`、`scheduleBot`，以及 `deploy/android/full/relief-plugin.mjs` 的对应插入点 | 改走第一个能执行的合法行动，不保存被拒计划的人机记忆。都走不了时记录错误并停下，局面变化后再试。 | 不合法计划和空计划都能继续。全部被拒时只请求一次人机。代打仍显示实际执行的行动。 |
+| R4 · 高 | 刚导入、还没打开的对局不在 `rooms` 里。此时删掉另一局，会把它要用的旧卡包一起清掉，之后自制卡无法加载。 | `deploy/android/full/host/database.ts` 的 `roomAdded`、`tidyPacks`，以及 `record.ts` 的 `importRecord` | 导入后读入正文，读完之前不清理。导入前用 `/api/packs/check` 给已有卡包续期。 | 导入后不打开，删除另一局，卡包仍在。用到它的对局都删掉后，卡包才清理。 |
+| R5 · 中 | 房间聊天只增不减，服务重启才释放。App 里房间少，影响有限。 | `apps/server/src/server.ts` 的 `publishChat` | 只留最近说过话的 500 个房间，跳过有人连接的房间。 | 超出上限时先清最久没人说话的空房间。 |
+| R6 · 中 | `ws` 锁定在 8.22.0，有内存耗尽漏洞。影响电脑和服务器，App 使用自带的替代实现。 | `package.json`、`pnpm-lock.yaml` | 升到 8.23.4，只改相关的锁定行。 | `pnpm audit --prod` 无已知漏洞。 |
+| R7 · 低 | 共用的开房代码只按文字前缀核对房间路径，安卓可用 `..` 绕过。iPad 的 `HostProtocol.swift` 已用严格格式挡住，这里是第二道检查。 | `deploy/android/full/host/table.ts` 的 `answer` | 新增 `guest-path.ts`，规范化后与原路径不同就拒绝。 | 带 `..`、`%2e%2e`、反斜杠或双斜杠的地址都得到 404。 |
+
+R1～R7 都在共用代码里，修完后除 iPad 回归外，还要跑下面的测试。前四个新测试文件随两个提交带入，手工修改时需自行补写。
+
+```sh
+pnpm exec vitest run tests/pack-limits.test.ts tests/guest-path.test.ts tests/bot-refused.test.ts tests/phone-packs.test.ts tests/server.test.ts
+pnpm check
+pnpm test
+node deploy/android/full/tests/services.mjs
+```
+
+R4 请在模拟器再走一遍：导入带自制卡的对局，先不打开，删除另一局，然后打开导入的对局，核对卡图和技能。修好一项就在此处标明提交和测试结果。
+
 ## 回归
 
 - `bash deploy/ipad/verify.sh --web` 检查素材、类型、构建产物和 Chrome 离线启动。
