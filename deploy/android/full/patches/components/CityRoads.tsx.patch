@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/components/CityRoads.tsx b/apps/web/src/components/CityRoads.tsx
+index 4049868..c1f8d45 100644
+--- a/apps/web/src/components/CityRoads.tsx
++++ b/apps/web/src/components/CityRoads.tsx
+@@ -3,6 +3,7 @@ import type {
+   PlayerView,
+ } from "../../../../packages/rules/src/types.ts";
+ import { neutralAt } from "../../../../packages/rules/src/fan/pieces.ts";
++import "./CityRoads.css";
+ 
+ // The road and the destination are both cleared. A player's own pieces stay.
+ // A skill can displace pieces instead of removing them.

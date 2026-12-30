@@ -1,0 +1,21 @@
+diff --git a/apps/web/src/components/RecallRewards.tsx b/apps/web/src/components/RecallRewards.tsx
+index fdfefff..0ad1c4b 100644
+--- a/apps/web/src/components/RecallRewards.tsx
++++ b/apps/web/src/components/RecallRewards.tsx
+@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef, useState } from "react";
+ import type { PlayerView } from "../../../../packages/rules/src/types.ts";
+ import type { useRoom } from "../network.ts";
+ import { assetUrl } from "../resource-media.ts";
++import { haptic } from "../haptics.ts";
++import "./recall-rewards.css";
+ 
+ type Plan = {
+   key: string;
+@@ -112,6 +114,7 @@ export function useRecallRewards(
+     },
+     commit: (moves: number) => {
+       if (!pending.current) {
++        haptic("tap");
+         send(moves);
+       }
+     },

@@ -3,7 +3,7 @@ index 6a8435f..37cca4b 100644
 --- a/apps/web/src/components/AudioSettings.tsx
 +++ b/apps/web/src/components/AudioSettings.tsx
 @@ -3,6 +3,7 @@ import { gameAudio } from "../audio.ts";
- import type { MusicTrack } from "../audio-config.ts";
+ import { gameAudio } from "../audio.ts";
  import { MusicDeck } from "./MusicDeck.tsx";
  import { useDisplayMode } from "../display-mode.ts";
 +import { DisplaySettings, displayChoices } from "./DisplaySettings.tsx";

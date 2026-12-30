@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/EnterpriseChoices.tsx b/apps/web/src/components/EnterpriseChoices.tsx
-index 4b63f41..a5a943f 100644
+index 4b63f41..94bf0a8 100644
 --- a/apps/web/src/components/EnterpriseChoices.tsx
 +++ b/apps/web/src/components/EnterpriseChoices.tsx
 @@ -135,6 +135,7 @@ export function EnterpriseChoices({
@@ -10,3 +10,22 @@ index 4b63f41..a5a943f 100644
                  className={`enterprise-offer ${picked ? "is-picked" : ""}`}
                  style={
                    { "--brand-color": ENTERPRISE_COLORS[id] } as CSSProperties
+@@ -147,7 +148,17 @@ export function EnterpriseChoices({
+                   aria-pressed={picked}
+                   onClick={() => onSelect(action)}
+                 >
+-                  <span className="enterprise-offer-art" aria-hidden="true">
++                  <span
++                    className="enterprise-offer-art"
++                    aria-hidden="true"
++                    onClick={(event) => {
++                      // On a phone the picture opens the board, as on the
++                      // other cards; the button for it may be off the screen.
++                      if (!event.currentTarget.closest(".phone-layout")) return;
++                      event.stopPropagation();
++                      onDetail(detailFor(option!));
++                    }}
++                  >
+                     <img
+                       src={assetUrl(highResolutionArt(option!.image!))}
+                       alt=""

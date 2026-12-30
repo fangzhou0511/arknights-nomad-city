@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/components/RolePreview.tsx b/apps/web/src/components/RolePreview.tsx
+index 73e3087..27f523f 100644
+--- a/apps/web/src/components/RolePreview.tsx
++++ b/apps/web/src/components/RolePreview.tsx
+@@ -3,6 +3,7 @@ import type {
+   PlayerView,
+ } from "../../../../packages/rules/src/types.ts";
+ import { roleConflict, roleOrderNote } from "./role-preview.ts";
++import "./role-preview.css";
+ 
+ /** Compare orders in the two buttons. In the full action window the same
+  * information goes beside the selected action, before its confirmation. */

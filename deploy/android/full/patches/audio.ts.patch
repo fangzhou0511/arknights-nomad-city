@@ -2,7 +2,8 @@ diff --git a/apps/web/src/audio.ts b/apps/web/src/audio.ts
 index 396ceae..407eb96 100644
 --- a/apps/web/src/audio.ts
 +++ b/apps/web/src/audio.ts
-@@ -1,3 +1,4 @@
+@@ -1,4 +1,5 @@
+ import { records } from "./music-library.ts";
 +import { effect } from "./phone/sound.ts";
  import {
    AUDIO_CUES,
@@ -276,7 +277,7 @@ index 396ceae..407eb96 100644
    private sound(buffer: AudioBuffer, loudness: number) {
 @@ -274,6 +450,7 @@ class GameAudio {
    stepMusic(direction: -1 | 1) {
-     const track = adjacentTrack(this.tracks, this.preferences.track, direction);
+     const track = this.nextTrack(direction);
      if (!track) return;
 +    this.heard = 0;
      if (this.musicElement) this.musicElement.currentTime = 0;

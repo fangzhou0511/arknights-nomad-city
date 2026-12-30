@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/RoomLobby.tsx b/apps/web/src/components/RoomLobby.tsx
-index fa9a283..85f04ea 100644
+index a33686c..85f04ea 100644
 --- a/apps/web/src/components/RoomLobby.tsx
 +++ b/apps/web/src/components/RoomLobby.tsx
 @@ -1,6 +1,8 @@
@@ -16,19 +16,26 @@ index fa9a283..85f04ea 100644
  import { useDisplayMode } from "../display-mode.ts";
  import { PhonePages } from "./PhonePages.tsx";
 +import { useSheets } from "./phone-layer.ts";
-
+ 
  // 使用棋盘现有的坐标与路网制作轻量预览，无需加载整张高清棋盘。
  const PRINTED = { 3: officialMap(3), 4: officialMap(4) };
-@@ -91,7 +94,7 @@ function ExpeditionMap({ four, own }: { four: boolean; own?: MapDef }) {
-
+@@ -91,38 +94,30 @@ function ExpeditionMap({ four, own }: { four: boolean; own?: MapDef }) {
+ 
  const CHINESE = "零一二三四五六七八九十".split("").concat("十一", "十二");
-
+ 
 -export function RoomLobby({
 +export function RoomLobby({onlinePanel,
    room,
    busy,
    status,
-@@ -102,6 +105,7 @@ export function RoomLobby({
+   onReady,
+   onStart,
+   onInvite,
+-  onArrangeBots,
+-  onAddBot,
+-  onFillBots,
+-  starting = false,
+   onResume,
    onSettings,
    onLeave,
  }: {
@@ -36,7 +43,16 @@ index fa9a283..85f04ea 100644
    room: RoomView;
    busy: boolean;
    status: "connecting" | "online" | "offline" | "replaced";
-@@ -113,7 +117,7 @@ export function RoomLobby({
+   onReady: () => void;
+   onStart: () => void;
+   onInvite: () => void;
+-  onArrangeBots: () => void;
+-  onAddBot: () => void;
+-  /** Computer players in every empty seat, then off. */
+-  onFillBots: () => void;
+-  starting?: boolean;
+   onResume?: () => void;
+   onSettings?: (isPublic: boolean, players: PlayerCount) => void;
    onLeave?: () => Promise<void>;
  }) {
    const { phone } = useDisplayMode();
@@ -45,7 +61,7 @@ index fa9a283..85f04ea 100644
    const mine = room.seats.find((s) => s.id === room.me);
    const isHost = room.me === room.hostId;
    const readyCount = room.seats.filter(
-@@ -158,7 +162,7 @@ export function RoomLobby({
+@@ -167,7 +162,7 @@ export function RoomLobby({
    return (
      <main className="assembly-lobby">
        <section className="assembly-table" aria-labelledby="assembly-title">
@@ -54,7 +70,58 @@ index fa9a283..85f04ea 100644
            {phone && (
              <button
                className="phone-room-details secondary-button"
-@@ -381,7 +385,8 @@ export function RoomLobby({
+@@ -243,14 +238,6 @@ export function RoomLobby({
+                 </div>
+                 {seat ? (
+                   <>
+-                    {seat.bot && isHost && !room.game && (
+-                      <button
+-                        className="assembly-seat-tune"
+-                        onClick={onArrangeBots}
+-                      >
+-                        换风格 / 移除
+-                      </button>
+-                    )}
+                     <div className="assembly-portrait">
+                       <EntrepreneurPortrait
+                         player={
+@@ -314,15 +301,6 @@ export function RoomLobby({
+                     <b aria-hidden="true">＋</b>
+                   </button>
+                 )}
+-                {!seat && isHost && !room.game && (
+-                  <button
+-                    className="assembly-seat-bot"
+-                    disabled={busy || starting || status !== "online"}
+-                    onClick={onAddBot}
+-                  >
+-                    ＋ 添加人机
+-                  </button>
+-                )}
+               </article>
+             );
+           })}
+@@ -364,18 +342,9 @@ export function RoomLobby({
+               </button>
+             ) : (
+               <>
+-                {isHost && room.seats.length < capacity(room) && (
+-                  <button
+-                    className="secondary-button assembly-fill"
+-                    disabled={busy || starting || status !== "online"}
+-                    onClick={onFillBots}
+-                  >
+-                    {starting ? "正在入座…" : "补满人机并开局"}
+-                  </button>
+-                )}
+                 <button
+                   className={`secondary-button ${mine?.ready ? "is-ready" : ""}`}
+-                  disabled={busy || starting || status !== "online"}
++                  disabled={busy || status !== "online"}
+                   onClick={onReady}
+                   aria-busy={busy}
+                 >
+@@ -416,7 +385,8 @@ export function RoomLobby({
          className="assembly-dossier"
          aria-labelledby="dossier-title"
          id="phone-room-dossier"

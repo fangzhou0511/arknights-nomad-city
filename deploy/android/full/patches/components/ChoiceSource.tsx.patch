@@ -1,0 +1,43 @@
+diff --git a/apps/web/src/components/ChoiceSource.tsx b/apps/web/src/components/ChoiceSource.tsx
+index 9c71116..0f0b3a7 100644
+--- a/apps/web/src/components/ChoiceSource.tsx
++++ b/apps/web/src/components/ChoiceSource.tsx
+@@ -13,7 +13,7 @@ import {
+ import { facilityDetail } from "./HubsLeft.tsx";
+ import type { CardDetail } from "./enterprise-content.ts";
+ 
+-/** What put the question on the table; the server adds it (see choiceSource there). */
++/** What put the question on the table; the phone's own server adds it. */
+ export type ChoiceOrigin = { text: string; owner?: string; why?: string };
+ 
+ /** Left out where the question already names it, and for older saves. */
+@@ -50,6 +50,7 @@ function sourceCard(game: PlayerView, origin: ChoiceOrigin): CardDetail | null {
+     return {
+       title: name,
+       sourceLabel,
++      sourceLevel: Number(level),
+       image:
+         (game.oripathy && oripathyEnterpriseImage(id)) || ENTERPRISE_IMAGES[id],
+       text:
+@@ -87,13 +88,20 @@ export function ChoiceSource({
+   origin,
+   game,
+   onDetail,
++  compact,
+ }: {
+   origin: ChoiceOrigin;
+   game: PlayerView;
+   onDetail: (detail: CardDetail) => void;
++  compact?: boolean;
+ }) {
+   const card = sourceCard(game, origin);
+-  const content = (
++  const content = compact ? (
++    <>
++      来源 · {origin.text}
++      {origin.owner && `（${origin.owner}）`}
++    </>
++  ) : (
+     <>
+       <i>来源</i>
+       <span>

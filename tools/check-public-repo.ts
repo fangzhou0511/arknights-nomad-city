@@ -8,7 +8,7 @@ if (result.status !== 0)
 const files = result.stdout.split("\0").filter(Boolean);
 const batch = spawnSync("git", ["cat-file", "--batch"], {
   input: files.map((file) => ":" + file).join("\n") + "\n",
-  maxBuffer: 20 * 1024 * 1024,
+  maxBuffer: 64 * 1024 * 1024,
 });
 if (batch.status !== 0 || batch.error)
   throw new Error("Cannot read staged Git content");

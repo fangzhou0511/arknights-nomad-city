@@ -1,0 +1,56 @@
+diff --git a/apps/web/src/direct-deployment.css b/apps/web/src/direct-deployment.css
+index 4ec8635..d7cde91 100644
+--- a/apps/web/src/direct-deployment.css
++++ b/apps/web/src/direct-deployment.css
+@@ -123,51 +123,3 @@
+     animation: none;
+   }
+ }
+-
+-/* What placing here does to the region: 超 takes the lead, 平 draws level. */
+-.deployment-slot[data-swing]:not(.picked) circle {
+-  fill: #10585b;
+-  stroke: #bcfff9;
+-  stroke-width: 2;
+-  stroke-dasharray: none;
+-}
+-.deployment-slot[data-swing="反超"]:not(.picked) circle {
+-  fill: #963410;
+-  stroke: #ffe498;
+-}
+-.deployment-slot .deployment-badge {
+-  fill: #fff;
+-  font: 900 13px/1 system-ui, sans-serif;
+-  text-anchor: middle;
+-  pointer-events: none;
+-}
+-.deployment-estimate {
+-  margin-top: 8px;
+-  color: #f8ecd6;
+-  font-size: 12px;
+-  line-height: 19px;
+-}
+-.deployment-result + .deployment-result {
+-  margin-top: 4px;
+-  padding-top: 4px;
+-  border-top: 1px solid #8c775d;
+-}
+-.deployment-estimate
+-  :is(.deployment-count, .deployment-points, .deployment-opponent) {
+-  display: flex;
+-  flex-wrap: wrap;
+-  justify-content: space-between;
+-  column-gap: 6px;
+-}
+-.deployment-estimate b {
+-  color: #ffe09c;
+-  font-size: 13px;
+-  white-space: nowrap;
+-}
+-.deployment-standing {
+-  color: #dfceaf;
+-}
+-.deployment-standing[data-change] {
+-  color: #9ce8c3;
+-  font-weight: 700;
+-}

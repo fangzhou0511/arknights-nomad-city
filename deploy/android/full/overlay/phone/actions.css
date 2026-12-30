@@ -2780,3 +2780,101 @@ html.phone-device
   inset: 0 auto auto 0;
   font-size: inherit;
 }
+
+/* 有窗口打开时，角色横幅缩成底部一行，不挡窗口标题 */
+html.phone-device .role-skill-layer[data-compact] {
+  inset: auto auto 6px calc(var(--phone-left, 8px) + 8px);
+  width: auto;
+  transform: none;
+  container-type: normal;
+}
+html.phone-device .role-skill-layer[data-compact] .role-skill-reveal {
+  min-height: 0;
+  padding: 5px 14px;
+}
+html.phone-device
+  .role-skill-layer[data-compact]
+  :is(.skill-print, .role-skill-portrait, .role-skill-rule, .role-skill-player) {
+  display: none;
+}
+html.phone-device .role-skill-layer[data-compact] .role-skill-reveal::after {
+  display: none;
+}
+html.phone-device .role-skill-layer[data-compact] .role-skill-body {
+  position: static;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: auto;
+  margin: 0;
+  padding: 0;
+}
+html.phone-device .role-skill-layer[data-compact] .role-skill-name {
+  font-size: 17px;
+  line-height: 1.3;
+}
+html.phone-device .role-skill-layer[data-compact] .role-skill-title {
+  font-size: 14px;
+}
+
+/* 放大地图后左边让给地图 */
+.app-shell.phone-layout .phone-zoom-tools {
+  position: absolute;
+  z-index: 8;
+  left: var(--phone-left);
+  bottom: 8px;
+  min-width: 96px;
+  height: 44px;
+  padding: 0 12px;
+  color: #ffeac4;
+  background: #2b2018f2;
+  border: 1px solid #a8824d;
+  border-radius: 4px;
+  font: 600 14px/1 "Noto Sans SC", sans-serif;
+}
+.app-shell.phone-layout .phone-zoom-tools[aria-expanded="true"] {
+  left: calc(var(--phone-left) + 208px);
+  min-width: 72px;
+}
+.app-shell.phone-layout
+  .game-layout[data-zoom-folded]
+  :is(.map-dock, .fan-hand) {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* 企业图可以点开看 */
+.app-shell.phone-layout .enterprise-offer-art {
+  position: relative;
+}
+.app-shell.phone-layout .enterprise-offer-art::after {
+  content: "看企业板 ↗";
+  position: absolute;
+  inset: auto 0 0 auto;
+  padding: 2px 7px;
+  color: #fff3da;
+  background: #241912e0;
+  border-radius: 4px 0 0;
+  font: 600 12px/1.5 "Noto Sans SC", sans-serif;
+}
+
+/* 偏矮的按钮只加大可点范围，看起来不变 */
+.app-shell.phone-layout
+  :is(
+    .modal-note button.choice-source,
+    .build-city-grid button
+  ) {
+  position: relative;
+}
+.app-shell.phone-layout
+  :is(
+    .modal-note button.choice-source,
+    .build-city-grid button
+  )::after {
+  content: "";
+  position: absolute;
+  inset: -3px 0;
+}
+.app-shell.phone-layout .modal-note button.choice-source::after {
+  inset: 0 0 -12px;
+}

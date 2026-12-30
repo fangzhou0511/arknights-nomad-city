@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/InvitationPass.tsx b/apps/web/src/components/InvitationPass.tsx
-index 6e0d0b2..357a50d 100644
+index cd8fdbc..357a50d 100644
 --- a/apps/web/src/components/InvitationPass.tsx
 +++ b/apps/web/src/components/InvitationPass.tsx
 @@ -1,3 +1,4 @@
@@ -14,16 +14,29 @@ index 6e0d0b2..357a50d 100644
 +import { isFar, table } from "../phone/table-link.ts";
 +import {action66,bots66} from "../phone/Hub66.tsx";
 +import { GuestPanel, HostPanel } from "./HostPanel.tsx";
-
+ 
  /** The company persona is only offered when the game has enterprises. */
  const personaChoices = (expansion: boolean) => [
-@@ -39,10 +43,9 @@ export function InvitationPass({
+@@ -29,23 +33,19 @@ const DIFFICULTY_CHOICES = [
+ ] as const;
+ 
+ export function InvitationPass({
+-  start = "friends",
+   room,
+   disabled,
+   onAddBot,
+   onRemoveBot,
+ }: {
+-  /** Which side opens first. */
+-  start?: "friends" | "bots";
+   room: RoomView;
+   disabled: boolean;
    onAddBot: (profile: BotProfile) => void;
    onRemoveBot: (id: string) => void;
  }) {
 -  const offline = import.meta.env.MODE === "android";
 -  const [mode, setMode] = useState<"friends" | "bots">(
--    offline ? "bots" : "friends",
+-    offline ? "bots" : start,
 -  );
 +  /** The room is kept on this phone, which can open it to friends. */
 +  const own = !!table() && !isFar(room.id);
@@ -31,7 +44,7 @@ index 6e0d0b2..357a50d 100644
    const [profile, setProfile] = useState<BotProfile>({
      persona: "random",
      difficulty: "normal",
-@@ -69,7 +72,9 @@ export function InvitationPass({
+@@ -72,7 +72,9 @@ export function InvitationPass({
      }
    };
    return (
@@ -42,7 +55,7 @@ index 6e0d0b2..357a50d 100644
        <div className="invitation-ticket">
          <div className="invitation-pass-heading">
            <span>{room.isPublic ? "PUBLIC" : "PRIVATE"} EXPEDITION / 105</span>
-@@ -131,18 +136,20 @@ export function InvitationPass({
+@@ -134,18 +136,20 @@ export function InvitationPass({
              </button>
            </div>
          )}
@@ -68,7 +81,7 @@ index 6e0d0b2..357a50d 100644
                      <img
                        src={assetUrl(
                          entrepreneurPresentation({ seat: index }).avatar,
-@@ -221,6 +228,10 @@ export function InvitationPass({
+@@ -224,6 +228,10 @@ export function InvitationPass({
                </span>
              </button>
            </section>

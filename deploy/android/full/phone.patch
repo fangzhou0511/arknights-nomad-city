@@ -1,8 +1,8 @@
 diff --git a/apps/server/src/server.ts b/apps/server/src/server.ts
-index 6ec88e3..eb47bec 100644
+index 15be7b6..60b47ac 100644
 --- a/apps/server/src/server.ts
 +++ b/apps/server/src/server.ts
-@@ -67,6 +67,8 @@ import { AiDesk, nearby } from "./ai-desk.ts";
+@@ -68,6 +68,8 @@ import { AiDesk, nearby } from "./ai-desk.ts";
  import type { Room, Seat } from "./store.ts";
  import { Matchmaker, lobbyFilters, playerCount } from "./matchmaking.ts";
  import { SeatClaims, type Claim, type ClaimStatus } from "./seat-claims.ts";
@@ -11,7 +11,7 @@ index 6ec88e3..eb47bec 100644
  import { TABLE_ACTIONS, activeVote, tableAction } from "./table-actions.ts";
  import { capacity, modeFor } from "../../../packages/shared/lobby.ts";
  import {
-@@ -184,17 +186,28 @@ export function createGameServer(options: ServerOptions = {}) {
+@@ -189,17 +191,28 @@ export function createGameServer(options: ServerOptions = {}) {
    );
    const root = resolve(options.webRoot ?? "apps/web/dist");
    const desk = options.aiDesk ? new AiDesk(options.aiDesk) : undefined;
@@ -43,7 +43,7 @@ index 6ec88e3..eb47bec 100644
        at,
      };
      lines.push(line);
-@@ -391,9 +404,48 @@ export function createGameServer(options: ServerOptions = {}) {
+@@ -417,6 +430,41 @@ export function createGameServer(options: ServerOptions = {}) {
        throw new SecurityRejection(401, "匹配凭证无效，请重新开始匹配");
      return token;
    }
@@ -82,6 +82,10 @@ index 6ec88e3..eb47bec 100644
 +  const waiting66=new Map<string,Waiting66>();
 +  const active66=(r:Room)=>[...waiting66.values()].filter(t=>t.room===r.id&&t.stamp===r.createdAt&&!t.decision&&t.until>Date.now());
 +  const taps66=new Map<string,number>();
+   /**
+    * How many of the recall rewards that follow one another are still to be
+    * answered, so they can be shared out in one go. Nothing after another
+@@ -482,6 +530,10 @@ export function createGameServer(options: ServerOptions = {}) {
    function view(room: Room, playerId?: string) {
      return {
        id: room.id,
@@ -92,7 +96,7 @@ index 6ec88e3..eb47bec 100644
        hostId: room.hostId,
        expansion: room.expansion,
        oripathy: !!room.oripathy,
-@@ -412,7 +464,7 @@ export function createGameServer(options: ServerOptions = {}) {
+@@ -500,11 +552,11 @@ export function createGameServer(options: ServerOptions = {}) {
        seats: room.seats.map(({ tokenHash, botMemory, ...seat }) => ({
          ...seat,
          ...(seat.bot
@@ -101,7 +105,12 @@ index 6ec88e3..eb47bec 100644
            : {}),
          connected: seat.bot === true || online(room.id, seat.id),
        })),
-@@ -1127,39 +1179,12 @@ export function createGameServer(options: ServerOptions = {}) {
+-      game: room.game && playerId ? gameView(room.game, playerId) : null,
++      game: room.game && playerId ? projectView(room.game, playerId) : null,
+       me: playerId ?? null,
+       ended: room.ended ?? null,
+       ...(playerId
+@@ -1259,39 +1311,12 @@ export function createGameServer(options: ServerOptions = {}) {
                id = randomBytes(4).toString("hex").slice(0, 6).toUpperCase();
              } while (store.get(id));
              const date = new Date().toISOString();
@@ -143,7 +152,7 @@ index 6ec88e3..eb47bec 100644
                pendingRulings: mode.oripathy && input.pendingRulings === true,
                fanCards,
                isPublic: input.isPublic === true,
-@@ -1170,6 +1195,11 @@ export function createGameServer(options: ServerOptions = {}) {
+@@ -1302,6 +1327,11 @@ export function createGameServer(options: ServerOptions = {}) {
                createdAt: date,
                updatedAt: date,
              };
@@ -155,7 +164,7 @@ index 6ec88e3..eb47bec 100644
              store.save(room);
              json(res, 201, { room: view(room, seat.id), token });
              return;
-@@ -1182,6 +1212,12 @@ export function createGameServer(options: ServerOptions = {}) {
+@@ -1314,6 +1344,12 @@ export function createGameServer(options: ServerOptions = {}) {
                  json(res, 404, { error: "房间不存在" });
                  return;
                }
@@ -168,7 +177,7 @@ index 6ec88e3..eb47bec 100644
                requireMods(room.fanCards, input.installed);
                const savedToken = /^Bearer (\S{16,256})$/.exec(
                  req.headers.authorization ?? "",
-@@ -1191,6 +1227,21 @@ export function createGameServer(options: ServerOptions = {}) {
+@@ -1323,6 +1359,21 @@ export function createGameServer(options: ServerOptions = {}) {
                  room.seats.find(
                    (s) => !s.bot && validToken(savedToken, s.tokenHash),
                  );
@@ -190,7 +199,7 @@ index 6ec88e3..eb47bec 100644
                if (savedSeat) {
                  json(res, 200, {
                    room: view(room, savedSeat.id),
-@@ -1207,7 +1258,21 @@ export function createGameServer(options: ServerOptions = {}) {
+@@ -1339,7 +1390,21 @@ export function createGameServer(options: ServerOptions = {}) {
                  });
                  return;
                }
@@ -213,7 +222,7 @@ index 6ec88e3..eb47bec 100644
                  json(res, 409, { error: "房间已经满员" });
                  return;
                }
-@@ -1260,6 +1325,17 @@ export function createGameServer(options: ServerOptions = {}) {
+@@ -1392,6 +1457,17 @@ export function createGameServer(options: ServerOptions = {}) {
              json(res, 404, { error: "房间不存在" });
              return;
            }
@@ -231,7 +240,7 @@ index 6ec88e3..eb47bec 100644
            json(res, 200, view(room));
            return;
          }
-@@ -1591,13 +1667,16 @@ export function createGameServer(options: ServerOptions = {}) {
+@@ -1723,13 +1799,16 @@ export function createGameServer(options: ServerOptions = {}) {
            )
              throw new RuleError(`请输入 1–${CHAT_LIMIT} 个字符的单行消息`);
            const room = store.get(client.roomId);
@@ -251,7 +260,7 @@ index 6ec88e3..eb47bec 100644
            const remaining = chatCooldown(accepted, seat.id, now);
            if (remaining > 0)
              send(ws, { type: "chat-cooldown", cooldownMs: remaining });
-@@ -1635,12 +1714,32 @@ export function createGameServer(options: ServerOptions = {}) {
+@@ -1767,12 +1846,32 @@ export function createGameServer(options: ServerOptions = {}) {
            send(ws, { type: "error", message: "房间操作较多，请稍后重试" });
          return;
        }
@@ -284,7 +293,7 @@ index 6ec88e3..eb47bec 100644
            const room = store.get(client.roomId);
            if (!room?.game) throw new RuleError("对局尚未开始");
            if (room.game.phase !== "finished" && !room.ended)
-@@ -1695,7 +1794,7 @@ export function createGameServer(options: ServerOptions = {}) {
+@@ -1827,7 +1926,7 @@ export function createGameServer(options: ServerOptions = {}) {
              throw new RuleError("指令编号无效");
            const room = store.get(client.roomId);
            if (!room) throw new RuleError("房间不存在");
@@ -293,7 +302,7 @@ index 6ec88e3..eb47bec 100644
              throw new RuleError("已离开此席位");
            revision = room.revision;
            const replay = store.replay(
-@@ -1735,7 +1834,98 @@ export function createGameServer(options: ServerOptions = {}) {
+@@ -1867,7 +1966,98 @@ export function createGameServer(options: ServerOptions = {}) {
                ))
            )
              throw new RuleError("房间状态已更新，请使用最新状态重试");
@@ -393,7 +402,7 @@ index 6ec88e3..eb47bec 100644
              if (room.game) throw new RuleError("对局已经开始");
              if (typeof message.ready !== "boolean")
                throw new RuleError("准备状态无效");
-@@ -1789,6 +1979,7 @@ export function createGameServer(options: ServerOptions = {}) {
+@@ -1921,6 +2111,7 @@ export function createGameServer(options: ServerOptions = {}) {
            } else if (message.type === "start") {
              if (client.playerId !== room.hostId)
                throw new RuleError("只有房主可以开始");
@@ -401,7 +410,7 @@ index 6ec88e3..eb47bec 100644
              if (room.game) throw new RuleError("对局已经开始");
              if (room.targetPlayers && room.seats.length !== room.targetPlayers)
                throw new RuleError(
-@@ -1845,6 +2036,7 @@ export function createGameServer(options: ServerOptions = {}) {
+@@ -1977,6 +2168,7 @@ export function createGameServer(options: ServerOptions = {}) {
                online,
                now: Date.now,
              });
@@ -409,7 +418,7 @@ index 6ec88e3..eb47bec 100644
              // Loading a save starts the game again from that snapshot.
              if (room.game && room.game !== before)
                history = [snapshotRow("load", room.game)];
-@@ -1867,6 +2059,9 @@ export function createGameServer(options: ServerOptions = {}) {
+@@ -1999,6 +2191,9 @@ export function createGameServer(options: ServerOptions = {}) {
                response,
              });
            });

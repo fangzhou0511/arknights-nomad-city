@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/components/HarvestAccess.tsx b/apps/web/src/components/HarvestAccess.tsx
+index 7576d2c..1dc443f 100644
+--- a/apps/web/src/components/HarvestAccess.tsx
++++ b/apps/web/src/components/HarvestAccess.tsx
+@@ -1,6 +1,7 @@
+ import { RESOURCE_NAMES } from "../../../../packages/rules/src/data.ts";
+ import type { PlayerView } from "../../../../packages/rules/src/types.ts";
+ import { siteOf } from "./influence-change.ts";
++import "./harvest-access.css";
+ 
+ /** Eligibility at this resource node, not a promise about tolls, later
+  * effects, or the extra harvests some cards grant outside the harvest phase. */

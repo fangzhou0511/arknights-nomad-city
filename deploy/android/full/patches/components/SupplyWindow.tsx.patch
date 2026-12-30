@@ -1,21 +1,13 @@
 diff --git a/apps/web/src/components/SupplyWindow.tsx b/apps/web/src/components/SupplyWindow.tsx
-index 28335ac..9df04ed 100644
+index 9d84ce4..9df04ed 100644
 --- a/apps/web/src/components/SupplyWindow.tsx
 +++ b/apps/web/src/components/SupplyWindow.tsx
-@@ -2,6 +2,7 @@ import { assetUrl } from "../resource-media.ts";
- import {
-   useEffect,
-   useLayoutEffect,
-+  useMemo,
-   useRef,
-   useState,
-   type CSSProperties,
-@@ -20,10 +21,14 @@ import type {
+@@ -21,11 +21,14 @@ import type {
    Resource,
  } from "../../../../packages/rules/src/types.ts";
  import type { CardDetail } from "./ActionComposer.tsx";
 +import type { BuildPlan } from "./BuildPlan.tsx";
-+import { patternOutlook } from "./pattern-outlook.ts";
+ import { patternOutlook } from "./pattern-outlook.ts";
 +import "./pattern-outlook.css";
  import { PatternScoreBadge, ResourceToken, ScoreHex } from "./TablePieces.tsx";
  import { useHoverTip } from "./HoverTip.tsx";
@@ -25,7 +17,7 @@ index 28335ac..9df04ed 100644
  import { uniqueConflict } from "../../../../packages/rules/src/unique.ts";
  import {
    fanDeclaredText,
-@@ -36,11 +41,15 @@ export function SupplyWindow({
+@@ -38,11 +41,15 @@ export function SupplyWindow({
    disabled,
    onDetail,
    onAction,
@@ -41,7 +33,7 @@ index 28335ac..9df04ed 100644
  }) {
    const build = game.actions.find(
      (a) => a.command.type === "main" && a.command.action === "build",
-@@ -53,6 +62,7 @@ export function SupplyWindow({
+@@ -55,6 +62,7 @@ export function SupplyWindow({
      effect.stash.map((instance) => ({ instance, roleId: effect.roleId })),
    );
    const [peek, setPeek] = useState(false);
@@ -49,7 +41,7 @@ index 28335ac..9df04ed 100644
    const section = useRef<HTMLElement>(null);
    // The window's title bar stays pinned while the cards scroll; the header
    // sticks just under it, so it needs the bar's height. Phone pages scroll
-@@ -76,15 +86,34 @@ export function SupplyWindow({
+@@ -78,15 +86,34 @@ export function SupplyWindow({
    return (
      <section className="supply-workshop" ref={section}>
        <header className="supply-intro">
@@ -89,7 +81,7 @@ index 28335ac..9df04ed 100644
            >
              <span aria-hidden="true">▦</span>
              {peek ? "收起城市" : "我的城市"}
-@@ -93,8 +122,10 @@ export function SupplyWindow({
+@@ -95,8 +122,10 @@ export function SupplyWindow({
          {/* What you hold, beside the prices, and still there scrolled down. */}
          {me && <OwnWallet wallet={me.wallet} game={game} />}
          <span>牌堆 {game.deckCounts.facility} 张</span>
@@ -101,7 +93,7 @@ index 28335ac..9df04ed 100644
        <p>
          查看费用与能力，选定设施后依次安排城市格和付款。建设完成后展示补入的新牌。
        </p>
-@@ -104,10 +135,13 @@ export function SupplyWindow({
+@@ -106,10 +135,13 @@ export function SupplyWindow({
              const holder = held.find((v) => v.instance === instance);
              const card = FACILITY_BY_ID[instance.split("@")[0]];
              const blocked = me && uniqueConflict(me.built, card.id);
@@ -115,7 +107,7 @@ index 28335ac..9df04ed 100644
                  style={{ animationDelay: `${i * 65}ms` }}
                >
                  <button
-@@ -178,19 +212,41 @@ export function SupplyWindow({
+@@ -180,19 +212,41 @@ export function SupplyWindow({
                    ))}
                    <small>或 {card.cashCost} 金券</small>
                  </div>
@@ -165,110 +157,29 @@ index 28335ac..9df04ed 100644
          <div>
            <small>公共城市样式</small>
            <h3>用设施组合宣告城市成就</h3>
-@@ -347,10 +403,26 @@ export function PatternPicker({
+@@ -349,7 +403,7 @@ export function PatternPicker({
    const patternId = game.decision?.options.find((o) => o.preview?.patternId)
      ?.preview?.patternId;
    const card = patternId ? PATTERN_BY_ID[patternId] : undefined;
 -  const cells = option?.preview?.cells ?? [];
 +  const cells = (option?.preview?.cells ?? []).map(String);
    const me = game.players.find((p) => p.id === game.me)!;
-+  const outlook = useMemo(
-+    () => patternOutlook(game, patternId),
-+    [game, patternId],
-+  );
-+  const [sortByKeep, setSortByKeep] = useState(false);
-+  const rows = game.actions.map((action, index) => ({
-+    action,
-+    index,
-+    impact: outlook?.get(action.id),
-+  }));
-+  const sortable = new Set(rows.map((row) => row.impact?.keep.length)).size > 1;
-+  if (sortable && sortByKeep)
-+    rows.sort(
-+      (a, b) =>
-+        b.impact!.keep.length - a.impact!.keep.length || a.index - b.index,
-+    );
-   return (
--    <div className="pattern-picker">
-+    <div className="pattern-picker" data-comparing={outlook ? "" : undefined}>
-       {card && (
-         <aside>
-           <button
-@@ -371,9 +443,30 @@ export function PatternPicker({
-         </aside>
-       )}
-       <div>
--        <h3>选择使用的设施组合</h3>
-+        {outlook ? (
-+          <div className="pattern-outlook-heading">
-+            <div>
-+              <strong>其他样式 · 只看剩余设施</strong>
-+              {me.availableMarkers <= 1 && (
-+                <small>标记将用完，补回后才能再宣告</small>
-+              )}
-+            </div>
-+            {sortable && (
-+              <button
-+                type="button"
-+                className="pattern-outlook-sort"
-+                aria-pressed={sortByKeep}
-+                onClick={() => setSortByKeep(!sortByKeep)}
-+              >
-+                {sortByKeep ? "✓ " : ""}保留多的在前
-+              </button>
-+            )}
-+          </div>
-+        ) : (
-+          <h3>选择使用的设施组合</h3>
-+        )}
+   const outlook = useMemo(
+     () => patternOutlook(game, patternId),
+@@ -412,11 +466,7 @@ export function PatternPicker({
+           <h3>选择使用的设施组合</h3>
+         )}
          <p>高亮的设施将在确认后用于本次宣告，已经用过的设施不能再次参与。</p>
--        <div className="pattern-city-grid" aria-label="宣告使用的城市格">
+-        <div
+-          className="pattern-city-grid"
+-          aria-label="宣告使用的城市格"
+-          data-picked={cells.length ? "" : undefined}
+-        >
 +        <div className="pattern-city-grid" data-picked={cells.length || undefined} aria-label="宣告使用的城市格">
            {Array.from({ length: 12 }, (_, i) => {
              const built = me.built[i];
              return (
-@@ -401,16 +494,37 @@ export function PatternPicker({
-           })}
-         </div>
-         <div className="pattern-combinations">
--          {game.actions.map((a, i) => (
-+          {rows.map(({ action: a, index, impact }) => (
-             <button
-               key={a.id}
-+              data-combination={a.id}
-               disabled={disabled}
-               className={`action-button ${selected?.id === a.id ? "picked" : ""}`}
-               aria-pressed={selected?.id === a.id}
-               onClick={() => onSelect(a)}
-             >
--              <b>组合 {i + 1}</b>
--              {a.label}
-+              {impact ? (
-+                <>
-+                  <b>
-+                    组合 {index + 1} · {a.label}
-+                  </b>
-+                  {impact.keep.length > 0 && (
-+                    <span className="pattern-keep">
-+                      保留　{impact.keep.join("、")}
-+                    </span>
-+                  )}
-+                  {impact.lose.length > 0 && (
-+                    <span className="pattern-lose">
-+                      失去　{impact.lose.join("、")}
-+                    </span>
-+                  )}
-+                </>
-+              ) : (
-+                <>
-+                  <b>组合 {index + 1}</b>
-+                  {a.label}
-+                </>
-+              )}
-             </button>
-           ))}
-         </div>
-@@ -445,7 +559,7 @@ export function useTableReceipt(game?: PlayerView | null, quiet = false) {
+@@ -509,7 +559,7 @@ export function useTableReceipt(game?: PlayerView | null, quiet = false) {
        !before ||
        !game ||
        before.me !== game.me ||
@@ -277,7 +188,7 @@ index 28335ac..9df04ed 100644
      )
        return;
      const old = before.players.find((p) => p.id === game.me)!;
-@@ -474,9 +588,10 @@ export function useTableReceipt(game?: PlayerView | null, quiet = false) {
+@@ -538,9 +588,10 @@ export function useTableReceipt(game?: PlayerView | null, quiet = false) {
        image: card.image,
        name: card.name,
        cells: claim
@@ -290,7 +201,7 @@ index 28335ac..9df04ed 100644
          : cells,
        changes: (Object.keys(me.wallet) as Resource[])
          .filter((r) => me.wallet[r] !== old.wallet[r])
-@@ -495,7 +610,9 @@ export function ReceiptContents({
+@@ -559,7 +610,9 @@ export function ReceiptContents({
    onClose: () => void;
  }) {
    return (
@@ -301,7 +212,7 @@ index 28335ac..9df04ed 100644
        <img
          className="receipt-main-card"
          src={assetUrl(receipt.image)}
-@@ -511,7 +628,7 @@ export function ReceiptContents({
+@@ -575,7 +628,7 @@ export function ReceiptContents({
          )}
          <div className="receipt-changes">
            {receipt.changes.map((c) => (
